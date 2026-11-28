@@ -1,0 +1,60 @@
+/* View styles: a TV practice board with one short instruction beside it. */
+.practice {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-5);
+  min-block-size: 100svh;
+  grid-template-rows: auto 1fr auto;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  font-size: var(--tv-text);
+}
+
+.practice-rail,
+.practice-next,
+.practice-team-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.practice-next { justify-content: flex-end; }
+
+.practice-stage {
+  display: grid;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.practice-guide {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.practice-guide h1,
+.practice-guide p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.practice-guide h1 {
+  font: var(--weight-display) var(--tv-score) / 1.15 var(--font-display);
+  text-wrap: balance;
+}
+
+.practice-guide > p { max-inline-size: 42ch; }
+.practice-instruction,
+.practice-playing > .status-message { font-size: var(--tv-title); }
+
+.practice-board { min-inline-size: 0; }
+
+@media (min-width: 60rem) and (orientation: landscape) {
+  .practice-stage {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .practice-board {
+    inline-size: 100%;
+    max-inline-size: calc((100svh - min(var(--tv-safe), 5svh) * 2 - var(--hit-min) * 2 - var(--space-5) * 2) * 5 / 3);
+  }
+}

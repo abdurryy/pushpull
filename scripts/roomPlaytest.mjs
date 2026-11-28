@@ -120,6 +120,33 @@ function waitForRoomSticks(page, expected) {
   }, expected);
 }
 
+async function checkPractice(host, [first, second]) {
+  await host.getByRole("link", { name: "Practice steering" }).click();
+  await host.getByRole("button", { name: "Practice with Team A" }).click();
+  await host.getByRole("heading", { name: "Steer together" }).waitFor();
+
+  await holdStick(first, "left");
+  await host.getByText("Your snake crashed.", { exact: false }).waitFor();
+  await first.mouse.up();
+  await host.getByText("Waiting for you to steer…").waitFor();
+
+  await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
+  await host.getByRole("heading", { name: "Pull apart" }).waitFor();
+  await Promise.all([first.mouse.up(), second.mouse.up()]);
+  await host.getByText("Waiting for you to steer…").waitFor();
+
+  await Promise.all([holdStick(first, "up"), holdStick(second, "down")]);
+  await host.getByRole("heading", { name: "Let one player steer" }).waitFor();
+  await host.getByText("Opposite directions cancel, so your snake stopped.", { exact: false }).waitFor();
+  await Promise.all([first.mouse.up(), second.mouse.up()]);
+  await host.getByText("Waiting for you to steer…").waitFor();
+
+  await holdStick(second, "right");
+  await host.getByRole("heading", { name: "Practice complete" }).waitFor();
+  await second.mouse.up();
+  await host.getByRole("link", { name: "Return to room" }).click();
+}
+
 async function playRoom(browser, baseUrl) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(15_000);
@@ -130,12 +157,16 @@ async function playRoom(browser, baseUrl) {
   const invite = await step("Create a fresh room with both teams empty", async function createRoomACB() {
     await signInEmulator(host, baseUrl, "/room/login", "Host");
     await host.getByRole("link", { name: "Continue to host a room" }).click();
+    await host.goto(new URL("/room/practice", baseUrl).href);
+    await host.getByRole("heading", { name: "Practice unavailable" }).waitFor();
+    await host.getByRole("link", { name: "Open lobby" }).click();
     await host.getByRole("button", { name: "Create room" }).click();
     await rosterA.getByText("0 of 2").waitFor();
     await rosterB.getByText("0 of 2").waitFor();
     assert.equal(await boardLink.count(), 0, "The board opened before any players joined");
     const href = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
     assert.match(href, /^\/play\/join\?code=[A-Z2-9]{4}$/);
+    assert.equal(await host.getByRole("link", { name: "Practice steering" }).count(), 0);
     return href;
   });
   const code = invite.slice(-4);
@@ -153,15 +184,25 @@ async function playRoom(browser, baseUrl) {
         assert.equal(await boardLink.count(), 0, `The board opened with only ${phones.length} players`);
       }
     });
+    if (phones.length === 2) {
+      await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
+        await openController(phones[0], PLAYERS[0], code);
+        await openController(phones[1], PLAYERS[1], code);
+        await checkPractice(host, phones);
+      });
+    }
   }
 
   await step("Open the game board and all four controllers", async function openBoardACB() {
     await rosterA.getByText("2 of 2").waitFor();
     await rosterB.getByText("2 of 2").waitFor();
-    await boardLink.click();
+    await host.getByRole("link", { name: "Practice steering" }).click();
+    await host.getByRole("button", { name: "Practice with Team B" }).click();
+    await host.getByRole("img", { name: "Practice game board for Team B" }).waitFor();
+    await host.getByRole("link", { name: "Skip practice" }).click();
     await host.getByRole("img", { name: "Empty game board" }).waitFor();
-    for (const [index, phone] of phones.entries()) {
-      await openController(phone, PLAYERS[index], code);
+    for (const index of [2, 3]) {
+      await openController(phones[index], PLAYERS[index], code);
     }
   });
 
