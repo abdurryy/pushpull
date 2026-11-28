@@ -2,16 +2,19 @@
 import { observer } from "mobx-react-lite";
 import { RoomView } from "../views/roomView.jsx";
 import { DemoPresenter } from "./demoPresenter.jsx";
+import { PracticePresenter } from "./practicePresenter.jsx";
 import { demoModel } from "../model/DemoModel.js";
 
-export const RoomPresenter = observer(function RoomPresenter({ app, room, board, modeUnavailable }) {
+export const RoomPresenter = observer(function RoomPresenter({ app, room, board, modeUnavailable, practice, showPractice }) {
   const active = room.role === "host" && Boolean(room.room);
 
   if (board && active && !modeUnavailable) return <DemoPresenter model={app} room={room} />;
+  if (showPractice && active) return <PracticePresenter model={practice} room={room} />;
 
   return (
     <RoomView
       gameUnavailable={board && app.authChecked && !active && !room.loading}
+      practiceUnavailable={showPractice && app.authChecked && !active && !room.loading}
       modeUnavailable={modeUnavailable}
       authChecked={app.authChecked}
       userId={app.user?.uid}
@@ -21,6 +24,7 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
       code={active ? room.code : null}
       teams={room.teams}
       ready={active && room.canStart}
+      canPractice={Boolean(practice?.readyTeams.length)}
       clearingSteering={room.hostRecovery === "clearing"}
       interrupted={active && demoModel.interruptedRoomRound?.code === room.code}
       loading={room.loading}

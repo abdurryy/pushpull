@@ -42,6 +42,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       roomError={roomModel.error}
       teams={roomModel.teams}
       startBlockedReason={roomModel.startBlockedReason}
+      canPractice={Boolean(props.practice.readyTeams.length)}
       roundStarting={roomModel.roundStarting}
       city={props.model.cityQuery}
       weatherStatus={promiseStatus(weatherState)}

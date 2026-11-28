@@ -163,6 +163,7 @@ export function LobbyView(props) {
         {status}
         <div className="lobby-actions">
           <CloseRoomButton disabled={props.closing || !props.connected} onCloseRoom={props.onCloseRoom} />
+          {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
           <button className="button" type="button" onClick={startRoundACB}
             disabled={Boolean(props.startBlockedReason) || props.roundStarting} aria-busy={props.roundStarting}>
             Start round

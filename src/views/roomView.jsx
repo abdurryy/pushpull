@@ -26,6 +26,7 @@ export function RoomView(props) {
             : <StatusMessage kind="empty">
               {props.clearingSteering ? "Waiting for the phones to clear their steering…" : "Two players on each team can start the round."}
             </StatusMessage>)}
+          {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
           <CloseRoomButton disabled={props.loading || !props.connected} onCloseRoom={props.onCloseRoom} />
         </div>
       </>
@@ -47,10 +48,13 @@ export function RoomView(props) {
     );
   }
 
-  if (props.modeUnavailable || props.gameUnavailable) {
+  if (props.modeUnavailable || props.gameUnavailable || props.practiceUnavailable) {
+    let title = "Game unavailable";
+    if (props.modeUnavailable) title = "Mode unavailable";
+    if (props.practiceUnavailable) title = "Practice unavailable";
     return (
       <main className="room room-host room-game-recovery">
-        <RecoveryMessage as="h1" panel title={props.modeUnavailable ? "Mode unavailable" : "Game unavailable"}
+        <RecoveryMessage as="h1" panel title={title}
           reason={props.modeUnavailable ? "This link points to an unknown mode." : "There's no active room on this screen."}>
           <Link className="button" to="/room">Open lobby</Link>
         </RecoveryMessage>

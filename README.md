@@ -133,6 +133,7 @@ _Required in the mid-project review._
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
+- Optional steering practice with two teammates using their phone controllers
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
