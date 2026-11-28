@@ -184,9 +184,10 @@
 
 @media (min-width: 60rem) {
   .home {
+    --home-max-width: calc(var(--phone-max-width) * 4);
     gap: var(--space-6);
-    max-width: calc(var(--phone-max-width) * 4);
-    padding: var(--space-6) var(--tv-safe);
+    max-width: var(--home-max-width);
+    padding: var(--space-6) min(var(--tv-safe), calc(var(--home-max-width) * 0.05));
   }
 
   .home-hero {
@@ -286,18 +287,17 @@
 }
 
 @media (min-width: 80rem) and (orientation: landscape) {
-  /* Read from a sofa: nothing drops below the TV text minimum, so the role line
-     under each choice separates itself by weight rather than by size. */
+  /* The TV scale follows the viewport until the centered home layout stops growing. */
   .home,
   .home-logo,
   .home-preview-header > span,
   .home-choice > .icon,
   .home-choice-role {
-    font-size: var(--tv-text);
+    font-size: min(var(--tv-text), calc(var(--home-max-width) * 0.0125));
   }
 
   .home-title {
-    font-size: var(--tv-score);
+    font-size: min(var(--tv-score), calc(var(--home-max-width) * 0.0375));
   }
 
   .home-choices .button {
