@@ -1,5 +1,19 @@
 {
   "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        "profile": {
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "newData.hasChildren(['displayName', 'leftHanded', 'vibration'])",
+          "displayName": { ".validate": "newData.isString() && newData.val().length <= 80 && newData.val().matches(/^[^ ](.*[^ ])?$/)" },
+          "avatar": { ".validate": "newData.isString() && newData.val().length <= 512 && newData.val().matches(/^https:\\/\\/[^\\/?# ][^ ]*$/i)" },
+          "leftHanded": { ".validate": "newData.isBoolean()" },
+          "vibration": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "roomTesters": {
       "$uid": { ".read": "auth != null && auth.uid == $uid" }
     },
