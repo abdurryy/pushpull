@@ -1,10 +1,10 @@
 # Firebase data map for profiles and rounds
 
-Use this map to find the path, writer and lifetime for a field. The first section describes the rules and client on `main`. The remaining sections are the proposed contract for [#22](https://github.com/abdurryy/pushpull/issues/22), [#30](https://github.com/abdurryy/pushpull/issues/30), [#103](https://github.com/abdurryy/pushpull/issues/103), [#122](https://github.com/abdurryy/pushpull/issues/122) and [#130](https://github.com/abdurryy/pushpull/issues/130).
+Use this map to find the path, writer and lifetime for a field. It covers the room paths, the profile persistence from [#22](https://github.com/abdurryy/pushpull/issues/22) and the proposed contract for [#30](https://github.com/abdurryy/pushpull/issues/30), [#103](https://github.com/abdurryy/pushpull/issues/103), [#122](https://github.com/abdurryy/pushpull/issues/122) and [#130](https://github.com/abdurryy/pushpull/issues/130).
 
 ## Current room paths
 
-Any authenticated user who knows a code can read `rooms/{code}` and its children. The room list at `rooms` is denied. Join currently reads metadata and then reads the whole room to check existing membership and free seats. There are no Realtime Database rules or writes for `users/{uid}`, shared phases, round results or ballots. Firebase Auth supplies the signed-in user's UID, name and photo URL to the app model. [Current rules](../database.rules.json) · [Room service](../src/persistence/roomSync.js) · [App model](../src/model/PushPullModel.js)
+Any authenticated user who knows a code can read `rooms/{code}` and its children. The room list at `rooms` is denied. Join currently reads metadata and then reads the whole room to check existing membership and free seats. Shared phases, round results and ballots are planned. [Current rules](../database.rules.json) · [Room service](../src/persistence/roomSync.js)
 
 | Path under `rooms/{code}` | Fields, defaults and validation | Writer and lifetime |
 | --- | --- | --- |
@@ -18,13 +18,13 @@ The current game board, clock, score and result are local to the TV's game model
 
 ## Proposed access and rollout
 
-- **Private user data.** Grant reads at `users/{uid}` only to the matching authenticated UID. Put writes on `profile` and individual `matchHistory` entries so each can have its own policy. Keep Auth credentials and private preferences out of rooms.
+- **Match history.** Grant writes to individual `matchHistory` entries when #30 adds history. Profile writes already have their own policy. Keep Auth credentials and private preferences out of rooms.
 - **Room data.** Grant a whole-room read only to the host and current members. A member has a player record and the matching seat claim. Before joining, a signed-in user with the code can read `meta` and their own `players/{uid}` record. They can use the existing atomic seat and player claim without reading other guests' records. The host and current members can read the room's ballot choices, cast votes and shared results.
 - **Change join before tightening reads.** Replace the pre-join whole-room reads in `roomSync.joinRoom` first. Check metadata and the caller's own record, then try the four seat claims against the existing occupancy rules. Recheck metadata and own membership after a rejected claim to distinguish an expired room or a duplicate join from a full room. Ship the compatible client under the existing rules first, and verify join and reconnect under the narrower rules in [#101](https://github.com/abdurryy/pushpull/issues/101). Tighten the parent read before storing vote data. A child denial cannot undo a broad parent read. [Firebase rule inheritance](https://firebase.google.com/docs/database/security/core-syntax)
 
 ## Private profile and history
 
-All rows below are readable only by the account owner. Profile reads and saves belong in the model's persistence side effects. Load defaults only after confirming the account has no saved entry. On account change, detach the old listener, discard unsent changes, ignore late callbacks for that UID and clear its data from the model before loading the next profile. [Profile persistence #22](https://github.com/abdurryy/pushpull/issues/22) · [Phone profile #30](https://github.com/abdurryy/pushpull/issues/30)
+Only the account owner can read `users/{uid}` and write `users/{uid}/profile`. The persistence side effect loads the profile on sign-in. If the read confirms there is no record, the model uses defaults from Firebase Auth until the first edit. Edits are merged with the saved profile so different devices can change different fields. On account change, the model clears the old profile, stops saving edits from the old session and ignores its late callbacks. [Profile persistence](../src/persistence/firebaseModel.js) · [Phone profile #30](https://github.com/abdurryy/pushpull/issues/30)
 
 | Path under `users/{uid}` | Fields, defaults and validation | Write owner and lifetime |
 | --- | --- | --- |

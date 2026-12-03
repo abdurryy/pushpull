@@ -1,7 +1,7 @@
 // Presenter for account actions. Firebase's auth listener updates the model after sign-in or sign-out.
 import { observer } from "mobx-react-lite";
 import { promiseStatus } from "../model/resolvePromise.js";
-import { signInWithGoogle, signOutUser } from "../persistence/firebaseAuth.js";
+import { signInWithGoogle, signOutUser } from "../auth/authService.js";
 import { LoginView } from "../views/loginView.jsx";
 
 export const LoginPresenter = observer(function LoginPresenter({ model, view: View = LoginView, host, joinSearch }) {

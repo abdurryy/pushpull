@@ -56,6 +56,8 @@ On the host screen, choose **Host a room playtest**, sign in with Google, and cr
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
+With the emulators running, use `node test/profileSync.emulator.mjs` to check profile persistence and owner-only access. The live app needs the matching Realtime Database rules published to Firebase.
+
 When a phone drops offline, its last direction becomes idle once Firebase detects the disconnect. A player can leave the room to free their seat. To end the session, choose **Close room** in the host lobby and confirm. Phones return to room-code entry or show a **Join another room** link from the controller.
 
 If the TV loses its connection during a round, phones clear their controls and show a recovery message. When that TV reconnects, it returns to the lobby with the score from completed rounds. Players can also go back to room setup and leave if the TV stays offline.
@@ -98,9 +100,12 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │       countdown, gameBoard, soundCues, musicTrack, soundToggle  # shared components, listed in docs/design.md
 │   ├── styles/tokens.css         # design tokens (colours, fonts, sizes) used by every View
 │   ├── sound/                    # synthesized sound effects and music, played by Views (docs/design.md, Sound)
+│   ├── auth/authService.js       # Google sign-in and sign-out requests
 │   └── persistence/
+│       ├── firebaseAuth.js       # onAuthStateChanged -> model.setUser
 │       ├── firebaseConfig.js     # starts Firebase with the config from .env.local
-│       └── firebaseAuth.js       # Google sign-in/out, and onAuthStateChanged -> model.setUser
+│       ├── firebaseModel.js      # loads and saves each account's private profile
+│       └── roomSync.js           # reads and writes live room data
 ├── docs/
 │   ├── INDEX.md          # map of all docs, start here
 │   ├── design.md         # design system: look, components, controller rules
@@ -131,6 +136,7 @@ _Required in the mid-project review._
 - Account profile (`/profile`): shows the current Google account and lets the player sign out
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
 - Firebase project and Google sign-in on the phone (`/play/login`)
+- Per-account profile persistence for display name, Google avatar, handedness and vibration in Firebase
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - Optional steering practice with two teammates using their phone controllers
@@ -145,7 +151,6 @@ _Required in the mid-project review._
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start round stays disabled (and says why) until each team has two players
 
 **Planned**
-- MobX model with the game rules, plus per-user persistence in Firebase
 - Screens on the phone: full room join flow, controller actions, profile settings and stats
 - Screens on the TV: game board, round results
 - First user test with paper controllers

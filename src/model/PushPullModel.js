@@ -3,6 +3,16 @@
 import { resolvePromise } from "./resolvePromise.js";
 import { getWeatherForCity } from "../api/weatherSource.js";
 
+function profileName(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/[\r\n\u2028\u2029]+/g, " ").slice(0, 80).trimEnd();
+}
+
+function profileAvatar(value) {
+  const httpsUrl = /^https:\/\/[^/\s?#]+\S*$/i;
+  return typeof value === "string" && value.length <= 512 && httpsUrl.test(value) ? value : null;
+}
+
 export const model = {
   // Signed-in player as plain data ({ uid, name, photoUrl }), or null when signed out.
   user: null,
@@ -11,13 +21,47 @@ export const model = {
   // Progress of the latest sign-in or sign-out attempt, so the login view can show "Signing in…" and errors.
   authPromiseState: {},
 
+  profile: null,
+  profileLoadStatus: "idle",
+  profileSaveStatus: "idle",
+
   cityQuery: "",
   weatherPromiseState: {},
 
-  // Called by the auth listener (src/persistence/firebaseAuth.js) whenever someone signs in or out.
+  // Called by the auth listener whenever someone's session changes.
   setUser(user) {
+    if (this.user?.uid !== user?.uid) {
+      this.profile = null;
+      this.profileLoadStatus = user ? "loading" : "idle";
+      this.profileSaveStatus = "idle";
+    }
     this.user = user;
     this.authChecked = true;
+  },
+
+  receiveProfile(savedProfile) {
+    if (!this.user) return;
+    const profile = savedProfile ?? { displayName: this.user.name, avatar: this.user.photoUrl };
+    this.profile = {
+      displayName: profileName(profile.displayName) || profileName(this.user.name) || "Player",
+      avatar: profileAvatar(profile.avatar),
+      leftHanded: profile.leftHanded === true,
+      vibration: profile.vibration !== false,
+    };
+    this.profileLoadStatus = "loaded";
+  },
+
+  setDisplayName(value) {
+    const name = profileName(value);
+    if (this.profile && name) this.profile.displayName = name;
+  },
+
+  setLeftHanded(enabled) {
+    if (this.profile && typeof enabled === "boolean") this.profile.leftHanded = enabled;
+  },
+
+  setVibration(enabled) {
+    if (this.profile && typeof enabled === "boolean") this.profile.vibration = enabled;
   },
 
   // The auth service starts a sign-in or sign-out and hands the model the promise.
