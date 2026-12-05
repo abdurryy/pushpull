@@ -2,8 +2,9 @@
 import { get, ref, runTransaction } from "firebase/database";
 import { reaction, runInAction } from "mobx";
 
-function watchProfile(model, profileRef, isCurrentACB) {
+function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
   const initialProfile = { ...model.profile };
+  let hasSavedProfile = savedOnLoad;
   let queuedChanges = {};
   let saving = false;
 
@@ -16,12 +17,25 @@ function watchProfile(model, profileRef, isCurrentACB) {
       const changes = queuedChanges;
       queuedChanges = {};
       try {
-        await runTransaction(profileRef, function mergeProfileACB(storedProfile) {
+        const { snapshot } = await runTransaction(profileRef, function mergeProfileACB(storedProfile) {
           if (!isCurrentACB()) return;
+          // Let Firebase check the empty value. The SDK can supply null before it has cached the record.
+          if (hasSavedProfile && storedProfile === null) return null;
           // Merge only the edited fields, even if another device created or edited the profile.
           const current = storedProfile ?? initialProfile;
           return { ...initialProfile, ...current, avatar: current.avatar ?? null, ...changes };
         }, { applyLocally: false });
+        if (isCurrentACB() && !snapshot.exists()) {
+          queuedChanges = {};
+          saving = false;
+          runInAction(function deletedProfileACB() {
+            model.profile = null;
+            model.profileLoadStatus = "error";
+            model.profileSaveStatus = "error";
+          });
+          return;
+        }
+        hasSavedProfile = true;
       } catch {
         if (isCurrentACB()) {
           // A later edit can retry these values. Edits queued during the save take precedence.
@@ -76,7 +90,7 @@ export function connectProfileToModel(model, database) {
       // Start observing edits only after the saved profile or its defaults are in the model.
       runInAction(function loadedACB() {
         model.receiveProfile(snapshot.val());
-        session.stopSaving = watchProfile(model, profileRef, isCurrentACB);
+        session.stopSaving = watchProfile(model, profileRef, snapshot.exists(), isCurrentACB);
       });
     } catch {
       if (isCurrentACB()) runInAction(function loadFailedACB() { model.profileLoadStatus = "error"; });

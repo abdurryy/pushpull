@@ -88,11 +88,32 @@ async function checkProfile() {
   await assert.rejects(set(ref(first.db, profilePath + "/vibration"), null), /permission.denied/i);
   await assert.rejects(set(ref(first.db, profilePath + "/other"), true), /permission.denied/i);
   assert.deepEqual((await get(ref(first.db, profilePath))).val(), expected);
+
+  fresh.model.setUser(user);
+  await eventually(() => fresh.model.profileLoadStatus === "loaded");
+  fresh.model.setDisplayName("Ada Reloaded");
+  await eventually(() => fresh.model.profileSaveStatus === "saved");
+  assert.equal((await get(ref(second.db, profilePath))).val().displayName, "Ada Reloaded");
+  fresh.model.setUser(null);
+  fresh.model.setUser(user);
+  await eventually(() => fresh.model.profileLoadStatus === "loaded");
+
+  // Both a session that created the profile and one that loaded it can still be open.
+  await set(ref(second.db, profilePath), null);
+  first.model.setDisplayName("Stale name");
+  fresh.model.setVibration(true);
+  await eventually(() => first.model.profileSaveStatus !== "saving" && fresh.model.profileSaveStatus !== "saving");
+  for (const { model } of [first, fresh]) {
+    assert.equal(model.profileSaveStatus, "error");
+    assert.equal(model.profileLoadStatus, "error");
+    assert.equal(model.profile, null);
+  }
+  assert.equal((await get(ref(second.db, profilePath))).exists(), false);
 }
 
 try {
   await checkProfile();
-  console.log("Profile loading, concurrent saves, account isolation and database rules passed.");
+  console.log("Profile loading, concurrent saves, deletion, account isolation and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();
