@@ -42,6 +42,16 @@ After installing Playwright's Chromium, run `npm run test:routes` before sharing
 
 The test runs without Firebase credentials or emulators. It leaves the demo's optional weather field blank and keeps browser requests on the local server.
 
+### Room rules regression
+
+Install the app dependencies and make sure Java is available. Run both room database checks in a fresh local emulator:
+
+```sh
+npx firebase-tools emulators:exec --project demo-pushpull --only database "npm run test:room:rules"
+```
+
+With the Realtime Database emulator already running on port 9000, use `npm run test:room:rules` to rerun the checks against the same instance. They cover joins, full rooms, own-seat input, denied writes to other seats, reconnects and host-only phases in the room test suite. Shared match phases will get their own cases as their rules land.
+
 ### Four-player room smoke test
 
 After `npm install` and `npx playwright install chromium`, start the local Firebase emulators in one terminal. The Realtime Database emulator needs Java.
