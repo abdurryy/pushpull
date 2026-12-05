@@ -58,6 +58,7 @@ try {
   await guest.sync.removePlayer(code, otherUid);
 
   const run = await panel.sync.startTestRun(code, uid);
+  const guestPhase = ref(guest.db, `${path}/testRun/phase`);
   await when(() => model.canStart, { timeout: 6000 });
   assert.equal(model.teams.a.length, 2);
   assert.equal(model.teams.b.length, 2);
@@ -68,9 +69,22 @@ try {
   }), /permission.denied/i);
   await assert.rejects(set(ref(guest.db, `${path}/testRun/live/${run.id}`), null), /permission.denied/i);
 
+  // Use a phase that the host can write so a guest rejection tests ownership.
+  await assert.rejects(set(guestPhase, "cancelling"), /permission.denied/i);
+  assert.equal((await get(runRef)).val().phase, "ready");
+  await assert.rejects(set(ref(panel.db, `${path}/testRun/phase`), "unknown"), /permission.denied/i);
+  assert.equal(await host.sync.setTestPhase(code, run.id, "cancelling"), true);
+  await when(() => model.activeTest?.phase === "cancelling", { timeout: 6000 });
+  await assert.rejects(set(guestPhase, "moving"), /permission.denied/i);
+  assert.equal((await get(runRef)).val().phase, "cancelling");
+  assert.equal(await host.sync.setTestPhase(code, run.id, "moving"), true);
+  await when(() => model.activeTest?.phase === "moving", { timeout: 6000 });
+
   await panel.sync.stopTestRun(code, run.id);
   await when(() => !model.canStart, { timeout: 6000 });
   const next = await panel.sync.startTestRun(code, uid);
+  assert.equal(await host.sync.setTestPhase(code, run.id, "passed"), false);
+  assert.equal((await get(runRef)).val().phase, "ready");
   await panel.sync.stopTestRun(code, run.id);
   assert.equal((await get(runRef)).val().live[next.id], true);
   goOffline(panel.db);
@@ -86,7 +100,7 @@ try {
   await assert.rejects(set(ref(host.db, `${path}/testRun`), proposed), /permission.denied/i);
   assert.equal((await get(ref(host.db, path))).exists(), true);
   await host.sync.closeRoom(code);
-  console.log("Room test suite rules passed: tester and owner access, empty-room reservation, stop, disconnect, expiry and seat reuse.");
+  console.log("Room test suite rules passed: owner-only phase writes, stale runs, empty-room reservation, stop, disconnect, expiry and seat reuse.");
 } finally {
   dispose();
   await Promise.all(apps.map(function deleteClientCB(app) { return deleteApp(app); }));

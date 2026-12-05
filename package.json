@@ -8,6 +8,7 @@
     "serve": "vite preview",
     "test:routes": "node scripts/publicRouteCheck.mjs",
     "test:room": "node scripts/roomPlaytest.mjs",
+    "test:room:rules": "node test/roomSync.emulator.mjs && node test/roomTestSuite.emulator.mjs",
     "shots": "node .agents/skills/ui-design/scripts/screenshot.mjs",
     "shots:controller": "node .agents/skills/ui-design/scripts/screenshot.mjs \"/play/controller\" --click=\"Enter controller\" --name=controller --sizes=phone-sideways",
     "frames": "node .agents/skills/game-feel/scripts/capture-frames.mjs",
