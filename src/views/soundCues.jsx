@@ -14,6 +14,7 @@ const luckyBoxSounds = {
   appleDelivery: "luckyAppleDelivery",
 };
 
+// Every other event plays the sound named by its kind. A mode action's kind is its action ID, like "dash".
 function soundName(cue) {
   const luckySound = luckyBoxSounds[cue.outcome];
   if (!luckySound) return cue.kind;

@@ -6,7 +6,7 @@ import { scheduleStep, stepSeconds, trackSteps, tracks } from "./music.js";
 const MASTER_VOLUME = 0.8;
 const MUSIC_VOLUME = 0.22;     // music sits about 6 dB under the effects (measured with render-audio.mjs)
 const PITCH_VARIATION = 0.03;  // each effect plays up to 3% higher or lower, so repeats don't sound robotic
-const MIN_GAP_SECONDS = 0.05;  // the same effect never starts twice within 50ms
+const MIN_GAP_SECONDS = 0.05;  // the same effect for the same team never starts twice within 50ms
 const LOOKAHEAD_SECONDS = 0.12; // the music clock books notes this far ahead...
 const CLOCK_MS = 25;            // ...and wakes up this often, so a slow frame never makes the music stumble
 
@@ -73,8 +73,10 @@ export function playSound(name, team) {
   const effect = soundEffects[name];
   if (!effect || muted) return;
   const now = audio().currentTime;
-  if (now - (lastStarted[name] ?? -1) < MIN_GAP_SECONDS) return;
-  lastStarted[name] = now;
+  // The gap is kept per team, so both teams dashing on the same tick still play two cues.
+  const key = team ? name + "-" + team : name;
+  if (now - (lastStarted[key] ?? -1) < MIN_GAP_SECONDS) return;
+  lastStarted[key] = now;
   const pitch = 1 + (Math.random() * 2 - 1) * PITCH_VARIATION;
   effect(mixer.effects, now + 0.01, pitch, team);
 }

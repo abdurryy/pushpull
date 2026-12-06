@@ -69,6 +69,25 @@ function crashTeamBCB(snake) {
 function describeSnakeCB(snake) {
   return "Team " + snake.team.toUpperCase() + "'s snake is " + snake.body.length + " long" + (snake.crashed ? " and crashed" : "");
 }
+// Every mode action in the release roster (#27, #83 to #89). The id is the kind of the event the model sends
+// when an action goes through, and also the sound's name, so each button plays the cue a round will play.
+const MODE_ACTIONS = [
+  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "ping", label: "Ping" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
+  { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
+  { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
+  { mode: "In Sync", actions: [{ id: "sync-echo-step", label: "Echo step" }, { id: "sync-unison", label: "Unison" }] },
+  { mode: "Checkpoint Chase", actions: [{ id: "checkpoint-tag", label: "Tag from here" }, { id: "checkpoint-corner-cut", label: "Corner cut" }] },
+  { mode: "Hot Apple", actions: [{ id: "hot-apple-steady-grip", label: "Steady grip" }, { id: "hot-apple-rattle", label: "Rattle" }] },
+  { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
+  { mode: "Switcheroo", actions: [{ id: "switch-steady-stick", label: "Steady stick" }, { id: "switch-pass-flip", label: "Pass the flip" }] },
+];
+const ACTION_IDS = MODE_ACTIONS.flatMap(function actionIdsCB(group) {
+  return group.actions.map(function actionIdCB(action) { return action.id; });
+});
+
+// The plain effect buttons skip the action cues, which have their own buttons with readable names.
+function isEventSoundCB(name) { return !ACTION_IDS.includes(name); }
+
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];
@@ -209,6 +228,30 @@ export function GalleryView() {
     setLastSound(kind + " · Team " + soundTeam.toUpperCase());
   }
 
+  // An action happens at the team's snake head, so the board can draw it too once its picture exists (#272).
+  function actionClickACB(event) {
+    const { action, label } = event.currentTarget.dataset;
+    const head = snakes.find(function isSoundTeamCB(snake) { return snake.team === soundTeam; }).body[0];
+    addEvent({ kind: action, team: soundTeam, x: head.x, y: head.y });
+    setLastSound("Team " + soundTeam.toUpperCase() + " used " + label);
+  }
+
+  function renderActionButtonCB(action) {
+    return (
+      <button className="button button-secondary" key={action.id} type="button" data-action={action.id} data-label={action.label}
+        onClick={actionClickACB} disabled={soundOff}>{action.label}</button>
+    );
+  }
+  function renderModeActionsCB(group, index) {
+    const labelId = "gallery-actions-" + index;
+    return (
+      <div className="gallery-action-group" key={group.mode} role="group" aria-labelledby={labelId}>
+        <span className="gallery-action-mode" id={labelId}>{group.mode}</span>
+        <div className="gallery-row">{group.actions.map(renderActionButtonCB)}</div>
+      </div>
+    );
+  }
+
   function renderTrackButtonCB(name) {
     return <button className="button button-secondary" key={name} type="button" data-track={name} aria-pressed={track === name} onClick={trackClickACB}>{name}</button>;
   }
@@ -346,7 +389,12 @@ export function GalleryView() {
           </select>
         </label>
         <div className="gallery-row">
-          {SOUND_NAMES.map(renderSoundButtonCB)}
+          {SOUND_NAMES.filter(isEventSoundCB).map(renderSoundButtonCB)}
+        </div>
+        <h3>Mode actions</h3>
+        <p className="gallery-note">The TV plays one of these when a team's action goes through. Turn on round music and its last 10 seconds to hear them in the mix.</p>
+        <div className="gallery-columns">
+          {MODE_ACTIONS.map(renderModeActionsCB)}
         </div>
         <p className="gallery-note" role="status">
           {soundOff ? "Sound is off." : lastSound && "Last effect: " + lastSound}

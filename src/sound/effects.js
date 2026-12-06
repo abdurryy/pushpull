@@ -2,6 +2,7 @@
 // Each effect gets an output node, a start time, a pitch (1 is normal, soundPlayer varies it a little) and the team.
 import { instruments, noteFrequency, pitchFor } from "./instruments.js";
 import { luckyBoxEffects } from "./luckyBoxEffects.js";
+import { actionEffects } from "./actionEffects.js";
 
 // Plays notes one after another: [[note, delay in seconds], ...].
 function melody(instrument, output, time, pitch, volume, notes) {
@@ -84,28 +85,8 @@ export const soundEffects = {
     melody(instruments.marimba, output, time, pitchFor(team, pitch), 0.35, [["D6", 0], ["G5", 0.09]]);
   },
 
-  // The four action buttons on the controller.
-  dash(output, time) {
-    // Noise through a narrow filter loses most of its energy, so the whoosh needs a big volume to match the others.
-    instruments.swoosh(output, time, 0, 5);
-  },
-
-  ping(output, time, pitch) {
-    // A bloop with two quieter echoes, like a radar.
-    instruments.blip(output, time, noteFrequency("A5") * pitch, 0.9);
-    instruments.blip(output, time + 0.16, noteFrequency("A5") * pitch, 0.35);
-    instruments.blip(output, time + 0.32, noteFrequency("A5") * pitch, 0.14);
-  },
-
-  shed(output, time) {
-    instruments.snip(output, time, 0, 1);
-    instruments.snip(output, time + 0.06, 0, 1);
-  },
-
-  hold(output, time, pitch) {
-    instruments.woodblock(output, time, noteFrequency("C4") * pitch, 1);
-    instruments.kick(output, time, 0, 0.5);
-  },
+  // Mode actions (Dash, Sprint, Edge hook...), named by action ID.
+  ...actionEffects,
 };
 
 export const SOUND_NAMES = Object.keys(soundEffects);
