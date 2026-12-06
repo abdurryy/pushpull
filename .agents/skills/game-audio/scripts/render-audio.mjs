@@ -112,11 +112,12 @@ async function evaluateWithRetry(page, callback, argument) {
 async function listJobs(page, wanted) {
   const names = await evaluateWithRetry(page, async function readNamesCB() {
     const { SOUND_NAMES } = await import("/src/sound/effects.js");
+    const { actionEffects } = await import("/src/sound/actionEffects.js");
     const { tracks } = await import("/src/sound/music.js");
-    return { effects: SOUND_NAMES, tracks: Object.keys(tracks) };
+    return { effects: SOUND_NAMES, actions: Object.keys(actionEffects), tracks: Object.keys(tracks) };
   });
   const jobs = [];
-  const teamEffects = ["eat", "point", "join", "leave"];
+  const teamEffects = ["eat", "point", "join", "leave", ...names.actions];
   names.effects.forEach(function addEffectCB(name) {
     jobs.push({ kind: "effect", name, team: "a", file: name });
     if (teamEffects.includes(name) || name.startsWith("lucky")) {

@@ -137,8 +137,8 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
-| Dash, Ping, Shed, Hold up | A short effect at the snake head, defined with the action rules (#27) | `dash` whoosh, `ping` bloop, `shed` snip, `hold` thunk | Short buzz (Controller rule 3) |
-| Press during a cooldown | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
+| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272) | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
 
@@ -151,6 +151,34 @@ Rules:
 5. **Safe flashing.** No full-screen flashes, and nothing flashes more than three times a second (WCAG 2.3.1).
 6. **Reduced motion.** The effect tokens become 0: no particles, no shake, no pops. The board change and the sound still tell what happened.
 7. **The model says what happened, the View shows it.** The model keeps a short list of recent events (`{ id, kind, team, x, y }`) and the View animates each new `id` once. A View never works out events by comparing the old and new board.
+
+### Mode action sounds
+
+The model adds an action event only when the host confirms the action, with the action ID as its `kind`: `{ id, kind: "orchard-sprint", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The action ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Each cue has its own rhythm or attack, and every one can be played for both teams on `/components` (Sound tests, Mode actions).
+
+| Mode | Action (ID) | TV sound |
+|---|---|---|
+| Double Snake | Dash (`dash`) | A quick flick of air sweeping up |
+| Double Snake | Ping (`ping`) | A bright bloop and a higher one answering |
+| Double Snake | Shed (`shed`) | Two dry snips |
+| Double Snake | Hold up (`hold`) | One muted wooden block with a soft kick |
+| Orchard Sprint | Sprint (`orchard-sprint`) | Two quick wooden footfalls |
+| Orchard Sprint | Reel apple (`orchard-reel`) | A pluck that drops, then pulls back up |
+| Orchard Sprint | Quick turn (`orchard-quick-turn`) | A short left-right pair of plucks |
+| Orchard Sprint | Action crate refill (`orchard-crate-refill`) | A latch and one quiet chime |
+| Orchard Sprint | Action crate replacement (`orchard-crate-replace`) | The refill with a second, higher note |
+| Wraparound | Edge hook (`wrap-edge-hook`) | A call, a tiny swoosh and a higher reply |
+| Wraparound | Slipstream (`wrap-slipstream`) | A soft whoosh ending on a sharp pluck |
+| In Sync | Echo step (`sync-echo-step`) | One soft note and its quieter echo |
+| In Sync | Unison (`sync-unison`) | Two voices slide together and land as one chord |
+| Checkpoint Chase | Tag from here (`checkpoint-tag`) | One stamp with a ringing tail |
+| Checkpoint Chase | Corner cut (`checkpoint-corner-cut`) | Two staggered knocks at different pitches |
+| Hot Apple | Steady grip (`hot-apple-steady-grip`) | Two close plucks that settle |
+| Hot Apple | Rattle (`hot-apple-rattle`) | Three fast wooden taps |
+| Closing Walls | Tuck tail (`walls-tuck-tail`) | A soft snip and a tap |
+| Closing Walls | Hold wall (`walls-hold-wall`) | A block hit with a short held pluck |
+| Switcheroo | Steady stick (`switch-steady-stick`) | A small wobble that settles on one clear note |
+| Switcheroo | Pass the flip (`switch-pass-flip`) | Two plucks sliding up and down past each other |
 
 ## Sound
 
@@ -169,10 +197,10 @@ Rules:
 
 - **Melodies use the five notes of the key's pentatonic scale.** Effects use only C, D, E, G and A (and Team B's, a fourth higher, F, G, A, C and D). All four keys contain these notes, so an effect never clashes with the music.
 - **Mix:** effects sit clearly above the music (music at about half their level). Every effect is about as loud as the others, and a limiter on the output stops clipping.
-- **Variation:** a sound that repeats (eating, ticks) shifts its pitch slightly each time, and the same sound never starts twice within 50ms. Twenty apples shouldn't sound like a machine gun.
+- **Variation:** a sound that repeats (eating, ticks) shifts its pitch slightly each time, and the same sound for the same team never starts twice within 50ms. Twenty apples shouldn't sound like a machine gun, but both teams acting on the same tick still play two cues.
 - **Turning sound on and off:** browsers only allow sound after a press, so the first press on the TV ("Create room", "Start round") turns it on. The TV always shows a sound button with an icon and a label ("Sound on" / "Sound off"). Whether sound is on is application state.
 - **Never sound alone.** Every sound has a picture that says the same thing (see the Game feel table), so deaf players and muted TVs miss nothing.
-- **Where it lives:** `src/sound/` (`instruments.js`, `effects.js` with one function per event, `music.js` with the tracks as note patterns, `soundPlayer.js` with the mix and the music clock). Sound is output, like a View: Views use it through `MusicTrack`, `SoundCues` and `SoundToggle` (Shared components), and the model never imports it. Try every sound on `/components`.
+- **Where it lives:** `src/sound/` (`instruments.js`, `effects.js` with one function per event, `actionEffects.js` with the mode action cues, `music.js` with the tracks as note patterns, `soundPlayer.js` with the mix and the music clock). Sound is output, like a View: Views use it through `MusicTrack`, `SoundCues` and `SoundToggle` (Shared components), and the model never imports it. Try every sound on `/components`.
 - **Check levels before you ship a sound:** `node .agents/skills/game-audio/scripts/render-audio.mjs` renders every effect and track to WAV files and warns about clipping and effects that are much louder or quieter than the rest.
 
 ## Components
