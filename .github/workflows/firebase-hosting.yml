@@ -4,11 +4,11 @@ name: Firebase Hosting
 on:
   push:
     branches: [main]
+  # Opening or updating a pull request publishes its preview, and closing it deletes the preview.
+  # GitHub blocks pull_request_target on public repositories by default, so closing uses this event too (#287).
   pull_request:
     branches: [main]
-  pull_request_target:
-    branches: [main]
-    types: [closed]
+    types: [opened, synchronize, reopened, closed]
 
 concurrency:
   group: hosting-${{ github.event.pull_request.number || github.ref }}
@@ -20,7 +20,7 @@ permissions:
 jobs:
   deploy:
     name: Deploy Hosting
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     # Naming an environment makes GitHub record each run as a deployment,
     # so the repository page can link to the live site and PR previews.
@@ -101,7 +101,7 @@ jobs:
 
   cleanup:
     name: Delete Hosting preview
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
