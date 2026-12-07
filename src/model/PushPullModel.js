@@ -5,7 +5,14 @@ import { getWeatherForCity } from "../api/weatherSource.js";
 
 function profileName(value) {
   if (typeof value !== "string") return "";
-  return value.trim().replace(/[\r\n\u2028\u2029]+/g, " ").slice(0, 80).trimEnd();
+  const name = value.trim().replace(/[\r\n\u2028\u2029]+/g, " ");
+  let shortened = "";
+  // Iterate whole code points while retaining Firebase's existing string length limit.
+  for (const character of name) {
+    if (shortened.length + character.length > 80) break;
+    shortened += character;
+  }
+  return shortened.trimEnd();
 }
 
 function profileAvatar(value) {
