@@ -1,4 +1,4 @@
-# CI: install, lint and build the app on every pull request.
+# CI: install, lint, build and run database regressions on pull requests.
 # Every step skips while there's no package.json, so the check stays green until the app is scaffolded.
 name: CI
 
@@ -44,6 +44,20 @@ jobs:
       - name: Build
         if: steps.app.outputs.exists == 'true'
         run: npm run build
+
+      - name: Set up Java for the database emulator
+        if: steps.app.outputs.exists == 'true' && github.event_name == 'pull_request'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Check room and profile database rules
+        if: steps.app.outputs.exists == 'true' && github.event_name == 'pull_request'
+        timeout-minutes: 8
+        run: >-
+          npx --yes firebase-tools@15.37.0 emulators:exec --project demo-pushpull --only database
+          "npm run test:room:rules && node test/profileSync.emulator.mjs"
 
       # The course forbids deploying minified code. Ask Vite for the build setting it will
       # actually use, so comments or a missing config file can't fool the check.
