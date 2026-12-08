@@ -200,6 +200,12 @@ When you let an agent commit, push, open PRs or merge for you:
 
 Every pull request runs the **CI / Build** check ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `npm ci`, `npm run lint` (if the script exists) and `npm run build`, plus a check that `vite.config.js` keeps `minify: false`. If it fails, open the check's log on the PR, fix it on your branch and push. Until the app is scaffolded it skips every step and passes.
 
+The same PR job runs the room and profile regression tests against a local Realtime Database emulator for the `demo-pushpull` project. With app dependencies and Java 25 installed, reproduce that check locally:
+
+```sh
+npx --yes firebase-tools@15.37.0 emulators:exec --project demo-pushpull --only database "npm run test:room:rules && node test/profileSync.emulator.mjs"
+```
+
 ## Deploying
 
 The Firebase Hosting workflow builds and publishes the app on every push to `main`. Pull requests from branches in this repository get a temporary preview link in a comment. The production site is linked in README. Preview links can be used to try the UI, and Google sign-in on a preview requires that its hostname be added to Firebase Authentication's authorized domains.
