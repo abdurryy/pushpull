@@ -38,7 +38,7 @@ npx playwright install chromium
 
 ### Public route smoke test
 
-After installing Playwright's Chromium, run `npm run test:routes` before sharing a preview. It starts its own local Vite server and a fresh browser, opens the homepage, follows its links to the keyboard demo, component gallery and phone sign-in, and starts a demo round. The command prints each route as it checks it and exits with an error if a check fails.
+CI / Build runs `npm run test:routes` for every pull request. After installing Playwright's Chromium, use the same command locally. It starts a Vite server and a fresh browser, opens the homepage, keyboard demo, component gallery, phone sign-in and signed-out profile, and starts a demo round. The command prints each route as it checks it and exits with an error if a check fails.
 
 The test runs without Firebase credentials or emulators. It leaves the demo's optional weather field blank and keeps browser requests on the local server.
 

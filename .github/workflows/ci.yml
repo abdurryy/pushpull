@@ -49,6 +49,15 @@ jobs:
         if: steps.app.outputs.exists == 'true'
         run: npm run build
 
+      - name: Install Chromium for the public route check
+        if: steps.app.outputs.exists == 'true' && github.event_name == 'pull_request'
+        timeout-minutes: 8
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Check public routes in Chromium
+        if: steps.app.outputs.exists == 'true' && github.event_name == 'pull_request'
+        run: npm run test:routes
+
       - name: Set up Java for the database emulator
         if: steps.app.outputs.exists == 'true' && github.event_name == 'pull_request'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
