@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "serve": "vite preview",
+    "test": "node --test \"test/*.test.mjs\"",
     "test:routes": "node scripts/publicRouteCheck.mjs",
     "test:room": "node scripts/roomPlaytest.mjs",
     "test:room:rules": "node test/roomSync.emulator.mjs && node test/roomTestSuite.emulator.mjs",
