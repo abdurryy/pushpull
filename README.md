@@ -6,7 +6,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 
 **Keyboard demo:** Open `/demo` on the shared computer. Four players can try Double Snake using one keyboard.
 
-**Phone controller preview:** Open [the controller](https://pushpull.live/play/controller), turn the phone sideways, and tap **Enter controller**. When browser fullscreen is unavailable, open it from the Home Screen to remove the browser address bar. The phone still controls its system bars and gestures. This preview tests touch input locally while room sync is being built.
+**Phone controller preview:** Open [the controller](https://pushpull.live/play/controller), turn the phone sideways, and tap **Enter controller**. When browser fullscreen is unavailable, add Push/Pull to the Home Screen. It opens on the join screen, and the controller you open from there has no browser address bar. The phone still controls its system bars and gestures. This preview tests touch input locally while room sync is being built.
 
 ## About
 
