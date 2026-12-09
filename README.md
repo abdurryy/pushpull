@@ -135,8 +135,17 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
 │   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
-│   │   └── statusMessage, teamChip, teamRoster, roomCode, roomCodeInput, scoreBar,
-│   │       countdown, gameBoard, soundCues, musicTrack, soundToggle  # shared components, listed in docs/design.md
+│   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
+│   │   ├── teamChip.jsx/.css     # a team's colour with its name, so colour is never the only cue
+│   │   ├── teamRoster.jsx/.css   # one team's seats, with player names or "Open seat"
+│   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
+│   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
+│   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
+│   │   ├── countdown.jsx/.css    # TV round logo and countdown over the board
+│   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
+│   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
+│   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
+│   │   └── musicTrack.jsx        # plays a music track while on screen, renders nothing
 │   ├── styles/
 │   │   ├── tokens.css            # design tokens (colours, fonts, sizes) used by every View
 │   │   └── buttons.css           # shared button and link styles
