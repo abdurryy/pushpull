@@ -25,6 +25,13 @@ async function checkRoutes(page, baseUrl) {
   await openFromHome(page, baseUrl, "/play/login", /^Use phone\b/);
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
 
+  console.log("Checking /profile while signed out");
+  await page.goto(new URL("/profile", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Your profile" }).waitFor();
+  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+  await page.getByRole("link", { name: "Back to home", exact: true }).click();
+  await page.waitForURL(baseUrl);
+
   console.log("Checking recovery routes");
   await page.goto(new URL("/missing/page", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Page not found" }).waitFor();
