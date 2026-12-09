@@ -76,46 +76,116 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 ├── index.html                    # page shell: loads the fonts and icons, mounts src/index.jsx
 ├── vite.config.js                # build config: port 8080, minify off (course rule)
 ├── package.json                  # dependencies and npm scripts
+├── package-lock.json             # exact installed versions, so everyone gets the same packages
 ├── .env.example                  # names of the Firebase config values (real ones go in .env.local)
+├── firebase.json                 # Firebase Hosting: serves dist/, sends every path to index.html, sets cache headers
+├── database.rules.json           # Realtime Database rules: who can read and write each profile and room path
+├── public/
+│   ├── manifest.webmanifest      # app name, colours and icons for adding Push/Pull to a home screen
+│   └── pushpull-favicon.svg, pushpull-icon-180/192/512.png  # browser tab and home screen icons
 ├── src/
 │   ├── index.jsx                 # bootstrapping: makes the model reactive (MobX), mounts the root
 │   ├── reactRoot.jsx             # navigation: maps each route (/, /tv) to its presenter
 │   ├── model/
 │   │   ├── PushPullModel.js      # application state and one action per user action
-│   │   └── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
+│   │   ├── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
+│   │   ├── RoomModel.js          # the active room: create, join, teams, Start round, synced through persistence
+│   │   ├── ControllerModel.js    # phone input feedback, forwarded to the room when there is one
+│   │   ├── DemoModel.js          # a Double Snake round: board, timer and score, for the keyboard demo and room games
+│   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
+│   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
+│   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
+│   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
+│   │   ├── demoWeather.js        # game rules: applies the city's wind, rain and night to a tick
+│   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
 │   ├── api/
 │   │   ├── weatherSource.js      # Open-Meteo: find a city, get its wind, rain and day/night
 │   │   └── triviaSource.js       # Open Trivia DB: tie-break questions
 │   ├── presenters/               # one per screen: model ↔ view, one model method per event
 │   │   ├── homePresenter.jsx     # start screen
 │   │   ├── loginPresenter.jsx    # phone login; only talks to the auth service
+│   │   ├── profilePresenter.jsx  # account profile, through the shared login presenter
 │   │   ├── lobbyPresenter.jsx    # TV lobby: room, teams, weather and Start round
+│   │   ├── roomPresenter.jsx     # host room screens: room code, rosters, game board or practice
+│   │   ├── joinPresenter.jsx     # phone join: room code and team choice
+│   │   ├── controllerPresenter.jsx  # phone controller: stick and buttons, as a preview or in a room
+│   │   ├── demoPresenter.jsx     # Double Snake board for the keyboard demo and room rounds
+│   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
+│   │   ├── testSuitePresenter.jsx  # /test-suite: start and follow a four-player room test
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
 │   │   ├── loginView.jsx/.css    # Continue with Google, with checking, signing-in and error states
+│   │   ├── profileView.jsx       # current Google account, with sign-in or sign-out
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
+│   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
+│   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
+│   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
+│   │   ├── demoView.jsx/.css     # Double Snake board, keyboard controls and round results
+│   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
+│   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
+│   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
+│   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
+│   │   ├── accountAvatar.jsx     # account photo or initial next to the player's name
+│   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
+│   │   ├── recoveryMessage.jsx/.css  # explains a recovery state and its next action
+│   │   ├── luckyBoxNotice.jsx/.css   # shows a Lucky Box pickup and its outcome
+│   │   ├── pushMark.jsx/.css     # Push/Pull brand mark and round-start animation
+│   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
+│   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
+│   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
 │   │   └── statusMessage, teamChip, teamRoster, roomCode, roomCodeInput, scoreBar,
 │   │       countdown, gameBoard, soundCues, musicTrack, soundToggle  # shared components, listed in docs/design.md
-│   ├── styles/tokens.css         # design tokens (colours, fonts, sizes) used by every View
-│   ├── sound/                    # synthesized sound effects and music, played by Views (docs/design.md, Sound)
+│   ├── styles/
+│   │   ├── tokens.css            # design tokens (colours, fonts, sizes) used by every View
+│   │   └── buttons.css           # shared button and link styles
+│   ├── sound/                    # synthesized sound, played by Views (docs/design.md, Sound)
+│   │   ├── soundPlayer.js        # plays effects and music on the TV and respects the sound setting
+│   │   ├── instruments.js        # the instruments every sound is built from (Web Audio API)
+│   │   ├── effects.js            # one sound effect per game event
+│   │   ├── actionEffects.js      # one TV cue per game-mode action
+│   │   ├── luckyBoxEffects.js    # sounds for the Lucky Box outcomes
+│   │   └── music.js              # music for the lobby, round, trivia and results
 │   ├── auth/authService.js       # Google sign-in and sign-out requests
 │   └── persistence/
 │       ├── firebaseAuth.js       # onAuthStateChanged -> model.setUser
 │       ├── firebaseConfig.js     # starts Firebase with the config from .env.local
 │       ├── firebaseModel.js      # loads and saves each account's private profile
 │       └── roomSync.js           # reads and writes live room data
+├── test/                         # npm test runs the .test.mjs files, the .emulator.mjs files need the Firebase emulator
+│   ├── doubleSnakeRules.test.mjs # Double Snake rules on fixed boards
+│   ├── luckyBox.test.mjs         # Lucky Box rolls on normal and wet ticks
+│   ├── demoModel.test.mjs        # an interrupted room round keeps its score
+│   ├── roomModel.test.mjs        # lobby teams and Start round rules, with a fake room service
+│   ├── profileName.test.mjs      # shortening a profile name keeps whole characters
+│   ├── profileSync.emulator.mjs  # profile saving and access rules on the database emulator
+│   ├── roomSync.emulator.mjs     # room reads and writes on the database emulator
+│   └── roomTestSuite.emulator.mjs  # test-run permissions and cleanup on the database emulator
+├── scripts/
+│   ├── publicRouteCheck.mjs      # browser check: follows the homepage links and starts a demo round
+│   └── roomPlaytest.mjs          # browser check: a TV and four phones play a room round
 ├── docs/
 │   ├── INDEX.md          # map of all docs, start here
 │   ├── design.md         # design system: look, components, controller rules
 │   ├── proposal.md       # idea brainstorm + our project proposal
+│   ├── firebase-data.md  # where each profile and room field lives in Firebase, and who writes it
+│   ├── deployment-recovery.md  # what to do when a preview or the live site breaks
+│   ├── visual-direction/ # reference screens and images for the full-screen revamp
 │   ├── user-testing/     # one file per user test (required for submission)
 │   └── course/           # course material from Canvas (reference, read-only)
-├── .github/rulesets/     # branch protection for main (imported in repo settings)
+├── .github/
+│   ├── workflows/        # CI on pull requests, Firebase Hosting deploys and previews, project board fields
+│   ├── scripts/fillProjectFields.mjs  # copies an issue's planning fields to the project board
+│   ├── ISSUE_TEMPLATE/task.md, pull_request_template.md  # templates for issues and PRs
+│   └── rulesets/         # branch protection for main (imported in repo settings)
 ├── .coderabbit.yaml      # automated code review rules
+├── .editorconfig, .gitattributes  # 2-space indent and LF line endings
+├── .gitignore            # keeps node_modules, dist and .env files out of git
 ├── AGENTS.md             # instructions for AI coding agents
 ├── .agents/skills/       # agent skills (ui-design, game-feel, game-audio, mvp-feature, user-testing), see AGENTS.md
+├── .claude/, .codex/     # coding agent settings; .claude/skills points to .agents/skills
+├── README.md             # this file
 └── CONTRIBUTING.md       # how we work: git, PRs, reviews, code rules
 ```
 
