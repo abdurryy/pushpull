@@ -152,9 +152,12 @@ _Required in the mid-project review._
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start round stays disabled (and says why) until each team has two players
 
 **Planned**
-- Screens on the phone: full room join flow, controller actions, profile settings and stats
-- Screens on the TV: game board, round results
-- First user test with paper controllers
+- Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
+- More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
+- Trivia tie-break with Open Trivia DB (second API)
+- Live weather for the host's own city, looked up automatically so every room round gets it without a search
+- Profile: match history and stats
+- Formative user test of the deployed app, and fixes based on it
 
 ## Third-party components
 
