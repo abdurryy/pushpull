@@ -198,7 +198,7 @@ When you let an agent commit, push, open PRs or merge for you:
 
 ## CI
 
-Every pull request runs the **CI / Build** check ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `npm ci`, `npm run lint` (if the script exists) and `npm run build`, plus a check that `vite.config.js` keeps `minify: false`. If it fails, open the check's log on the PR, fix it on your branch and push. Until the app is scaffolded it skips every step and passes.
+Every pull request runs the **CI / Build** check ([.github/workflows/ci.yml](.github/workflows/ci.yml)). It installs dependencies, runs lint when configured, runs the model unit tests, builds the app and checks that `vite.config.js` keeps `minify: false`. Run `npm test` locally to check the model with Node.js. The unit tests run without Firebase or a browser. If a check fails, open its log on the PR, fix it on your branch and push.
 
 The same PR job runs the room and profile regression tests against a local Realtime Database emulator for the `demo-pushpull` project. With app dependencies and Java 25 installed, reproduce that check locally:
 

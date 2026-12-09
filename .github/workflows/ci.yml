@@ -1,4 +1,4 @@
-# CI: install, lint, build and run database regressions on pull requests.
+# CI: install, lint, test and build on pull requests.
 # Every step skips while there's no package.json, so the check stays green until the app is scaffolded.
 name: CI
 
@@ -40,6 +40,10 @@ jobs:
       - name: Lint
         if: steps.app.outputs.exists == 'true'
         run: npm run lint --if-present
+
+      - name: Run model unit tests
+        if: steps.app.outputs.exists == 'true'
+        run: npm test
 
       - name: Build
         if: steps.app.outputs.exists == 'true'
