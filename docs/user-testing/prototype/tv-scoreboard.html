@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. TV: scoreboard between rounds</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Unbounded:wght@500;800&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+.team { border-radius: 10px; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+.team-top { display: flex; align-items: center; justify-content: space-between; }
+/* The race to 3: one circle per round a team needs (finding 1). */
+.race { display: flex; gap: 12px; }
+.dot { width: 44px; height: 44px; border-radius: 999px; box-sizing: border-box; border: 3px dashed rgba(42, 33, 52, 0.35); }
+.dot.won-a { background: #FF5A1F; border: 3px solid #2A2134; }
+.seat { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; font-size: 20px; font-weight: 700; }
+/* Ready = green, matching the Ready button on the phone (finding 4). */
+.seat.ready { background: #17703D; color: #FFFFFF; }
+.seat.waiting { background: #F7E8D5; color: #6D6377; }
+</style>
+</head>
+<body>
+<div class="stage tv" style="display: flex; flex-direction: column; gap: 22px">
+  <div class="muted" style="font-size: 18px">Round 2 of 5 · Orchard Sprint</div>
+
+  <h1 class="display" style="margin: 0; font-size: 48px; text-align: center">Team A wins the round</h1>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 24px; align-items: center">
+    <div class="team" style="background: #FFE3D6">
+      <div class="team-top">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span class="chip-a" style="padding: 6px 12px; font-size: 18px; align-self: flex-start">Team A</span>
+          <span style="font-size: 18px">Alex + Robin</span>
+        </div>
+        <div class="display" style="font-size: 88px; line-height: 1; font-variant-numeric: tabular-nums">2</div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <div class="race" aria-label="Team A has won 2 of 3 rounds needed">
+          <span class="dot won-a"></span><span class="dot won-a"></span><span class="dot"></span>
+        </div>
+        <span style="font-size: 20px; font-weight: 700; background: #2A2134; color: #FFFFFF; padding: 6px 12px; border-radius: 10px">1 more to win</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2A2134" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"></path></svg>
+      <span class="display" style="font-size: 22px; line-height: 1.2">First to<br>3 wins</span>
+    </div>
+
+    <div class="team" style="background: #DFE6FF">
+      <div class="team-top">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span class="chip-b" style="padding: 6px 12px; font-size: 18px; align-self: flex-start">Team B</span>
+          <span style="font-size: 18px">Sam + Kim</span>
+        </div>
+        <div class="display" style="font-size: 88px; line-height: 1; font-variant-numeric: tabular-nums">0</div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <div class="race" aria-label="Team B has won 0 of 3 rounds needed">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <span style="font-size: 20px; font-weight: 700">3 to win</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; flex-grow: 1">
+    <div style="background: #2A2134; color: #FFFFFF; border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 8px; justify-content: center">
+      <div style="font-size: 18px; font-weight: 700; opacity: 0.8">Up next</div>
+      <div class="display" style="font-size: 32px">Closing Walls</div>
+      <div style="font-size: 18px; line-height: 1.35; opacity: 0.85">The board shrinks every ten seconds. Last snake inside wins.</div>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; justify-content: center">
+      <div style="display: flex; align-items: baseline; justify-content: space-between">
+        <span class="display" style="font-size: 24px">Ready?</span>
+        <span class="muted" style="font-size: 18px">3 of 4 · starts when all are ready</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <span class="seat ready">✓ Alex</span>
+        <span class="seat ready">✓ Robin</span>
+        <span class="seat waiting">… Sam</span>
+        <span class="seat ready">✓ Kim</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: flex-end">
+    <a href="phone-ready.html" style="font-size: 14px">Prototype: go to phone ›</a>
+  </div>
+</div>
+<script src="fit.js"></script>
+</body>
+</html>
