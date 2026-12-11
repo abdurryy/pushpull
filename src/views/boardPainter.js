@@ -9,8 +9,8 @@ const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y
 const ANGLES = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 const TURN_MS = 70;        // eyes and head turn most of the way to a new direction in about this long
 const MAX_SLIDE = 2.5;     // a part that moved further than this (a new round) jumps instead of sliding
-const RAIN_DROPS = 70;
-const WIND_STREAKS = 14;
+const RAIN_DROPS = 44;
+const WIND_STREAKS = 10;
 
 export function readPalette(element) {
   const style = getComputedStyle(element);
@@ -491,15 +491,16 @@ function paintInputs(frame, snake, directions) {
 // --- Weather from Open-Meteo, made visible ---
 
 // Slanted raindrops. They lean with the wind.
-function paintRain(frame, wind) {
-  const { context, cell, now, width, height, palette } = frame;
+function paintRain(frame, wind, ink) {
+  const { context, cell, calm, width, height } = frame;
+  const now = calm ? 0 : frame.now;
   const slant = (DIRECTIONS[wind] || { x: 0 }).x * 0.4;
-  context.strokeStyle = palette.ink;
-  context.globalAlpha = 0.16;
-  context.lineWidth = cell * 0.045;
+  context.strokeStyle = ink;
+  context.globalAlpha = 0.14;
+  context.lineWidth = cell * 0.04;
   context.lineCap = "round";
   for (let index = 0; index < RAIN_DROPS; index += 1) {
-    const speed = (7 + hash(index, 1) * 4) * cell / 1000;
+    const speed = (5 + hash(index, 1) * 3) * cell / 1000;
     const fall = (hash(index, 2) * height + now * speed) % (height + cell);
     const x = (((hash(index, 3) * width + fall * slant) % width) + width) % width;
     context.beginPath();
@@ -511,15 +512,16 @@ function paintRain(frame, wind) {
 }
 
 // Short streaks drifting the way the wind blows, the same way the apples drift.
-function paintWind(frame, wind) {
-  const { context, cell, now, width, height, palette } = frame;
+function paintWind(frame, wind, ink) {
+  const { context, cell, calm, width, height } = frame;
+  const now = calm ? 0 : frame.now;
   const step = DIRECTIONS[wind];
   if (!step) return;
   const along = step.x !== 0 ? width : height;
   const across = step.x !== 0 ? height : width;
-  context.strokeStyle = palette.ink;
-  context.globalAlpha = 0.14;
-  context.lineWidth = cell * 0.06;
+  context.strokeStyle = ink;
+  context.globalAlpha = 0.16;
+  context.lineWidth = cell * 0.05;
   context.lineCap = "round";
   for (let index = 0; index < WIND_STREAKS; index += 1) {
     const travel = (hash(index, 4) * along + now * (2.5 + hash(index, 5) * 2) * cell / 1000) % (along + cell * 2) - cell;
@@ -529,13 +531,21 @@ function paintWind(frame, wind) {
     const y = step.x !== 0 ? offset : forward;
     context.beginPath();
     context.moveTo(x, y);
-    context.lineTo(x - step.x * cell * 1.2, y - step.y * cell * 1.2);
+    context.lineTo(x - step.x * cell, y - step.y * cell);
+    if (calm) {
+      // A still arrow gives the same direction as a moving streak.
+      const backX = x - step.x * cell * 0.22;
+      const backY = y - step.y * cell * 0.22;
+      context.moveTo(backX - step.y * cell * 0.16, backY + step.x * cell * 0.16);
+      context.lineTo(x, y);
+      context.lineTo(backX + step.y * cell * 0.16, backY - step.x * cell * 0.16);
+    }
     context.stroke();
   }
   context.globalAlpha = 1;
 }
 
-// After sunset the board goes dark except for a soft light around each snake head.
+// After sunset the floor dims, with a soft light around each snake head.
 // The dark layer is drawn on its own canvas, so the lights can cut holes in it without touching the board.
 function paintNight(frame, memory, snakes, box) {
   const { context, cell, width, height, palette } = frame;
@@ -548,7 +558,7 @@ function paintNight(frame, memory, snakes, box) {
   const night = layer.getContext("2d");
   night.globalCompositeOperation = "source-over";
   night.clearRect(0, 0, width, height);
-  night.globalAlpha = 0.85;
+  night.globalAlpha = 0.62;
   night.fillStyle = palette.ink;
   night.fillRect(0, 0, width, height);
   night.globalAlpha = 1;
@@ -598,6 +608,11 @@ export function paintBoard(context, memory, palette, now, calm) {
   context.clearRect(0, 0, frame.width, frame.height);
   context.translate(shakeOffset(frame, effects), 0);
   paintFloor(frame, board);
+  // Weather belongs to the floor. Pickups, snakes and other gameplay marks stay at full contrast above it.
+  if (board.weather?.night) paintNight(frame, memory, snakes, board.box);
+  const weatherInk = board.weather?.night ? palette.surface : palette.ink;
+  if (board.weather?.wet) paintRain(frame, board.weather.wind, weatherInk);
+  if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
@@ -609,8 +624,5 @@ export function paintBoard(context, memory, palette, now, calm) {
     if (!snake.frozenTicks) paintInputs(frame, snake, board.inputs[snake.team]);
   });
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
-  if (!calm && board.weather?.wet) paintRain(frame, board.weather.wind);
-  if (!calm && board.weather?.wind) paintWind(frame, board.weather.wind);
-  if (board.weather?.night) paintNight(frame, memory, snakes, board.box);
   context.restore();
 }
