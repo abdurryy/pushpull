@@ -95,9 +95,14 @@ export function GameBoard(props) {
     };
   }, []);
 
+  const { weather } = props;
+  const weatherLabel = [weather?.wet && "Rain", weather?.wind && "Wind " + weather.wind,
+    weather?.night && "Night"].filter(Boolean);
+  const boardLabel = [props.label || "Game board", ...weatherLabel].join(". ");
+
   return (
     <div className="game-board" style={{ "--columns": props.columns, "--rows": props.rows }}>
-      <canvas ref={canvas} className="game-board-canvas" role="img" aria-label={props.label || "Game board"} />
+      <canvas ref={canvas} className="game-board-canvas" role="img" aria-label={boardLabel} />
     </div>
   );
 }
