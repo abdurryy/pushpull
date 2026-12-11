@@ -107,6 +107,18 @@
   font-weight: var(--weight-regular);
 }
 
+/* A choice card has two lines. On hover, underline only its name, not the role under it. */
+@media (hover: hover) {
+  .home-choices .home-choice:hover:not(:focus-visible) {
+    text-decoration: none;
+  }
+
+  .home-choices .home-choice:hover:not(:focus-visible) .home-choice-name {
+    text-decoration: underline;
+    text-decoration-thickness: var(--focus-offset);
+  }
+}
+
 .home-extras a:active {
   text-decoration-thickness: var(--focus-offset);
 }
