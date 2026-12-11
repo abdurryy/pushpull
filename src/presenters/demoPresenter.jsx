@@ -1,17 +1,18 @@
 // Presenter: connects the keyboard and room board to the reactive round model.
 import { observer } from "mobx-react-lite";
-import { demoModel, keyGroups } from "../model/DemoModel.js";
-import { COLUMNS, ROWS, TICK_MS } from "../model/doubleSnakeRules.js";
+import { demoModel, keyGroups, roundActionKeys } from "../model/DemoModel.js";
+import { getRoundMode } from "../model/roundModes.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { DemoView } from "../views/demoView.jsx";
 
-export const DemoPresenter = observer(function DemoPresenter({ model, room = null }) {
+export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null }) {
+  const mode = demoModel.mode ?? getRoundMode(modeId);
   const weather = model.weatherPromiseState;
   const selectedWeather = model.cityQuery.trim() ? weather.data : null;
   const savedRound = room && demoModel.interruptedRoomRound?.code === room.code
     ? demoModel.interruptedRoomRound : null;
 
-  function startRoundACB() { demoModel.startRound(selectedWeather, room); }
+  function startRoundACB() { demoModel.startRound(modeId, selectedWeather, room); }
 
   return (
     <DemoView
@@ -22,12 +23,13 @@ export const DemoPresenter = observer(function DemoPresenter({ model, room = nul
       luckyResult={demoModel.luckyResult}
       inputs={demoModel.teamInputs}
       events={demoModel.events}
-      tickMs={TICK_MS}
+      tickMs={mode.tickMs}
       soundOn={demoModel.soundOn}
       roundNumber={demoModel.roundNumber}
       seconds={demoModel.seconds}
       playing={demoModel.playing}
       keyGroups={keyGroups}
+      actionKeys={roundActionKeys}
       roomCode={room?.code}
       teams={room?.teams}
       reconnecting={Boolean(room?.reconnectingHost)}
@@ -35,8 +37,8 @@ export const DemoPresenter = observer(function DemoPresenter({ model, room = nul
       interrupted={Boolean(savedRound && demoModel.remoteRoom === room && !demoModel.round)}
       interruptedScore={savedRound?.score}
       canStart={room ? room.canStart : true}
-      columns={COLUMNS}
-      rows={ROWS}
+      columns={mode.columns}
+      rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}
       teamBCancelled={demoModel.teamBCancelled}
       weather={demoModel.weather}

@@ -38,6 +38,9 @@ async function checkRoutes(page, baseUrl) {
   await page.getByRole("link", { name: "Back to home", exact: true }).click();
   await page.waitForURL(baseUrl);
 
+  await page.goto(new URL("/room/game", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
+
   await page.goto(new URL("/room/game?mode=removed", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
   await page.getByRole("link", { name: "Open lobby" }).click();

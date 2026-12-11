@@ -45,7 +45,7 @@ export function PracticeView(props) {
 
   const lesson = lessons[props.lesson];
   const title = complete ? "Practice complete" : team ? lesson.title : "Practice steering";
-  const destination = props.canStartRound ? "/room/game" : "/room";
+  const destination = props.canStartRound ? "/room/game?mode=double-snake" : "/room";
 
   function chooseTeamCB(side, index) {
     return (

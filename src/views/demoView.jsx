@@ -71,11 +71,13 @@ export function DemoView(props) {
   }, [playing, roomMode, props.round?.outcome]);
 
   function handleKeyACB(event, down) {
-    const isGameKey = props.keyGroups.some(function hasKeyCB(group) { return group.codes.includes(event.code); });
+    const isActionKey = !roomMode && props.actionKeys.includes(event.code);
+    const isGameKey = isActionKey
+      || props.keyGroups.some(function hasKeyCB(group) { return group.codes.includes(event.code); });
     if (!playing || !isGameKey) return;
     if (down && (event.altKey || event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    props.onKeyChange(event.code, down);
+    if (!isActionKey || !event.repeat) props.onKeyChange(event.code, down);
   }
 
   // Clicking the sound button takes focus away from the board. During a round, give it back so the keys keep steering.
