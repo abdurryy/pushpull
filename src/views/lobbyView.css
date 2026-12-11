@@ -160,7 +160,18 @@
 }
 
 .lobby-weather-status {
+  display: flex;
+  align-items: center;
   min-width: 0;
+  min-height: var(--hit-min);
+}
+
+/* The weather has its own slot in the rail: an error keeps Try again on the same line, so the rail never grows
+   and the room code and teams below stay where they are while the host retries. */
+.lobby-weather-status .status-message {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .lobby-weather-result {
@@ -168,14 +179,27 @@
   font-weight: var(--weight-bold);
 }
 
-/* The next step: status in words on the left, the one primary button on the right. */
+/* The next step: status in words on the left, the one primary button on the right.
+   Players read why Start is still disabled from the sofa, so this row is --tv-title (docs/visual-direction, rule 4). */
 .lobby-next {
   --recovery-title-size: var(--tv-title);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  min-height: var(--hit-min);
+  min-height: calc(var(--hit-min) * 1.5);
+  font-size: var(--tv-title);
+}
+
+/* The status takes the free space and wraps, so a long reason never pushes the buttons off the screen. */
+.lobby-next > .status-message {
+  flex: 1;
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+}
+
+.lobby-next .status-message-text {
+  text-wrap: balance;
 }
 
 .lobby-next > .button,
@@ -187,6 +211,24 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* The one primary button is as big as the status next to it. */
+.lobby-next > .button,
+.lobby-actions > .button:not(.button-secondary, .button-text) {
+  min-height: calc(var(--hit-min) * 1.5);
+  padding-inline: var(--space-6);
+}
+
+/* The Close room dialog lives in this row but keeps its own, smaller size. */
+.lobby-next .close-room-dialog {
+  font-size: var(--tv-text);
+}
+
+/* Close room and Practice steering are supporting actions, so they stay at the smaller TV size. */
+.lobby-actions > .button-secondary,
+.lobby-actions > .button-text {
+  font-size: var(--tv-text);
 }
 
 .lobby-actions > .button-text {
