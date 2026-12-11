@@ -33,7 +33,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, room = nul
       reconnecting={Boolean(room?.reconnectingHost)}
       roomError={room?.error}
       interrupted={Boolean(savedRound && demoModel.remoteRoom === room && !demoModel.round)}
-      interruptedScore={savedRound?.score}
+      interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? room.canStart : true}
       columns={COLUMNS}
       rows={ROWS}

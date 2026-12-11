@@ -233,13 +233,45 @@ async function playRoom(browser, baseUrl) {
     await expectScore(host, 0, 1);
   });
 
+  await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
+    // Opposite sticks keep Team A's snake still while both phones hold a direction through the reload.
+    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right")]);
+    await waitForRoomSticks(host, ["left", "right", null, null]);
+    await host.reload();
+    await host.getByText(`Room ${code}`, { exact: true }).waitFor();
+    await host.waitForFunction(function hostBackACB() {
+      return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
+    });
+    // The phones still hold their sticks, but nothing from before the reload may steer.
+    await waitForRoomSticks(host, [null, null, null, null]);
+    await expectScore(host, 0, 1);
+    for (const [index, player] of PLAYERS.entries()) {
+      await phones[index].getByRole("status").getByText(`Team ${player.team} · ${code}`, { exact: true }).waitFor();
+    }
+    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
+    // The interrupted round gave no point, so the replay is Round 2 again at 0–1.
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Round 2", { exact: true }).waitFor();
+    await expectScore(host, 0, 1);
+  });
+
+  await step("Reload the TV lobby and check that the same code and teams come back", async function reloadLobbyACB() {
+    await host.goto(new URL("/tv", baseUrl).href);
+    await host.getByRole("img", { name: `QR code that opens the join screen for room ${code}` }).waitFor();
+    for (const player of PLAYERS) {
+      await (player.team === "A" ? rosterA : rosterB).getByText(player.name, { exact: true }).waitFor();
+    }
+    await host.goto(new URL("/room", baseUrl).href);
+    await host.getByRole("link", { name: "Open phone invite" }).waitFor();
+    assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
+  });
+
   await step("Close the test room", async function closeRoomACB() {
-    await host.getByRole("link", { name: "Back to room" }).click();
     await host.getByRole("button", { name: "Close room" }).click();
     await host.getByRole("dialog", { name: "Close this room?" }).getByRole("button", { name: "Close room" }).click();
     await host.getByRole("button", { name: "Create room" }).waitFor();
   });
-  console.log(`Room ${code} passed. Team B won 0–1 and the score carried into Round 2.`);
+  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
 }
 
 function playerStep(player, description, runACB) {

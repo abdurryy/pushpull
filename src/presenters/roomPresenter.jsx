@@ -28,8 +28,11 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
       clearingSteering={room.hostRecovery === "clearing"}
       interrupted={active && demoModel.interruptedRoomRound?.code === room.code}
       loading={room.loading}
+      restoringCode={room.restoringCode}
+      restoreFailed={room.restoreFailed}
       error={room.error}
       onCreate={room.createRoom}
+      onRetryRestore={room.retryRestore}
       onCloseRoom={room.departRoom}
     />
   );

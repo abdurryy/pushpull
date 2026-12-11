@@ -49,3 +49,33 @@ test("host loss discards the round and the lobby can start it again", function (
     demoModel.leaveDemo();
   }
 });
+
+test("a reload in the middle of a round continues from the completed score without a point", function () {
+  const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3, interrupted: true });
+    assert.deepEqual(demoModel.interruptedRoomRound, { code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3 });
+
+    demoModel.startRound(null, room);
+    assert.equal(demoModel.roundNumber, 4);
+    assert.deepEqual(demoModel.round.score, { a: 2, b: 1 });
+    // While the replayed round runs, a second reload would replay it again from the same score.
+    assert.deepEqual(demoModel.roomProgress, { code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3, interrupted: true });
+  } finally {
+    demoModel.leaveDemo();
+    demoModel.interruptedRoomRound = null;
+  }
+});
+
+test("a reload between rounds keeps the score and the next round number", function () {
+  const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 0, b: 2 }, roundNumber: 2, interrupted: false });
+    assert.equal(demoModel.interruptedRoomRound, null);
+    demoModel.startRound(null, room);
+    assert.equal(demoModel.roundNumber, 3);
+    assert.deepEqual(demoModel.round.score, { a: 0, b: 2 });
+  } finally {
+    demoModel.leaveDemo();
+  }
+});

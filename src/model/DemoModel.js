@@ -45,6 +45,17 @@ export const demoModel = makeAutoObservable({
     return Boolean(this.round && !this.round.outcome);
   },
 
+  // What a reload of the TV should bring back for the hosted room: the completed score and round number,
+  // and whether a round was running. A running round then ends without a point, as after a lost connection (#92).
+  get roomProgress() {
+    const code = this.remoteRoom?.code;
+    if (!code || this.testId) return null;
+    if (this.interruptedRoomRound?.code === code) return { ...this.interruptedRoomRound, interrupted: true };
+    if (!this.round) return null;
+    if (this.round.outcome) return { code, score: this.round.score, roundNumber: this.roundNumber, interrupted: false };
+    return { code, score: this.round.score, roundNumber: this.roundNumber - 1, interrupted: true };
+  },
+
   get inputs() {
     if (this.testId && this.playing) return testSticks(this.ticks);
     if (this.remoteRoom) return this.remoteRoom.steering;
@@ -168,6 +179,19 @@ export const demoModel = makeAutoObservable({
     this.crashed = [];
   },
 
+  // After a reload, continue the hosted match from the progress the room saved.
+  restoreRoomProgress(progress) {
+    if (this.round || !Number.isInteger(progress.roundNumber) || typeof progress.score?.a !== "number"
+      || typeof progress.score?.b !== "number") return;
+    const score = { a: progress.score.a, b: progress.score.b };
+    if (progress.interrupted) {
+      this.interruptedRoomRound = { code: progress.code, score, roundNumber: progress.roundNumber };
+    } else {
+      this.regularScore = score;
+      this.roundNumber = progress.roundNumber;
+    }
+  },
+
   leaveDemo() {
     this.clearKeys();
     this.remoteRoom = null;
@@ -220,6 +244,36 @@ export const demoModel = makeAutoObservable({
     this.crashed = [];
   },
 }, {}, { autoBind: true });
+
+// True when two saved progress records hold the same score, round number and interruption (or both are null).
+function sameProgress(first, second) {
+  return first?.code === second?.code && first?.roundNumber === second?.roundNumber
+    && first?.interrupted === second?.interrupted
+    && first?.score.a === second?.score.a && first?.score.b === second?.score.b;
+}
+
+// Side effects between the rounds and the hosted room: save the progress whenever it changes,
+// and take it back once the room reopens after a reload. index.jsx connects this once.
+export function connectRoomProgress(room) {
+  const stopSaving = reaction(
+    function progressACB() { return demoModel.roomProgress; },
+    function saveProgressACB(progress) {
+      if (progress) room.saveMatchProgress(progress);
+    },
+    // The round changes every tick. Save only when the score, round number or interruption changes.
+    { equals: sameProgress },
+  );
+  const stopRestoring = reaction(
+    function restoredProgressACB() { return room.restoredProgress; },
+    function restoreProgressACB(progress) {
+      if (progress) demoModel.restoreRoomProgress(progress);
+    },
+  );
+  return function disconnectACB() {
+    stopSaving();
+    stopRestoring();
+  };
+}
 
 let clock;
 const stopHostRecovery = reaction(

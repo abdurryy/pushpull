@@ -36,6 +36,10 @@ export function LobbyView(props) {
     props.onStartRound();
   }
 
+  function retryRestoreACB() {
+    props.onRetryRestore();
+  }
+
   function cityInputACB(event) {
     props.onCityChange(event.target.value);
   }
@@ -139,13 +143,27 @@ export function LobbyView(props) {
       );
     }
     let status = <StatusMessage kind="empty">Create a room, then everyone joins on their phone.</StatusMessage>;
-    if (props.creating) status = <StatusMessage kind="loading">Creating your room…</StatusMessage>;
+    if (props.restoringCode) status = <StatusMessage kind="loading">Reopening room {props.restoringCode}…</StatusMessage>;
+    else if (props.creating) status = <StatusMessage kind="loading">Creating your room…</StatusMessage>;
     else if (props.roomError) status = <RecoveryMessage title="Couldn't open room" reason={props.roomError} />;
+    // A temporary failure to reopen the room after a reload: retrying keeps the same code and players.
+    if (props.restoreFailed) {
+      return (
+        <>
+          {status}
+          <div className="lobby-actions">
+            <button className="button button-secondary" type="button" onClick={createRoomACB}>Create new room</button>
+            <button className="button" type="button" onClick={retryRestoreACB}>Try again</button>
+          </div>
+        </>
+      );
+    }
+    // After an error the button still creates a room: a lost room's message asks for a new one.
     return (
       <>
         {status}
         <button className="button" type="button" onClick={createRoomACB} disabled={props.creating} aria-busy={props.creating}>
-          {props.roomError ? "Try again" : "Create room"}
+          Create room
         </button>
       </>
     );
