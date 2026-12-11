@@ -206,7 +206,38 @@ async function playRoom(browser, baseUrl) {
     }
   });
 
-  await step("Start at 0–0 and verify that opposite inputs cancel on both teams", async function startRoundACB() {
+  let finishForecast;
+  await step("Keep Start available for failed, unmatched and pending city searches", async function weatherFallbackACB() {
+    const forecastReady = new Promise(function waitForForecastACB(resolve) { finishForecast = resolve; });
+    let attempts = 0;
+    await host.route("https://geocoding-api.open-meteo.com/**", function cityRouteACB(route) {
+      const city = new URL(route.request().url()).searchParams.get("name");
+      if (city === "Missing") return route.fulfill({ json: { results: [] } });
+      if (++attempts === 1) return route.fulfill({ status: 503 });
+      return route.fulfill({ json: { results: [{ name: "Stockholm", country: "Sweden", latitude: 59, longitude: 18 }] } });
+    });
+    await host.route("https://api.open-meteo.com/**", async function forecastRouteACB(route) {
+      await forecastReady;
+      return route.fulfill({ json: { current: { wind_speed_10m: 0, wind_direction_10m: 0, precipitation: 1, is_day: 0 } } });
+    });
+    await host.goto(new URL("/tv", baseUrl).href);
+    const start = host.getByRole("button", { name: "Start round" });
+    await start.and(host.locator(":enabled")).waitFor();
+    for (const [city, message] of [
+      ["Missing", /No city with that name/],
+      ["Stockholm", /Couldn't get the weather/],
+    ]) {
+      await host.getByLabel("City", { exact: true }).fill(city);
+      await host.getByRole("button", { name: "Check weather" }).click();
+      await host.getByText(message).waitFor();
+      assert.equal(await start.isEnabled(), true);
+    }
+    await host.getByRole("button", { name: "Try again" }).click();
+    await host.getByText(/Checking the weather in Stockholm/).waitFor();
+    assert.equal(await start.isEnabled(), true);
+  });
+
+  await step("Start at 0–0 in clear conditions and keep them when the forecast arrives", async function startRoundACB() {
     await holdStick(phones[0], "left");
     await holdStick(phones[1], "right");
     await holdStick(phones[2], "up");
@@ -215,6 +246,12 @@ async function playRoom(browser, baseUrl) {
     await host.getByRole("button", { name: "Start round" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
+    await host.getByText("Round weather: Clear conditions", { exact: true }).waitFor();
+    finishForecast();
+    await host.waitForFunction(function weatherReadyACB() {
+      return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
+    });
+    assert.equal(await host.getByText("Round weather: Clear conditions", { exact: true }).isVisible(), true);
     await host.getByText("Team A stopped. Team B stopped.", { exact: true }).waitFor();
   });
 
@@ -234,6 +271,7 @@ async function playRoom(browser, baseUrl) {
     await waitForRoomSticks(host, ["left", "right", null, null]);
     await host.getByRole("button", { name: "Play another round" }).click();
     await host.getByText("Round 2", { exact: true }).waitFor();
+    await host.getByText("Stockholm · Night · Wet: snakes slide one extra square · Calm").waitFor();
     await expectScore(host, 0, 1);
   });
 

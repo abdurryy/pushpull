@@ -166,11 +166,15 @@ export function DemoView(props) {
           )}
           {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
         </div>
-        {playing && weather && (
+        {playing && (weather || roomMode) && (
           <p className="demo-weather-summary">
-            {weather.city} · {weather.night ? "Night" : "Daylight"}
-            {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
-            {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
+            {weather ? (
+              <>
+                {weather.city} · {weather.night ? "Night" : "Daylight"}
+                {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
+                {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
+              </>
+            ) : "Round weather: Clear conditions"}
           </p>
         )}
       </div>

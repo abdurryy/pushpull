@@ -132,6 +132,8 @@ export function makeRoomModel(sync, appModel) {
       this.roundStarting = true;
     },
 
+    clearRoundStart() { this.roundStarting = false; },
+
     setCodeInput(code) {
       this.codeInput = normalizeRoomCode(code).replace(/[^A-Z0-9]/g, "").slice(0, 4);
       this.error = null;
