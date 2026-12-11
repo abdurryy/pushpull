@@ -83,20 +83,20 @@ export function LobbyView(props) {
 
   function renderWeatherStatus() {
     if (props.weatherStatus === "idle") {
-      return <p className="lobby-muted">The weather changes how rounds play.</p>;
+      return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
     }
     if (props.weatherStatus === "loading") {
-      return <StatusMessage kind="searching">Checking the weather in {props.city}…</StatusMessage>;
+      return <StatusMessage kind="searching">Checking the weather in {props.city}… You can start in clear conditions.</StatusMessage>;
     }
     if (props.weatherStatus === "error") {
       return (
         <StatusMessage kind="error" onRetry={retryWeatherACB}>
-          Couldn't get the weather: {props.weatherError.message}.
+          Couldn't get the weather. You can start in clear conditions.
         </StatusMessage>
       );
     }
     if (!props.weatherResult.city) {
-      return <StatusMessage kind="empty">No city with that name. Check the spelling and try again.</StatusMessage>;
+      return <StatusMessage kind="empty">No city with that name. Try another city or start in clear conditions.</StatusMessage>;
     }
     return <p className="lobby-weather-result">{describeWeather(props.weatherResult)}</p>;
   }
