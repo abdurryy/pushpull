@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. Phone: ready for next round</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Unbounded:wght@500;800&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+#ready { border: 0; border-radius: 10px; height: 180px; font-family: 'Unbounded', sans-serif; font-weight: 800; font-size: 32px; background: #2A2134; color: #FFFFFF; }
+#ready[aria-pressed="true"] { background: #17703D; }
+</style>
+</head>
+<body>
+<div class="stage phone" style="display: flex; gap: 24px">
+  <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 12px; justify-content: center">
+    <span class="chip-b" style="padding: 6px 12px; font-size: 15px; align-self: flex-start">Sam · Team B</span>
+    <div class="display" style="font-size: 26px; line-height: 1.2">Team A leads 2–0</div>
+    <div class="muted" style="font-size: 16px; line-height: 1.4">Next game: <b style="color: #2A2134">Closing Walls</b>. The board shrinks every ten seconds. Stay inside with Kim.</div>
+    <div style="background: #F7E8D5; border-radius: 10px; padding: 12px 14px; font-size: 15px; line-height: 1.4">Tip: hold the same direction as Kim to go fast. Opposite directions stop your snake.</div>
+  </div>
+  <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 12px; justify-content: center">
+    <button id="ready" aria-pressed="false">I'm ready</button>
+    <div id="hint" class="muted" style="font-size: 15px; text-align: center">The round starts when all four are ready.</div>
+    <a id="next" href="tv-podium.html" class="proto-link" style="text-align: center" hidden>Prototype: skip to the end of the match ›</a>
+  </div>
+</div>
+<script src="fit.js"></script>
+<script>
+// Toggles this player's ready state; tapping again takes it back.
+const button = document.getElementById('ready');
+button.addEventListener('click', function () {
+  buzz();
+  const ready = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', ready ? 'true' : 'false');
+  button.textContent = ready ? 'Ready ✓' : "I'm ready";
+  document.getElementById('hint').textContent = ready
+    ? '3 of 4 ready. Tap again if you need a moment.'
+    : 'The round starts when all four are ready.';
+  document.getElementById('next').hidden = !ready;
+});
+</script>
+</body>
+</html>

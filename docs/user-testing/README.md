@@ -4,6 +4,8 @@ The final submission requires "documented user feedback and how it was acted upo
 
 Add one file per test session: `YYYY-MM-DD-<what>.md`, e.g. `2026-11-28-paper-mockup.md`. Put pictures in `img/`.
 
+- User test 1, prototype evaluation (2026-12-10): [write-up](2026-12-10-prototype-evaluation.md), [clickable prototype](prototype/index.html)
+
 How much testing each grade needs ([grading criteria](../course/project/grading-criteria.md), usability):
 
 | Grade | Documented user consultation |

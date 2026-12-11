@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3. Phone: rematch</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Unbounded:wght@500;800&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+.choice { border: 0; border-radius: 10px; padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 8px; background: #FFFFFF; color: #2A2134; }
+/* Your pick takes your team's colour (Team A = orange, ink text), as tester 2 suggested. */
+.choice[aria-pressed="true"] { background: #FF5A1F; color: #2A2134; outline: 3px solid #2A2134; outline-offset: 0; }
+.who { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.you { display: none; }
+.choice[aria-pressed="true"] span { opacity: 1 !important; }
+.choice[aria-pressed="true"] .you { display: inline-flex; background: #2A2134; color: #FFFFFF; }
+</style>
+</head>
+<body>
+<div class="stage phone" style="display: flex; flex-direction: column; gap: 12px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span class="chip-a" style="padding: 6px 12px; font-size: 15px">Alex · Team A</span>
+      <span style="font-size: 15px; font-weight: 700">You won 3–1</span>
+    </div>
+    <div class="display" style="font-size: 20px">Play again?</div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; flex-grow: 1">
+    <button class="choice" aria-pressed="false" data-status="You picked Rematch. Starts when 3 of 4 agree.">
+      <span class="display" style="font-size: 20px">Rematch</span>
+      <span style="font-size: 15px; line-height: 1.35; opacity: 0.85; flex-grow: 1">Same teams, same partner. Starts with a new vote.</span>
+      <span class="who"><span class="avatar small you">You</span><span class="avatar small a" title="Robin">Ro</span></span>
+      <span class="label" style="font-size: 15px; font-weight: 700">Tap to choose</span>
+    </button>
+    <button class="choice" aria-pressed="false" data-status="You picked Shuffle teams. Starts when 3 of 4 agree.">
+      <span class="display" style="font-size: 20px">Shuffle teams</span>
+      <span style="font-size: 15px; line-height: 1.35; opacity: 0.85; flex-grow: 1">Get a new partner and play again.</span>
+      <span class="who"><span class="avatar small you">You</span><span class="avatar small b" title="Sam">Sa</span></span>
+      <span class="label" style="font-size: 15px; font-weight: 700">Tap to choose</span>
+    </button>
+    <button class="choice" aria-pressed="false" data-status="You left the room. Thanks for playing.">
+      <span class="display" style="font-size: 20px">Leave</span>
+      <span style="font-size: 15px; line-height: 1.35; opacity: 0.85; flex-grow: 1">Your match is saved in your history.</span>
+      <span class="who"><span class="avatar small you">You</span></span>
+      <span class="label" style="font-size: 15px; font-weight: 700">Tap to choose</span>
+    </button>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 15px; min-height: 22px">
+    <span id="status" class="muted">The avatars show what the others picked. Kim is still deciding.</span>
+    <a id="next" href="tv-vote.html" class="proto-link" hidden>Prototype: start over ›</a>
+  </div>
+</div>
+<script src="fit.js"></script>
+<script>
+// Keeps one choice selected and says what happens next.
+document.querySelectorAll('.choice').forEach(function (card) {
+  card.addEventListener('click', function () {
+    buzz();
+    document.querySelectorAll('.choice').forEach(function (other) {
+      const picked = other === card;
+      other.setAttribute('aria-pressed', picked ? 'true' : 'false');
+      other.querySelector('.label').textContent = picked ? 'Your choice' : 'Tap to choose';
+    });
+    document.getElementById('status').textContent = card.dataset.status;
+    document.getElementById('next').hidden = false;
+  });
+});
+// Lets a link like phone-vote.html#pick-2 open with a card already chosen (used for screenshots).
+const preset = location.hash.match(/pick-(\d)/);
+if (preset) document.querySelectorAll('.choice')[Number(preset[1])].click();
+</script>
+</body>
+</html>
