@@ -18,6 +18,13 @@ function morePlayers(count) {
   return count + (count === 1 ? " more player" : " more players");
 }
 
+// Why the room this tab hosted before a reload can't be reopened, in words for the TV.
+function lostRoomMessage(code, status) {
+  if (status === "expired") return "Your last room, " + code + ", has expired. Create a new room to play again.";
+  if (status === "otherHost") return "Room " + code + " belongs to another account. Create a new room, or sign in with that account.";
+  return "Your last room, " + code + ", has closed. Create a new room to play again.";
+}
+
 export function makeRoomModel(sync, appModel) {
   const model = makeAutoObservable({
     available: sync.available,
@@ -39,6 +46,14 @@ export function makeRoomModel(sync, appModel) {
     testTime: Date.now(),
     // Set when the host starts a round. The game board (#28) takes over from here.
     roundStarting: false,
+    // After a reload: the code of the room being reopened, whether a temporary failure can be retried,
+    // and the completed score and round number saved with the room.
+    restoringCode: null,
+    restoreFailed: false,
+    restoredProgress: null,
+    // What this tab should remember about the room it hosts: { uid, code, progress }, or null once the room is over.
+    // Undefined until this session hosts or loses a room. A side effect below copies it to sessionStorage.
+    savedRoom: undefined,
 
     get user() { return appModel.user; },
 
@@ -141,8 +156,48 @@ export function makeRoomModel(sync, appModel) {
       this.pendingSide = null;
       this.error = null;
       this.closedRoomCode = null;
+      this.restoreFailed = false;
       this.requestId += 1;
       return this.requestId;
+    },
+
+    // A retry after a temporary failure (offline) to reopen the room this tab hosted before a reload.
+    async retryRestore() {
+      await restoreSavedRoom();
+    },
+
+    beginRestore(code) {
+      const request = this.beginRequest();
+      this.restoringCode = code;
+      return request;
+    },
+
+    // The room is still ours: open it again and reconnect the phones like after a lost connection (#92),
+    // so they register with a fresh input epoch and nothing they held before the reload can steer.
+    finishRestore(code, progress) {
+      this.savedRoom = { uid: this.user.uid, code, progress };
+      this.openRoom(code, "host");
+      this.hostRecovery = "connecting";
+      this.restoredProgress = progress ?? null;
+    },
+
+    // forget: the room is gone for good, so a later reload should not try it again.
+    failRestore(message, temporary, forget) {
+      if (forget) this.savedRoom = null;
+      this.restoringCode = null;
+      this.loading = false;
+      this.error = message;
+      this.restoreFailed = temporary;
+    },
+
+    // The round model hands over the completed score after each round, so a reload can keep it.
+    setMatchProgress(progress) {
+      if (this.role !== "host" || !this.user || progress?.code !== this.code) return;
+      this.savedRoom = { uid: this.user.uid, code: this.code, progress };
+    },
+
+    forgetSavedRoom() {
+      this.savedRoom = null;
     },
 
     openRoom(code, role) {
@@ -157,6 +212,9 @@ export function makeRoomModel(sync, appModel) {
       this.clearSteering();
       this.hostRecovery = null;
       this.roundStarting = false;
+      // Keep the saved progress when the same room opens again, for example right after a reload.
+      const uid = this.user.uid;
+      if (role === "host" && (this.savedRoom?.code !== code || this.savedRoom?.uid !== uid)) this.savedRoom = { uid, code };
     },
 
     receiveRoom(room) {
@@ -169,11 +227,13 @@ export function makeRoomModel(sync, appModel) {
         if (closedCode) {
           if (this.codeInput === closedCode) this.codeInput = "";
         } else {
+          this.savedRoom = null;
           this.error = "This room is no longer available.";
         }
         return;
       }
       if (!this.room) this.loading = false;
+      this.restoringCode = null;
       if (this.role === "player" && (room.hostOnline !== true || this.room?.hostInputEpoch !== room.hostInputEpoch)) {
         this.clearSteering();
       }
@@ -275,6 +335,9 @@ export function makeRoomModel(sync, appModel) {
       this.error = null;
       this.closedRoomCode = null;
       this.roundStarting = false;
+      this.restoringCode = null;
+      this.restoreFailed = false;
+      this.restoredProgress = null;
     },
 
     async departRoom() {
@@ -286,8 +349,12 @@ export function makeRoomModel(sync, appModel) {
       const { role, code, user } = this;
       const request = this.beginRequest();
       try {
-        if (role === "host") await sync.closeRoom(code);
-        else await sync.removePlayer(code, user.uid);
+        if (role === "host") {
+          await sync.closeRoom(code);
+          this.forgetSavedRoom();
+        } else {
+          await sync.removePlayer(code, user.uid);
+        }
         if (this.requestId === request) this.leaveRoom();
       } catch (error) {
         if (this.requestId === request) this.setError(error);
@@ -318,6 +385,38 @@ export function makeRoomModel(sync, appModel) {
     }
   }
 
+  // After a reload the room model starts empty. Reopen the room this tab hosted if it is still ours.
+  async function restoreSavedRoom() {
+    const saved = sync.savedHostRoom();
+    const user = model.user;
+    if (!saved || !user || model.code || model.loading) return;
+    const code = normalizeRoomCode(saved.code ?? "");
+    if (!validRoomCode(code)) {
+      model.forgetSavedRoom();
+      return;
+    }
+    // Someone else signed in on this tab. Keep the room saved in case its host signs in again.
+    if (saved.uid !== user.uid) {
+      model.failRestore(lostRoomMessage(code, "otherHost"), false, false);
+      return;
+    }
+    const request = model.beginRestore(code);
+    try {
+      const status = await sync.checkHostRoom(code, user.uid);
+      if (model.requestId !== request || model.user?.uid !== user.uid) return;
+      if (status === "open") {
+        model.finishRestore(code, saved.progress);
+        return;
+      }
+      model.failRestore(lostRoomMessage(code, status), false, true);
+    } catch {
+      // Offline or a failed read: the room may be fine, so keep it saved and offer a retry.
+      if (model.requestId === request) {
+        model.failRestore("Couldn't reach your room " + code + ". Check the connection and try again.", true, false);
+      }
+    }
+  }
+
   function reportRoomError() {
     const { requestId } = model;
     return function reportACB(error) {
@@ -332,6 +431,22 @@ export function makeRoomModel(sync, appModel) {
   const stopAuth = reaction(
     function sessionACB() { return model.user?.uid; },
     model.leaveRoom,
+  );
+  // Created after stopAuth, so a new sign-in first leaves the old room and then reopens a saved one.
+  const stopRestore = reaction(
+    function signedInUserACB() { return appModel.authChecked ? model.user?.uid : undefined; },
+    function restoreACB(uid) {
+      if (uid) restoreSavedRoom();
+    },
+    { fireImmediately: true },
+  );
+  // Persistence as a side effect: copy the remembered room to this tab's sessionStorage whenever it changes.
+  const stopSavedRoom = reaction(
+    function savedRoomACB() { return model.savedRoom; },
+    function storeSavedRoomACB(entry) {
+      if (entry) sync.saveHostRoom(entry);
+      else sync.forgetHostRoom();
+    },
   );
   const stopRoomReaction = reaction(
     function roomCodeACB() { return model.code; },
@@ -403,6 +518,8 @@ export function makeRoomModel(sync, appModel) {
       stopTestExpiry();
       clearTimeout(testExpiry);
       stopAuth();
+      stopRestore();
+      stopSavedRoom();
       stopInput();
       inputRegistration += 1;
       const uid = model.user?.uid;
