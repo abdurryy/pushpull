@@ -83,6 +83,21 @@ test("a reload between rounds keeps the score and the next round number, even af
   }
 });
 
+test("a keyboard round running during the reload check does not lose the restored score", function () {
+  const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.startRound(null);
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 1, b: 2 }, roundNumber: 3, interrupted: false });
+    demoModel.leaveDemo();
+    demoModel.startRound(null, room);
+    assert.equal(demoModel.roundNumber, 4);
+    assert.deepEqual(demoModel.round.score, { a: 1, b: 2 });
+  } finally {
+    demoModel.leaveDemo();
+    demoModel.restoredRoomRound = null;
+  }
+});
+
 test("a restored score stays with its own room, so a new room starts at 0-0", function () {
   const newRoom = makeAutoObservable({ code: "N3WR", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
   try {

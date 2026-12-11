@@ -191,9 +191,10 @@ export const demoModel = makeAutoObservable({
     return null;
   },
 
-  // After a reload, continue the hosted match from the progress the room saved.
+  // After a reload, continue the hosted match from the progress the room saved. It is kept per room code and used
+  // only when that room starts a round, so a keyboard round that happens to be running can't lose it.
   restoreRoomProgress(progress) {
-    if (this.round || !Number.isInteger(progress.roundNumber) || typeof progress.score?.a !== "number"
+    if (!Number.isInteger(progress.roundNumber) || typeof progress.score?.a !== "number"
       || typeof progress.score?.b !== "number") return;
     const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
     if (progress.interrupted) this.interruptedRoomRound = saved;
