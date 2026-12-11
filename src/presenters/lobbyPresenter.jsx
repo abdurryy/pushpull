@@ -49,7 +49,6 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       city={props.model.cityQuery}
       weatherStatus={promiseStatus(weatherState)}
       weatherResult={weatherState.data}
-      weatherError={weatherState.error}
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
       onCreateRoom={createRoomACB}
       onRetryRestore={roomModel.retryRestore}
