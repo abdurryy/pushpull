@@ -38,6 +38,8 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       code={hosting ? roomModel.code : null}
       hasRoom={hosting && Boolean(roomModel.room)}
       creating={roomModel.loading}
+      restoringCode={roomModel.restoringCode}
+      restoreFailed={roomModel.restoreFailed}
       closing={hosting && roomModel.loading}
       roomError={roomModel.error}
       teams={roomModel.teams}
@@ -50,6 +52,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       weatherError={weatherState.error}
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
       onCreateRoom={createRoomACB}
+      onRetryRestore={roomModel.retryRestore}
       onCloseRoom={roomModel.departRoom}
       onCityChange={cityChangedACB}
       onSearchWeather={searchWeatherACB}
