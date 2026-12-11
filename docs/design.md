@@ -104,6 +104,7 @@ Rules:
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
 - **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it.
+- **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
 ## Motion
 
