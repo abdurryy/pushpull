@@ -215,3 +215,86 @@
     max-width: calc((100svh - var(--demo-inset-block) * 2 - var(--space-8) * 2 - var(--tv-text) * 4) * 5 / 3);
   }
 }
+
+/* The keyboard demo puts the arena ahead of optional setup and testing links. */
+.demo-local .demo-intro,
+.demo-local .demo-playfield,
+.demo-local .demo-guide {
+  gap: var(--space-2);
+}
+
+.demo-local .demo-actions {
+  justify-content: start;
+}
+
+.demo-local .score-bar {
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.demo-local .score-bar-team {
+  gap: var(--space-2);
+}
+
+.demo-local .score-bar-score,
+.demo-local .score-bar-timer {
+  font-size: var(--text-title);
+}
+
+.demo-local .score-bar-title:empty {
+  display: none;
+}
+
+.demo-local .lucky-box-notice {
+  order: 1;
+}
+
+.demo-local .demo-keys ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.demo-weather-options summary {
+  display: list-item;
+  width: fit-content;
+  align-content: center;
+  min-height: var(--hit-min);
+  cursor: pointer;
+}
+
+.demo-local .demo-links {
+  column-gap: var(--space-3);
+}
+
+@media (min-width: 45rem) and (orientation: landscape) {
+  .demo-local {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-areas:
+      "playfield intro"
+      "playfield guide";
+  }
+
+  .demo-local .demo-playfield {
+    /* Keep the 20 by 12 canvas in view, with room for the score bar above it. */
+    max-width: calc((100svh - var(--space-8) - var(--space-4) * 2) * 5 / 3);
+    width: 100%;
+    justify-self: center;
+  }
+}
+
+@media (min-width: 80rem) and (orientation: landscape) {
+  .demo-local .demo-playfield {
+    max-width: calc((100svh - var(--demo-inset-block) * 2 - var(--space-8) - var(--space-7)) * 5 / 3);
+  }
+
+  .demo-local .score-bar-score,
+  .demo-local .score-bar-timer {
+    font-size: var(--tv-title);
+  }
+}
+
+@media (min-width: 45rem) and (max-height: 30rem) and (orientation: landscape) {
+  .demo-local h1 { font-size: var(--text-large); }
+  .demo-local h2 { font-size: var(--text-body); }
+  .demo-local .demo-actions .button { padding-inline: var(--space-3); }
+  .demo-local .demo-keys li { padding: var(--space-1); }
+}
