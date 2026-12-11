@@ -13,7 +13,7 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
 
   return (
     <RoomView
-      gameUnavailable={board && app.authChecked && !active && !room.loading}
+      gameUnavailable={board && app.authChecked && !active && !room.loading && !room.restoreFailed}
       practiceUnavailable={showPractice && app.authChecked && !active && !room.loading}
       modeUnavailable={modeUnavailable}
       authChecked={app.authChecked}

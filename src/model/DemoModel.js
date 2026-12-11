@@ -31,6 +31,9 @@ export const demoModel = makeAutoObservable({
   roundNumber: 0,
   remoteRoom: null,
   interruptedRoomRound: null,
+  // The completed score and round number a reload brought back, for its room only: { code, score, roundNumber }.
+  // The next round in that room continues from it. Leaving the board keeps it, and another room never uses it.
+  restoredRoomRound: null,
   testId: null,
   regularScore: undefined,
   ticks: 0,
@@ -111,9 +114,11 @@ export const demoModel = makeAutoObservable({
     if (remoteRoom && !remoteRoom.canStart) return;
     const test = remoteRoom?.activeTest;
     if (test && test.phase !== "ready") return;
-    const savedRound = remoteRoom && this.interruptedRoomRound?.code === remoteRoom.code
-      ? this.interruptedRoomRound : null;
-    if (remoteRoom && !test) this.interruptedRoomRound = null;
+    const savedRound = remoteRoom ? this.savedRoundFor(remoteRoom.code) : null;
+    if (remoteRoom && !test) {
+      this.interruptedRoomRound = null;
+      this.restoredRoomRound = null;
+    }
     this.remoteRoom = remoteRoom;
     this.testId = test?.id ?? null;
     this.pressed = [];
@@ -179,17 +184,20 @@ export const demoModel = makeAutoObservable({
     this.crashed = [];
   },
 
+  // The score and round number the next round in this room continues from, or null for a fresh match.
+  savedRoundFor(code) {
+    if (this.interruptedRoomRound?.code === code) return this.interruptedRoomRound;
+    if (this.restoredRoomRound?.code === code) return this.restoredRoomRound;
+    return null;
+  },
+
   // After a reload, continue the hosted match from the progress the room saved.
   restoreRoomProgress(progress) {
     if (this.round || !Number.isInteger(progress.roundNumber) || typeof progress.score?.a !== "number"
       || typeof progress.score?.b !== "number") return;
-    const score = { a: progress.score.a, b: progress.score.b };
-    if (progress.interrupted) {
-      this.interruptedRoomRound = { code: progress.code, score, roundNumber: progress.roundNumber };
-    } else {
-      this.regularScore = score;
-      this.roundNumber = progress.roundNumber;
-    }
+    const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
+    if (progress.interrupted) this.interruptedRoomRound = saved;
+    else this.restoredRoomRound = saved;
   },
 
   leaveDemo() {
@@ -258,7 +266,7 @@ export function connectRoomProgress(room) {
   const stopSaving = reaction(
     function progressACB() { return demoModel.roomProgress; },
     function saveProgressACB(progress) {
-      if (progress) room.saveMatchProgress(progress);
+      if (progress) room.setMatchProgress(progress);
     },
     // The round changes every tick. Save only when the score, round number or interruption changes.
     { equals: sameProgress },

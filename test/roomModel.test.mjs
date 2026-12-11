@@ -243,7 +243,7 @@ test("closing the room forgets it, so a reload starts fresh", async function () 
   try {
     await model.createRoom();
     assert.deepEqual(sync.saved, { uid: "host", code: "K7M4" });
-    model.saveMatchProgress({ code: "K7M4", score: { a: 0, b: 1 }, roundNumber: 1, interrupted: false });
+    model.setMatchProgress({ code: "K7M4", score: { a: 0, b: 1 }, roundNumber: 1, interrupted: false });
     assert.deepEqual(sync.saved.progress.score, { a: 0, b: 1 });
 
     model.receiveRoom({ code: "K7M4", meta: { hostUid: "host" }, hostOnline: true, players: {} });

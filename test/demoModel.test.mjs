@@ -67,15 +67,31 @@ test("a reload in the middle of a round continues from the completed score witho
   }
 });
 
-test("a reload between rounds keeps the score and the next round number", function () {
+test("a reload between rounds keeps the score and the next round number, even after leaving the board", function () {
   const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
   try {
     demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 0, b: 2 }, roundNumber: 2, interrupted: false });
     assert.equal(demoModel.interruptedRoomRound, null);
+    // "Back to room" before the next round must not lose the restored score.
+    demoModel.leaveDemo();
     demoModel.startRound(null, room);
     assert.equal(demoModel.roundNumber, 3);
     assert.deepEqual(demoModel.round.score, { a: 0, b: 2 });
+    assert.equal(demoModel.restoredRoomRound, null);
   } finally {
     demoModel.leaveDemo();
+  }
+});
+
+test("a restored score stays with its own room, so a new room starts at 0-0", function () {
+  const newRoom = makeAutoObservable({ code: "N3WR", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3, interrupted: false });
+    demoModel.startRound(null, newRoom);
+    assert.equal(demoModel.roundNumber, 1);
+    assert.deepEqual(demoModel.round.score, { a: 0, b: 0 });
+  } finally {
+    demoModel.leaveDemo();
+    demoModel.restoredRoomRound = null;
   }
 });

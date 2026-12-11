@@ -228,15 +228,17 @@ async function playRoom(browser, baseUrl) {
   await step("Replay and check that the 0–1 score carries into Round 2", async function replayACB() {
     await Promise.all([phones[0].mouse.up(), phones[2].mouse.up(), phones[3].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
+    // Hold opposite sticks before the round starts, so Team A's snake stays still. Pressed one by one during
+    // the round, the first stick could steer the snake into its own neck and give Team B a point.
+    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right")]);
+    await waitForRoomSticks(host, ["left", "right", null, null]);
     await host.getByRole("button", { name: "Play another round" }).click();
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
   });
 
   await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
-    // Opposite sticks keep Team A's snake still while both phones hold a direction through the reload.
-    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right")]);
-    await waitForRoomSticks(host, ["left", "right", null, null]);
+    // Both phones keep holding their opposite sticks through the reload.
     await host.reload();
     await host.getByText(`Room ${code}`, { exact: true }).waitFor();
     await host.waitForFunction(function hostBackACB() {
