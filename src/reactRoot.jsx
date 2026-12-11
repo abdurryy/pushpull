@@ -82,6 +82,23 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "*", element: <NotFoundView /> },
   ]);
 
+  const stopRoundLaunch = reaction(
+    function roundRequestedACB() { return roomModel.roundStarting; },
+    async function showRoundBoardACB(requested) {
+      if (!requested) return;
+      const code = roomModel.code;
+      const weather = model.weatherPromiseState.data;
+      try {
+        await router.navigate("/room/game");
+        if (router.state.location.pathname === "/room/game" && roomModel.code === code) {
+          demoModel.startRound(weather, roomModel);
+        }
+      } finally {
+        roomModel.clearRoundStart();
+      }
+    },
+  );
+
   const stopTestLaunch = reaction(
     function readyTestACB() {
       return roomModel.canStart && roomModel.activeTest?.phase === "ready" ? roomModel.activeTest.id : null;
@@ -93,7 +110,10 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       if (router.state.location.pathname === "/room/game") demoModel.startRoomTest(roomModel, id);
     },
   );
-  if (import.meta.hot) import.meta.hot.dispose(stopTestLaunch);
+  if (import.meta.hot) import.meta.hot.dispose(function stopNavigationACB() {
+    stopRoundLaunch();
+    stopTestLaunch();
+  });
   return router;
 }
 

@@ -79,6 +79,8 @@ export const model = {
 
   // The TV host types the city the group is playing in.
   setCityQuery(text) {
+    // A forecast belongs to the search that produced it, even when it arrives late.
+    if (text.trim() !== this.cityQuery.trim()) resolvePromise(null, this.weatherPromiseState);
     this.cityQuery = text;
   },
 
