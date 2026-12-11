@@ -35,6 +35,8 @@ export function makeRoomModel(sync, appModel) {
     stick: "idle",
     // Counts how often the server dropped this phone's input record, so the phone registers again.
     inputResets: 0,
+    // A reconnect starts with current slots and an empty list of confirmations.
+    actionFeedback: [],
     requestId: 0,
     testTime: Date.now(),
     // Set when the host starts a round. The game board (#28) takes over from here.
@@ -90,6 +92,37 @@ export function makeRoomModel(sync, appModel) {
       return [stickFor(a[0]), stickFor(a[1]), stickFor(b[0]), stickFor(b[1])];
     },
 
+    get actionHostEpoch() {
+      return this.role === "host" && !this.reconnectingHost ? this.room?.hostInputEpoch : null;
+    },
+
+    get liveRoundActions() {
+      const current = this.room?.roundActions;
+      return !this.reconnectingHost && current?.hostInputEpoch === this.room?.hostInputEpoch ? current : null;
+    },
+
+    get roundActionSeats() {
+      return {
+        a: this.teams.a.map(function seatCB(player) { return player.seat + ":" + player.id; }),
+        b: this.teams.b.map(function seatCB(player) { return player.seat + ":" + player.id; }),
+      };
+    },
+
+    get roundActionPresses() {
+      if (!this.actionHostEpoch || !this.liveRoundActions?.active) return [];
+      const presses = [];
+      const { players, inputs, seats } = this.room;
+      for (const [uid, player] of Object.entries(players ?? {})) {
+        const input = inputs?.[uid];
+        if (seats?.[player.seat] !== uid || input?.hostInputEpoch !== this.actionHostEpoch) continue;
+        for (const press of Object.values(input.actionPresses ?? {})) {
+          if (press.hostInputEpoch !== this.actionHostEpoch) continue;
+          presses.push({ ...press, team: player.side, seat: player.seat, seatKey: player.seat + ":" + uid });
+        }
+      }
+      return presses;
+    },
+
     // Why the host can't start a round yet, in words for the TV, or null when everything is ready.
     // canStart, the Start button and startRound() all read this, so they can never disagree.
     get startBlockedReason() {
@@ -112,6 +145,8 @@ export function makeRoomModel(sync, appModel) {
     },
 
     // The host starts the round once both teams are full.
+    clearRoundStart() { this.roundStarting = false; },
+
     startRound() {
       if (this.role !== "host" || this.startBlockedReason) return;
       this.roundStarting = true;
@@ -177,6 +212,7 @@ export function makeRoomModel(sync, appModel) {
       if (this.role === "player" && (room.hostOnline !== true || this.room?.hostInputEpoch !== room.hostInputEpoch)) {
         this.clearSteering();
       }
+      this.updateActionFeedback(room);
       this.room = room;
       if (this.lostInputRecord()) {
         this.clearSteering();
@@ -191,6 +227,22 @@ export function makeRoomModel(sync, appModel) {
     lostInputRecord() {
       if (this.role !== "player" || !this.joined || !this.inputReady) return false;
       return this.room.inputs?.[this.user.uid]?.hostInputEpoch !== this.room.hostInputEpoch;
+    },
+
+    updateActionFeedback(room) {
+      const previous = this.liveRoundActions;
+      const next = room.roundActions;
+      if (this.role !== "player" || !this.inputReady || !previous || previous.id !== next?.id
+        || previous.hostInputEpoch !== next.hostInputEpoch || next.hostInputEpoch !== room.hostInputEpoch
+        || room.hostOnline !== true) {
+        this.actionFeedback = [];
+        return;
+      }
+      const team = room.players?.[this.user?.uid]?.side;
+      const events = Object.values(next.events ?? {}).filter(function newEventCB(event) {
+        return !Object.hasOwn(previous.events ?? {}, event.id) && event.team === team;
+      });
+      if (events.length) this.actionFeedback = events;
     },
 
     updateTestTime() { this.testTime = Date.now(); },
@@ -217,6 +269,7 @@ export function makeRoomModel(sync, appModel) {
     clearSteering() {
       this.inputReady = false;
       this.stick = "idle";
+      this.actionFeedback = [];
     },
 
     hostPresenceRestored() {
@@ -259,8 +312,25 @@ export function makeRoomModel(sync, appModel) {
     },
 
     pressButton(button) {
-      if (!this.inputReady || this.reconnectingHost || !BUTTONS.includes(button)) return;
-      sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
+      if (!this.inputReady || this.reconnectingHost) return;
+      const round = this.liveRoundActions;
+      if (!round) {
+        if (BUTTONS.includes(button)) sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
+        return;
+      }
+      if (!round.active) return;
+      const slots = round[this.side] ?? [];
+      const slot = slots.find(function matchesCB(candidate) { return candidate.id === button; });
+      if (!slot || slot.state === "spent" || slot.state === "cooldown") return;
+      sync.sendRoundAction(this.code, this.user.uid, {
+        id: crypto.randomUUID(), actionId: slot.id, slot: String(slot.slot),
+        roundId: round.id, modeId: round.modeId, hostInputEpoch: round.hostInputEpoch,
+      }).catch(reportRoomError());
+    },
+
+    publishRoundActions(snapshot, epoch) {
+      if (!this.actionHostEpoch || this.actionHostEpoch !== epoch) return;
+      sync.setRoundActions(this.code, snapshot && { ...snapshot, hostInputEpoch: epoch }).catch(reportRoomError());
     },
 
     leaveRoom() {
