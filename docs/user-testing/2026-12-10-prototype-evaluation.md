@@ -208,7 +208,7 @@ Not changed (see below).
 
 ### Creative changes
 
-1. **Avatars instead of a "waiting for" sentence (findings 1 and 3).** All three testers struggled to see who had voted; one needed help. The obvious fix was bigger text. We saw the real problem was *seeing who is missing*, from the sofa, without reading. So players became avatars that move into the option they pick, and whoever hasn't chosen stays visible in a "Still voting" row. The last one wiggles, which answers tester 1's "something should happen". One system now works on both the vote and the rematch, so players learn it once. (Idea: Casper.)
+1. **Avatars instead of a "waiting for" sentence (findings 1 and 3).** All three testers struggled to see who had voted; one needed help. The obvious fix was bigger text. We saw the real problem was *seeing who is missing*, from the sofa, without reading. So players became avatars that sit in the option they picked, and whoever hasn't chosen stays visible in a "Still voting" row. The last one wiggles, which answers tester 1's "something should happen". One system now works on both the vote and the rematch, so players learn it once. (Idea: Casper.)
 2. **A "race to 3" instead of a busier scoreboard (finding 2).** All three testers found the scoreboard too full, and tester 3 didn't see that 3 rounds win. Instead of only removing boxes, we turned the goal into a picture: three circles per team that fill up, like lives or a tennis scoreboard. You see "2 of 3" at a glance. That let us remove the round list, and the "moment" moved to the end of the match, where tester 3 wanted it.
 
 ### What we chose not to change, and why
