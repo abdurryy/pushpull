@@ -128,6 +128,40 @@
   padding-block: var(--space-1);
 }
 
+/* Players still picking a side: names in a row, each with the host's Remove button. */
+.lobby-undecided {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.lobby-undecided-title {
+  font-size: inherit;
+  font-weight: var(--weight-regular);
+}
+
+.lobby-undecided-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobby-undecided-player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+.lobby-undecided-player .button.remove-player-button {
+  margin-inline: 0;
+  font-size: 0.85em;
+}
+
 /* Weather: label, field and button on one row, the result next to it. */
 .lobby-weather {
   display: flex;

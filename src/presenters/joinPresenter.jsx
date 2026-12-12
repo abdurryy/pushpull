@@ -13,6 +13,7 @@ export const JoinPresenter = observer(function JoinPresenter({ app, room }) {
       code={room.joined ? room.code : null}
       codeInput={room.codeInput}
       closedRoomCode={room.closedRoomCode}
+      removedRoomCode={room.removedRoomCode}
       side={room.side}
       openSeats={room.openTeamSeats}
       changingSide={room.pendingSide}

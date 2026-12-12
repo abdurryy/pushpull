@@ -16,6 +16,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       vibration={app.profile?.vibration}
       roomCode={room?.code}
       closedRoomCode={room?.closedRoomCode}
+      removedRoomCode={room?.removedRoomCode}
       team={hasTeam ? room.side : null}
       unavailable={Boolean(room && !hasTeam)}
       reconnecting={hasTeam && (!room.connected || !room.inputReady)}
