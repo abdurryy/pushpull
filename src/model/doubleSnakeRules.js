@@ -1,5 +1,5 @@
 // Game model rules: each tick returns a new board from the same pair of team inputs.
-import { advanceLuckyBox, freeCells, hasCell, openLuckyBox, pickCell, sameCell, snakeLength } from "./luckyBoxRules.js";
+import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength } from "./luckyBoxRules.js";
 
 export const COLUMNS = 20;
 export const ROWS = 12;
@@ -14,8 +14,8 @@ export const directions = {
 };
 
 export function combineSticks(first, second, heading) {
-  if (!first) return second || null;
-  if (!second || first === second) return first;
+  if (!Object.hasOwn(directions, first)) return Object.hasOwn(directions, second) ? second : null;
+  if (!Object.hasOwn(directions, second) || first === second) return first;
   const a = directions[first];
   const b = directions[second];
   if (a.x + b.x === 0 && a.y + b.y === 0) return null;
@@ -99,9 +99,9 @@ export function timeOutRound(round) {
   return finishRound(round, "tie");
 }
 
-function moveRound(round, inputs, random) {
-  const aDirection = combineSticks(inputs[0], inputs[1], round.a.heading);
-  const bDirection = combineSticks(inputs[2], inputs[3], round.b.heading);
+function moveRound(round, inputs, random, moveA, moveB) {
+  const aDirection = moveA ? combineSticks(inputs[0], inputs[1], round.a.heading) : null;
+  const bDirection = moveB ? combineSticks(inputs[2], inputs[3], round.b.heading) : null;
   const a = moveSnake(round.a, aDirection, round.apple);
   const b = moveSnake(round.b, bDirection, round.apple);
 
@@ -133,13 +133,40 @@ function moveRound(round, inputs, random) {
   return next.apple || next.box ? next : { ...timeOutRound(next), stepEvents: next.stepEvents };
 }
 
-export function stepRound(round, inputs, random = Math.random, { slide = false } = {}) {
-  if (round.outcome) return round;
-  let next = moveRound(round, inputs, random);
-  // Rain checks the intermediate square and keeps the events from both moves.
-  if (slide && !next.outcome) {
-    const second = moveRound(next, inputs, random);
-    next = { ...second, stepEvents: [...next.stepEvents, ...second.stepEvents] };
+function movesThisTick(action, slide) {
+  if (action?.kind === "hold") return 0;
+  const normalSteps = slide ? 2 : 1;
+  return normalSteps + Number(action?.kind === "dash");
+}
+
+function shedTail(snake, action) {
+  if (action?.kind !== "shed" || snake.body.length <= MIN_LENGTH) return snake;
+  return { ...snake, body: snake.body.slice(0, -1) };
+}
+
+function keepPings(round, actions, tick) {
+  if (!actions.length && !round.pings?.length) return round;
+  const pings = (round.pings ?? []).filter(function visibleCB(ping) { return ping.untilTick > tick; });
+  for (const { kind, team, direction, cells } of actions) {
+    if (kind === "ping") pings.push({ team, direction, cells, untilTick: tick + 2 });
   }
-  return advanceLuckyBox(next, COLUMNS, ROWS, random);
+  return { ...round, pings };
+}
+
+export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], tick = 0 } = {}) {
+  if (round.outcome) return round;
+  const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
+  const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
+  const aMoves = movesThisTick(aAction, slide);
+  const bMoves = movesThisTick(bAction, slide);
+  // Trim both tails before either team's movement or collisions are evaluated.
+  let next = { ...round, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
+  const events = [];
+  // Each substep checks both snakes together, including when a Dash overtakes a stationary rival.
+  for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {
+    next = moveRound(next, inputs, random, step < aMoves, step < bMoves);
+    events.push(...next.stepEvents);
+  }
+  next = advanceLuckyBox({ ...next, stepEvents: events }, COLUMNS, ROWS, random);
+  return keepPings(next, actions, tick);
 }
