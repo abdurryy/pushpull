@@ -3,7 +3,7 @@ import { observer } from "mobx-react-lite";
 import { controllerModel } from "../model/ControllerModel.js";
 import { ControllerView } from "../views/controllerView.jsx";
 
-export const ControllerPresenter = observer(function ControllerPresenter({ room, controller = controllerModel }) {
+export const ControllerPresenter = observer(function ControllerPresenter({ app, room, controller = controllerModel }) {
   const hasTeam = room?.role === "player" && (room.side === "a" || room.side === "b");
   return (
     <ControllerView
@@ -12,6 +12,8 @@ export const ControllerPresenter = observer(function ControllerPresenter({ room,
       pingHeld={controller.heldActions.ping}
       shedHeld={controller.heldActions.shed}
       holdHeld={controller.heldActions.hold}
+      leftHanded={app.profile?.leftHanded}
+      vibration={app.profile?.vibration}
       roomCode={room?.code}
       closedRoomCode={room?.closedRoomCode}
       removedRoomCode={room?.removedRoomCode}

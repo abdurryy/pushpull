@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { deleteApp, initializeApp } from "firebase/app";
 import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, set } from "firebase/database";
-import { autorun, makeAutoObservable, when } from "mobx";
+import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
@@ -206,7 +206,9 @@ async function check() {
 async function checkRoundActions() {
   const host = client("round-tv");
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("round-" + uid));
-  const game = makeDemoModel(id => id === fixture.id ? fixture : getRoundMode(id));
+  const doubleSnake = getRoundMode(DOUBLE_SNAKE);
+  const fixedDoubleSnake = { ...doubleSnake, setup: score => doubleSnake.setup(score, () => 0) };
+  const game = makeDemoModel(id => id === fixture.id ? fixture : fixedDoubleSnake);
   const disconnectActions = connectRoundActionSync(game);
   try {
     await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
@@ -256,18 +258,66 @@ async function checkRoundActions() {
     game.interruptRound();
     await eventually(() => !host.model.room.roundActions);
     game.startRound(DOUBLE_SNAKE, null, host.model);
-    await eventually(() => first.model.liveRoundActions?.modeId === DOUBLE_SNAKE);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.modeId === DOUBLE_SNAKE));
     assert.equal(first.model.liveRoundActions.a[0].state, "ready");
     assert.deepEqual(first.model.actionFeedback, []);
     const newRoundId = first.model.liveRoundActions.id;
+    function currentPresses() {
+      return host.model.roundActionPresses.filter(press => press.roundId === newRoundId);
+    }
     const freshDash = { id: crypto.randomUUID(), actionId: "dash", slot: "0",
       roundId: newRoundId, modeId: DOUBLE_SNAKE, hostInputEpoch: epoch };
     const dashPath = path + "/inputs/" + first.session.user.uid + "/actionPresses/dash";
     await assert.rejects(set(ref(first.db, dashPath), { ...freshDash, roundId: oldPress.roundId }));
     await assert.rejects(set(ref(first.db, dashPath), { ...freshDash, hostInputEpoch: crypto.randomUUID() }));
+    for (const [index, phone] of phones.entries()) phone.model.setStick(index < 2 ? "right" : "left");
+    await eventually(() => host.model.steering.join() === "right,right,left,left");
     first.model.pressButton("dash");
-    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === "dash"));
+    phones[3].model.pressButton("ping");
+    await eventually(() => currentPresses().length === 2);
     assert.equal(host.model.room.inputs[first.session.user.uid].button, "dash");
+    game.tick();
+    assert.equal(game.round.a.body[0].x, 6);
+    assert.equal(game.round.b.body[0].x, 14);
+    const confirmed = game.events.filter(event => event.actionId === "dash" || event.actionId === "ping");
+    assert.deepEqual(confirmed.map(event => [event.actionId, event.team]), [["dash", "a"], ["ping", "b"]]);
+    assert.equal(game.round.pings[0].cells.length, 3);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"
+      && phone.model.liveRoundActions.b[1]?.state === "cooldown" && phone.model.actionFeedback.length === 1));
+    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].id),
+      [confirmed[0].id, confirmed[0].id, confirmed[1].id, confirmed[1].id]);
+
+    phones[1].model.setStick("idle");
+    phones[2].model.setStick("up");
+    phones[3].model.setStick("up");
+    await eventually(() => host.model.steering.join() === "right,,up,up");
+    first.model.pressButton("hold");
+    phones[2].model.pressButton("shed");
+    await eventually(() => currentPresses().length === 4);
+    game.tick();
+    assert.deepEqual(game.round.a.body[0], { x: 6, y: 6 });
+    assert.deepEqual(game.round.b.body[0], { x: 14, y: 5 });
+    assert.equal(game.round.b.body.length, 2);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[3]?.state === "spent"
+      && phone.model.liveRoundActions.b[2]?.state === "spent"));
+    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
+    game.tick();
+    assert.deepEqual(game.round.a.body[0], { x: 7, y: 6 });
+    assert.equal(game.events.filter(event => event.actionId === "dash" || event.actionId === "ping").length, 2);
+    runInAction(() => { game.deadline = 0; });
+    game.tick();
+    assert.equal(game.playing, false);
+    await eventually(() => host.model.room.roundActions?.active === false);
+    game.startRound(DOUBLE_SNAKE, null, host.model);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.id
+      && phone.model.liveRoundActions.id !== newRoundId));
+    for (const phone of phones) {
+      for (const team of ["a", "b"]) {
+        assert.deepEqual(phone.model.liveRoundActions[team].map(slot => [slot.state, slot.charges]),
+          [["ready", 1], ["ready", 2], ["ready", 1], ["ready", 1]]);
+      }
+      assert.deepEqual(phone.model.actionFeedback, []);
+    }
     game.leaveDemo();
     await host.model.departRoom();
     console.log("Round actions passed: four clients, seat ownership, charge state, reconnect, old rounds and epochs.");
