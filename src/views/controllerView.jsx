@@ -72,7 +72,8 @@ function useControllerWakeLock(enabled) {
 }
 
 export function ControllerView({
-  onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, ...heldActions
+  onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error,
+  leftHanded = false, vibration = true, ...heldActions
 }) {
   const screen = useRef(null);
   const stickPad = useRef(null);
@@ -114,7 +115,8 @@ export function ControllerView({
     document.addEventListener("visibilitychange", visibilityACB);
     document.addEventListener("fullscreenchange", fullscreenChangeACB);
     landscape.addEventListener("change", clearACB);
-    if (inputPaused) clearACB();
+    // A profile can finish loading after the controller opens and move the touch zones.
+    clearACB();
     return function cleanUpACB() {
       window.removeEventListener("blur", clearACB);
       document.removeEventListener("visibilitychange", visibilityACB);
@@ -122,7 +124,7 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused]);
+  }, [onClear, inputPaused, leftHanded]);
 
   async function enterACB() {
     if (isInstalled()) {
@@ -190,7 +192,7 @@ export function ControllerView({
     event.currentTarget.setPointerCapture(event.pointerId);
     buttonPointers.current.set(name, event.pointerId);
     onAction(name, true);
-    navigator.vibrate?.(readToken("--press-vibration-ms"));
+    if (vibration) navigator.vibrate?.(readToken("--press-vibration-ms"));
   }
 
   function actionReleaseACB(event) {
@@ -234,7 +236,7 @@ export function ControllerView({
     if (buttonPointers.current.has(name) || buttonKeys.current.get(name)?.size) return;
     onAction(name, true);
     onAction(name, false);
-    navigator.vibrate?.(readToken("--press-vibration-ms"));
+    if (vibration) navigator.vibrate?.(readToken("--press-vibration-ms"));
   }
 
   function contextMenuACB(event) { event.preventDefault(); }
@@ -304,7 +306,7 @@ export function ControllerView({
           ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>}
         </div>
       ) : (
-        <div className="controller-landscape controller-inputs" onContextMenu={contextMenuACB}>
+        <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
           <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
             aria-disabled={inputPaused} data-dragging={Boolean(stick)}
             onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
