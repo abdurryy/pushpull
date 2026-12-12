@@ -247,7 +247,7 @@
 }
 
 /* Room board on a TV: the page is exactly one screen tall, so nothing scrolls. The score bar, the Lucky Box
-   notice and the stop markers keep their height, and the board takes the largest 20 by 12 size that fits
+   notice and the stop markers keep their height, and the board takes the largest size of its shape that fits
    the space left (cqw and cqh are the width and height of .demo-board-space). */
 @media (min-width: 80rem) and (orientation: landscape) {
   .demo-room {

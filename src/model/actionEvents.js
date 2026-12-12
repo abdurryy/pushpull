@@ -1,7 +1,7 @@
 // Game model: where a team action happens on the board, as the event the TV board draws (#272).
 import { COLUMNS, ROWS } from "./doubleSnakeRules.js";
 
-// One step between neighbouring cells. On the wrapping board, neighbours on opposite edges are 19 apart, which is 1 step back.
+// One step between neighbouring cells. On the wrapping board, neighbours on opposite edges are COLUMNS - 1 apart (23 on the 24-column board), which is 1 step back.
 function wrapStep(delta) {
   if (delta > 1) return -1;
   if (delta < -1) return 1;
