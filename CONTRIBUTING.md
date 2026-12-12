@@ -82,6 +82,10 @@ When all four phones are ready, choose **Open game board** and **Start round** o
 
 Press Ctrl+C to stop a run early. The runner releases the sticks and uses **Leave room** on the test phones so you can reuse the seats. If a phone cannot confirm that it left, the runner reports the cleanup failure. On failures after playtest recording begins, the terminal prints a temporary folder containing per-phone PNGs and Playwright trace ZIPs. Open a trace locally with `npx playwright show-trace <path-to-zip>`. Recording starts after sign-in. Keep the files private because they can contain room and session data.
 
+#### Measure steering through the game tick
+
+With the emulators running, use `npm run test:room -- --input-timing`. The timing run starts its own four-player room. It prints two numbers for each simulated phone: from the touch move to receipt in the TV room model, and from receipt to the first game tick that uses that direction. All clocks are on the same computer. The run also checks that opposing inputs stop movement once both reach the TV, and that an in-round reconnect requires a fresh input. Record the device, network and game behavior separately when repeating the checks with physical phones for [#208](https://github.com/abdurryy/pushpull/issues/208).
+
 ### Run scripted players from the app
 
 Keep an empty TV room open at `/room`. In a second tab on the same site, open `/test-suite` while signed in with the TV host's account. Paste the room code and choose **Run test**. The TV opens the board and starts the round. Watch both teams cancel their inputs, move together, then finish with a Team B win at 0–1. The panel shows the result and releases the test seats. **Stop test** also releases them and keeps the room open.
