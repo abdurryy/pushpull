@@ -1,7 +1,7 @@
 // Model tests: fixed boards and inputs exercise the core Double Snake rules.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COLUMNS, combineSticks, stepRound, timeOutRound } from "../src/model/doubleSnakeRules.js";
+import { COLUMNS, ROWS, combineSticks, createRound, stepRound, timeOutRound } from "../src/model/doubleSnakeRules.js";
 
 const moveRight = ["right", null, null, null];
 const moveTogether = ["right", null, "left", null];
@@ -59,6 +59,7 @@ test("hitting the wall gives the other team exactly one point", () => {
   assert.equal(next.outcome, "b");
   assert.deepEqual(next.score, { a: 2, b: 4 });
   assert.deepEqual(next.stepEvents, [{ kind: "crash", team: "a", x: COLUMNS - 1, y: 6 }]);
+  assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "wall", b: null } });
 });
 
 test("reversing into your own body is a crash", () => {
@@ -66,6 +67,7 @@ test("reversing into your own body is a crash", () => {
 
   assert.equal(next.outcome, "b");
   assert.deepEqual(next.score, { a: 2, b: 4 });
+  assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "self", b: null } });
 });
 
 test("hitting the other snake's body is a crash even if it is idle", () => {
@@ -75,6 +77,7 @@ test("hitting the other snake's body is a crash even if it is idle", () => {
 
   assert.equal(next.outcome, "b");
   assert.deepEqual(next.score, { a: 2, b: 4 });
+  assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "rival", b: null } });
 });
 
 test("moving into the same apple square crashes both snakes before either can eat", () => {
@@ -89,6 +92,7 @@ test("moving into the same apple square crashes both snakes before either can ea
   assert.deepEqual(next.stepEvents.map(function teamCB(event) {
     return [event.kind, event.team];
   }), [["crash", "a"], ["crash", "b"]]);
+  assert.deepEqual(next.endCause, { kind: "headOn" });
 });
 
 test("swapping head squares in the same tick is a tie", () => {
@@ -98,6 +102,18 @@ test("swapping head squares in the same tick is a tie", () => {
 
   assert.equal(next.outcome, "tie");
   assert.deepEqual(next.score, round.score);
+  assert.deepEqual(next.endCause, { kind: "headOn" });
+});
+
+test("two snakes crashing into different things in one tick each keep their own cause", () => {
+  const round = makeRound();
+  // Team A drives into the right wall while Team B turns up into Team A's body.
+  round.a = { heading: "right", body: [{ x: COLUMNS - 1, y: 6 }, { x: COLUMNS - 2, y: 6 }, { x: COLUMNS - 3, y: 6 }] };
+  round.b = { heading: "up", body: [{ x: COLUMNS - 2, y: 7 }, { x: COLUMNS - 2, y: 8 }, { x: COLUMNS - 2, y: 9 }] };
+  const next = stepRound(round, ["right", null, "up", null], firstFreeCell);
+
+  assert.equal(next.outcome, "tie");
+  assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "wall", b: "rival" } });
 });
 
 test("eating an apple keeps the tail and puts a new apple on a free square", () => {
@@ -119,6 +135,7 @@ test("a timeout awards a point to the longer snake", () => {
 
   assert.equal(next.outcome, "b");
   assert.deepEqual(next.score, { a: 2, b: 4 });
+  assert.deepEqual(next.endCause, { kind: "timeout", lengths: { a: 3, b: 4 } });
   assert.equal(timeOutRound(next), next);
 });
 
@@ -128,5 +145,29 @@ test("equal lengths at timeout tie without changing the score", () => {
 
   assert.equal(next.outcome, "tie");
   assert.deepEqual(next.score, round.score);
+  assert.deepEqual(next.endCause, { kind: "timeout", lengths: { a: 3, b: 3 } });
   assert.equal(stepRound(next, moveTogether, firstFreeCell), next);
+});
+
+test("eating the apple on the last free cell ends the round as a full board, not a timeout", () => {
+  const round = makeRound();
+  round.box = null;
+  round.apple = { x: 5, y: 6 };
+  // Team B covers every cell except Team A's body and the apple, so nothing new can appear.
+  const taken = [...round.a.body, round.apple];
+  round.b.body = [];
+  for (let y = 0; y < ROWS; y += 1) {
+    for (let x = 0; x < COLUMNS; x += 1) {
+      const cell = { x, y };
+      if (!taken.some(function sameCB(other) { return other.x === x && other.y === y; })) round.b.body.push(cell);
+    }
+  }
+  const next = stepRound(round, moveRight, firstFreeCell);
+
+  assert.equal(next.outcome, "b");
+  assert.deepEqual(next.endCause, { kind: "fullBoard", lengths: { a: 4, b: COLUMNS * ROWS - 4 } });
+});
+
+test("a new round starts without an end cause", () => {
+  assert.equal(createRound(undefined, firstFreeCell).endCause, null);
 });
