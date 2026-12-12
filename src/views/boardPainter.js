@@ -322,28 +322,45 @@ function paintHoldUp(frame, mark) {
 
 // --- Shared steering moments (#149): marks at the head when teammates pull apart or push together ---
 
-// Tug: two ink arrowheads on either side of the head, pointing the two ways the teammates pull.
-// They stretch out and snap back once, like a rope pulled from both ends. Ink, like a crash, because it is a mistake.
+// Tug: comic strain lines on both sides of the head, across the pull, where the input chevrons never are.
+// Three short ink lines a side fan out, shiver once and fade. Ink, like a crash, because it is a mistake.
 function paintTug(frame, mark) {
-  const { cell } = frame;
-  const reach = cell * (0.62 + 0.22 * Math.sin(Math.PI * Math.min(mark.progress * 1.6, 1)));
-  [1, -1].forEach(function paintPullCB(sign) {
-    const step = { x: mark.step.x * sign, y: mark.step.y * sign };
-    const tip = { x: mark.centre.x + step.x * reach, y: mark.centre.y + step.y * reach };
-    paintPingArrow(frame, tip, step, mark.side);
+  const { context, cell } = frame;
+  const shiver = Math.sin(mark.progress * Math.PI * 2) * cell * 0.05;
+  const inner = cell * lerp(0.6, 0.72, mark.progress);
+  const length = cell * 0.24;
+  [1, -1].forEach(function paintSideCB(sign) {
+    [-1, 0, 1].forEach(function paintLineCB(fan) {
+      // Each line leans along the pull a little, so the three fan out from the head.
+      const lean = fan * 0.45;
+      const out = { x: mark.side.x * sign + mark.step.x * lean, y: mark.side.y * sign + mark.step.y * lean };
+      const size = Math.hypot(out.x, out.y);
+      const unit = { x: out.x / size, y: out.y / size };
+      const from = { x: mark.centre.x + unit.x * inner + mark.step.x * shiver, y: mark.centre.y + unit.y * inner + mark.step.y * shiver };
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(from.x + unit.x * length, from.y + unit.y * length);
+      context.stroke();
+    });
   });
 }
 
-// In sync: one chevron for each teammate starts beside the head and they slide together into one ahead of it,
-// in the team colour, so the two players see their pushes become one.
+// In sync: one chevron for each teammate starts apart, beyond the input chevrons, and they slide together into
+// one bigger chevron ahead of the head, in the team colour, so the two players see their pushes become one.
 function paintSync(frame, mark) {
-  const { cell } = frame;
-  const join = Math.min(mark.progress * 2, 1);
-  const ahead = cell * lerp(0.75, 1.15, mark.progress);
+  const { context, cell } = frame;
+  const join = Math.min(mark.progress * 2.5, 1);
+  const ahead = cell * lerp(1.45, 1.7, mark.progress);
+  const size = cell * lerp(0.2, 0.3, join);
+  context.lineWidth = cell * 0.13;
   [1, -1].forEach(function paintTeammateCB(sign) {
-    const apart = cell * 0.34 * (1 - join) * sign;
+    const apart = cell * 0.45 * (1 - join) * sign;
     const tip = { x: mark.centre.x + mark.step.x * ahead + mark.side.x * apart, y: mark.centre.y + mark.step.y * ahead + mark.side.y * apart };
-    paintPingArrow(frame, tip, mark.step, mark.side);
+    context.beginPath();
+    context.moveTo(tip.x - mark.step.x * size + mark.side.x * size, tip.y - mark.step.y * size + mark.side.y * size);
+    context.lineTo(tip.x, tip.y);
+    context.lineTo(tip.x - mark.step.x * size - mark.side.x * size, tip.y - mark.step.y * size - mark.side.y * size);
+    context.stroke();
   });
 }
 
