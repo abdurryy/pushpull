@@ -48,7 +48,7 @@ The page is a design reference, not part of the app: `vite build` doesn't includ
 
 **Spacing** follows the ladder in the ui-design skill. On the TV the frame's rows are `--space-6` apart, panels have `--space-5` to `--space-7` padding, and lists use `--space-3`. The safe area is `--tv-safe` at the sides and `min(var(--tv-safe), 5svh)` at the top and bottom, the same as `demoView.css`. That leaves room for a 1280 × 720 laptop.
 
-**Artwork scale.** Mode art (issue #146) is a board still in the board's own shape (20 × 12 cells).
+**Artwork scale.** Mode art (issue #146) is a board still in the board's own shape (24 × 12 cells).
 
 | Where | Size |
 |---|---|
