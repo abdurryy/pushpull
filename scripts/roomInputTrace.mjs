@@ -23,8 +23,13 @@ export function watchRoomInput(room) {
   );
 
   mode.step = function traceStepACB(round, options) {
-    ticks.push({ tick: options.tick, inputs: [...options.inputs], time: timestamp() });
-    return step(round, options);
+    const time = timestamp();
+    const next = step(round, options);
+    const before = round.a.body[0];
+    const after = next.a.body[0];
+    const teamAMoved = before.x !== after.x || before.y !== after.y;
+    ticks.push({ tick: options.tick, inputs: [...options.inputs], time, teamAMoved });
+    return next;
   };
 
   return {
@@ -42,6 +47,13 @@ export function watchRoomInput(room) {
         appliedMs: Math.round(tick.time - receipt.time),
         tick: tick.tick,
       };
+    },
+    tickAfter(previousTick, expected) {
+      return ticks.find(function matchingTickCB(entry) {
+        return entry.tick > previousTick && entry.inputs.every(function sameDirectionCB(direction, seat) {
+          return direction === expected[seat];
+        });
+      });
     },
     stop() {
       stopReceipt();

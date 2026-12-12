@@ -139,6 +139,9 @@ async function checkInputTiming(host, phones) {
       await waitForRoomSticks(host, [null, null, null, null]);
     }
 
+    await step("Confirm opposite directions stop the snake when one input arrives after a tick", function checkCancelACB() {
+      return checkDelayedCancellation(host, phones);
+    });
     assert.equal(await host.getByRole("button", { name: "Play another round" }).count(), 0);
     await expectScore(host, 0, 0);
   } finally {
@@ -147,6 +150,39 @@ async function checkInputTiming(host, phones) {
       delete window.roomInputTrace;
     });
   }
+}
+
+async function checkDelayedCancellation(host, [first, second]) {
+  async function nextTick(previousTick, inputs) {
+    const result = await host.waitForFunction(function readTickACB(expected) {
+      return window.roomInputTrace.tickAfter(expected.previousTick, expected.inputs);
+    }, { previousTick, inputs });
+    const tick = await result.jsonValue();
+    await result.dispose();
+    return tick;
+  }
+
+  await holdStick(first, "right");
+  try {
+    const solo = await nextTick(0, ["right", null, null, null]);
+    assert.equal(solo.teamAMoved, true, "The first direction should steer while its teammate is idle");
+
+    // Send the other controller's direction only after the TV has applied the first one.
+    await holdStick(second, "left");
+    try {
+      const opposing = ["right", "left", null, null];
+      const cancelled = await nextTick(solo.tick, opposing);
+      assert.equal(cancelled.teamAMoved, false, "The snake moved after the TV received both directions");
+      const stillCancelled = await nextTick(cancelled.tick, opposing);
+      assert.equal(stillCancelled.teamAMoved, false, "The snake moved while both directions remained opposed");
+      console.log(`First direction applied on tick ${solo.tick}. Both directions held the snake still on ticks ${cancelled.tick} and ${stillCancelled.tick}.`);
+    } finally {
+      await second.mouse.up();
+    }
+  } finally {
+    await first.mouse.up();
+  }
+  await waitForRoomSticks(host, [null, null, null, null]);
 }
 
 async function expectScore(host, scoreA, scoreB) {
