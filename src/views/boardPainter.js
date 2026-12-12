@@ -229,6 +229,101 @@ function paintBurst(frame, effect) {
   context.globalAlpha = 1;
 }
 
+// --- Mode actions (#272): a short team-coloured mark where the action happened ---
+// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side").
+// Like paintBurst, the mark is fully visible for the first half of --duration-effect and then fades.
+// The marks are painted on the floor, under apples and snakes, so they never cover a head or an apple.
+
+// Dash: two speed lines trailing back along both sides of the body from the head.
+function paintDash(frame, mark) {
+  const { context, cell } = frame;
+  [-1, 1].forEach(function paintStreakCB(lane) {
+    const start = cell * 0.2;
+    const length = cell * lerp(0.6, 1.6, mark.progress);
+    const offset = cell * 0.68 * lane;
+    context.beginPath();
+    context.moveTo(mark.centre.x - mark.step.x * start + mark.side.x * offset, mark.centre.y - mark.step.y * start + mark.side.y * offset);
+    context.lineTo(mark.centre.x - mark.step.x * (start + length) + mark.side.x * offset,
+      mark.centre.y - mark.step.y * (start + length) + mark.side.y * offset);
+    context.stroke();
+  });
+}
+
+// Ping: a ring outside the face, and a chevron on each of the next three cells the team calls, stopping at the edge.
+function paintPing(frame, mark) {
+  const { context, cell } = frame;
+  context.beginPath();
+  context.arc(mark.centre.x, mark.centre.y, cell * lerp(0.52, 0.8, mark.progress), 0, Math.PI * 2);
+  context.stroke();
+  [1, 2, 3].forEach(function paintCallCB(distance) {
+    // The chevrons step out one after another, within the first third of the effect.
+    if (mark.progress < (distance - 1) * 0.1) return;
+    const tip = { x: mark.centre.x + mark.step.x * cell * distance, y: mark.centre.y + mark.step.y * cell * distance };
+    if (tip.x < 0 || tip.y < 0 || tip.x > frame.boardWidth || tip.y > frame.boardHeight) return;
+    const size = cell * 0.22;
+    context.beginPath();
+    context.moveTo(tip.x - mark.step.x * size + mark.side.x * size, tip.y - mark.step.y * size + mark.side.y * size);
+    context.lineTo(tip.x, tip.y);
+    context.lineTo(tip.x - mark.step.x * size - mark.side.x * size, tip.y - mark.step.y * size - mark.side.y * size);
+    context.stroke();
+  });
+}
+
+// Shed: the released tail cell drifts away from the snake as a small piece of body, leaving a gap, and fades.
+// Here "step" points from the released cell towards the new tail.
+function paintShed(frame, mark) {
+  const { context, cell, palette } = frame;
+  const drift = cell * lerp(0.15, 0.5, mark.progress);
+  const half = cell * 0.12;
+  const middle = { x: mark.centre.x - mark.step.x * drift, y: mark.centre.y - mark.step.y * drift };
+  context.lineWidth = cell * palette.bodyWidth * 0.8;
+  context.beginPath();
+  context.moveTo(middle.x - mark.step.x * half, middle.y - mark.step.y * half);
+  context.lineTo(middle.x + mark.step.x * half, middle.y + mark.step.y * half);
+  context.stroke();
+}
+
+// Hold up: a stop bracket just in front of the head, opening towards it. It pops in and then holds still.
+function paintHoldUp(frame, mark) {
+  const { context, cell } = frame;
+  const size = popIn(mark.progress * 4);
+  const front = { x: mark.centre.x + mark.step.x * cell * 0.8, y: mark.centre.y + mark.step.y * cell * 0.8 };
+  const half = cell * 0.42 * size;
+  const arm = cell * 0.22 * size;
+  context.beginPath();
+  context.moveTo(front.x + mark.side.x * half - mark.step.x * arm, front.y + mark.side.y * half - mark.step.y * arm);
+  context.lineTo(front.x + mark.side.x * half, front.y + mark.side.y * half);
+  context.lineTo(front.x - mark.side.x * half, front.y - mark.side.y * half);
+  context.lineTo(front.x - mark.side.x * half - mark.step.x * arm, front.y - mark.side.y * half - mark.step.y * arm);
+  context.stroke();
+}
+
+const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp };
+
+// Shed happens at the tail, so its bars sit across the body there: the direction from the released cell to the new tail.
+function tailStep(snake, effect) {
+  const tail = snake.body[snake.body.length - 1];
+  const step = { x: Math.sign(tail.x - effect.x), y: Math.sign(tail.y - effect.y) };
+  const straight = (step.x !== 0 && step.y === 0) || (step.x === 0 && step.y !== 0);
+  return straight ? step : null;
+}
+
+function paintAction(frame, effect, snakes) {
+  const paint = ACTION_PAINTERS[effect.kind];
+  const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
+  const progress = effect.age / frame.palette.effectMs;
+  if (!paint || !snake || progress >= 1) return;
+  const step = (effect.kind === "shed" && tailStep(snake, effect)) || DIRECTIONS[effect.direction ?? snake.heading] || DIRECTIONS.right;
+  const { context, cell, palette } = frame;
+  context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
+  context.strokeStyle = palette.team[effect.team];
+  context.lineWidth = cell * 0.1;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  paint(frame, { centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress });
+  context.globalAlpha = 1;
+}
+
 // --- The board, apples and snakes ---
 
 function paintFloor(frame, board) {
@@ -598,6 +693,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   context.clearRect(0, 0, frame.width, frame.height);
   context.translate(shakeOffset(frame, effects), 0);
   paintFloor(frame, board);
+  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
