@@ -41,10 +41,33 @@ function boardLabel(snakes, box) {
   return descriptions.join(". ");
 }
 
-// The middle of the TV score bar: which round this is, or that the round ended early.
-function roomScoreTitle(interrupted, roundNumber) {
+// The round's weather as icon and word pairs, so the whole room sees what is changing the board.
+function weatherParts(weather) {
+  const parts = [];
+  if (weather?.wet) parts.push({ icon: "rainy", text: "Rain" });
+  if (weather?.wind) parts.push({ icon: "air", text: "Wind " + weather.wind });
+  if (weather?.night) parts.push({ icon: "bedtime", text: "Night" });
+  return parts.length > 0 ? parts : [{ icon: "sunny", text: "Clear" }];
+}
+
+function renderWeatherPartCB(part) {
+  return (
+    <span key={part.icon} className="demo-weather-part">
+      <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
+    </span>
+  );
+}
+
+// The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
+function roomScoreTitle(interrupted, roundNumber, playing, weather) {
   if (interrupted) return "Round ended";
-  return roundNumber > 0 ? "Double Snake · Round " + roundNumber : "Double Snake";
+  if (roundNumber === 0) return "Double Snake";
+  return (
+    <>
+      Double Snake · Round {roundNumber}
+      {playing && weatherParts(weather).map(renderWeatherPartCB)}
+    </>
+  );
 }
 
 // Round music while playing, the results track after a round, nothing before the first one.
@@ -139,7 +162,7 @@ export function DemoView(props) {
       </div>
       <div className="demo-playfield">
         {roomMode ? (
-          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber)}
+          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather)}
             secondsLeft={props.interrupted ? null : seconds} />
         ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} />}
         {!props.interrupted && (roomMode || playing) && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
@@ -170,15 +193,11 @@ export function DemoView(props) {
           )}
           {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
         </div>
-        {playing && (weather || roomMode) && (
+        {playing && weather && !roomMode && (
           <p className="demo-weather-summary">
-            {weather ? (
-              <>
-                {weather.city} · {weather.night ? "Night" : "Daylight"}
-                {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
-                {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
-              </>
-            ) : "Round weather: Clear conditions"}
+            {weather.city} · {weather.night ? "Night" : "Daylight"}
+            {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
+            {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
           </p>
         )}
       </div>
