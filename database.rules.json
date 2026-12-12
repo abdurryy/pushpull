@@ -134,12 +134,12 @@
         },
         "seats": {
           "$seat": {
-            ".write": "auth != null && $seat.matches(/^s[1-4]$/) && root.child('rooms').child($code).child('meta/expiresAt').val() > now && ((!data.exists() && newData.val() == auth.uid && newData.parent().parent().child('players').child(auth.uid).child('seat').val() == $seat) || (data.val() == auth.uid && !newData.exists() && !newData.parent().parent().child('players').child(auth.uid).exists()))"
+            ".write": "auth != null && $seat.matches(/^s[1-4]$/) && root.child('rooms').child($code).child('meta/expiresAt').val() > now && ((!data.exists() && newData.val() == auth.uid && newData.parent().parent().child('players').child(auth.uid).child('seat').val() == $seat) || (data.val() == auth.uid && !newData.exists() && !newData.parent().parent().child('players').child(auth.uid).exists()) || (data.exists() && !newData.exists() && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && !newData.parent().parent().child('players').child(data.val()).exists()))"
           }
         },
         "players": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && (newData.exists() || !newData.parent().parent().child('seats').child(data.child('seat').val()).exists()) && (data.exists() || !root.child('rooms').child($code).child('testRun').exists() || root.child('rooms').child($code).child('testRun/expiresAt').val() <= now || root.child('rooms').child($code).child('testRun/phase').val() == 'passed' || root.child('rooms').child($code).child('testRun/phase').val() == 'failed' || !root.child('rooms').child($code).child('testRun/live').child(root.child('rooms').child($code).child('testRun/id').val()).exists())",
+            ".write": "auth != null && root.child('rooms').child($code).child('meta/expiresAt').val() > now && ((data.exists() && !newData.exists() && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && !newData.parent().parent().child('seats').child(data.child('seat').val()).exists()) || (auth.uid == $uid && (newData.exists() || !newData.parent().parent().child('seats').child(data.child('seat').val()).exists()) && (data.exists() || !root.child('rooms').child($code).child('testRun').exists() || root.child('rooms').child($code).child('testRun/expiresAt').val() <= now || root.child('rooms').child($code).child('testRun/phase').val() == 'passed' || root.child('rooms').child($code).child('testRun/phase').val() == 'failed' || !root.child('rooms').child($code).child('testRun/live').child(root.child('rooms').child($code).child('testRun/id').val()).exists())))",
             ".validate": "newData.hasChildren(['name', 'side', 'seat'])",
             "seat": { ".validate": "newData.isString() && newData.val().matches(/^s[1-4]$/) && (!data.exists() || data.val() == newData.val()) && newData.parent().parent().parent().child('seats').child(newData.val()).val() == $uid" },
             "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
@@ -149,7 +149,7 @@
         },
         "inputs": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && (!newData.exists() || newData.parent().parent().child('players').child($uid).exists())",
+            ".write": "auth != null && root.child('rooms').child($code).child('meta/expiresAt').val() > now && ((auth.uid == $uid && (!newData.exists() || newData.parent().parent().child('players').child($uid).exists())) || (!newData.exists() && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && !newData.parent().parent().child('players').child($uid).exists()))",
             ".validate": "newData.hasChildren(['stick'])",
             "stick": { ".validate": "newData.val() == 'idle' || newData.val() == 'up' || newData.val() == 'down' || newData.val() == 'left' || newData.val() == 'right'" },
             "hostInputEpoch": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)" },

@@ -1,0 +1,16 @@
+/* View styles: the Remove control sits at the end of a roster row, smaller than the name so the names lead.
+   Two classes, so it wins over the shared .button and .button-text sizes and margins. */
+.button.remove-player-button {
+  flex: none;
+  margin-inline: auto 0;
+  font-size: 0.55em;
+}
+
+/* Only the word is underlined, not the icon: a flex item would otherwise inherit the line. */
+.button.remove-player-button {
+  text-decoration: none;
+}
+
+.remove-player-label {
+  text-decoration: underline;
+}

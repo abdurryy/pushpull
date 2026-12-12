@@ -146,6 +146,9 @@ export function JoinView(props) {
           <p className="join-context">Step 1 of 2</p>
           {props.error ? (
             <RecoveryMessage as="h1" title="Couldn't join room" reason={props.error} />
+          ) : props.removedRoomCode ? (
+            <RecoveryMessage as="h1" title="Removed from room" kind="empty"
+              reason={"The host removed you from room " + props.removedRoomCode + ". Enter a code to join a room again."} />
           ) : props.closedRoomCode ? (
             <RecoveryMessage as="h1" title="Room closed" kind="empty"
               reason={"The host closed room " + props.closedRoomCode + ". Enter a new code to join another room."} />
