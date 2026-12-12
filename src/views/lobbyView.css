@@ -259,9 +259,10 @@
   font-size: var(--tv-text);
 }
 
-/* Close room and Practice steering are supporting actions, so they stay at the smaller TV size. */
+/* Close room, Sound and Practice steering are supporting actions, so they stay at the smaller TV size. */
 .lobby-actions > .button-secondary,
-.lobby-actions > .button-text {
+.lobby-actions > .button-text,
+.lobby-actions > .sound-toggle {
   font-size: var(--tv-text);
 }
 
