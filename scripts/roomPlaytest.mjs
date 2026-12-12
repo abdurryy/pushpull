@@ -245,6 +245,93 @@ function waitForRoomSticks(page, expected) {
   }, expected);
 }
 
+async function checkInterruptedInput(host, phone) {
+  const session = await phone.context().newCDPSession(phone);
+  const stick = phone.getByRole("group", { name: "Joystick: idle" });
+  const dash = phone.getByRole("button", { name: "Dash" });
+  const neutral = [null, null, null, null];
+  const latencies = [];
+
+  async function sendTouch(type, touchPoints = []) {
+    await session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  }
+
+  async function holdControllerInputs() {
+    const { x, y, width, height } = await stick.boundingBox();
+    const center = { x: x + width / 2, y: y + height / 2, id: 1 };
+    const moved = { ...center, x: center.x + STICK_OFFSETS.right[0] };
+    await sendTouch("touchStart", [center]);
+    const started = performance.now();
+    await sendTouch("touchMove", [moved]);
+    await waitForRoomSticks(host, ["right", null, null, null]);
+    latencies.push(Math.round(performance.now() - started));
+    const button = await dash.boundingBox();
+    const action = { x: button.x + button.width / 2, y: button.y + button.height / 2, id: 2 };
+    await sendTouch("touchStart", [moved, action]);
+    await dash.and(phone.locator('[data-held="true"]')).waitFor();
+    await waitForRoomSticks(host, ["right", null, null, null]);
+    return [moved, action];
+  }
+
+  async function expectReleased() {
+    await waitForRoomSticks(host, neutral);
+    await phone.getByRole("group", { name: "Joystick: idle" }).waitFor();
+    await dash.and(phone.locator('[data-held="false"]')).waitFor();
+  }
+
+  try {
+    await holdControllerInputs();
+    await sendTouch("touchEnd");
+    await expectReleased();
+
+    await holdControllerInputs();
+    await sendTouch("touchCancel");
+    await expectReleased();
+
+    await holdControllerInputs();
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.getByText("Turn your phone sideways", { exact: true }).waitFor();
+    await waitForRoomSticks(host, neutral);
+    await phone.setViewportSize({ width: 844, height: 390 });
+    await expectReleased();
+    await sendTouch("touchEnd");
+
+    await holdControllerInputs();
+    await phone.evaluate(function simulateHiddenTabACB() {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    try {
+      await expectReleased();
+    } finally {
+      await phone.evaluate(function showTabACB() { delete document.hidden; });
+      await sendTouch("touchEnd");
+    }
+
+    const [steering, action] = await holdControllerInputs();
+    await phone.context().setOffline(true);
+    try {
+      await phone.getByText("Reconnecting…", { exact: true }).waitFor();
+      await waitForRoomSticks(host, neutral);
+    } finally {
+      await phone.context().setOffline(false);
+    }
+    await dash.and(phone.locator(":enabled")).waitFor();
+    await expectReleased();
+    // The same contacts are still down after reconnect. Only fresh presses may steer.
+    await sendTouch("touchMove", [{ ...steering, x: steering.x + STICK_OFFSETS.right[0] }, action]);
+    await expectReleased();
+    await sendTouch("touchEnd");
+    await holdControllerInputs();
+    await sendTouch("touchEnd");
+    await expectReleased();
+
+    console.log("Local touch move to TV room state (ms): " + latencies.join(", "));
+  } finally {
+    await session.detach();
+  }
+}
+
 async function checkPractice(host, [first, second]) {
   await host.getByRole("link", { name: "Practice steering" }).click();
   await host.getByRole("button", { name: "Practice with Team A" }).click();
@@ -300,6 +387,12 @@ async function playRoom(browser, baseUrl, inputTiming) {
   for (const player of PLAYERS) {
     await step(`Join ${player.name} on Team ${player.team}`, async function joinACB() {
       const phone = await openPhone(browser);
+      if (player === PLAYERS[0]) {
+        await phone.addInitScript(function allowViewportRotationACB() {
+          // Chromium cannot resize its fullscreen window to simulate physical rotation.
+          Object.defineProperty(document, "fullscreenEnabled", { value: false });
+        });
+      }
       await signInEmulator(phone, baseUrl, "/play/login", player.name);
       await joinTeam(phone, baseUrl, invite, player);
       phones.push(phone);
@@ -329,6 +422,10 @@ async function playRoom(browser, baseUrl, inputTiming) {
     for (const index of [2, 3]) {
       await openController(phones[index], PLAYERS[index], code);
     }
+  });
+
+  await step("Check touch release, cancellation, rotation, backgrounding and reconnect", function recoverInputACB() {
+    return checkInterruptedInput(host, phones[0]);
   });
 
   let finishForecast;

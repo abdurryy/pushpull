@@ -60,7 +60,14 @@ After `npm install` and `npx playwright install chromium`, start the local Fireb
 npx firebase-tools emulators:start --project demo-pushpull --only auth,database
 ```
 
-In another terminal, run `npm run test:room`. It starts its own local Vite server, uses the Auth emulator's Google accounts, and opens one TV session and four phone-sized sessions in headless Chromium. It checks when the board unlocks, what the TV shows when phone inputs cancel, and whether a win adds one point and carries it into the next round. The output names each step and prints the final score. Rerun it against the same emulators to test a fresh room.
+In another terminal, run `npm run test:room`. It starts its own local Vite server, uses the Auth emulator's Google accounts, and opens one TV session and four phone-sized sessions in headless Chromium. It checks when the board unlocks, what the TV shows when phone inputs cancel, and whether a win adds one point and carries it into the next round. With the stick and Dash held together, it verifies that both controls clear after touch release, cancellation, rotation, simulated tab backgrounding, and a disconnect. After reconnect, the original touch stays idle and a fresh touch steers again. The timing samples run from sending a touch move in Playwright to observing the direction in the TV's room model on the same computer. Rerun against the same emulators to test a fresh room.
+
+#### Check input on a physical phone
+
+1. Note the build, phone model, OS, browser and connection. Start a four-player room on the TV. Pick one phone to test and ask its teammate to leave their stick idle.
+2. Record the test phone and TV together in one video. On a clear part of the board, drag the stick and press Dash with the other thumb. Repeat at least five times. Note the frame where the thumb crosses the stick's dead zone and the first frame where the TV shows the new direction. Divide the frame difference by the recording frame rate to get seconds. Record the typical and slowest observed delays with the device and connection.
+3. Hold the stick and Dash together, then repeat with each interruption in turn. Release both fingers, rotate to portrait, switch away from the tab, and disconnect the phone from the network. After each case, check that the TV no longer uses the old direction and that neither control is shown as held. After reconnect, try a fresh press and confirm that it reaches the board.
+4. Repeat with a weaker connection if one is available, such as mobile data with poor reception. Record the exact steps, observed behavior and recovery for any delay or stuck input on [#95](https://github.com/abdurryy/pushpull/issues/95).
 
 #### Drive the phones for a TV room you host
 
