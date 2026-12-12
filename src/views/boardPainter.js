@@ -300,7 +300,8 @@ function paintHoldUp(frame, mark) {
 
 const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp };
 
-// Shed happens at the tail, so its bars sit across the body there: the direction from the released cell to the new tail.
+// Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
+// Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
 function tailStep(snake, effect) {
   const tail = snake.body[snake.body.length - 1];
   const step = { x: Math.sign(tail.x - effect.x), y: Math.sign(tail.y - effect.y) };
@@ -313,7 +314,9 @@ function paintAction(frame, effect, snakes) {
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
   const progress = effect.age / frame.palette.effectMs;
   if (!paint || !snake || progress >= 1) return;
-  const step = (effect.kind === "shed" && tailStep(snake, effect)) || DIRECTIONS[effect.direction ?? snake.heading] || DIRECTIONS.right;
+  // An event's own direction wins, so a mark keeps its line for the whole effect even if the snake turns or moves.
+  const step = DIRECTIONS[effect.direction] || (effect.kind === "shed" && tailStep(snake, effect))
+    || DIRECTIONS[snake.heading] || DIRECTIONS.right;
   const { context, cell, palette } = frame;
   context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
   context.strokeStyle = palette.team[effect.team];
