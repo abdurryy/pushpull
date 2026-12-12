@@ -3,6 +3,7 @@ import { makeAutoObservable, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
+import { countRoundApples, summarizeRound } from "./roundResults.js";
 import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -62,10 +63,15 @@ export function makeDemoModel(findMode = getRoundMode) {
     eventCount: 0,
     luckyResult: null,
     crashed: [],
+    appleCounts: { a: 0, b: 0 },
     soundOn: true,
 
     get playing() {
       return Boolean(this.round && !this.round.outcome);
+    },
+
+    get roundResult() {
+      return this.testId ? null : summarizeRound(this.round, this.appleCounts);
     },
 
     // What a reload of the TV should bring back for the hosted room: the completed score and round number,
@@ -154,6 +160,7 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.roundNumber = (savedRound?.roundNumber ?? this.roundNumber) + 1;
       this.crashed = [];
       this.luckyResult = null;
+      this.appleCounts = { a: 0, b: 0 };
       this.addEvents([{ kind: "go" }]);
       if (test) remoteRoom.reportTestPhase(test.id, "cancelling");
     },
@@ -263,6 +270,7 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.roundNumber = 0;
       this.weather = null;
       this.luckyResult = null;
+      this.appleCounts = { a: 0, b: 0 };
     },
 
     tick() {
@@ -291,6 +299,7 @@ export function makeDemoModel(findMode = getRoundMode) {
           inputs, weather: this.weather, tick: this.ticks, actions,
         });
         this.round = round;
+        this.appleCounts = countRoundApples(this.appleCounts, round.stepEvents);
         this.roundActions = grantRoundActions(state, actionGrants);
       }
       if (this.testId) {
