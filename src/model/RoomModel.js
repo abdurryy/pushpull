@@ -152,6 +152,8 @@ export function makeRoomModel(sync, appModel) {
       // roster on screen may already be stale, so a round must not start from it.
       if (this.reconnectingHost) return "Reconnecting this screen to the room… Start works again once it is back.";
       if (this.hostRecovery === "clearing") return "Waiting for the phones to clear their steering…";
+      // The roster on screen still shows the guest being removed, so a round must wait for the removal.
+      if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
       const { a, b } = this.teams;
       if (a.length > TEAM_SIZE) return "Team A has " + a.length + " players. One of them needs to switch to Team B.";
       if (b.length > TEAM_SIZE) return "Team B has " + b.length + " players. One of them needs to switch to Team A.";
@@ -435,16 +437,22 @@ export function makeRoomModel(sync, appModel) {
       if (this.liveRoundActions?.active) return;
       const guest = this.room?.players?.[uid];
       if (!guest) return;
-      const { code, requestId } = this;
+      // The removal keeps its own number: a failed Close room in the meantime must not leave it pending forever.
+      const { code } = this;
+      const removal = ++removalCount;
       this.error = null;
       this.removingUid = uid;
       try {
         await sync.removePlayer(code, uid);
       } catch {
-        if (this.requestId === requestId) this.error = "Couldn't remove " + guest.name + ". Check the connection and try again.";
+        runInAction(function reportRemovalACB() {
+          if (removalCount === removal && model.code === code) {
+            model.error = "Couldn't remove " + guest.name + ". Check the connection and try again.";
+          }
+        });
       } finally {
         runInAction(function clearRemovingACB() {
-          if (model.requestId === requestId) model.removingUid = null;
+          if (removalCount === removal) model.removingUid = null;
         });
       }
     },
@@ -470,6 +478,9 @@ export function makeRoomModel(sync, appModel) {
       }
     },
   }, {}, { autoBind: true });
+
+  // Counts removals, so only the newest one clears the pending state when it settles.
+  let removalCount = 0;
 
   async function openRoom(role, code) {
     if (!model.available) {
