@@ -2,7 +2,7 @@
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
-import { weatherStep } from "./demoWeather.js";
+import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 
 export const DOUBLE_SNAKE = "double-snake";
 
@@ -12,7 +12,7 @@ const doubleSnake = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: ["wet", "wind", "night"],
+  weather: DOUBLE_SNAKE_WEATHER,
   combineSticks,
   setup: createRound,
   step(round, { inputs, weather, tick, random }) {
@@ -32,14 +32,4 @@ const modes = new Map([[doubleSnake.id, doubleSnake]]);
 
 export function getRoundMode(id) {
   return modes.get(id);
-}
-
-export function weatherForMode(weather, capabilities) {
-  if (!weather || !capabilities.length) return null;
-  return {
-    city: weather.city,
-    wet: capabilities.includes("wet") && weather.wet,
-    night: capabilities.includes("night") && weather.night,
-    wind: capabilities.includes("wind") ? weather.wind : null,
-  };
 }
