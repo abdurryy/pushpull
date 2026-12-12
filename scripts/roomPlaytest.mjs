@@ -25,6 +25,7 @@ const STICK_OFFSETS = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 
 const ACTIONS = { Dash: "dash", Ping: "ping", Shed: "shed", "Hold up": "hold" };
 const USAGE = `Usage:
   npm run test:room
+  npm run test:room -- --input-timing
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
 
@@ -106,6 +107,130 @@ async function holdStick(phone, direction) {
   await phone.getByRole("group", { name: `Joystick: ${direction}` }).waitFor();
 }
 
+async function checkInputTiming(host, phones) {
+  await host.evaluate(async function watchTimingACB() {
+    const { watchRoomInput } = await import("/scripts/roomInputTrace.mjs");
+    window.roomInputTrace = watchRoomInput(window.roomModel);
+  });
+  try {
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Round 1", { exact: true }).waitFor();
+
+    for (const [seat, phone] of phones.entries()) {
+      await phone.getByRole("group", { name: "Joystick: idle" }).evaluate(function watchMoveACB(stick) {
+        stick.addEventListener("pointermove", function captureMoveACB(event) {
+          if (event.buttons !== 1) return;
+          window.steeringSentAt = performance.timeOrigin + event.timeStamp;
+          stick.removeEventListener("pointermove", captureMoveACB);
+        });
+      });
+      await holdStick(phone, "up");
+      try {
+        const pressedAt = await phone.evaluate(function readMoveACB() { return window.steeringSentAt; });
+        const result = await host.waitForFunction(function readSampleACB(measurement) {
+          return window.roomInputTrace.sample(measurement.seat, "up", measurement.pressedAt);
+        }, { seat, pressedAt });
+        const { receivedMs, appliedMs, tick } = await result.jsonValue();
+        await result.dispose();
+        console.log(`${PLAYERS[seat].name}: phone to TV ${receivedMs} ms, TV to tick ${appliedMs} ms (tick ${tick})`);
+      } finally {
+        await phone.mouse.up();
+      }
+      await waitForRoomSticks(host, [null, null, null, null]);
+    }
+
+    await step("Confirm opposite directions stop the snake when one input arrives after a tick", function checkCancelACB() {
+      return checkDelayedCancellation(host, phones);
+    });
+    await step("Verify in-round disconnect clears steering and reconnect needs fresh input", function checkReconnectACB() {
+      return checkInRoundReconnect(host, phones[0]);
+    });
+    assert.equal(await host.getByRole("button", { name: "Play another round" }).count(), 0);
+    await expectScore(host, 0, 0);
+  } finally {
+    await host.evaluate(function stopTimingACB() {
+      window.roomInputTrace?.stop();
+      delete window.roomInputTrace;
+    });
+  }
+}
+
+async function waitForInputTick(host, previousTick, inputs) {
+  const result = await host.waitForFunction(function readTickACB(expected) {
+    return window.roomInputTrace.tickAfter(expected.previousTick, expected.inputs);
+  }, { previousTick, inputs });
+  const tick = await result.jsonValue();
+  await result.dispose();
+  return tick;
+}
+
+async function checkDelayedCancellation(host, [first, second]) {
+  await holdStick(first, "right");
+  try {
+    const solo = await waitForInputTick(host, 0, ["right", null, null, null]);
+    assert.equal(solo.teamAMoved, true, "The first direction should steer while its teammate is idle");
+
+    // Send the other controller's direction only after the TV has applied the first one.
+    await holdStick(second, "left");
+    try {
+      const opposing = ["right", "left", null, null];
+      const cancelled = await waitForInputTick(host, solo.tick, opposing);
+      assert.equal(cancelled.teamAMoved, false, "The snake moved after the TV received both directions");
+      const stillCancelled = await waitForInputTick(host, cancelled.tick, opposing);
+      assert.equal(stillCancelled.teamAMoved, false, "The snake moved while both directions remained opposed");
+      console.log(`First direction applied on tick ${solo.tick}. Both directions held the snake still on ticks ${cancelled.tick} and ${stillCancelled.tick}.`);
+    } finally {
+      await second.mouse.up();
+    }
+  } finally {
+    await first.mouse.up();
+  }
+  await waitForRoomSticks(host, [null, null, null, null]);
+}
+
+async function checkInRoundReconnect(host, phone) {
+  const neutral = [null, null, null, null];
+  const right = ["right", null, null, null];
+  // Wait for a neutral tick after the previous test so its earlier input cannot satisfy this check.
+  const lastTick = await host.evaluate(function currentTickACB() { return window.roomInputTrace.latestTick(); });
+  const ready = await waitForInputTick(host, lastTick, neutral);
+  await holdStick(phone, "right");
+  let stopped;
+  try {
+    const moving = await waitForInputTick(host, ready.tick, right);
+    await phone.context().setOffline(true);
+    try {
+      await phone.getByText("Reconnecting…", { exact: true }).waitFor();
+      stopped = await waitForInputTick(host, moving.tick, neutral);
+      assert.equal(stopped.teamAMoved, false, "The TV kept moving with the disconnected phone's input");
+    } finally {
+      await phone.context().setOffline(false);
+    }
+
+    await phone.getByRole("button", { name: "Dash" }).and(phone.locator(":enabled")).waitFor();
+    const reconnectedAt = await host.evaluate(function currentTickACB() { return window.roomInputTrace.latestTick(); });
+    // Keep the original contact down and check every tick from the first idle tick through reconnect.
+    const next = await waitForInputTick(host, reconnectedAt, neutral);
+    const ticks = await host.evaluate(function ticksSinceDisconnectACB(previousTick) {
+      return window.roomInputTrace.ticksSince(previousTick);
+    }, stopped.tick);
+    assert.ok(ticks.every(function stayedIdleCB(tick) { return tick.inputs[0] === null && !tick.teamAMoved; }),
+      "The reconnect replayed steering before a fresh press");
+    stopped = next;
+  } finally {
+    await phone.mouse.up();
+  }
+
+  await holdStick(phone, "right");
+  try {
+    const fresh = await waitForInputTick(host, stopped.tick, right);
+    assert.equal(fresh.teamAMoved, true, "Fresh input did not steer after reconnect");
+  } finally {
+    await phone.mouse.up();
+  }
+  await waitForRoomSticks(host, neutral);
+}
+
 async function expectScore(host, scoreA, scoreB) {
   await host.getByText(`Team A ${scoreA}`, { exact: true }).waitFor();
   await host.getByText(`Team B ${scoreB}`, { exact: true }).waitFor();
@@ -147,7 +272,7 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("link", { name: "Return to room" }).click();
 }
 
-async function playRoom(browser, baseUrl) {
+async function playRoom(browser, baseUrl, inputTiming) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(15_000);
   const rosterA = host.getByRole("region", { name: "Team A" });
@@ -207,6 +332,15 @@ async function playRoom(browser, baseUrl) {
   });
 
   let finishForecast;
+  if (inputTiming) {
+    await step("Measure steering from four phones to the TV and from the TV to the game tick", function measureACB() {
+      return checkInputTiming(host, phones);
+    });
+    await host.goto(new URL("/room", baseUrl).href);
+    await closeRoom(host);
+    return;
+  }
+
   await step("Keep Start available for failed, unmatched and pending city searches", async function weatherFallbackACB() {
     const forecastReady = new Promise(function waitForForecastACB(resolve) { finishForecast = resolve; });
     let attempts = 0;
@@ -306,12 +440,16 @@ async function playRoom(browser, baseUrl) {
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
   });
 
+  await closeRoom(host);
+  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
+}
+
+async function closeRoom(host) {
   await step("Close the test room", async function closeRoomACB() {
     await host.getByRole("button", { name: "Close room" }).click();
     await host.getByRole("dialog", { name: "Close this room?" }).getByRole("button", { name: "Close room" }).click();
     await host.getByRole("button", { name: "Create room" }).waitFor();
   });
-  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
 }
 
 function playerStep(player, description, runACB) {
@@ -555,6 +693,7 @@ async function startEmulatorSite() {
 async function main() {
   const { values } = parseArgs({ options: {
     room: { type: "string" },
+    "input-timing": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -566,6 +705,7 @@ async function main() {
   const code = values.room === undefined ? null : normalizeRoomCode(values.room);
   if (code !== null && !validRoomCode(code)) throw new Error("Enter a valid four-character room code with --room.");
   const hosted = values["preview-url"] !== undefined;
+  assert.ok(!values["input-timing"] || (!code && !hosted), "--input-timing starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");
@@ -581,7 +721,7 @@ async function main() {
     if (!code) {
       const browser = await chromium.launch({ headless: !headed });
       try {
-        await playRoom(browser, baseUrl);
+        await playRoom(browser, baseUrl, values["input-timing"]);
       } finally {
         await browser.close();
       }
