@@ -1,5 +1,9 @@
-// API module: talks to Open Trivia DB (free, no key) for tie-break questions. Allows 1 request per 5 seconds per player.
+// API module: gets one tie-break question from Open Trivia DB, which limits requests per IP.
 const TRIVIA_URL = "https://opentdb.com/api.php";
+
+function triviaError(code) {
+  return Object.assign(new Error("Could not load a trivia question"), { code });
+}
 
 // Gets one multiple-choice question: { question, category, difficulty, answers, correctAnswer }.
 export function getTieBreakQuestion() {
@@ -7,16 +11,18 @@ export function getTieBreakQuestion() {
   const params = new URLSearchParams({ amount: 1, type: "multiple", encode: "url3986" });
 
   function checkResponseACB(response) {
-    if (!response.ok) throw new Error("the trivia service answered " + response.status);
+    if (response.status === 429) throw triviaError("rate-limit");
+    if (!response.ok) throw triviaError("unavailable");
     return response.json();
   }
 
   function questionACB(data) {
-    // response_code 0 means success; 5 means we asked again within 5 seconds.
-    if (data.response_code === 5) throw new Error("too many questions at once, wait a few seconds");
-    if (data.response_code !== 0) throw new Error("the trivia service returned code " + data.response_code);
+    if (data.response_code === 5) throw triviaError("rate-limit");
+    if (data.response_code === 1) throw triviaError("empty");
+    if (data.response_code !== 0) throw triviaError("unavailable");
 
-    const raw = data.results[0];
+    const raw = data.results?.[0];
+    if (!raw?.question || !raw.correct_answer || raw.incorrect_answers?.length !== 3) throw triviaError("empty");
     const correctAnswer = decodeURIComponent(raw.correct_answer);
     const answers = raw.incorrect_answers.map(decodeURIComponent);
     // Put the correct answer at a random place among the wrong ones.
@@ -31,5 +37,6 @@ export function getTieBreakQuestion() {
     };
   }
 
-  return fetch(TRIVIA_URL + "?" + params).then(checkResponseACB).then(questionACB);
+  return fetch(TRIVIA_URL + "?" + params, { signal: AbortSignal.timeout(10000) })
+    .then(checkResponseACB).then(questionACB);
 }
