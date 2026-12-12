@@ -99,10 +99,9 @@ export function DemoView(props) {
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
-  return (
+  const gameBoard = (
     <main className={roomMode ? "demo" : "demo demo-local"}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
-      <SoundCues cues={props.events} />
       <div className="demo-intro">
         <header className="demo-header">
           {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
@@ -223,5 +222,11 @@ export function DemoView(props) {
         )}
       </div>
     </main>
+  );
+  return (
+    <>
+      <SoundCues cues={props.events} />
+      {props.results || gameBoard}
+    </>
   );
 }

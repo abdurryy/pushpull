@@ -231,11 +231,11 @@ _Required in the mid-project review._
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start round stays disabled (and says why) until each team has two players
 - Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
+- Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 
 **Planned**
 - Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
 - More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
-- Trivia tie-break with Open Trivia DB (second API)
 - Profile: match history and stats
 - Formative user test of the deployed app, and fixes based on it
 

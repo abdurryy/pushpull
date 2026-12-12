@@ -91,16 +91,18 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   ]);
 
   const boardUrl = "/room/game?mode=" + DOUBLE_SNAKE;
+  function readHostWeatherACB() { return model.chosenWeatherState.data; }
+
   const stopRoundLaunch = reaction(
     function roundRequestedACB() { return roomModel.roundStarting; },
     async function showRoundBoardACB(requested) {
       if (!requested) return;
       const code = roomModel.code;
-      const weather = model.chosenWeatherState.data;
+      const weather = readHostWeatherACB();
       try {
         await router.navigate(boardUrl);
         if (router.state.location.pathname === "/room/game" && roomModel.code === code) {
-          demoModel.startRound(DOUBLE_SNAKE, weather, roomModel);
+          demoModel.startRound(DOUBLE_SNAKE, weather, roomModel, readHostWeatherACB);
         }
       } finally {
         roomModel.clearRoundStart();
