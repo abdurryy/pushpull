@@ -232,8 +232,11 @@ async function checkInRoundReconnect(host, phone) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  await host.getByText(`Team A ${scoreA}`, { exact: true }).waitFor();
-  await host.getByText(`Team B ${scoreB}`, { exact: true }).waitFor();
+  // The score bar shows Team A's score first and Team B's last.
+  await host.waitForFunction(function scoresShownACB(expected) {
+    const shown = [...document.querySelectorAll(".score-bar-score")].map(function textCB(score) { return score.textContent; });
+    return shown.join(",") === expected;
+  }, `${scoreA},${scoreB}`);
 }
 
 function waitForRoomSticks(page, expected) {
@@ -477,13 +480,16 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("button", { name: "Start round" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
-    await host.getByText("Round weather: Clear conditions", { exact: true }).waitFor();
+    const clearWeather = host.locator(".score-bar-title").getByText("Clear", { exact: true });
+    await clearWeather.waitFor();
     finishForecast();
     await host.waitForFunction(function weatherReadyACB() {
       return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
     });
-    assert.equal(await host.getByText("Round weather: Clear conditions", { exact: true }).isVisible(), true);
-    await host.getByText("Team A stopped. Team B stopped.", { exact: true }).waitFor();
+    assert.equal(await clearWeather.isVisible(), true);
+    // Each team's marker names both teammates and the way they push.
+    await host.locator(".demo-stop-a").filter({ hasText: "Ada left" }).filter({ hasText: "Max right" }).waitFor();
+    await host.locator(".demo-stop-b").filter({ hasText: "Bo up" }).filter({ hasText: "Kim down" }).waitFor();
   });
 
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
