@@ -35,6 +35,7 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 - Keep everything 5% in from each edge (TV safe area): `--tv-safe`.
 - The score bar sits on top: Team A's chip and score on the left, mode, round and timer in the middle, Team B's score and chip on the right. The game board fills the rest.
 - Flow: Lobby → Game board → Round results → next round.
+- **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV.
 
 **Phone (`/play`)**:
 - Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
@@ -53,7 +54,7 @@ Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. T
 
 Atkinson Hyperlegible was designed by the Braille Institute for readers with low vision, so letters like `I`, `l` and `1` are easy to tell apart. That matters for room codes.
 
-**Type scale.** On the phone, sizes are in px: 14 (small), 16 (body), 20, 24, 32. On the TV, sizes scale with the screen width so they're the same on any TV: `--tv-text` (24px at 1080p, the minimum for body text on a TV), `--tv-title`, `--tv-score`. No text on the TV is smaller than `--tv-text`.
+**Type scale.** On the phone, sizes are in px: 14 (small), 16 (body), 20, 24, 32. On the TV, sizes follow the screen's width or height, whichever is smaller, so they're the same on any 16:9 TV and calmer in a short laptop window: `--tv-text` (24px at 1080p, the minimum for body text on a TV; 16px at the smallest), `--tv-title` (48px at 1080p; 24px at the smallest), `--tv-score` (72px at 1080p; 32px at the smallest). No text on the TV is smaller than `--tv-text`.
 
 Load the fonts and icons once, in `index.html`:
 
