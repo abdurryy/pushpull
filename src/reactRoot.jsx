@@ -82,8 +82,8 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     // The phone flow starts with logging in: Log in -> Join a room -> Controller.
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
-    { path: "/play/controller", element: <ControllerPresenter /> },
-    { path: "/play/room-controller", element: <ControllerPresenter key="live" room={roomModel} controller={roomController} /> },
+    { path: "/play/controller", element: <ControllerPresenter app={model} /> },
+    { path: "/play/room-controller", element: <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} /> },
     // Dev page: every shared component in every state.
     { path: "/components", element: <GalleryPresenter /> },
     { path: "/test-suite", element: <TestSuitePresenter app={model} testSuite={testSuiteModel} /> },

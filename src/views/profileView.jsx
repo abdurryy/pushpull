@@ -12,6 +12,14 @@ export function ProfileView(props) {
     props.onSaveName(event.currentTarget.elements.displayName.value);
   }
 
+  function handednessChangeACB(event) {
+    props.onChangeHandedness(event.currentTarget.checked);
+  }
+
+  function vibrationChangeACB(event) {
+    props.onChangeVibration(event.currentTarget.checked);
+  }
+
   function renderSaveStatus() {
     if (props.profileSaveStatus === "saving") return <StatusMessage>Saving profile…</StatusMessage>;
     if (props.profileSaveStatus === "saved") return <StatusMessage kind="success">Profile saved.</StatusMessage>;
@@ -35,6 +43,17 @@ export function ProfileView(props) {
             autoComplete="nickname" maxLength={80} required pattern={".*\\S.*"} />
           <button className="button" type="submit">Save name</button>
         </form>
+        <fieldset className="profile-settings">
+          <legend>Controller settings</legend>
+          <label>
+            <input type="checkbox" checked={props.leftHanded} onChange={handednessChangeACB} />
+            Left-handed layout
+          </label>
+          <label>
+            <input type="checkbox" checked={props.vibration} onChange={vibrationChangeACB} />
+            Controller vibration
+          </label>
+        </fieldset>
         {renderSaveStatus()}
       </>
     );

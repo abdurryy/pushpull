@@ -7,9 +7,13 @@ export const ProfilePresenter = observer(function ProfilePresenter({ model }) {
   const viewProps = {
     displayName: model.profile?.displayName,
     avatar: model.profile?.avatar,
+    leftHanded: model.profile?.leftHanded,
+    vibration: model.profile?.vibration,
     profileLoadStatus: model.profileLoadStatus,
     profileSaveStatus: model.profileSaveStatus,
     onSaveName: model.setDisplayName,
+    onChangeHandedness: model.setLeftHanded,
+    onChangeVibration: model.setVibration,
     onRetryProfile: model.retryProfile,
   };
   return <LoginPresenter model={model} view={ProfileView} viewProps={viewProps} />;
