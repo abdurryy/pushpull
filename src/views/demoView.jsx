@@ -148,7 +148,7 @@ export function DemoView(props) {
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
   const gameBoard = (
-    <main className={roomMode ? "demo" : "demo demo-local"}>
+    <main className={roomMode ? "demo demo-room" : "demo demo-local"}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
       <div className="demo-intro">
         <header className="demo-header">
@@ -185,32 +185,35 @@ export function DemoView(props) {
             secondsLeft={props.interrupted ? null : seconds} />
         ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} />}
         {!props.interrupted && (roomMode || playing) && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
-        <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
-          aria-label={roomMode ? undefined : "Game board keyboard controls"}
-          onKeyDown={roomMode ? undefined : keyDownACB} onKeyUp={roomMode ? undefined : keyUpACB}
-          onBlur={roomMode ? undefined : onClearKeys}>
-          <GameBoard
-            columns={props.columns}
-            rows={props.rows}
-            snakes={props.snakes}
-            apples={props.apples}
-            box={props.box}
-            effects={props.events}
-            pings={playing ? round?.pings : undefined}
-            inputs={playing ? props.inputs : {}}
-            weather={playing ? weather : null}
-            tickMs={props.tickMs}
-            label={boardLabel(props.snakes, props.box)}
-          />
-          {!round && !props.interrupted && <p className="demo-overlay">Start a round to place both snakes on the board.</p>}
-          {props.interrupted && (
-            <div className="demo-overlay">
-              <StatusMessage kind="waiting">
-                The TV lost its connection. The round ended without a point. Reconnecting…
-              </StatusMessage>
-            </div>
-          )}
-          {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+        {/* The space the board may fill: on a TV the board takes the largest size that fits it (demoView.css). */}
+        <div className="demo-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
+          <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
+            aria-label={roomMode ? undefined : "Game board keyboard controls"}
+            onKeyDown={roomMode ? undefined : keyDownACB} onKeyUp={roomMode ? undefined : keyUpACB}
+            onBlur={roomMode ? undefined : onClearKeys}>
+            <GameBoard
+              columns={props.columns}
+              rows={props.rows}
+              snakes={props.snakes}
+              apples={props.apples}
+              box={props.box}
+              effects={props.events}
+              pings={playing ? round?.pings : undefined}
+              inputs={playing ? props.inputs : {}}
+              weather={playing ? weather : null}
+              tickMs={props.tickMs}
+              label={boardLabel(props.snakes, props.box)}
+            />
+            {!round && !props.interrupted && <p className="demo-overlay">Start a round to place both snakes on the board.</p>}
+            {props.interrupted && (
+              <div className="demo-overlay">
+                <StatusMessage kind="waiting">
+                  The TV lost its connection. The round ended without a point. Reconnecting…
+                </StatusMessage>
+              </div>
+            )}
+            {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+          </div>
         </div>
         {roomMode && (
           <div className="demo-stops">

@@ -71,11 +71,10 @@
   gap: var(--space-1);
 }
 
-/* Room board: why each team's snake stopped, under that team's side of the board. */
+/* Room board: why each team's snake stopped, one line per team under the board. */
 .demo-stops {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-1);
 }
 
 .demo-stop {
@@ -83,21 +82,21 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   font-weight: var(--weight-bold);
-}
-
-.demo-stop-b {
-  justify-content: end;
 }
 
 .demo-stop-push {
   display: flex;
   gap: var(--space-1);
+  min-width: 0;
 }
 
+/* Names give way first, so each direction stays readable. */
 .demo-stop-name {
-  max-width: 12ch;
+  min-width: 0;
+  max-width: 16ch;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -231,9 +230,32 @@
 @media (min-width: 80rem) and (max-height: 48rem) and (orientation: landscape) {
   .demo-intro,
   .demo-guide { gap: var(--space-2); }
+}
 
-  .demo-playfield {
-    max-width: calc((100svh - var(--demo-inset-block) * 2 - var(--space-8) * 2 - var(--tv-text) * 4) * 5 / 3);
+/* Room board on a TV: the page is exactly one screen tall, so nothing scrolls. The score bar, the Lucky Box
+   notice and the stop markers keep their height, and the board takes the largest 20 by 12 size that fits
+   the space left (cqw and cqh are the width and height of .demo-board-space). */
+@media (min-width: 80rem) and (orientation: landscape) {
+  .demo-room {
+    height: 100svh;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .demo-room .demo-playfield {
+    align-self: stretch;
+    min-height: 0;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+
+  .demo-room .demo-board-space {
+    display: grid;
+    align-content: center;
+    container-type: size;
+  }
+
+  .demo-room .demo-arena {
+    width: min(100cqw, 100cqh * var(--board-columns) / var(--board-rows));
+    margin-inline: auto;
   }
 }
 
