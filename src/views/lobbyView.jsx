@@ -8,6 +8,8 @@ import { PushMark } from "./pushMark.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
+import { SoundCues } from "./soundCues.jsx";
+import { SoundToggle } from "./soundToggle.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./lobbyView.css";
@@ -222,6 +224,7 @@ export function LobbyView(props) {
         {status}
         <div className="lobby-actions">
           <CloseRoomButton disabled={props.closing || !props.connected} onCloseRoom={props.onCloseRoom} />
+          <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
           {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
           <button className="button" type="button" onClick={startRoundACB}
             disabled={Boolean(props.startBlockedReason) || props.roundStarting} aria-busy={props.roundStarting}>
@@ -236,6 +239,8 @@ export function LobbyView(props) {
     <main className="lobby">
       {/* The relaxed lobby track plays while friends join an open room (design.md, Sound). */}
       <MusicTrack name={props.hasRoom ? "lobby" : null} muted={!props.soundOn} />
+      {/* A pop when a player joins or leaves (design.md, Game feel). The rosters show the same change. */}
+      <SoundCues cues={props.lobbyEvents} />
       <header className="lobby-rail">
         <Link className="lobby-brand" to="/"><PushMark /> PUSH/PULL</Link>
         {renderWeather()}
