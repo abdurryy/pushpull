@@ -1,9 +1,14 @@
 // Game model rules: each tick returns a new board from the same pair of team inputs.
 import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength } from "./luckyBoxRules.js";
 
-export const COLUMNS = 20;
+// 24 × 12 is about 2:1, the shape of the space under the TV's score bar (#369).
+export const COLUMNS = 24;
 export const ROWS = 12;
-export const TICK_MS = 240;
+// The snakes start mirrored: each head is the same number of cells from its own side wall.
+export const TEAM_A_START_X = 4;
+export const TEAM_B_START_X = COLUMNS - 1 - TEAM_A_START_X;
+// One step every 350 ms: both teammates must agree on each turn, so a team needs time to react (#369).
+export const TICK_MS = 350;
 export const ROUND_SECONDS = 60;
 
 export const directions = {
@@ -28,8 +33,8 @@ function spawnApple(round, random) {
 }
 
 export function createRound(score = { a: 0, b: 0 }, random = Math.random) {
-  const a = { heading: "right", body: [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }] };
-  const b = { heading: "left", body: [{ x: 15, y: 6 }, { x: 16, y: 6 }, { x: 17, y: 6 }] };
+  const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: 6 }, { x: TEAM_A_START_X - 1, y: 6 }, { x: TEAM_A_START_X - 2, y: 6 }] };
+  const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: 6 }, { x: TEAM_B_START_X + 1, y: 6 }, { x: TEAM_B_START_X + 2, y: 6 }] };
   const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, endCause: null, stepEvents: [] };
   return advanceLuckyBox(round, COLUMNS, ROWS, random);
 }

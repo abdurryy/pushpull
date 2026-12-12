@@ -1,7 +1,7 @@
 // Rules regressions: deterministic Lucky Box rolls and both normal and wet ticks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRound, stepRound, timeOutRound } from "../src/model/doubleSnakeRules.js";
+import { createRound, stepRound, TEAM_B_START_X, timeOutRound } from "../src/model/doubleSnakeRules.js";
 import { weatherStep } from "../src/model/demoWeather.js";
 import { snakeLength } from "../src/model/luckyBoxRules.js";
 
@@ -16,7 +16,8 @@ function setup() {
   const round = createRound({ a: 0, b: 0 }, roll(0));
   return {
     ...round,
-    b: { ...round.b, body: [...round.b.body, { x: 18, y: 6 }, { x: 19, y: 6 }] },
+    // Team B gets two extra tail cells, so it has length to swap and steal.
+    b: { ...round.b, body: [...round.b.body, { x: TEAM_B_START_X + 3, y: 6 }, { x: TEAM_B_START_X + 4, y: 6 }] },
     apple: { x: 0, y: 0 },
     box: { x: 5, y: 6 },
   };
@@ -56,7 +57,8 @@ test("a heist transfers length but a snip only removes it", () => {
 test("Team B can open a box and swap lengths, including queued growth", () => {
   const round = setup();
   round.a = { ...round.a, growth: 1 };
-  round.box = { x: 14, y: 6 };
+  // One cell ahead of Team B, which heads left.
+  round.box = { x: TEAM_B_START_X - 1, y: 6 };
   const next = stepRound(round, [null, null, "left", null], roll(4));
   assert.equal(next.stepEvents[0].outcome, "swap");
   assert.equal(next.stepEvents[0].team, "b");
