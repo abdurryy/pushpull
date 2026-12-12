@@ -201,6 +201,18 @@ The model adds an action event only when the host confirms the action, with the 
 | Trivia tie-break | `trivia` | Thinking, with a ticking clock | 84 BPM | D minor |
 | Round results | `results` | Warm and proud | 100 BPM | C major |
 
+- **A live room, phase by phase (#98).** The TV (`/tv` or `/room`) plays the sound. Phones never do. One sound button and one setting (`soundOn`) cover every phase, so muting in the lobby stays muted through the round and results.
+
+| Room phase | Music | Effects | Sound button |
+|---|---|---|---|
+| Lobby, before a room exists | None | None | None |
+| Lobby, room open | `lobby` | `join` or `leave` when a player enters or leaves. Players already in the room when the TV opens or reloads stay quiet | Next to Close room |
+| Round | `round`, with the last-10-seconds layer | The countdown, the board's events from the Game feel table, and `win` or `tie` as the round ends | In the round header |
+| Results, a team won | `results` | None | In the results header |
+| Results, tied (trivia tie-break) | `trivia` | None | In the results header |
+
+- **No replays.** `SoundCues` treats the event ids already in the list when it mounts as played, so a TV that reloads or resumes a room doesn't replay old sounds.
+
 - **Melodies use the five notes of the key's pentatonic scale.** Effects use only C, D, E, G and A (and Team B's, a fourth higher, F, G, A, C and D). All four keys contain these notes, so an effect never clashes with the music.
 - **Mix:** effects sit clearly above the music (music at about half their level). Every effect is about as loud as the others, and a limiter on the output stops clipping.
 - **Variation:** a sound that repeats (eating, ticks) shifts its pitch slightly each time, and the same sound for the same team never starts twice within 50ms. Twenty apples shouldn't sound like a machine gun, but both teams acting on the same tick still play two cues.
