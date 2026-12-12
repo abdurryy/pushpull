@@ -1,0 +1,153 @@
+// Browser QA: check profile persistence and profile preferences on both controller routes.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+const authEmulator = "http://127.0.0.1:9099";
+const databaseEmulator = "http://127.0.0.1:9000";
+const playerEmail = "profile-" + randomUUID() + "@example.test";
+const savedName = "Ada Horizon";
+const portrait = { width: 390, height: 844 };
+const landscape = { width: 844, height: 390 };
+
+async function signIn(page, email, name) {
+  const [popup] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("button", { name: "Continue with Google" }).click(),
+  ]);
+  await popup.waitForURL(authEmulator + "/**");
+  if (name) {
+    await popup.getByRole("button", { name: "Add new account" }).click();
+    await popup.locator("#email-input").fill(email);
+    await popup.locator("#display-name-input").fill(name);
+    await popup.getByRole("button", { name: "Sign in with Google" }).click();
+  } else {
+    await popup.getByText(email, { exact: true }).click();
+  }
+}
+
+async function openPhone(browser) {
+  const phone = await browser.newPage({ viewport: portrait, hasTouch: true });
+  await phone.addInitScript(function instrumentControllerACB() {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false });
+    window.vibrationCalls = 0;
+    navigator.vibrate = function vibrateACB() { window.vibrationCalls += 1; };
+  });
+  return phone;
+}
+
+async function checkProfile(phone) {
+  const name = phone.getByRole("textbox", { name: "Display name" });
+  await name.waitFor();
+  assert.equal(await name.inputValue(), savedName);
+  assert.equal(await phone.getByRole("checkbox", { name: "Left-handed layout" }).isChecked(), true);
+  assert.equal(await phone.getByRole("checkbox", { name: "Controller vibration" }).isChecked(), false);
+}
+
+async function checkController(phone, leftHanded, vibration) {
+  await phone.setViewportSize(landscape);
+  await phone.getByRole("button", { name: "Enter controller" }).tap();
+  await phone.getByRole("button", { name: "Continue in browser" }).tap();
+
+  const stick = phone.getByRole("group", { name: "Joystick: idle" });
+  const dash = phone.getByRole("button", { name: "Dash" });
+  const actions = phone.getByRole("group", { name: "Actions" });
+  await stick.waitFor();
+  await phone.waitForFunction(function canTapACB() {
+    return document.querySelector(".controller-action:enabled");
+  });
+  assert.equal((await stick.boundingBox()).x > (await actions.boundingBox()).x, leftHanded);
+  const before = await phone.evaluate(function vibrationCountACB() { return window.vibrationCalls; });
+  await dash.tap();
+  await dash.evaluate(function assistiveClickACB(button) { button.click(); });
+  const after = await phone.evaluate(function vibrationCountACB() { return window.vibrationCalls; });
+  assert.equal(after - before, vibration ? 2 : 0);
+}
+
+async function checkRoomController(browser, phone, url) {
+  const host = await browser.newPage();
+  await host.goto(url + "room/login");
+  await signIn(host, "host-" + playerEmail, "Host");
+  await host.getByRole("link", { name: "Continue to host a room" }).click();
+  await host.getByRole("button", { name: "Create room" }).click();
+  const invite = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
+  await phone.setViewportSize(portrait);
+  await phone.goto(new URL(invite, url).href);
+  await phone.getByRole("button", { name: "Join room" }).tap();
+  await phone.getByRole("button", { name: "Team A", exact: true }).tap();
+  await phone.getByRole("link", { name: "Open controller" }).tap();
+  await checkController(phone, true, false);
+}
+
+async function checkProfileRecovery(phone) {
+  const uid = await phone.evaluate(function signedInUidACB() { return window.myModel.user.uid; });
+  const path = "/users/" + encodeURIComponent(uid) + "/profile.json?ns=demo-pushpull-default-rtdb";
+  // Simulate the account's profile being deleted while the editor is still open.
+  const deleted = await fetch(databaseEmulator + path, {
+    method: "DELETE",
+    headers: { Authorization: "Bearer owner" },
+  });
+  assert.equal(deleted.ok, true, "The emulator did not delete the test profile");
+  const name = phone.getByRole("textbox", { name: "Display name" });
+  await name.fill("Stale edit");
+  await phone.getByRole("button", { name: "Save name" }).tap();
+  await phone.getByRole("alert").getByText("Couldn't load your profile.").waitFor();
+  assert.equal(await phone.getByRole("button", { name: "Sign out" }).isEnabled(), true);
+  await phone.getByRole("button", { name: "Try again" }).tap();
+  await name.waitFor();
+  assert.equal(await name.inputValue(), "Ada");
+}
+
+async function checkProfiles(browser, url, captures) {
+  const first = await openPhone(browser);
+  await first.goto(url + "profile");
+  await signIn(first, playerEmail, "Ada");
+  const name = first.getByRole("textbox", { name: "Display name" });
+  await name.fill(savedName);
+  await first.getByRole("button", { name: "Save name" }).tap();
+  await first.getByRole("checkbox", { name: "Left-handed layout" }).check();
+  await first.getByRole("checkbox", { name: "Controller vibration" }).uncheck();
+  await first.getByText("Profile saved.", { exact: true }).waitFor();
+  await first.reload();
+  await checkProfile(first);
+  await first.screenshot({ path: join(captures, "profile-portrait.png") });
+
+  const second = await openPhone(browser);
+  await second.goto(url + "profile");
+  await signIn(second, playerEmail);
+  await checkProfile(second);
+  await second.goto(url + "play/controller");
+  await checkController(second, true, false);
+  await second.screenshot({ path: join(captures, "controller-left-handed.png") });
+  await checkRoomController(browser, second, url);
+  await second.screenshot({ path: join(captures, "room-controller-left-handed.png") });
+
+  await second.setViewportSize(portrait);
+  await second.goto(url + "profile");
+  await second.getByRole("button", { name: "Sign out" }).tap();
+  await second.getByRole("button", { name: "Continue with Google" }).waitFor();
+  assert.equal(await second.getByText(savedName, { exact: true }).count(), 0);
+  await second.goto(url + "play/controller");
+  await checkController(second, false, true);
+  await second.screenshot({ path: join(captures, "controller-default.png") });
+  await checkProfileRecovery(first);
+}
+
+process.env.VITE_USE_FIREBASE_EMULATORS = "true";
+const server = await createServer({ envDir: false, server: { host: "127.0.0.1", port: 0 } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch();
+  const captures = await mkdtemp(join(tmpdir(), "pushpull-profile-"));
+  await checkProfiles(browser, server.resolvedUrls.local[0], captures);
+  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out and retry passed.");
+  console.log("Screenshots saved to " + captures);
+} finally {
+  await browser?.close();
+  await server.close();
+}
