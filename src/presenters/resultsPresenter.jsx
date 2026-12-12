@@ -1,0 +1,36 @@
+// Presenter: connects the TV results and trivia controls to the shared round model.
+import { observer } from "mobx-react-lite";
+import { promiseStatus } from "../model/resolvePromise.js";
+import { ANSWER_DIRECTIONS } from "../model/triviaTieBreak.js";
+import { ResultsView } from "../views/resultsView.jsx";
+
+export const ResultsPresenter = observer(function ResultsPresenter({ game, room, keyGroups }) {
+  const trivia = game.triviaPromiseState;
+
+  function retryACB() { game.retryTieBreak(); }
+
+  return (
+    <ResultsView
+      result={game.roundResult}
+      roundNumber={game.roundNumber}
+      nextWeather={game.nextRoundWeather}
+      seconds={game.resultSeconds}
+      roomCode={room?.code}
+      waitingForPlayers={room?.startBlockedReason}
+      soundOn={game.soundOn}
+      triviaStatus={promiseStatus(trivia)}
+      triviaQuestion={trivia.data}
+      triviaError={trivia.error?.code}
+      retryIn={game.triviaRetrySeconds}
+      triviaRematch={game.triviaRematch}
+      cursors={game.triviaCursors}
+      directions={ANSWER_DIRECTIONS}
+      keyGroups={keyGroups}
+      onKeyChange={game.changeKey}
+      onClearKeys={game.clearKeys}
+      onRetry={retryACB}
+      onReplay={game.playNextRound}
+      onToggleSound={game.toggleSound}
+    />
+  );
+});
