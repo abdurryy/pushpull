@@ -1,7 +1,7 @@
 // Game model: places Lucky Boxes and applies their outcomes after a safe move.
 const BOX_RESPAWN_TICKS = 50;
 const FREEZE_TICKS = 5;
-const MIN_LENGTH = 2;
+export const MIN_LENGTH = 2;
 
 const outcomes = [
   "growth", "shrink", "steal", "snip", "swap", "bonusApple", "freeze", "appleDelivery",
