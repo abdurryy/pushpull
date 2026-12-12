@@ -208,7 +208,8 @@ async function checkRoundActions() {
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("round-" + uid));
   const doubleSnake = getRoundMode(DOUBLE_SNAKE);
   const fixedDoubleSnake = { ...doubleSnake, setup: score => doubleSnake.setup(score, () => 0) };
-  const game = makeDemoModel(id => id === fixture.id ? fixture : fixedDoubleSnake);
+  const question = { question: "How many teams are playing?", answers: ["Two", "Four", "One", "Three"], correctAnswer: "Two" };
+  const game = makeDemoModel(id => id === fixture.id ? fixture : fixedDoubleSnake, async () => question);
   const disconnectActions = connectRoundActionSync(game);
   try {
     await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
@@ -318,9 +319,30 @@ async function checkRoundActions() {
       }
       assert.deepEqual(phone.model.actionFeedback, []);
     }
+
+    for (const phone of phones) phone.model.setStick("idle");
+    await eventually(() => host.model.steering.every(stick => !stick));
+    const oldScore = { ...game.round.score };
+    runInAction(() => { game.deadline = 0; });
+    game.tick();
+    assert.equal(game.pendingTie, true);
+    assert.equal(game.roomProgress.interrupted, true);
+    await eventually(() => game.triviaPromiseState.data?.question === question.question);
+    game.tick();
+    for (const [index, stick] of ["up", "down", "left", "right"].entries()) phones[index].model.setStick(stick);
+    await eventually(() => host.model.steering.join() === "up,down,left,right");
+    for (let tick = 0; tick < 3; tick += 1) game.tick();
+    assert.deepEqual(game.round.score, oldScore);
+    phones[1].model.setStick("up");
+    await eventually(() => host.model.steering[1] === "up");
+    for (let tick = 0; tick < 3; tick += 1) game.tick();
+    assert.equal(game.roundResult.winner, "a");
+    assert.equal(game.roomProgress.interrupted, false);
+    assert.deepEqual(game.roomProgress.score, { a: oldScore.a + 1, b: oldScore.b });
+
     game.leaveDemo();
     await host.model.departRoom();
-    console.log("Round actions passed: four clients, seat ownership, charge state, reconnect, old rounds and epochs.");
+    console.log("Room gameplay passed: action sync, seats, reconnect, round resets and four-phone trivia.");
   } finally {
     game.leaveDemo();
     disconnectActions();
