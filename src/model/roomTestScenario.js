@@ -1,4 +1,6 @@
 // Model data: the four seats, inputs and expected board checks for the room test.
+import { TEAM_A_START_X, TEAM_B_START_X } from "./doubleSnakeRules.js";
+
 export const TEST_TEAMS = {
   a: [{ id: "test-a1", name: "Test A1" }, { id: "test-a2", name: "Test A2" }],
   b: [{ id: "test-b1", name: "Test B1" }, { id: "test-b2", name: "Test B2" }],
@@ -16,8 +18,8 @@ export function testSticks(ticks) {
 }
 
 function headsAt(round, row) {
-  return round.a.body[0].x === 4 && round.a.body[0].y === row
-    && round.b.body[0].x === 15 && round.b.body[0].y === row;
+  return round.a.body[0].x === TEAM_A_START_X && round.a.body[0].y === row
+    && round.b.body[0].x === TEAM_B_START_X && round.b.body[0].y === row;
 }
 
 export function checkTestRound(round, ticks) {
