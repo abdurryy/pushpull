@@ -14,6 +14,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ room,
       holdHeld={controller.heldActions.hold}
       roomCode={room?.code}
       closedRoomCode={room?.closedRoomCode}
+      removedRoomCode={room?.removedRoomCode}
       team={hasTeam ? room.side : null}
       unavailable={Boolean(room && !hasTeam)}
       reconnecting={hasTeam && (!room.connected || !room.inputReady)}

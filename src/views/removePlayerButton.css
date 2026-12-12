@@ -1,0 +1,7 @@
+/* View styles: the Remove control sits at the end of a roster row, smaller than the name so the names lead. */
+.remove-player-button {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: 0.6em;
+  font-weight: var(--weight-regular);
+}

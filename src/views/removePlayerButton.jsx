@@ -1,0 +1,44 @@
+// View component: the host's Remove button for one guest, with a confirmation that names the guest.
+import { useId, useRef } from "react";
+import "./closeRoomButton.css";
+import "./removePlayerButton.css";
+
+export function RemovePlayerButton({ player, disabled, removing, onRemove }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  const name = player.name || "this player";
+
+  function openACB() {
+    dialog.current.showModal();
+  }
+
+  function cancelACB() {
+    dialog.current.close();
+  }
+
+  function confirmACB() {
+    dialog.current.close();
+    onRemove(player.id);
+  }
+
+  return (
+    <>
+      <button className="button button-text remove-player-button" type="button" disabled={disabled}
+        aria-busy={removing} aria-label={"Remove " + name} onClick={openACB}>
+        <span className="icon" aria-hidden="true">person_remove</span>
+        {removing ? "Removing…" : "Remove"}
+      </button>
+      <dialog ref={dialog} className="close-room-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
+        <div className="close-room-content">
+          <h2 id={titleId}>{"Remove " + name + "?"}</h2>
+          <p id={descriptionId}>Their seat opens for someone else. They can join again with the room code.</p>
+          <div className="close-room-actions">
+            <button className="button button-secondary" type="button" onClick={cancelACB}>Cancel</button>
+            <button className="button" type="button" disabled={disabled} onClick={confirmACB}>Remove</button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
