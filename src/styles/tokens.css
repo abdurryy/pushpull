@@ -41,10 +41,11 @@
   --text-title: 24px;
   --text-hero: 32px;
 
-  /* Type scale: TV (24px at 1920px wide, the minimum for body text on a TV) */
-  --tv-text: clamp(18px, 1.25vw, 48px);
-  --tv-title: clamp(28px, 2.5vw, 96px);
-  --tv-score: clamp(36px, 3.75vw, 144px);
+  /* Type scale: TV (24px at 1920×1080, the minimum for body text on a TV). Each size follows the width or the
+     height, whichever is smaller, so a short laptop window gets calmer type while a 1080p TV is unchanged (#366). */
+  --tv-text: clamp(16px, min(1.25vw, 2.25vh), 48px);
+  --tv-title: clamp(24px, min(2.5vw, 4.5vh), 96px);
+  --tv-score: clamp(32px, min(3.75vw, 6.75vh), 144px);
   --tv-safe: 5vw;
 
   /* Spacing (4px steps) */
