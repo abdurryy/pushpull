@@ -1,5 +1,5 @@
 // View: shows the local Double Snake board, keyboard controls, and round results.
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { PushMark } from "./pushMark.jsx";
 import { GameBoard } from "./gameBoard.jsx";
@@ -51,11 +51,15 @@ function weatherParts(weather) {
   return parts.length > 0 ? parts : [{ icon: "sunny", text: "Clear" }];
 }
 
+// The space before each part keeps the words apart when a screen reader reads the title.
 function renderWeatherPartCB(part) {
   return (
-    <span key={part.icon} className="demo-weather-part">
-      <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
-    </span>
+    <Fragment key={part.icon}>
+      {" "}
+      <span className="demo-weather-part">
+        <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
+      </span>
+    </Fragment>
   );
 }
 
