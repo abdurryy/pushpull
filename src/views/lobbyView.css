@@ -232,6 +232,7 @@
 }
 
 .lobby-actions > .button-text {
+  margin-inline: 0;
   padding-inline: var(--space-4);
   text-decoration: none;
 }

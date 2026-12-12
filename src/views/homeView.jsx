@@ -81,14 +81,14 @@ export function HomeView(props) {
             <Link className="button home-choice" to="/tv">
               <span className="icon" aria-hidden="true">tv</span>
               <span className="home-choice-label">
-                Play on TV
+                <span className="home-choice-name">Play on TV</span>
                 <span className="home-choice-role">Shared board</span>
               </span>
             </Link>
             <Link className="button button-secondary home-choice" to="/play/login">
               <span className="icon" aria-hidden="true">smartphone</span>
               <span className="home-choice-label">
-                Use phone
+                <span className="home-choice-name">Use phone</span>
                 <span className="home-choice-role">Your controller</span>
               </span>
             </Link>
