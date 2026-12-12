@@ -1,7 +1,7 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { makeAutoObservable, reaction } from "mobx";
 import { combineSticks, createRound, ROUND_SECONDS, TICK_MS, timeOutRound } from "./doubleSnakeRules.js";
-import { roundWeather, weatherStep } from "./demoWeather.js";
+import { DOUBLE_SNAKE_WEATHER, roundWeather, weatherStep } from "./demoWeather.js";
 import { checkTestRound, testSticks } from "./roomTestScenario.js";
 
 export const keyGroups = [
@@ -125,7 +125,7 @@ export const demoModel = makeAutoObservable({
     this.seconds = ROUND_SECONDS;
     this.deadline = performance.now() + ROUND_SECONDS * 1000;
     this.ticks = 0;
-    this.weather = test ? null : roundWeather(weatherResult);
+    this.weather = test ? null : roundWeather(weatherResult, DOUBLE_SNAKE_WEATHER);
     this.round = test ? createRound(undefined, () => 0) : createRound(savedRound?.score ?? this.regularScore);
     this.roundNumber = (savedRound?.roundNumber ?? this.roundNumber) + 1;
     this.crashed = [];

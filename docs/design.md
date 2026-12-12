@@ -229,8 +229,9 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 - **Apples** have a red, two-lobed body, dark outline, green leaf and a white shine. They pop in when they appear and bob gently.
 - **Lucky Boxes** have a cream top, dark wood side and a question mark on the front. A box appears on a free square, including under its own pool of light at night. The notice under the scores shows which team opened it and what changed.
 - **Both teammates' sticks** show as ink chevrons by the head. Two the same way make a double chevron and opposite ones point apart, so everyone can see why a snake stopped.
-- **Weather from Open-Meteo is visible:** rain falls in slanted streaks, wind blows streaks the way the apples drift, and at night the board goes dark except for a light around each head.
-- **Reduced motion:** snakes jump cell to cell, and nothing moves on its own (no gliding, bobbing, blinking, rain, wind or effects). Night stays dark.
+- **Weather from Open-Meteo** is painted behind the snakes, pickups and gameplay markers. Rain and wind move across the floor. At night the floor dims and stays lighter around the heads and the crate. Keep targets and playable boundaries above this layer.
+- **Reduced motion:** snakes jump cell to cell. Rain uses still strokes, wind uses still arrows, and night keeps the dim floor. The canvas label lists the active weather in both settings.
+- **Weather support belongs to the mode.** The model enables only its declared effects at round start. Double Snake supports rain, wind and night. Modes with no weather support use the clear board and ordinary movement.
 
 **Score bar (TV).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
 
