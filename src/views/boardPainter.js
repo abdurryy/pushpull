@@ -320,7 +320,51 @@ function paintHoldUp(frame, mark) {
   context.stroke();
 }
 
-const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp };
+// --- Shared steering moments (#149): marks at the head when teammates pull apart or push together ---
+
+// Tug: comic strain lines on both sides of the head, across the pull, where the input chevrons never are.
+// Three short ink lines a side fan out, shiver once and fade. Ink, like a crash, because it is a mistake.
+function paintTug(frame, mark) {
+  const { context, cell } = frame;
+  const shiver = Math.sin(mark.progress * Math.PI * 2) * cell * 0.05;
+  const inner = cell * lerp(0.6, 0.72, mark.progress);
+  const length = cell * 0.24;
+  [1, -1].forEach(function paintSideCB(sign) {
+    [-1, 0, 1].forEach(function paintLineCB(fan) {
+      // Each line leans along the pull a little, so the three fan out from the head.
+      const lean = fan * 0.45;
+      const out = { x: mark.side.x * sign + mark.step.x * lean, y: mark.side.y * sign + mark.step.y * lean };
+      const size = Math.hypot(out.x, out.y);
+      const unit = { x: out.x / size, y: out.y / size };
+      const from = { x: mark.centre.x + unit.x * inner + mark.step.x * shiver, y: mark.centre.y + unit.y * inner + mark.step.y * shiver };
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(from.x + unit.x * length, from.y + unit.y * length);
+      context.stroke();
+    });
+  });
+}
+
+// In sync: one chevron for each teammate starts apart, beyond the input chevrons, and they slide together into
+// one bigger chevron ahead of the head, in the team colour, so the two players see their pushes become one.
+function paintSync(frame, mark) {
+  const { context, cell } = frame;
+  const join = Math.min(mark.progress * 2.5, 1);
+  const ahead = cell * lerp(1.45, 1.7, mark.progress);
+  const size = cell * lerp(0.2, 0.3, join);
+  context.lineWidth = cell * 0.13;
+  [1, -1].forEach(function paintTeammateCB(sign) {
+    const apart = cell * 0.45 * (1 - join) * sign;
+    const tip = { x: mark.centre.x + mark.step.x * ahead + mark.side.x * apart, y: mark.centre.y + mark.step.y * ahead + mark.side.y * apart };
+    context.beginPath();
+    context.moveTo(tip.x - mark.step.x * size + mark.side.x * size, tip.y - mark.step.y * size + mark.side.y * size);
+    context.lineTo(tip.x, tip.y);
+    context.lineTo(tip.x - mark.step.x * size - mark.side.x * size, tip.y - mark.step.y * size - mark.side.y * size);
+    context.stroke();
+  });
+}
+
+const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync };
 
 // Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
 // Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
@@ -341,7 +385,7 @@ function paintAction(frame, effect, snakes) {
     || DIRECTIONS[snake.heading] || DIRECTIONS.right;
   const { context, cell, palette } = frame;
   context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
-  context.strokeStyle = palette.team[effect.team];
+  context.strokeStyle = effect.kind === "tug" ? palette.ink : palette.team[effect.team];
   context.lineWidth = cell * 0.1;
   context.lineCap = "round";
   context.lineJoin = "round";

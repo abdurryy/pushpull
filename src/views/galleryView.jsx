@@ -166,6 +166,15 @@ export function GalleryView(props) {
     setSnakes(snakes.map(crashTeamBCB));
     addEvent({ kind: "crash", team: "b", x: head.x, y: head.y });
   }
+  // The shared steering moments (#149) at the heads, along the sample sticks: Team A pushes down together, Team B pulls apart.
+  function teamASyncACB() {
+    const head = snakes.find(function isTeamACB(snake) { return snake.team === "a"; }).body[0];
+    addEvent({ kind: "sync", team: "a", x: head.x, y: head.y, direction: SAMPLE_INPUTS.a[0] });
+  }
+  function teamBTugACB() {
+    const head = snakes.find(isTeamBCB).body[0];
+    addEvent({ kind: "tug", team: "b", x: head.x, y: head.y, direction: SAMPLE_INPUTS.b[0] });
+  }
   // Keep event ids increasing when the board resets so old effects and sounds don't replay.
   function resetBoardACB() {
     setSnakes(SAMPLE_SNAKES);
@@ -370,6 +379,8 @@ export function GalleryView(props) {
           <button className="button button-secondary" type="button" onClick={teamAEatsACB}>Team A eats</button>
           <button className="button button-secondary" type="button" onClick={teamBEatsACB}>Team B eats</button>
           <button className="button button-secondary" type="button" onClick={crashACB}>Crash</button>
+          <button className="button button-secondary" type="button" onClick={teamASyncACB}>Team A in sync</button>
+          <button className="button button-secondary" type="button" onClick={teamBTugACB}>Team B tug</button>
           <button className="button button-secondary" type="button" onClick={stepSnakesACB}>Step snakes</button>
           <button className="button button-secondary" type="button" onClick={resetBoardACB}>Reset board</button>
           <button className="button button-secondary" type="button" onClick={scoreAACB}>Team A scores</button>
