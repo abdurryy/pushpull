@@ -487,7 +487,9 @@ async function playRoom(browser, baseUrl, inputTiming) {
       return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
     });
     assert.equal(await clearWeather.isVisible(), true);
-    await host.getByText("Team A stopped. Team B stopped.", { exact: true }).waitFor();
+    // Each team's marker names both teammates and the way they push.
+    await host.locator(".demo-stop-a").filter({ hasText: "Ada left" }).filter({ hasText: "Max right" }).waitFor();
+    await host.locator(".demo-stop-b").filter({ hasText: "Bo up" }).filter({ hasText: "Kim down" }).waitFor();
   });
 
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {

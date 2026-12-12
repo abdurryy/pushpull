@@ -9,6 +9,7 @@ import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
+import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import "./demoView.css";
 
@@ -67,6 +68,24 @@ function roomScoreTitle(interrupted, roundNumber, playing, weather) {
       Double Snake · Round {roundNumber}
       {playing && weatherParts(weather).map(renderWeatherPartCB)}
     </>
+  );
+}
+
+// Why a team's snake stopped, in words the room can read: each teammate and the way they push.
+// A long name is shortened on its own, so the direction after it always shows.
+function renderStopMarker(team, stopped, players, directions) {
+  function renderPushCB(player, index) {
+    return (
+      <span key={player.id} className="demo-stop-push">
+        <span className="demo-stop-name">{player.name}</span> {directions[index]}{index < players.length - 1 && ","}
+      </span>
+    );
+  }
+  // Always rendered, only hidden, so its space stays reserved and the board never jumps.
+  return (
+    <p className={"demo-stop demo-stop-" + team + (stopped ? "" : " demo-stop-idle")}>
+      <TeamChip team={team} /> <span>stopped:</span> {players.map(renderPushCB)}
+    </p>
   );
 }
 
@@ -149,7 +168,7 @@ export function DemoView(props) {
               {round ? "Play another round" : "Start round"}
             </button>
           )}
-          {playing && (props.teamACancelled || props.teamBCancelled) && (
+          {playing && !roomMode && (props.teamACancelled || props.teamBCancelled) && (
             <span>{props.teamACancelled && "Team A stopped. "}{props.teamBCancelled && "Team B stopped."}</span>
           )}
           <SoundToggle muted={!props.soundOn} onToggle={toggleSoundACB} />
@@ -193,6 +212,12 @@ export function DemoView(props) {
           )}
           {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
         </div>
+        {roomMode && (
+          <div className="demo-stops">
+            {renderStopMarker("a", playing && props.teamACancelled, props.teams.a, props.inputs.a)}
+            {renderStopMarker("b", playing && props.teamBCancelled, props.teams.b, props.inputs.b)}
+          </div>
+        )}
         {playing && weather && !roomMode && (
           <p className="demo-weather-summary">
             {weather.city} · {weather.night ? "Night" : "Daylight"}
