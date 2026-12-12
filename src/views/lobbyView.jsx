@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -13,10 +14,6 @@ import "./lobbyView.css";
 // The address a phone opens after scanning: this same site, on the join screen with the code filled in.
 function joinUrl(code) {
   return new URL("/play/join?code=" + code, window.location.href).href;
-}
-
-function playerNameCB(player) {
-  return player.name;
 }
 
 // One short line about the weather, e.g. "Stockholm, Sweden: 4 m/s wind, rain or snow, night".
@@ -81,10 +78,28 @@ export function LobbyView(props) {
     );
   }
 
+  // The host can't remove anyone while the room is closing, offline, starting a round or already removing someone.
+  const removeDisabled = props.closing || !props.connected || props.roundStarting || Boolean(props.removingId);
+
+  function renderUndecidedCB(player) {
+    return (
+      <li key={player.id} className="lobby-undecided-player">
+        {player.name}
+        <RemovePlayerButton player={player} removing={player.id === props.removingId}
+          disabled={removeDisabled} onRemove={props.onRemoveGuest} />
+      </li>
+    );
+  }
+
   function renderUndecided() {
     const undecided = props.teams.center;
     if (!props.hasRoom || undecided.length === 0) return null;
-    return <p className="lobby-muted lobby-undecided">Still picking a side: {undecided.map(playerNameCB).join(", ")}</p>;
+    return (
+      <section className="lobby-undecided" aria-labelledby="lobby-undecided-title">
+        <h2 id="lobby-undecided-title" className="lobby-muted lobby-undecided-title">Still picking a side</h2>
+        <ul className="lobby-undecided-list">{undecided.map(renderUndecidedCB)}</ul>
+      </section>
+    );
   }
 
   // Nobody has typed a city: the weather where the host is, found when the lobby opened.
@@ -225,8 +240,10 @@ export function LobbyView(props) {
       <div className="lobby-stage">
         {renderJoinStrip()}
         <div className="lobby-teams">
-          <TeamRoster team="a" players={props.teams.a} />
-          <TeamRoster team="b" players={props.teams.b} />
+          <TeamRoster team="a" players={props.teams.a} removingId={props.removingId}
+            removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
+          <TeamRoster team="b" players={props.teams.b} removingId={props.removingId}
+            removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
         </div>
         {renderUndecided()}
       </div>

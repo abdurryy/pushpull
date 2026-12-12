@@ -72,7 +72,7 @@ function useControllerWakeLock(enabled) {
 }
 
 export function ControllerView({
-  onClear, onStick, onAction, direction, roomCode, closedRoomCode, team, unavailable, reconnecting, hostAway, error, ...heldActions
+  onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, ...heldActions
 }) {
   const screen = useRef(null);
   const stickPad = useRef(null);
@@ -256,6 +256,13 @@ export function ControllerView({
         reason: "You can keep playing when the host reconnects.",
         kind: "waiting",
         action: "Back to room",
+      };
+    } else if (removedRoomCode) {
+      recovery = {
+        title: "Removed from room",
+        reason: "The host removed you from room " + removedRoomCode + ".",
+        kind: "empty",
+        action: "Join a room again",
       };
     } else if (closedRoomCode) {
       recovery = {
