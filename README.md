@@ -56,7 +56,7 @@ On the host screen, choose **Host a room playtest**, sign in with Google, and cr
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
-With the emulators running, use `node test/profileSync.emulator.mjs` to check profile persistence and owner-only access. The live app needs the matching Realtime Database rules published to Firebase.
+With the emulators running, use `node test/profileSync.emulator.mjs` to check profile persistence and owner-only access. Run `node scripts/profilePlaytest.mjs` after installing Playwright's Chromium to check profile editing, recovery and both controller routes in separate browser sessions. The browser check prints the path to its phone screenshots. The live app needs the matching Realtime Database rules published to Firebase.
 
 When a phone drops offline, its last direction becomes idle once Firebase detects the disconnect. A player can leave the room to free their seat. To end the session, choose **Close room** in the host lobby and confirm. Phones return to room-code entry or show a **Join another room** link from the controller.
 
@@ -117,7 +117,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
 │   │   ├── loginView.jsx/.css    # Continue with Google, with checking, signing-in and error states
-│   │   ├── profileView.jsx       # current Google account, with sign-in or sign-out
+│   │   ├── profileView.jsx       # profile editor, controller preferences and account actions
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
 │   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
 │   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
@@ -213,7 +213,7 @@ _Required in the mid-project review._
 - App skeleton: React + Vite, MobX model with actions, path routes (`/tv`, `/play/join`), API module for Open-Meteo and Open Trivia DB
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
 - Homepage: explains Double Snake, links to the shared screen and phone setup, and offers Google sign-in
-- Account profile (`/profile`): shows the current Google account and lets the player sign out
+- Account profile (`/profile`): edit the display name, choose the controller layout and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Per-account profile persistence for display name, Google avatar, handedness and vibration in Firebase
