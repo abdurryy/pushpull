@@ -48,7 +48,7 @@ Use these short calls in the paper cards. Give each pair the good setup, then th
 | Hot Apple | **Rattle**. “Cut them off here.” Both steer to finish next to the carrier and take away a hold tick. | Get edge-adjacent just before the carrier would score and force one more safe tick. | Spend on an early adjacent pass when the carrier has little progress. Landing a cell too far away leaves the charge ready. |
 | Closing Walls | **Tuck tail**. “Both inward.” Both aim inside the boundary to trim one tail cell before moving. | Turn inward through an opening freed by the trim. | Trim while the inward lane is already open and lose a segment that could decide a length tie. Check minimum length and wrong-way input. |
 | Closing Walls | **Hold wall**. “Tap on the last count.” Both tap on the final warning tick. | Buy an escape move, or see both teams spend for one shared delay. | Trigger when only the opponent needs time and spend your charge to help them. A tap outside the final tick does not count. |
-| Switcheroo | **Steady stick**. “Both point right.” Both aim the same physical way during the flip to cancel it for one tick. | Take a tight horizontal turn with matching raw inputs. | Spend on a safe straight line and face the next corner with reversed input active again. Opposite raw sticks cannot trigger it. |
+| Switcheroo | **Steady stick**. “Same way, left or right.” Both aim the same physical horizontal direction during the flip to cancel it for one tick. | Take a tight horizontal turn with matching raw inputs. | Spend on a safe straight line and face the next corner with reversed input active again. Opposite or vertical raw sticks cannot trigger it. |
 | Switcheroo | **Pass the flip**. “You take this one.” Both tap during the warning to swap the affected seat for the phase. | Move the flip to the partner who has time to adjust before the next turn. | Use it during an easy phase and have no charge left for a tight route. A late or repeated single-seat tap leaves the assignment and charge alone. |
 
 ## Paper prototypes
@@ -63,6 +63,7 @@ Use a clear board with a carrier at (6, 6), a rival at (8, 7) and a hold count o
 | --- | --- |
 | Carrier moves right with Steady grip. Rival stays at (8, 7). | Carrier lands at (7, 6) and reaches 5 out of 5 after one normal and one extra tick. The score rises once. |
 | Same start. Carrier calls Steady grip and rival calls Rattle and moves up. | Safe heads land at (7, 6) and (8, 6). Rattle cancels the bonus before scoring. The carrier keeps possession at 4 out of 5. |
+| Start at 4 out of 5. Both use the same safe moves and calls. | In this proposal, cap the carrier's normal and bonus progress at 5, then subtract 1 for Rattle before checking the score. Both charges are spent and the carrier stays at 4 out of 5. |
 | Same start. Carrier aims into its own neck with Steady grip. | The crash clears the hold count and drops the apple on an open cell. The score stays the same. The facilitator should show the drop before moving the rival again. |
 
 Use the same board with the rival one cell farther away to check a missed Rattle. Start the pair with only the carrier label and the count. Ask who is about to score and what changed after Rattle. Use the answer to decide whether the count also needs a short “Rattle” label next to it.
@@ -94,6 +95,16 @@ The direct line for A is four steps right. The common detour is right, up, right
 
 **Start with Orchard Sprint's action crate off by default.** Keep refill as the first opt-in candidate. Here, either reward can decide a contested final apple even though the direct route is faster. A single fixture cannot show how often the crate will swing a real match or whether a pair will save a charge after the detour. In the pilot, retest a non-final apple, swap team sides, and include a blocked direct route, a ready team, and a contested crate. Revisit refill or replacement in [#106](https://github.com/abdurryy/pushpull/issues/106) after two pairs can explain the detour and reward. The existing Lucky Boxes are part of Double Snake.
 
+### Checks for the pilot
+
+| Setup | Expected result |
+| --- | --- |
+| Set Team A at (7, 5) and Team B at (9, 5). Both steer into the crate at (8, 5) in the same tick, with Sprint already spent on both teams. | Neither team receives a charge or scores a point. Both resolve their crashes under Orchard Sprint's respawn rule. |
+| Use the original detour, first with Team A's two slots ready and then with both slots spent. | Crossing the crate with both slots ready leaves it in place. With both slots spent, the crate restores only Sprint, the first visible slot. No apple is added to the score. |
+| Place an apple at (10, 6) and the two heads at (8, 6) and (12, 6). Both teams call Reel apple and aim toward the same apple in one tick. | The apple stays at (10, 6) and both teams keep their Reel charges. The snakes still make their normal moves. |
+
+The [shared action model](../src/model/roundActions.js) currently checks and spends each team's request separately before either snake moves. The Reel test needs both requests to be checked together before spending either charge. Hot Apple's Rattle needs to check where both snakes finish before spending or showing a success cue. These are checks for the mode implementations in [#83](https://github.com/abdurryy/pushpull/issues/83) and [#87](https://github.com/abdurryy/pushpull/issues/87).
+
 ## Player session and team decision
 
 Run a 30-minute paper session with two pairs from the target group, including first-time players. One person presents the cues and moves the board, and one records observations. Use letters for participants. Ask permission to take notes before starting.
@@ -115,4 +126,6 @@ Questions to ask as the board changes:
 - What would make you take the detour?
 - Which round would you play again, and why?
 
-Record mode, setup, time, caller, charge before and after, what each player did, any help they received, and the words they used to explain the result. Add actual session notes under [user testing](user-testing/README.md) once the session happens. Check the shortlist with the team, record the agreed order or replacements, and update the affected candidate briefs. Confirm the proposed scoring, recovery and wall details and the result of the crate pilot before closing [#81](https://github.com/abdurryy/pushpull/issues/81).
+Record mode, setup, time, caller, charge before and after, what each player did, any help they received, and the words they used to explain the result. Add actual session notes under [user testing](user-testing/README.md) once the session happens. Check the shortlist with the team, record the agreed order or replacements, and update the affected candidate briefs. Confirm the proposed scoring, recovery and wall details.
+
+The paper comparison gives the team a starting point for approving the roster. The playable pilot in [#83](https://github.com/abdurryy/pushpull/issues/83) is blocked by [#81](https://github.com/abdurryy/pushpull/issues/81). Agree where to record the playable comparison when signing off on the roster. The crate stays optional until the team records its release decision in [#106](https://github.com/abdurryy/pushpull/issues/106).
