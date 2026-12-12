@@ -20,11 +20,13 @@ function playerNameCB(player) {
 }
 
 // One short line about the weather, e.g. "Stockholm, Sweden: 4 m/s wind, rain or snow, night".
-function describeWeather(result) {
+// "near you" marks the weather found from the host's location, so it reads as a guess the host can change.
+function describeWeather(result, nearYou) {
   const weather = result.weather;
   const wet = weather.precipitation > 0 ? "rain or snow" : "dry";
   const light = weather.isDay ? "daytime" : "night";
-  return result.city.name + ", " + result.city.country + ": " + weather.windSpeed + " m/s wind, " + wet + ", " + light;
+  const place = [result.city.name, result.city.country].filter(Boolean).join(", ");
+  return place + (nearYou ? " (near you)" : "") + ": " + weather.windSpeed + " m/s wind, " + wet + ", " + light;
 }
 
 export function LobbyView(props) {
@@ -51,6 +53,10 @@ export function LobbyView(props) {
 
   function retryWeatherACB() {
     props.onSearchWeather();
+  }
+
+  function retryLocalWeatherACB() {
+    props.onRetryLocalWeather();
   }
 
   function renderJoinStrip() {
@@ -81,7 +87,26 @@ export function LobbyView(props) {
     return <p className="lobby-muted lobby-undecided">Still picking a side: {undecided.map(playerNameCB).join(", ")}</p>;
   }
 
+  // Nobody has typed a city: the weather where the host is, found when the lobby opened.
+  function renderLocalWeatherStatus() {
+    if (props.weatherStatus === "loading") {
+      return <StatusMessage kind="searching">Finding the weather where you are… You can start in clear conditions.</StatusMessage>;
+    }
+    if (props.weatherStatus === "error") {
+      return (
+        <StatusMessage kind="error" onRetry={retryLocalWeatherACB}>
+          Weather near you is unavailable. Type a city, or start in clear conditions.
+        </StatusMessage>
+      );
+    }
+    if (props.weatherStatus === "done") {
+      return <p className="lobby-weather-result">{describeWeather(props.weatherResult, true)}</p>;
+    }
+    return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
+  }
+
   function renderWeatherStatus() {
+    if (props.weatherSource === "local") return renderLocalWeatherStatus();
     if (props.weatherStatus === "idle") {
       return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
     }
