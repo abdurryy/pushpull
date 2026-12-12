@@ -36,6 +36,88 @@
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && newData.exists()",
           ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
         },
+        "roundActions": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now",
+          ".validate": "newData.hasChildren(['id', 'modeId', 'hostInputEpoch', 'active']) && root.child('rooms').child($code).child('hostOnline').val() == true && newData.child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val()",
+          "id": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+          },
+          "modeId": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)"
+          },
+          "hostInputEpoch": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+          },
+          "active": {
+            ".validate": "newData.isBoolean()"
+          },
+          "a": {
+            "$slot": {
+              ".validate": "$slot.matches(/^[0-3]$/) && newData.hasChildren(['id', 'slot', 'label', 'icon', 'call', 'charges', 'state'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)"
+              },
+              "slot": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+              },
+              "label": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "icon": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "call": {
+                ".validate": "newData.isString() && newData.val().length <= 100"
+              },
+              "charges": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "state": {
+                ".validate": "newData.val() == 'ready' || newData.val() == 'pending' || newData.val() == 'spent' || newData.val() == 'cooldown'"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "b": {
+            "$slot": {
+              ".validate": "$slot.matches(/^[0-3]$/) && newData.hasChildren(['id', 'slot', 'label', 'icon', 'call', 'charges', 'state'])",
+              "id": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)"
+              },
+              "slot": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+              },
+              "label": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "icon": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "call": {
+                ".validate": "newData.isString() && newData.val().length <= 100"
+              },
+              "charges": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "state": {
+                ".validate": "newData.val() == 'ready' || newData.val() == 'pending' || newData.val() == 'spent' || newData.val() == 'cooldown'"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "events": {
+            "$id": {
+              ".validate": "$id.matches(/^[0-9]+$/) && newData.hasChildren(['id', 'actionId', 'kind', 'team'])"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "testRun": {
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && (!newData.exists() || (root.child('roomTesters').child(auth.uid).val() == true && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && !newData.parent().child('players').exists() && !newData.parent().child('seats').exists() && ((data.exists() && newData.child('id').val() == data.child('id').val() && newData.child('expiresAt').val() == data.child('expiresAt').val() && data.child('live').child(data.child('id').val()).val() == true) || (newData.child('phase').val() == 'ready' && newData.child('live').child(newData.child('id').val()).val() == true && (!data.exists() || data.child('expiresAt').val() <= now || data.child('phase').val() == 'passed' || data.child('phase').val() == 'failed' || !data.child('live').child(data.child('id').val()).exists())))))",
           ".validate": "newData.hasChildren(['id', 'expiresAt', 'phase'])",
@@ -73,6 +155,32 @@
             "hostInputEpoch": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)" },
             "button": { ".validate": "newData.val() == 'dash' || newData.val() == 'ping' || newData.val() == 'shed' || newData.val() == 'hold'" },
             "buttonAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "actionPresses": {
+              "$actionId": {
+                ".validate": "newData.hasChildren(['id', 'actionId', 'slot', 'roundId', 'modeId', 'hostInputEpoch']) && ((newData.child('id').val() == data.child('id').val() && newData.child('roundId').val() == data.child('roundId').val() && newData.child('modeId').val() == data.child('modeId').val() && newData.child('slot').val() == data.child('slot').val() && newData.child('hostInputEpoch').val() == data.child('hostInputEpoch').val() && newData.child('actionId').val() == data.child('actionId').val()) || (root.child('rooms').child($code).child('hostOnline').val() == true && root.child('rooms').child($code).child('roundActions').child('active').val() == true && (root.child('rooms').child($code).child('players').child($uid).child('side').val() == 'a' || root.child('rooms').child($code).child('players').child($uid).child('side').val() == 'b') && root.child('rooms').child($code).child('seats').child(root.child('rooms').child($code).child('players').child($uid).child('seat').val()).val() == $uid && newData.child('roundId').val() == root.child('rooms').child($code).child('roundActions').child('id').val() && newData.child('modeId').val() == root.child('rooms').child($code).child('roundActions').child('modeId').val() && newData.parent().parent().child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val() && newData.child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val() && newData.child('hostInputEpoch').val() == root.child('rooms').child($code).child('roundActions').child('hostInputEpoch').val() && root.child('rooms').child($code).child('roundActions').child(root.child('rooms').child($code).child('players').child($uid).child('side').val()).child(newData.child('slot').val()).child('id').val() == $actionId && (root.child('rooms').child($code).child('roundActions').child(root.child('rooms').child($code).child('players').child($uid).child('side').val()).child(newData.child('slot').val()).child('state').val() == 'ready' || root.child('rooms').child($code).child('roundActions').child(root.child('rooms').child($code).child('players').child($uid).child('side').val()).child(newData.child('slot').val()).child('state').val() == 'pending')))",
+                "id": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+                },
+                "actionId": {
+                  ".validate": "newData.isString() && newData.val() == $actionId"
+                },
+                "slot": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[0-3]$/)"
+                },
+                "roundId": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+                },
+                "modeId": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)"
+                },
+                "hostInputEpoch": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
             "$other": { ".validate": false }
           }
         }

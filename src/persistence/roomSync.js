@@ -232,6 +232,20 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return update(roomRef(code, "/inputs/" + uid), { button, stick, buttonAt: serverTimestamp() });
     },
 
+    sendRoundAction(code, uid, press) {
+      const changes = { ["actionPresses/" + press.actionId]: press };
+      // Existing Double Snake controllers and room checks still read the old button fields.
+      if (press.modeId === "double-snake") {
+        changes.button = press.actionId;
+        changes.buttonAt = serverTimestamp();
+      }
+      return update(roomRef(code, "/inputs/" + uid), changes);
+    },
+
+    setRoundActions(code, snapshot) {
+      return set(roomRef(code, "/roundActions"), snapshot);
+    },
+
     trackInputDisconnect(code, uid) {
       return onDisconnect(roomRef(code, "/inputs/" + uid)).remove();
     },

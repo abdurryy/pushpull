@@ -5,6 +5,10 @@ import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, se
 import { autorun, makeAutoObservable, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
+import { makeControllerModel } from "../src/model/ControllerModel.js";
+import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
+import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
 
 const apps = [];
 const models = [];
@@ -199,8 +203,83 @@ async function check() {
   console.log("Room sync passed: access rules, reconnect, concurrent admission and team picks, seat reuse, team steering and closure.");
 }
 
+async function checkRoundActions() {
+  const host = client("round-tv");
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("round-" + uid));
+  const game = makeDemoModel(id => id === fixture.id ? fixture : getRoundMode(id));
+  const disconnectActions = connectRoundActionSync(game);
+  try {
+    await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+    await host.model.createRoom();
+    await eventually(() => host.model.room?.hostOnline === true);
+    for (const [index, phone] of phones.entries()) {
+      await phone.model.joinRoom(host.model.code);
+      await eventually(() => phone.model.inputReady);
+      const side = index < 2 ? "a" : "b";
+      phone.model.pickSide(side);
+      await eventually(() => phone.model.side === side);
+    }
+    await eventually(() => host.model.canStart);
+    game.startRound(fixture.id, null, host.model);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.modeId === fixture.id));
+    const controllers = phones.map(phone => makeControllerModel(phone.model));
+    for (const controller of controllers) controller.setActionHeld(fixtureDuo.id, true);
+    await eventually(() => host.model.roundActionPresses.length === 4);
+    game.tick();
+    const confirms = game.events.filter(event => event.actionId === fixtureDuo.id);
+    assert.deepEqual(confirms.map(event => event.team), ["a", "b"]);
+    assert.notEqual(confirms[0].id, confirms[1].id);
+    await eventually(() => phones.every(phone => phone.model.actionFeedback.length === 1));
+    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].id),
+      [confirms[0].id, confirms[0].id, confirms[1].id, confirms[1].id]);
+
+    const first = phones[0];
+    const epoch = host.model.actionHostEpoch;
+    const oldPress = host.model.room.inputs[first.session.user.uid].actionPresses[fixtureDuo.id];
+    const forged = { ...oldPress, id: crypto.randomUUID() };
+    const path = "rooms/" + host.model.code;
+    const pressPath = "/actionPresses/" + fixtureDuo.id;
+    await assert.rejects(set(ref(first.db, path + "/inputs/" + phones[1].session.user.uid + pressPath), forged));
+    await assert.rejects(set(ref(first.db, path + "/roundActions"), game.actionSnapshot));
+    await assert.rejects(set(ref(first.db, path + "/inputs/" + first.session.user.uid + pressPath), forged));
+    first.model.setStick("up");
+    await eventually(() => host.model.steering[0] === "up");
+
+    goOffline(first.db);
+    await eventually(() => !first.model.connected && !host.model.room.inputs[first.session.user.uid]);
+    goOnline(first.db);
+    await eventually(() => first.model.inputReady && first.model.liveRoundActions?.a[0]?.state === "spent");
+    assert.deepEqual(first.model.actionFeedback, []);
+    game.tick();
+    assert.equal(game.events.filter(event => event.actionId === fixtureDuo.id).length, 2);
+
+    game.interruptRound();
+    await eventually(() => !host.model.room.roundActions);
+    game.startRound(DOUBLE_SNAKE, null, host.model);
+    await eventually(() => first.model.liveRoundActions?.modeId === DOUBLE_SNAKE);
+    assert.equal(first.model.liveRoundActions.a[0].state, "ready");
+    assert.deepEqual(first.model.actionFeedback, []);
+    const newRoundId = first.model.liveRoundActions.id;
+    const freshDash = { id: crypto.randomUUID(), actionId: "dash", slot: "0",
+      roundId: newRoundId, modeId: DOUBLE_SNAKE, hostInputEpoch: epoch };
+    const dashPath = path + "/inputs/" + first.session.user.uid + "/actionPresses/dash";
+    await assert.rejects(set(ref(first.db, dashPath), { ...freshDash, roundId: oldPress.roundId }));
+    await assert.rejects(set(ref(first.db, dashPath), { ...freshDash, hostInputEpoch: crypto.randomUUID() }));
+    first.model.pressButton("dash");
+    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === "dash"));
+    assert.equal(host.model.room.inputs[first.session.user.uid].button, "dash");
+    game.leaveDemo();
+    await host.model.departRoom();
+    console.log("Round actions passed: four clients, seat ownership, charge state, reconnect, old rounds and epochs.");
+  } finally {
+    game.leaveDemo();
+    disconnectActions();
+  }
+}
+
 try {
   await check();
+  await checkRoundActions();
 } finally {
   for (const room of models) room.dispose();
   await Promise.all(apps.map(app => deleteApp(app)));
