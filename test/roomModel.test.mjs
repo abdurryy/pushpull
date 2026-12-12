@@ -328,6 +328,40 @@ test("a phone leaving on its own is not reported as removed", async function () 
   assert.equal(phone.removedRoomCode, null);
 });
 
+test("Start round waits while a removal is on its way", async function () {
+  let finish;
+  const sync = fakeRemoval([], function holdACB(resolve) { finish = resolve; });
+  const { model } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "host", name: "Host" } }));
+  await model.createRoom();
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
+  assert.equal(model.canStart, true);
+  const removing = model.removeGuest("bo");
+  assert.equal(model.startBlockedReason, "Removing Bo…");
+  model.startRound();
+  assert.equal(model.roundStarting, false);
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: withoutPlayer("bo") });
+  finish();
+  await removing;
+  assert.equal(model.startBlockedReason, "Waiting for 1 more player on Team B…");
+});
+
+test("a failed Close room during a removal leaves the Remove buttons usable", async function () {
+  let finish;
+  const sync = fakeRemoval([], function holdACB(resolve) { finish = resolve; });
+  sync.closeRoom = async function failCloseACB() { throw new Error("Couldn't close the room."); };
+  const { model } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "host", name: "Host" } }));
+  await model.createRoom();
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
+  const removing = model.removeGuest("bo");
+  // Close room is not blocked by the removal. Here it fails, and the room stays open.
+  await model.departRoom();
+  assert.equal(model.code, "K7M4");
+  assert.match(model.error, /Couldn't close/);
+  finish();
+  await removing;
+  assert.equal(model.removingUid, null);
+});
+
 // The full teams after one player is gone.
 function withoutPlayer(uid) {
   const players = { ...FULL_TEAMS };
