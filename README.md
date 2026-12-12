@@ -2,11 +2,20 @@
 
 A party game for four friends, two teams and one shared screen. Group project for DH2642/ID2216 *Developing Mobile Applications*, KTH HT26.
 
-**Live app:** [pushpull.live](https://pushpull.live)
+## Try the deployed app
 
-**Keyboard demo:** Open `/demo` on the shared computer. Four players can try Double Snake using one keyboard.
+- [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
+- [Keyboard demo](https://pushpull.live/demo) for four players sharing one keyboard
+- [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
+- [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
 
-**Phone controller preview:** Open [the controller](https://pushpull.live/play/controller), turn the phone sideways, and tap **Enter controller**. When browser fullscreen is unavailable, add Push/Pull to the Home Screen. It opens on the join screen, and the controller you open from there has no browser address bar. The phone still controls its system bars and gestures. This preview tests touch input locally while room sync is being built.
+### Try live weather without signing in
+
+1. Open the keyboard demo and expand **Weather settings**.
+2. Enter **Stockholm** and select **Check weather**. Wait for the message that the weather is ready.
+3. Select **Start round**. The weather summary below the board shows the city and current conditions used for that round.
+
+If the lookup is unavailable, the demo shows a status message and you can still start a round.
 
 ## About
 
