@@ -41,6 +41,12 @@ function boardLabel(snakes, box) {
   return descriptions.join(". ");
 }
 
+// The middle of the TV score bar: which round this is, or that the round ended early.
+function roomScoreTitle(interrupted, roundNumber) {
+  if (interrupted) return "Round ended";
+  return roundNumber > 0 ? "Double Snake · Round " + roundNumber : "Double Snake";
+}
+
 // Round music while playing, the results track after a round, nothing before the first one.
 function musicFor(playing, round) {
   if (playing) return "round";
@@ -133,12 +139,8 @@ export function DemoView(props) {
       </div>
       <div className="demo-playfield">
         {roomMode ? (
-          <div className="demo-score">
-            <strong className="demo-team demo-a">Team A <span className="numbers">{score.a}</span></strong>
-            {props.interrupted ? <strong>Round ended</strong>
-              : <strong className="numbers" aria-label={seconds + " seconds left"}>{seconds}s</strong>}
-            <strong className="demo-team demo-b">Team B <span className="numbers">{score.b}</span></strong>
-          </div>
+          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber)}
+            secondsLeft={props.interrupted ? null : seconds} />
         ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} />}
         {!props.interrupted && (roomMode || playing) && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
         <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
