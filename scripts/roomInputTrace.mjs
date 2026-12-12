@@ -55,6 +55,12 @@ export function watchRoomInput(room) {
         });
       });
     },
+    latestTick() {
+      return ticks.at(-1)?.tick ?? 0;
+    },
+    ticksSince(previousTick) {
+      return ticks.filter(function laterTickCB(entry) { return entry.tick > previousTick; });
+    },
     stop() {
       stopReceipt();
       mode.step = step;
