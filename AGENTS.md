@@ -7,7 +7,7 @@ These are the rules you must never get wrong. Details live in the files below: r
 ## Where things are
 
 - `docs/INDEX.md`: **start here**. Map of all docs, deadlines and gaps.
-- `CONTRIBUTING.md`: team workflow (git, PRs, CodeRabbit, writing issues, capture commands, agent models, adding course material).
+- `CONTRIBUTING.md`: team workflow (git, PRs, automated reviews, writing issues, capture commands, agent models, adding course material).
 - `docs/design.md`: the design system. Start with "Rules at a glance". Values in `src/styles/tokens.css`. Shared components on `/components`.
 - `.agents/skills/<name>/SKILL.md`: step-by-step guides with scripts (`.claude/skills/` points to the same guides).
 - `docs/course/`: Canvas material, never edited by hand. Grep its frontmatter (`grep -r "^summary:" docs/course`). A `canvas.kth.se` link is a page we haven't saved: say so, don't guess. Quote `docs/course/project/grading-criteria.md` rather than guess what a grade needs.
@@ -67,7 +67,7 @@ Treat “what next?” and similar questions as a request to recommend the smart
 
 Lead with one issue and one concrete reason. Name the teammate and link both issues when the recommendation unblocks them. For example, “You should take #42. It unblocks Casper's trivia work in #57.” For inferred sequencing, use wording such as “You should take #42. Casper will probably need it when he starts trivia in #57.” Treat the question as a request for advice. Start work only when the developer asks.
 
-## Git, PRs and CodeRabbit
+## Git, PRs and automated reviews
 
 Every task: **issue → branch → PR → auto-merge.** Details and how to write issues and PRs: `CONTRIBUTING.md`.
 
@@ -79,10 +79,10 @@ Every task: **issue → branch → PR → auto-merge.** Details and how to write
 Never:
 
 - Push to `main`, force-push, use `--no-verify`, merge by hand, or ask an admin to bypass the rules. Auto-merge is the only way a PR lands.
-- Post `@coderabbitai approve` or `@coderabbitai resolve`, or use one-click bot fixes. Fix things yourself on the branch.
+- Use review commands to bypass findings or apply one-click bot fixes. Fix things yourself on the branch.
 - Tick an acceptance criterion you didn't verify.
 
-**Major or critical** CodeRabbit findings must be fixed. **Minor** ones and nitpicks: fix only if it's a one-line change in files you already touch. If you disagree, reply in the thread and let the developer decide. One issue, one branch, one PR: if the work grows, open a new issue.
+**P0 and P1** findings must be fixed before approval. **P2 and P3** findings can stay open. Fix them only if it's a one-line change in files you already touch. If you disagree, reply in the thread and let the developer decide. One issue, one branch, one PR: if the work grows, open a new issue.
 
 ## No AI attribution, ever
 
