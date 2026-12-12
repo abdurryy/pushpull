@@ -19,3 +19,37 @@
 .profile-form button {
   justify-self: start;
 }
+
+.profile-settings {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-settings legend {
+  margin-block-end: var(--space-2);
+  padding: 0;
+  font-weight: var(--weight-bold);
+}
+
+.profile-settings label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--hit-min);
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-sunken);
+  cursor: pointer;
+}
+
+.profile-settings input {
+  flex: none;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  margin: 0;
+  accent-color: var(--color-ink);
+}
