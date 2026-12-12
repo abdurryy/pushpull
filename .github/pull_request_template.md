@@ -18,4 +18,4 @@ Closes #<!-- issue number -->
 - Before / after: <!-- captures from npm run shots or npm run frames, dragged into this PR -->
 - Real devices: <!-- what you tried on a real phone or TV, e.g. "iPhone 13 Safari, sideways: stick and buttons". Or "none". -->
 
-<!-- After opening: turn on auto-merge ("Enable auto-merge", or `gh pr merge <pr> --auto --merge`). GitHub merges once CodeRabbit's check passes, the PR has an approval (CodeRabbit's or a teammate's), and nobody has requested changes. Minor comments don't block. -->
+<!-- After opening: turn on auto-merge ("Enable auto-merge", or `gh pr merge <pr> --auto --merge`). GitHub merges once Build passes, the PR has an approval, and no blocking change request is active. P2 and P3 findings can stay open. -->
