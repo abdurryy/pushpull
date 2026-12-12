@@ -1,0 +1,171 @@
+// View: shows the TV result or lets two teammates steer each trivia cursor.
+import { useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
+import { MusicTrack } from "./musicTrack.jsx";
+import { SoundToggle } from "./soundToggle.jsx";
+import { StatusMessage } from "./statusMessage.jsx";
+import { TeamChip } from "./teamChip.jsx";
+import "./resultsView.css";
+
+const arrows = { up: "↑", left: "←", down: "↓", right: "→" };
+const teams = ["a", "b"];
+
+function teamName(team) { return "Team " + team.toUpperCase(); }
+
+function appleStat({ a, b }) {
+  if (!a && !b) return "The apples survived this round.";
+  if (a === b) return "Apple tally tied at " + a + " each.";
+  const team = a > b ? "a" : "b";
+  const count = Math.max(a, b);
+  return teamName(team) + " ate the most apples (" + count + ").";
+}
+
+function weatherLabel(weather) {
+  if (!weather) return "Clear conditions";
+  return [
+    weather.city, weather.night ? "Night" : "Daylight", weather.wet ? "Rain" : "Dry",
+    weather.wind ? "Wind " + weather.wind : "Calm",
+  ].join(" · ");
+}
+
+function ScoreStrip({ score, roundNumber }) {
+  return (
+    <div className="results-score">
+      <TeamChip team="a">Team A <span className="results-score-number numbers">{score.a}</span></TeamChip>
+      <span>Round <strong className="numbers">{roundNumber}</strong></span>
+      <TeamChip team="b">Team B <span className="results-score-number numbers">{score.b}</span></TeamChip>
+    </div>
+  );
+}
+
+function Winner({ result, seconds, nextWeather, onReplay, waitingForPlayers, headingRef }) {
+  return (
+    <div className="results-winner">
+      <div>
+        <h1 id="results-title" tabIndex={-1} ref={headingRef}>{teamName(result.winner)} wins the round!</h1>
+        <p>{appleStat(result.apples)}</p>
+      </div>
+      <div className="results-next">
+        {waitingForPlayers
+          ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
+          : <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
+        <p>Next round weather · {weatherLabel(nextWeather)}</p>
+        <button className="button" type="button" onClick={onReplay} disabled={Boolean(waitingForPlayers)}>
+          Play another round
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TriviaAnswers({ question, directions, cursors }) {
+  return (
+    <>
+      <h2 className="results-question">{question.question}</h2>
+      <p>Both teammates hold the same direction to submit an answer.</p>
+      <ol className="results-answers" aria-label="Answers">
+        {question.answers.map(function answerCB(answer, index) {
+          const direction = directions[index];
+          return (
+            <li key={direction} className="results-answer">
+              <span className="results-direction">
+                <span aria-hidden="true">{arrows[direction]}</span><span className="visually-hidden">{direction}</span>
+              </span>
+              <span>{answer}</span>
+              <div className="results-cursors">
+                {teams.map(function cursorCB(team) {
+                  const cursor = cursors[team];
+                  if (cursor.wrong === index) {
+                    return <TeamChip key={team} team={team}>{teamName(team)} missed</TeamChip>;
+                  }
+                  if (cursor.index !== index) return null;
+                  return (
+                    <TeamChip key={team} team={team}>
+                      {teamName(team)} {cursor.ticks ? "holding" : "aiming"}
+                    </TeamChip>
+                  );
+                })}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {teams.some(function missedCB(team) { return cursors[team].wrong !== null; }) && (
+        <p role="status">Both teammates release their sticks before trying again.</p>
+      )}
+    </>
+  );
+}
+
+function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, onRetry }) {
+  if (triviaStatus === "done") {
+    return <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} />;
+  }
+  if (triviaStatus === "error") {
+    const empty = triviaError === "empty";
+    const message = {
+      "rate-limit": "Trivia is busy. Give it a moment.",
+      empty: "No trivia question came back.",
+    }[triviaError] || "Couldn't load the trivia question.";
+    return (
+      <>
+        <StatusMessage kind={empty ? "empty" : "error"}>{message}</StatusMessage>
+        <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>
+          {retryIn ? "Try again in " + retryIn + "s" : "Try again"}
+        </button>
+      </>
+    );
+  }
+  return (
+    <StatusMessage kind="loading">
+      {triviaRematch && "Both teams answered correctly. "}
+      {triviaStatus === "idle" && retryIn ? "Next question in " + retryIn + "s…" : "Loading a trivia question…"}
+    </StatusMessage>
+  );
+}
+
+export function ResultsView(props) {
+  const heading = useRef(null);
+  const won = Boolean(props.result.winner);
+  const keyboardTrivia = !props.roomCode && !won;
+  useEffect(function focusResultsACB() { heading.current?.focus(); }, [won]);
+
+  function steerACB(event, down) {
+    const gameKey = props.keyGroups.some(function matchesCB(group) { return group.codes.includes(event.code); });
+    if (!gameKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (!event.repeat) props.onKeyChange(event.code, down);
+  }
+  function keyDownACB(event) { steerACB(event, true); }
+  function keyUpACB(event) { steerACB(event, false); }
+
+  return (
+    <main className="results" aria-labelledby="results-title"
+      onKeyDown={keyboardTrivia ? keyDownACB : undefined}
+      onKeyUp={keyboardTrivia ? keyUpACB : undefined}
+      onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
+      <MusicTrack name={won ? "results" : "trivia"} muted={!props.soundOn} />
+      <div className="results-tools">
+        <Link to={props.roomCode ? "/room" : "/"}>{props.roomCode ? "Back to room" : "Back to home"}</Link>
+        <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
+      </div>
+      <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
+      {won ? (
+        <Winner result={props.result} seconds={props.seconds} nextWeather={props.nextWeather}
+          waitingForPlayers={props.waitingForPlayers} onReplay={props.onReplay} headingRef={heading} />
+      ) : (
+        <section className="results-trivia" aria-labelledby="results-title">
+          <h1 id="results-title" tabIndex={-1} ref={heading}>Trivia tie-break</h1>
+          <Trivia {...props} />
+          {keyboardTrivia && props.triviaStatus === "done" && (
+            <ul className="results-keys" aria-label="Keyboard controls in up, left, down, right order">
+              {props.keyGroups.map(function keysCB(group) {
+                return <li key={group.player}><strong>{group.player}</strong> {group.keys.join(" ")}</li>;
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

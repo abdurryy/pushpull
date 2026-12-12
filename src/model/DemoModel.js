@@ -1,8 +1,12 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
-import { makeAutoObservable, reaction } from "mobx";
+import { action, makeAutoObservable, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
+import { countRoundApples, summarizeRound } from "./roundResults.js";
+import { getTieBreakQuestion } from "../api/triviaSource.js";
+import { resolvePromise } from "./resolvePromise.js";
+import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
 import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -24,6 +28,8 @@ export const roundActionKeys = actionKeys.flat();
 const directionsByKey = ["up", "left", "down", "right"];
 const KEPT_EVENTS = 8;
 const LUCKY_NOTICE_TICKS = 18;
+const RESULT_SECONDS = 10;
+const TRIVIA_COOLDOWN_MS = 5000;
 
 // True when two teammates push opposite ways, so their snake stops.
 function sticksCancel(combineSticks, first, second) {
@@ -34,7 +40,7 @@ function outcomeEvent(outcome) {
   return outcome === "tie" ? { kind: "tie" } : { kind: "win", team: outcome };
 }
 
-export function makeDemoModel(findMode = getRoundMode) {
+export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBreakQuestion) {
   return makeAutoObservable({
     round: null,
     modeId: null,
@@ -65,10 +71,37 @@ export function makeDemoModel(findMode = getRoundMode) {
     eventCount: 0,
     luckyResult: null,
     crashed: [],
+    appleCounts: { a: 0, b: 0 },
+    resultsUntil: 0,
+    resultSeconds: 0,
+    nextWeatherSource: null,
+    roundForecast: null,
+    triviaPromiseState: {},
+    triviaRetryAt: 0,
+    triviaRetrySeconds: 0,
+    triviaQueued: false,
+    triviaRematch: false,
+    triviaCursors: newTriviaCursors(),
     soundOn: true,
 
     get playing() {
       return Boolean(this.round && !this.round.outcome);
+    },
+
+    get roundResult() {
+      return this.testId ? null : summarizeRound(this.round, this.appleCounts);
+    },
+
+    get pendingTie() {
+      return this.roundResult?.winner === null;
+    },
+
+    get nextForecast() {
+      return this.nextWeatherSource ? this.nextWeatherSource() : this.roundForecast;
+    },
+
+    get nextRoundWeather() {
+      return this.mode ? roundWeather(this.nextForecast, this.mode.weather) : null;
     },
 
     // What a reload of the TV should bring back for the hosted room: the completed score and round number,
@@ -78,7 +111,9 @@ export function makeDemoModel(findMode = getRoundMode) {
       if (!code || this.testId) return null;
       if (this.interruptedRoomRound?.code === code) return { ...this.interruptedRoomRound, interrupted: true };
       if (!this.round) return null;
-      if (this.round.outcome) return { code, score: this.round.score, roundNumber: this.roundNumber, interrupted: false };
+      if (this.round.outcome && !this.pendingTie) {
+        return { code, score: this.round.score, roundNumber: this.roundNumber, interrupted: false };
+      }
       return { code, score: this.round.score, roundNumber: this.roundNumber - 1, interrupted: true };
     },
 
@@ -132,9 +167,9 @@ export function makeDemoModel(findMode = getRoundMode) {
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
-    startRound(modeId, weatherResult, remoteRoom = null) {
+    startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null) {
       const mode = findMode(modeId);
-      if (!mode || this.playing) return;
+      if (!mode || this.playing || this.pendingTie) return;
       if (remoteRoom && !remoteRoom.canStart) return;
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
@@ -146,6 +181,7 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.remoteRoom = remoteRoom;
       this.testId = test?.id ?? null;
       this.clearKeys();
+      this.resetResults();
       this.events = [];
       this.modeId = mode.id;
       this.roundActions = startRoundActions(crypto.randomUUID(), mode);
@@ -153,11 +189,14 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.deadline = performance.now() + mode.seconds * 1000;
       this.ticks = 0;
       this.weather = test ? null : roundWeather(weatherResult, mode.weather);
+      this.roundForecast = weatherResult;
+      this.nextWeatherSource = nextWeatherSource;
       this.round = test ? mode.setup(undefined, () => 0) : mode.setup(savedRound?.score ?? this.regularScore);
       this.roundNumber = (savedRound?.roundNumber ?? this.roundNumber) + 1;
       this.crashed = [];
       this.teamwork = startTeamwork();
       this.luckyResult = null;
+      this.appleCounts = { a: 0, b: 0 };
       this.addEvents([{ kind: "go" }]);
       if (test) remoteRoom.reportTestPhase(test.id, "cancelling");
     },
@@ -186,9 +225,9 @@ export function makeDemoModel(findMode = getRoundMode) {
     },
 
     changeKey(code, down) {
-      if (!this.playing || this.remoteRoom) return;
+      if ((!this.playing && !this.pendingTie) || this.remoteRoom) return;
       if (roundActionKeys.includes(code)) {
-        this.changeActionKey(code, down);
+        if (this.playing) this.changeActionKey(code, down);
         return;
       }
       const index = this.pressed.indexOf(code);
@@ -222,7 +261,7 @@ export function makeDemoModel(findMode = getRoundMode) {
     },
 
     interruptRound() {
-      if (!this.playing || !this.remoteRoom?.code) return;
+      if ((!this.playing && !this.pendingTie) || !this.remoteRoom?.code) return;
       // Preserve the completed rounds when the board returns to the lobby.
       if (!this.testId || this.interruptedRoomRound?.code !== this.remoteRoom.code) {
         this.interruptedRoomRound = {
@@ -232,6 +271,7 @@ export function makeDemoModel(findMode = getRoundMode) {
         };
       }
       this.round = null;
+      this.resetResults();
       this.roundActions = null;
       this.events = [];
       this.luckyResult = null;
@@ -257,6 +297,7 @@ export function makeDemoModel(findMode = getRoundMode) {
 
     leaveDemo() {
       this.clearKeys();
+      this.resetResults();
       this.remoteRoom = null;
       this.testId = null;
       this.regularScore = undefined;
@@ -266,17 +307,23 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.seconds = ROUND_SECONDS;
       this.roundNumber = 0;
       this.weather = null;
+      this.roundForecast = null;
+      this.nextWeatherSource = null;
       this.luckyResult = null;
+      this.appleCounts = { a: 0, b: 0 };
     },
 
-    tick() {
-      if (!this.playing) return;
+    tick(now = performance.now()) {
+      if (!this.playing) {
+        this.tickResults(now);
+        return;
+      }
       if (this.testId && (!this.remoteRoom.connected || this.remoteRoom.room?.hostOnline !== true
         || this.remoteRoom.activeTest?.id !== this.testId)) {
         this.stopTestRound();
         return;
       }
-      this.seconds = Math.max(0, Math.ceil((this.deadline - performance.now()) / 1000));
+      this.seconds = Math.max(0, Math.ceil((this.deadline - now) / 1000));
       let accepted = [];
       let moments = [];
       if (this.seconds === 0) {
@@ -296,6 +343,7 @@ export function makeDemoModel(findMode = getRoundMode) {
           inputs, weather: this.weather, tick: this.ticks, actions,
         });
         this.round = round;
+        this.appleCounts = countRoundApples(this.appleCounts, round.stepEvents);
         this.roundActions = grantRoundActions(state, actionGrants);
         const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks);
         this.teamwork = teamwork.state;
@@ -309,7 +357,8 @@ export function makeDemoModel(findMode = getRoundMode) {
           return;
         }
       } else if (this.round.outcome) {
-        this.regularScore = this.round.score;
+        if (this.pendingTie) this.startTieBreak(now);
+        else this.showResults(now);
       }
       const events = [...accepted, ...this.round.stepEvents];
       this.crashed = events.filter(function isCrashCB(event) { return event.kind === "crash"; })
@@ -319,6 +368,82 @@ export function makeDemoModel(findMode = getRoundMode) {
       events.push(...moments.filter(function notCrashedCB(moment) { return !crashed.includes(moment.team); }));
       if (this.round.outcome) events.push(outcomeEvent(this.round.outcome));
       if (events.length) this.addEvents(events);
+    },
+
+    resetResults() {
+      this.resultsUntil = 0;
+      this.resultSeconds = 0;
+      this.triviaQueued = false;
+      this.triviaRematch = false;
+      resolvePromise(null, this.triviaPromiseState);
+    },
+
+    showResults(now) {
+      this.regularScore = this.round.score;
+      this.resultSeconds = RESULT_SECONDS;
+      this.resultsUntil = now + RESULT_SECONDS * 1000;
+    },
+
+    playNextRound() {
+      if (!this.roundResult?.winner) return;
+      this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
+    },
+
+    startTieBreak(now, rematch = false) {
+      this.clearKeys();
+      this.triviaCursors = newTriviaCursors();
+      this.triviaRematch = rematch;
+      this.triviaQueued = true;
+      resolvePromise(null, this.triviaPromiseState);
+      this.tickTrivia(now);
+    },
+
+    retryTieBreak(now = performance.now()) {
+      if (!this.pendingTie || now < this.triviaRetryAt) return;
+      const { promise, error } = this.triviaPromiseState;
+      if (promise && !error) return;
+      this.startTieBreak(now, this.triviaRematch);
+    },
+
+    tickTrivia(now) {
+      this.triviaRetrySeconds = Math.max(0, Math.ceil((this.triviaRetryAt - now) / 1000));
+      if (this.triviaQueued && this.triviaRetrySeconds === 0) this.requestTrivia(now);
+      const question = this.triviaPromiseState.data;
+      if (!question) return;
+      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, this.mode.combineSticks, question);
+      this.triviaCursors = cursors;
+      if (correct.length === 2) this.startTieBreak(now, true);
+      if (correct.length === 1) this.finishTieBreak(correct[0], now);
+    },
+
+    requestTrivia(now) {
+      this.triviaQueued = false;
+      this.triviaRetryAt = now + TRIVIA_COOLDOWN_MS;
+      this.triviaRetrySeconds = TRIVIA_COOLDOWN_MS / 1000;
+      const request = Promise.resolve().then(fetchQuestion).catch(action((error) => {
+        if (error.code === "rate-limit" && this.triviaPromiseState.promise === request) {
+          this.triviaRetryAt = performance.now() + TRIVIA_COOLDOWN_MS;
+          this.triviaRetrySeconds = TRIVIA_COOLDOWN_MS / 1000;
+        }
+        throw error;
+      }));
+      resolvePromise(request, this.triviaPromiseState);
+    },
+
+    finishTieBreak(winner, now) {
+      const score = { ...this.round.score, [winner]: this.round.score[winner] + 1 };
+      this.round = { ...this.round, score, outcome: winner };
+      this.showResults(now);
+      this.addEvents([outcomeEvent(winner)]);
+    },
+
+    tickResults(now) {
+      if (this.pendingTie) {
+        this.tickTrivia(now);
+      } else if (this.resultsUntil) {
+        this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
+        if (!this.resultSeconds) this.playNextRound();
+      }
     },
 
     stopTestRound() {
@@ -366,14 +491,14 @@ export function connectRoomProgress(room) {
 let clock;
 const stopHostRecovery = reaction(
   function readHostRecoveryACB() {
-    return demoModel.playing && Boolean(demoModel.remoteRoom?.code) && demoModel.remoteRoom.reconnectingHost;
+    return (demoModel.playing || demoModel.pendingTie) && Boolean(demoModel.remoteRoom?.code) && demoModel.remoteRoom.reconnectingHost;
   },
   function interruptOnHostLossACB(reconnecting) {
     if (reconnecting) demoModel.interruptRound();
   },
 );
 const stopClock = reaction(
-  function readPlayingACB() { return demoModel.playing; },
+  function readPlayingACB() { return demoModel.playing || Boolean(demoModel.roundResult); },
   function syncClockACB(playing) {
     clearInterval(clock);
     if (playing) clock = setInterval(demoModel.tick, demoModel.mode.tickMs);

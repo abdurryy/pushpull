@@ -4,19 +4,24 @@ import { demoModel, keyGroups, roundActionKeys } from "../model/DemoModel.js";
 import { getRoundMode } from "../model/roundModes.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { DemoView } from "../views/demoView.jsx";
+import { ResultsPresenter } from "./resultsPresenter.jsx";
 
 export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null }) {
   const mode = demoModel.mode ?? getRoundMode(modeId);
   const weather = model.weatherPromiseState;
-  const selectedWeather = room ? model.chosenWeatherState.data : model.cityQuery.trim() ? weather.data : null;
+  function readWeatherACB() {
+    return room ? model.chosenWeatherState.data : model.cityQuery.trim() ? model.weatherPromiseState.data : null;
+  }
+  const selectedWeather = readWeatherACB();
   const savedRound = room ? demoModel.savedRoundFor(room.code) : null;
   const interruptedRound = savedRound === demoModel.interruptedRoomRound ? savedRound : null;
 
-  function startRoundACB() { demoModel.startRound(modeId, selectedWeather, room); }
+  function startRoundACB() { demoModel.startRound(modeId, readWeatherACB(), room, readWeatherACB); }
 
   return (
     <DemoView
       round={demoModel.round}
+      results={demoModel.roundResult && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
       snakes={demoModel.boardSnakes}
       apples={demoModel.boardApples}
       box={demoModel.round?.box}

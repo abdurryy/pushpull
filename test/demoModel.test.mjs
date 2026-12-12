@@ -78,9 +78,12 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.actionSnapshot.events[event.id], event);
   assert.equal(model.round.fixtureActions, 1);
 
-  runInAction(function expireACB() { model.deadline = 0; });
+  runInAction(function expireACB() {
+    model.round.a.growth = 1;
+    model.deadline = 0;
+  });
   model.tick();
-  assert.equal(model.round.outcome, "tie");
+  assert.equal(model.round.outcome, "a");
   assert.equal(model.actionSnapshot.active, false);
   assert.deepEqual(model.actionSnapshot.events[event.id], event);
 
