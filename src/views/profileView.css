@@ -1,0 +1,21 @@
+/* Profile editor controls share the account card layout. */
+.profile-form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.profile-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--hit-min);
+  padding-inline: var(--space-3);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  border: 0;
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.profile-form button {
+  justify-self: start;
+}
