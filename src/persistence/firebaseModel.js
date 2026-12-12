@@ -37,12 +37,12 @@ function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
         }
         hasSavedProfile = true;
       } catch {
+        saving = false;
         if (isCurrentACB()) {
-          // A later edit can retry these values. Edits queued during the save take precedence.
+          // Keep the failed edits for retry. Edits queued during the save take precedence.
           queuedChanges = { ...changes, ...queuedChanges };
           runInAction(function saveFailedACB() { model.profileSaveStatus = "error"; });
         }
-        saving = false;
         return;
       }
     }
@@ -51,7 +51,7 @@ function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
     if (isCurrentACB()) runInAction(function savedACB() { model.profileSaveStatus = "saved"; });
   }
 
-  return reaction(
+  const stopSaving = reaction(
     function profileACB() {
       return model.profile && { ...model.profile };
     },
@@ -63,6 +63,7 @@ function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
       if (Object.keys(queuedChanges).length) saveQueuedChangesACB();
     },
   );
+  return { stopSaving, retrySaving: saveQueuedChangesACB };
 }
 
 export function connectProfileToModel(model, database) {
@@ -78,6 +79,10 @@ export function connectProfileToModel(model, database) {
     if (!uid) return;
     const session = {};
     activeSession = session;
+    runInAction(function loadingACB() {
+      model.profileLoadStatus = "loading";
+      model.profileSaveStatus = "idle";
+    });
     function isCurrentACB() {
       return activeSession === session && model.user?.uid === uid;
     }
@@ -90,7 +95,9 @@ export function connectProfileToModel(model, database) {
       // Start observing edits only after the saved profile or its defaults are in the model.
       runInAction(function loadedACB() {
         model.receiveProfile(snapshot.val());
-        session.stopSaving = watchProfile(model, profileRef, snapshot.exists(), isCurrentACB);
+        const saving = watchProfile(model, profileRef, snapshot.exists(), isCurrentACB);
+        session.stopSaving = saving.stopSaving;
+        session.retrySaving = saving.retrySaving;
       });
     } catch {
       if (isCurrentACB()) runInAction(function loadFailedACB() { model.profileLoadStatus = "error"; });
@@ -105,8 +112,17 @@ export function connectProfileToModel(model, database) {
     { fireImmediately: true },
   );
 
+  const stopRetry = reaction(
+    function profileRetryACB() { return model.profileRetry; },
+    function retryProfileACB() {
+      if (model.profileLoadStatus === "error") loadProfileACB(model.user?.uid);
+      else if (model.profileSaveStatus === "error") activeSession?.retrySaving?.();
+    },
+  );
+
   return function disposeACB() {
     stopAuth();
+    stopRetry();
     closeSession();
   };
 }
