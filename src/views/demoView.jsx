@@ -7,6 +7,7 @@ import { LuckyBoxNotice } from "./luckyBoxNotice.jsx";
 import { SoundCues } from "./soundCues.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
+import { ScoreBar } from "./scoreBar.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import "./demoView.css";
@@ -71,11 +72,13 @@ export function DemoView(props) {
   }, [playing, roomMode, props.round?.outcome]);
 
   function handleKeyACB(event, down) {
-    const isGameKey = props.keyGroups.some(function hasKeyCB(group) { return group.codes.includes(event.code); });
+    const isActionKey = !roomMode && props.actionKeys.includes(event.code);
+    const isGameKey = isActionKey
+      || props.keyGroups.some(function hasKeyCB(group) { return group.codes.includes(event.code); });
     if (!playing || !isGameKey) return;
     if (down && (event.altKey || event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    props.onKeyChange(event.code, down);
+    if (!down || !event.repeat) props.onKeyChange(event.code, down);
   }
 
   // Clicking the sound button takes focus away from the board. During a round, give it back so the keys keep steering.
@@ -97,23 +100,16 @@ export function DemoView(props) {
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
   return (
-    <main className="demo">
+    <main className={roomMode ? "demo" : "demo demo-local"}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
       <SoundCues cues={props.events} />
       <div className="demo-intro">
         <header className="demo-header">
-          <nav className="demo-links" aria-label="Demo navigation">
-            {roomMode ? <Link to="/room">Back to room</Link> : (
-              <>
-                <Link to="/">Back to home</Link>
-                <Link to="/components">Test components and sound</Link>
-              </>
-            )}
-          </nav>
-          <h1>{roomMode ? "Double Snake" : "Double Snake demo"}</h1>
+          {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
+          <h1>Double Snake</h1>
           {roomMode
             ? <p>Room <strong className="numbers">{props.roomCode}</strong></p>
-            : <p>Four players, one keyboard. Hold a direction to move. Teammates who push in opposite directions stop the snake.</p>}
+            : <p>Eat apples to grow. Outlast the other team.</p>}
         </header>
         <div className="demo-actions">
           {playing ? (
@@ -137,13 +133,15 @@ export function DemoView(props) {
         )}
       </div>
       <div className="demo-playfield">
-        <div className="demo-score">
-          <strong className="demo-team demo-a">Team A <span className="numbers">{score.a}</span></strong>
-          {props.interrupted ? <strong>Round ended</strong>
-            : <strong className="numbers" aria-label={seconds + " seconds left"}>{seconds}s</strong>}
-          <strong className="demo-team demo-b">Team B <span className="numbers">{score.b}</span></strong>
-        </div>
-        {!props.interrupted && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
+        {roomMode ? (
+          <div className="demo-score">
+            <strong className="demo-team demo-a">Team A <span className="numbers">{score.a}</span></strong>
+            {props.interrupted ? <strong>Round ended</strong>
+              : <strong className="numbers" aria-label={seconds + " seconds left"}>{seconds}s</strong>}
+            <strong className="demo-team demo-b">Team B <span className="numbers">{score.b}</span></strong>
+          </div>
+        ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} />}
+        {!props.interrupted && (roomMode || playing) && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
         <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
           aria-label={roomMode ? undefined : "Game board keyboard controls"}
           onKeyDown={roomMode ? undefined : keyDownACB} onKeyUp={roomMode ? undefined : keyUpACB}
@@ -170,26 +168,19 @@ export function DemoView(props) {
           )}
           {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
         </div>
-        {playing && weather && (
+        {playing && (weather || roomMode) && (
           <p className="demo-weather-summary">
-            {weather.city} · {weather.night ? "Night" : "Daylight"}
-            {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
-            {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
+            {weather ? (
+              <>
+                {weather.city} · {weather.night ? "Night" : "Daylight"}
+                {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
+                {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
+              </>
+            ) : "Round weather: Clear conditions"}
           </p>
         )}
       </div>
       <div className="demo-guide">
-        {!roomMode && !playing && (
-          <form className="demo-weather" onSubmit={searchACB}>
-            <label htmlFor="demo-city">Weather city (optional)</label>
-            <div className="demo-weather-form">
-              <input id="demo-city" value={props.cityQuery} onChange={cityChangeACB} />
-              <button className="button button-secondary" type="submit"
-                disabled={!props.cityQuery.trim() || props.weatherStatus === "loading"} aria-busy={props.weatherStatus === "loading"}>Check weather</button>
-            </div>
-            <p role="status">{renderWeatherStatus(props.weatherStatus, props.weatherCity)}</p>
-          </form>
-        )}
         {roomMode ? (
           <>
             <TeamRoster team="a" players={props.teams.a} />
@@ -197,7 +188,7 @@ export function DemoView(props) {
           </>
         ) : <section className="demo-keys" aria-labelledby="demo-keys-title">
           <h2 id="demo-keys-title">Keyboard controls</h2>
-          <p>Each row lists up, left, down, right.</p>
+          <p>Opposite directions cancel. Key order: ↑ ← ↓ →.</p>
           <ul>
             {props.keyGroups.map(function renderKeysCB(group) {
               return (
@@ -209,6 +200,26 @@ export function DemoView(props) {
             })}
           </ul>
         </section>}
+        {!roomMode && !playing && (
+          <details className="demo-weather-options">
+            <summary>Weather settings</summary>
+            <form className="demo-weather" onSubmit={searchACB}>
+              <label htmlFor="demo-city">Weather city (optional)</label>
+              <div className="demo-weather-form">
+                <input id="demo-city" value={props.cityQuery} onChange={cityChangeACB} />
+                <button className="button button-secondary" type="submit"
+                  disabled={!props.cityQuery.trim() || props.weatherStatus === "loading"} aria-busy={props.weatherStatus === "loading"}>Check weather</button>
+              </div>
+              <p role="status">{renderWeatherStatus(props.weatherStatus, props.weatherCity)}</p>
+            </form>
+          </details>
+        )}
+        {!roomMode && (
+          <nav className="demo-links" aria-label="Demo navigation">
+            <Link to="/">Back to home</Link>
+            <Link to="/components">Test components and sound</Link>
+          </nav>
+        )}
       </div>
     </main>
   );

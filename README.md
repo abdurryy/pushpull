@@ -6,7 +6,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 
 **Keyboard demo:** Open `/demo` on the shared computer. Four players can try Double Snake using one keyboard.
 
-**Phone controller preview:** Open [the controller](https://pushpull.live/play/controller), turn the phone sideways, and tap **Enter controller**. When browser fullscreen is unavailable, open it from the Home Screen to remove the browser address bar. The phone still controls its system bars and gestures. This preview tests touch input locally while room sync is being built.
+**Phone controller preview:** Open [the controller](https://pushpull.live/play/controller), turn the phone sideways, and tap **Enter controller**. When browser fullscreen is unavailable, add Push/Pull to the Home Screen. It opens on the join screen, and the controller you open from there has no browser address bar. The phone still controls its system bars and gestures. This preview tests touch input locally while room sync is being built.
 
 ## About
 
@@ -15,7 +15,7 @@ Push/Pull turns any big screen with a browser into a game console and every phon
 The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) gives live weather for the city you play in, and it changes each round: wind drifts the apples, rain makes snakes slide, and after sunset the board goes dark. [Open Trivia DB](https://opentdb.com/) questions break ties, and both teammates steer one cursor to the answer.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) gives live weather for the city you play in (found automatically with [GeoJS](https://www.geojs.io/), or typed by the host), and it changes each round: wind drifts the apples, rain makes snakes slide, and after sunset the board goes dark. [Open Trivia DB](https://opentdb.com/) questions break ties, and both teammates steer one cursor to the answer.
 - **Saved per user:** profile, settings and match history in Firebase, after login.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
@@ -44,7 +44,7 @@ npm run dev      # http://localhost:8080
 npm run build    # production build in dist/ (not minified, a course rule)
 ```
 
-Open http://localhost:8080 and pick **Play on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. Type a city and press **Check weather** to see live data from Open-Meteo.
+Open http://localhost:8080 and pick **Play on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
 
 Tip: in the browser console, `myModel` shows the current application state.
 
@@ -76,46 +76,126 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 ├── index.html                    # page shell: loads the fonts and icons, mounts src/index.jsx
 ├── vite.config.js                # build config: port 8080, minify off (course rule)
 ├── package.json                  # dependencies and npm scripts
+├── package-lock.json             # exact installed versions, so everyone gets the same packages
 ├── .env.example                  # names of the Firebase config values (real ones go in .env.local)
+├── firebase.json                 # Firebase Hosting: serves dist/, sends every path to index.html, sets cache headers
+├── database.rules.json           # Realtime Database rules: who can read and write each profile and room path
+├── public/
+│   ├── manifest.webmanifest      # app name, colours and icons for adding Push/Pull to a home screen
+│   └── pushpull-favicon.svg, pushpull-icon-180/192/512.png  # browser tab and home screen icons
 ├── src/
 │   ├── index.jsx                 # bootstrapping: makes the model reactive (MobX), mounts the root
 │   ├── reactRoot.jsx             # navigation: maps each route (/, /tv) to its presenter
 │   ├── model/
 │   │   ├── PushPullModel.js      # application state and one action per user action
-│   │   └── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
+│   │   ├── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
+│   │   ├── RoomModel.js          # the active room: create, join, teams, Start round, synced through persistence
+│   │   ├── ControllerModel.js    # phone input feedback, forwarded to the room when there is one
+│   │   ├── DemoModel.js          # a Double Snake round: board, timer and score, for the keyboard demo and room games
+│   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
+│   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
+│   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
+│   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
+│   │   ├── demoWeather.js        # game rules: applies the city's wind, rain and night to a tick
+│   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
 │   ├── api/
 │   │   ├── weatherSource.js      # Open-Meteo: find a city, get its wind, rain and day/night
+│   │   ├── locationSource.js     # GeoJS: the host's approximate city from the IP address
 │   │   └── triviaSource.js       # Open Trivia DB: tie-break questions
 │   ├── presenters/               # one per screen: model ↔ view, one model method per event
 │   │   ├── homePresenter.jsx     # start screen
 │   │   ├── loginPresenter.jsx    # phone login; only talks to the auth service
+│   │   ├── profilePresenter.jsx  # account profile, through the shared login presenter
 │   │   ├── lobbyPresenter.jsx    # TV lobby: room, teams, weather and Start round
+│   │   ├── roomPresenter.jsx     # host room screens: room code, rosters, game board or practice
+│   │   ├── joinPresenter.jsx     # phone join: room code and team choice
+│   │   ├── controllerPresenter.jsx  # phone controller: stick and buttons, as a preview or in a room
+│   │   ├── demoPresenter.jsx     # Double Snake board for the keyboard demo and room rounds
+│   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
+│   │   ├── testSuitePresenter.jsx  # /test-suite: start and follow a four-player room test
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
 │   │   ├── loginView.jsx/.css    # Continue with Google, with checking, signing-in and error states
+│   │   ├── profileView.jsx       # current Google account, with sign-in or sign-out
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
+│   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
+│   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
+│   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
+│   │   ├── demoView.jsx/.css     # Double Snake board, keyboard controls and round results
+│   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
+│   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
+│   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
-│   │   └── statusMessage, teamChip, teamRoster, roomCode, roomCodeInput, scoreBar,
-│   │       countdown, gameBoard, soundCues, musicTrack, soundToggle  # shared components, listed in docs/design.md
-│   ├── styles/tokens.css         # design tokens (colours, fonts, sizes) used by every View
-│   ├── sound/                    # synthesized sound effects and music, played by Views (docs/design.md, Sound)
+│   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
+│   │   ├── accountAvatar.jsx     # account photo or initial next to the player's name
+│   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
+│   │   ├── recoveryMessage.jsx/.css  # explains a recovery state and its next action
+│   │   ├── luckyBoxNotice.jsx/.css   # shows a Lucky Box pickup and its outcome
+│   │   ├── pushMark.jsx/.css     # Push/Pull brand mark and round-start animation
+│   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
+│   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
+│   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
+│   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
+│   │   ├── teamChip.jsx/.css     # a team's colour with its name, so colour is never the only cue
+│   │   ├── teamRoster.jsx/.css   # one team's seats, with player names or "Open seat"
+│   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
+│   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
+│   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
+│   │   ├── countdown.jsx/.css    # TV round logo and countdown over the board
+│   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
+│   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
+│   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
+│   │   └── musicTrack.jsx        # plays a music track while on screen, renders nothing
+│   ├── styles/
+│   │   ├── tokens.css            # design tokens (colours, fonts, sizes) used by every View
+│   │   └── buttons.css           # shared button and link styles
+│   ├── sound/                    # synthesized sound, played by Views (docs/design.md, Sound)
+│   │   ├── soundPlayer.js        # plays effects and music on the TV and respects the sound setting
+│   │   ├── instruments.js        # the instruments every sound is built from (Web Audio API)
+│   │   ├── effects.js            # one sound effect per game event
+│   │   ├── actionEffects.js      # one TV cue per game-mode action
+│   │   ├── luckyBoxEffects.js    # sounds for the Lucky Box outcomes
+│   │   └── music.js              # music for the lobby, round, trivia and results
 │   ├── auth/authService.js       # Google sign-in and sign-out requests
 │   └── persistence/
 │       ├── firebaseAuth.js       # onAuthStateChanged -> model.setUser
 │       ├── firebaseConfig.js     # starts Firebase with the config from .env.local
 │       ├── firebaseModel.js      # loads and saves each account's private profile
 │       └── roomSync.js           # reads and writes live room data
+├── test/                         # npm test runs the .test.mjs files, the .emulator.mjs files need the Firebase emulator
+│   ├── doubleSnakeRules.test.mjs # Double Snake rules on fixed boards
+│   ├── luckyBox.test.mjs         # Lucky Box rolls on normal and wet ticks
+│   ├── demoModel.test.mjs        # an interrupted room round keeps its score
+│   ├── roomModel.test.mjs        # lobby teams and Start round rules, with a fake room service
+│   ├── profileName.test.mjs      # shortening a profile name keeps whole characters
+│   ├── profileSync.emulator.mjs  # profile saving and access rules on the database emulator
+│   ├── roomSync.emulator.mjs     # room reads and writes on the database emulator
+│   └── roomTestSuite.emulator.mjs  # test-run permissions and cleanup on the database emulator
+├── scripts/
+│   ├── publicRouteCheck.mjs      # browser check: follows the homepage links and starts a demo round
+│   └── roomPlaytest.mjs          # browser check: a TV and four phones play a room round
 ├── docs/
 │   ├── INDEX.md          # map of all docs, start here
 │   ├── design.md         # design system: look, components, controller rules
 │   ├── proposal.md       # idea brainstorm + our project proposal
+│   ├── firebase-data.md  # where each profile and room field lives in Firebase, and who writes it
+│   ├── deployment-recovery.md  # what to do when a preview or the live site breaks
+│   ├── visual-direction/ # reference screens and images for the full-screen revamp
 │   ├── user-testing/     # one file per user test (required for submission)
 │   └── course/           # course material from Canvas (reference, read-only)
-├── .github/rulesets/     # branch protection for main (imported in repo settings)
+├── .github/
+│   ├── workflows/        # CI on pull requests, Firebase Hosting deploys and previews, project board fields
+│   ├── scripts/fillProjectFields.mjs  # copies an issue's planning fields to the project board
+│   ├── ISSUE_TEMPLATE/task.md, pull_request_template.md  # templates for issues and PRs
+│   └── rulesets/         # branch protection for main (imported in repo settings)
 ├── .coderabbit.yaml      # automated code review rules
+├── .editorconfig, .gitattributes  # 2-space indent and LF line endings
+├── .gitignore            # keeps node_modules, dist and .env files out of git
 ├── AGENTS.md             # instructions for AI coding agents
 ├── .agents/skills/       # agent skills (ui-design, game-feel, game-audio, mvp-feature, user-testing), see AGENTS.md
+├── .claude/, .codex/     # coding agent settings; .claude/skills points to .agents/skills
+├── README.md             # this file
 └── CONTRIBUTING.md       # how we work: git, PRs, reviews, code rules
 ```
 
@@ -150,11 +230,14 @@ _Required in the mid-project review._
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start round stays disabled (and says why) until each team has two players
+- Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
 
 **Planned**
-- Screens on the phone: full room join flow, controller actions, profile settings and stats
-- Screens on the TV: game board, round results
-- First user test with paper controllers
+- Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
+- More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
+- Trivia tie-break with Open Trivia DB (second API)
+- Profile: match history and stats
+- Formative user test of the deployed app, and fixes based on it
 
 ## Third-party components
 

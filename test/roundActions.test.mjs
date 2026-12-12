@@ -1,0 +1,74 @@
+// Model tests: team cooperation, slot order and stale action requests at the tick boundary.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
+} from "../src/model/roundActions.js";
+import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
+
+const round = fixture.setup(undefined, () => 0);
+const seats = keyboardTeamSeats();
+
+function press(id, seat, actionId = fixtureDuo.id) {
+  return { id, actionId, seat, team: seat[0], roundId: "round", modeId: fixture.id };
+}
+
+function step(state, tick, presses) {
+  return advanceRoundActions(state, { tick, presses, seats, round, inputs: [] });
+}
+
+test("two distinct seats are required and a duplicate cannot extend the window", function () {
+  const firstTap = press("one", "a1");
+  let next = step(startRoundActions("round", fixture), 1, [firstTap]);
+  next = step(next.state, 2, [firstTap, press("same-seat", "a1")]);
+  assert.deepEqual(next.accepted, []);
+
+  next = step(next.state, 3, [firstTap, press("two", "a2")]);
+  assert.deepEqual(next.accepted, []);
+  next = step(next.state, 4, [press("fresh", "a1")]);
+  assert.deepEqual(next.accepted.map(function teamCB(event) { return event.team; }), ["a"]);
+});
+
+test("wrong round, wrong mode and wrong seat cannot spend a charge", function () {
+  const next = step(startRoundActions("round", fixture), 1, [
+    { ...press("one", "a1", fixtureSolo.id), roundId: "previous" },
+    { ...press("two", "a1", fixtureSolo.id), modeId: "other-mode" },
+    { ...press("three", "a1", fixtureSolo.id), seat: "b2" },
+  ]);
+  assert.deepEqual(next.accepted, []);
+  assert.equal(roundActionSnapshot(next.state, 1, []).a[1].charges, 2);
+});
+
+test("each team can act on the same tick and visible slot order preserves the other charge", function () {
+  let next = step(startRoundActions("round", fixture), 1, [
+    press("1", "a1"), press("2", "a2"), press("1", "b1"), press("2", "b2"),
+    press("solo", "a1", fixtureSolo.id),
+  ]);
+  assert.deepEqual(next.accepted, [
+    { kind: fixtureDuo.id, actionId: fixtureDuo.id, team: "a", x: 4, y: 6 },
+    { kind: fixtureDuo.id, actionId: fixtureDuo.id, team: "b", x: 15, y: 6 },
+  ]);
+  assert.equal(roundActionSnapshot(next.state, 1, []).a[1].charges, 2);
+
+  next = step(next.state, 2, []);
+  assert.equal(next.accepted[0].actionId, fixtureSolo.id);
+  assert.equal(roundActionSnapshot(next.state, 2, []).a[1].state, "cooldown");
+  next = step(next.state, 3, [press("during cooldown", "a1", fixtureSolo.id)]);
+  assert.deepEqual(next.accepted, []);
+  next = step(next.state, 6, [press("during cooldown", "a1", fixtureSolo.id)]);
+  assert.deepEqual(next.accepted, []);
+  next = step(next.state, 7, [press("after cooldown", "a1", fixtureSolo.id)]);
+  assert.equal(next.accepted.length, 1);
+});
+
+test("a crate grant can refill or replace a spent slot and leaves a ready slot alone", function () {
+  const { state } = step(startRoundActions("round", fixture), 1, [press("1", "a1"), press("2", "a2")]);
+  const replacement = { ...fixtureSolo, id: "fixture-replacement" };
+  const replaced = grantRoundActions(state, [{ team: "a", slot: 0, replacement }, { team: "a", slot: 1, replacement }]);
+  assert.deepEqual(roundActionSnapshot(replaced, 1, []).a.map(function slotCB(slot) {
+    return [slot.id, slot.charges, slot.state];
+  }), [["fixture-replacement", 1, "ready"], [fixtureSolo.id, 2, "ready"]]);
+  const refilled = grantRoundActions(state, [{ team: "a", slot: 0 }]);
+  assert.equal(roundActionSnapshot(refilled, 1, []).a[0].id, fixtureDuo.id);
+  assert.equal(roundActionSnapshot(refilled, 1, []).a[0].charges, 1);
+});

@@ -5,15 +5,15 @@ import { DemoPresenter } from "./demoPresenter.jsx";
 import { PracticePresenter } from "./practicePresenter.jsx";
 import { demoModel } from "../model/DemoModel.js";
 
-export const RoomPresenter = observer(function RoomPresenter({ app, room, board, modeUnavailable, practice, showPractice }) {
+export const RoomPresenter = observer(function RoomPresenter({ app, room, board, modeId, modeUnavailable, practice, showPractice }) {
   const active = room.role === "host" && Boolean(room.room);
 
-  if (board && active && !modeUnavailable) return <DemoPresenter model={app} room={room} />;
+  if (board && active && !modeUnavailable) return <DemoPresenter key={modeId} model={app} modeId={modeId} room={room} />;
   if (showPractice && active) return <PracticePresenter model={practice} room={room} />;
 
   return (
     <RoomView
-      gameUnavailable={board && app.authChecked && !active && !room.loading}
+      gameUnavailable={board && app.authChecked && !active && !room.loading && !room.restoreFailed}
       practiceUnavailable={showPractice && app.authChecked && !active && !room.loading}
       modeUnavailable={modeUnavailable}
       authChecked={app.authChecked}
@@ -28,8 +28,11 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
       clearingSteering={room.hostRecovery === "clearing"}
       interrupted={active && demoModel.interruptedRoomRound?.code === room.code}
       loading={room.loading}
+      restoringCode={room.restoringCode}
+      restoreFailed={room.restoreFailed}
       error={room.error}
       onCreate={room.createRoom}
+      onRetryRestore={room.retryRestore}
       onCloseRoom={room.departRoom}
     />
   );

@@ -4,6 +4,17 @@ import { get, onDisconnect, onValue, ref, remove, runTransaction, serverTimestam
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SEATS = ["s1", "s2", "s3", "s4"];
+// The room this browser tab hosts. sessionStorage survives a reload of the tab but not closing it.
+const HOST_ROOM_KEY = "pushpull.hostRoom";
+
+// The browser's sessionStorage, or null where there is none (Node tests, private modes that block it).
+function browserSessionStorage() {
+  try {
+    return globalThis.sessionStorage ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export function normalizeRoomCode(code) {
   return String(code).trim().toUpperCase();
@@ -28,7 +39,7 @@ function randomCode() {
   }).join("");
 }
 
-export function makeRoomSync(database) {
+export function makeRoomSync(database, storage = browserSessionStorage()) {
   function roomRef(code, suffix = "") {
     if (!database) throw new Error("Room sync is not configured.");
     return ref(database, "rooms/" + code + suffix);
@@ -92,6 +103,38 @@ export function makeRoomSync(database) {
         }
       }
       throw new Error("This room is full.");
+    },
+
+    // After a reload: is the remembered room still there, unexpired and opened by this account?
+    // Answers "open", "closed", "expired" or "otherHost". A failed read (offline) throws instead.
+    async checkHostRoom(code, uid) {
+      const meta = (await get(roomRef(code, "/meta"))).val();
+      if (!meta) return "closed";
+      if (meta.hostUid !== uid) return "otherHost";
+      const offset = await serverOffset();
+      if (meta.expiresAt <= Date.now() + offset) return "expired";
+      return "open";
+    },
+
+    // { uid, code, progress } for the room this tab hosts, or null.
+    savedHostRoom() {
+      try {
+        return JSON.parse(storage?.getItem(HOST_ROOM_KEY) ?? "null");
+      } catch {
+        return null;
+      }
+    },
+
+    saveHostRoom(entry) {
+      try {
+        storage?.setItem(HOST_ROOM_KEY, JSON.stringify(entry));
+      } catch {
+        // A full or blocked storage only means a reload can't reopen the room. The room itself keeps working.
+      }
+    },
+
+    forgetHostRoom() {
+      storage?.removeItem(HOST_ROOM_KEY);
     },
 
     watchRoom(code, receive, fail) {
@@ -187,6 +230,20 @@ export function makeRoomSync(database) {
 
     sendButton(code, uid, button, stick) {
       return update(roomRef(code, "/inputs/" + uid), { button, stick, buttonAt: serverTimestamp() });
+    },
+
+    sendRoundAction(code, uid, press) {
+      const changes = { ["actionPresses/" + press.actionId]: press };
+      // Existing Double Snake controllers and room checks still read the old button fields.
+      if (press.modeId === "double-snake") {
+        changes.button = press.actionId;
+        changes.buttonAt = serverTimestamp();
+      }
+      return update(roomRef(code, "/inputs/" + uid), changes);
+    },
+
+    setRoundActions(code, snapshot) {
+      return set(roomRef(code, "/roundActions"), snapshot);
     },
 
     trackInputDisconnect(code, uid) {

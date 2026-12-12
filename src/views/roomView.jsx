@@ -22,7 +22,7 @@ export function RoomView(props) {
         </div>
         <div className="room-actions">
           {!props.loading && (props.ready
-            ? <Link className="button" to="/room/game">Open game board</Link>
+            ? <Link className="button" to="/room/game?mode=double-snake">Open game board</Link>
             : <StatusMessage kind="empty">
               {props.clearingSteering ? "Waiting for the phones to clear their steering…" : "Two players on each team can start the round."}
             </StatusMessage>)}
@@ -40,10 +40,21 @@ export function RoomView(props) {
       return <RecoveryMessage title="Rooms unavailable" reason="This copy of Push/Pull can't connect to rooms." />;
     }
     if (props.code) return renderLobby();
+    // A temporary failure to reopen the room after a reload: retrying keeps the same code and players.
+    if (props.restoreFailed) {
+      return (
+        <div className="room-actions">
+          <button className="button" type="button" onClick={props.onRetryRestore}>Try again</button>
+          <button className="button button-secondary" type="button" disabled={!props.connected} onClick={props.onCreate}>
+            Create new room
+          </button>
+        </div>
+      );
+    }
     return (
       <button className="button" type="button" disabled={props.loading || !props.connected}
         aria-busy={props.loading} onClick={props.onCreate}>
-        {props.error ? "Try again" : "Create room"}
+        Create room
       </button>
     );
   }
@@ -67,7 +78,8 @@ export function RoomView(props) {
       <Link className="button button-text" to="/">Back to home</Link>
       <h1>Host a room</h1>
       {props.available && props.userId && !props.connected && <StatusMessage kind="waiting">Reconnecting…</StatusMessage>}
-      {props.loading && <StatusMessage>{props.code ? "Closing room…" : "Opening room…"}</StatusMessage>}
+      {props.restoringCode && <StatusMessage>Reopening room {props.restoringCode}…</StatusMessage>}
+      {props.loading && !props.restoringCode && <StatusMessage>{props.code ? "Closing room…" : "Opening room…"}</StatusMessage>}
       {props.code && props.connected && !props.hostOnline && <StatusMessage kind="waiting">Waiting for the host to connect…</StatusMessage>}
       {props.error && <RecoveryMessage title={props.code ? "Room problem" : "Couldn't open room"} reason={props.error} />}
       {props.interrupted && <StatusMessage kind="empty">The interrupted round ended without a point. Play again from the lobby.</StatusMessage>}

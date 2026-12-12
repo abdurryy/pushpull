@@ -81,6 +81,42 @@ const MODE_ACTIONS = [
   { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
   { mode: "Switcheroo", actions: [{ id: "switch-steady-stick", label: "Steady stick" }, { id: "switch-pass-flip", label: "Pass the flip" }] },
 ];
+// The actions the board can draw so far (#272). The other modes follow as their rules land.
+const DOUBLE_SNAKE_ACTIONS = MODE_ACTIONS[0].actions;
+
+const BOARD_COLUMNS = 20;
+const BOARD_ROWS = 12;
+
+// One step between neighbouring cells. On the wrapping board, neighbours on opposite edges are 19 apart, which is 1 step back.
+function wrapStep(delta) {
+  if (delta > 1) return -1;
+  if (delta < -1) return 1;
+  return delta;
+}
+
+// Keeps a cell on the board by wrapping it round the edges, like the snakes do.
+function wrapCell(value, size) {
+  return (value + size) % size;
+}
+
+function directionName(step) {
+  if (step.x > 0) return "right";
+  if (step.x < 0) return "left";
+  if (step.y > 0) return "down";
+  return "up";
+}
+
+// The cell just behind the tail, where Shed lets go of a tail cell, and the direction from there back to the tail.
+// The direction is fixed when the action happens, so the drifting piece keeps its line even if the snake moves on.
+// The sample board doesn't shorten the snake.
+function releasedTail(body) {
+  const tail = body[body.length - 1];
+  const beforeTail = body[body.length - 2] || tail;
+  const step = { x: wrapStep(tail.x - beforeTail.x), y: wrapStep(tail.y - beforeTail.y) };
+  const cell = { x: wrapCell(tail.x + step.x, BOARD_COLUMNS), y: wrapCell(tail.y + step.y, BOARD_ROWS) };
+  return { cell, direction: directionName({ x: -step.x, y: -step.y }) };
+}
+
 const ACTION_IDS = MODE_ACTIONS.flatMap(function actionIdsCB(group) {
   return group.actions.map(function actionIdCB(action) { return action.id; });
 });
@@ -228,12 +264,30 @@ export function GalleryView() {
     setLastSound(kind + " · Team " + soundTeam.toUpperCase());
   }
 
-  // An action happens at the team's snake head, so the board can draw it too once its picture exists (#272).
+  // An action happens at the team's snake head, and Shed at the tail cell it lets go of, so the board draws it there (#272).
+  // The board's own action buttons name their team. The sound test buttons use the chosen team voice.
   function actionClickACB(event) {
     const { action, label } = event.currentTarget.dataset;
-    const head = snakes.find(function isSoundTeamCB(snake) { return snake.team === soundTeam; }).body[0];
-    addEvent({ kind: action, team: soundTeam, x: head.x, y: head.y });
-    setLastSound("Team " + soundTeam.toUpperCase() + " used " + label);
+    const team = event.currentTarget.dataset.team || soundTeam;
+    const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
+    if (action === "shed") {
+      const released = releasedTail(body);
+      addEvent({ kind: action, team, x: released.cell.x, y: released.cell.y, direction: released.direction });
+    } else {
+      addEvent({ kind: action, team, x: body[0].x, y: body[0].y });
+    }
+    setLastSound("Team " + team.toUpperCase() + " used " + label);
+  }
+
+  function renderBoardActionButtonCB(team) {
+    return function renderButtonCB(action) {
+      return (
+        <button className="button button-secondary" key={team + action.id} type="button" data-action={action.id}
+          data-label={action.label} data-team={team} onClick={actionClickACB}>
+          {"Team " + team.toUpperCase() + " " + action.label}
+        </button>
+      );
+    };
   }
 
   function renderActionButtonCB(action) {
@@ -339,7 +393,7 @@ export function GalleryView() {
         <div className="gallery-pickup-preview">
           <LuckyBoxNotice event={luckyPreview} box={!luckyPreview && SAMPLE_BOX} />
           <div className="gallery-board">
-            <GameBoard columns={20} rows={12} snakes={snakes} apples={SAMPLE_APPLES}
+            <GameBoard columns={BOARD_COLUMNS} rows={BOARD_ROWS} snakes={snakes} apples={SAMPLE_APPLES}
               box={luckyPreview ? null : SAMPLE_BOX}
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={240}
@@ -365,6 +419,10 @@ export function GalleryView() {
         </div>
         <div className="gallery-row">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
+        </div>
+        <div className="gallery-row" role="group" aria-label="Preview Double Snake actions on the board">
+          {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
+          {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
         </div>
       </section>
 

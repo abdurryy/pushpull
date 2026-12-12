@@ -25,8 +25,11 @@
   color: var(--color-ink);
 }
 
+/* The padding gives the focus ring room around the underlined text, and the negative margin keeps the text
+   lined up with the text around it, as it was without padding. */
 .button-text {
-  padding-inline: 0;
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
   background: transparent;
   color: var(--color-ink);
   text-decoration: underline;
@@ -38,8 +41,10 @@
   text-decoration: underline;
 }
 
+/* Hover underlines a mouse user's target. With keyboard focus the focus ring already marks it,
+   so the hover underline is left out to avoid a ring and an extra underline on the same control. */
 @media (hover: hover) {
-  .button:hover:not(:disabled) {
+  .button:hover:not(:disabled, :focus-visible) {
     text-decoration: underline;
     text-decoration-thickness: var(--focus-offset);
   }

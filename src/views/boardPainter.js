@@ -9,8 +9,8 @@ const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y
 const ANGLES = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 const TURN_MS = 70;        // eyes and head turn most of the way to a new direction in about this long
 const MAX_SLIDE = 2.5;     // a part that moved further than this (a new round) jumps instead of sliding
-const RAIN_DROPS = 70;
-const WIND_STREAKS = 14;
+const RAIN_DROPS = 44;
+const WIND_STREAKS = 10;
 
 export function readPalette(element) {
   const style = getComputedStyle(element);
@@ -226,6 +226,104 @@ function paintBurst(frame, effect) {
     const distance = cell * lerp(dotStart, 0.3 + palette.burst, progress);
     circle(context, centre.x + Math.cos(angle) * distance, centre.y + Math.sin(angle) * distance, cell * 0.09 * (1 - progress * 0.5), colour);
   }
+  context.globalAlpha = 1;
+}
+
+// --- Mode actions (#272): a short team-coloured mark where the action happened ---
+// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side").
+// Like paintBurst, the mark is fully visible for the first half of --duration-effect and then fades.
+// The marks are painted on the floor, under apples and snakes, so they never cover a head or an apple.
+
+// Dash: two speed lines trailing back along both sides of the body from the head.
+function paintDash(frame, mark) {
+  const { context, cell } = frame;
+  [-1, 1].forEach(function paintStreakCB(lane) {
+    const start = cell * 0.2;
+    const length = cell * lerp(0.6, 1.6, mark.progress);
+    const offset = cell * 0.68 * lane;
+    context.beginPath();
+    context.moveTo(mark.centre.x - mark.step.x * start + mark.side.x * offset, mark.centre.y - mark.step.y * start + mark.side.y * offset);
+    context.lineTo(mark.centre.x - mark.step.x * (start + length) + mark.side.x * offset,
+      mark.centre.y - mark.step.y * (start + length) + mark.side.y * offset);
+    context.stroke();
+  });
+}
+
+// Ping: a ring outside the face, and a chevron on each of the next three cells the team calls, stopping at the edge.
+function paintPing(frame, mark) {
+  const { context, cell } = frame;
+  context.beginPath();
+  context.arc(mark.centre.x, mark.centre.y, cell * lerp(0.52, 0.8, mark.progress), 0, Math.PI * 2);
+  context.stroke();
+  [1, 2, 3].forEach(function paintCallCB(distance) {
+    // The chevrons step out one after another, within the first third of the effect.
+    if (mark.progress < (distance - 1) * 0.1) return;
+    const tip = { x: mark.centre.x + mark.step.x * cell * distance, y: mark.centre.y + mark.step.y * cell * distance };
+    if (tip.x < 0 || tip.y < 0 || tip.x > frame.boardWidth || tip.y > frame.boardHeight) return;
+    const size = cell * 0.22;
+    context.beginPath();
+    context.moveTo(tip.x - mark.step.x * size + mark.side.x * size, tip.y - mark.step.y * size + mark.side.y * size);
+    context.lineTo(tip.x, tip.y);
+    context.lineTo(tip.x - mark.step.x * size - mark.side.x * size, tip.y - mark.step.y * size - mark.side.y * size);
+    context.stroke();
+  });
+}
+
+// Shed: the released tail cell drifts away from the snake as a small piece of body, leaving a gap, and fades.
+// Here "step" points from the released cell towards the new tail.
+function paintShed(frame, mark) {
+  const { context, cell, palette } = frame;
+  const drift = cell * lerp(0.15, 0.5, mark.progress);
+  const half = cell * 0.12;
+  const middle = { x: mark.centre.x - mark.step.x * drift, y: mark.centre.y - mark.step.y * drift };
+  context.lineWidth = cell * palette.bodyWidth * 0.8;
+  context.beginPath();
+  context.moveTo(middle.x - mark.step.x * half, middle.y - mark.step.y * half);
+  context.lineTo(middle.x + mark.step.x * half, middle.y + mark.step.y * half);
+  context.stroke();
+}
+
+// Hold up: a stop bracket just in front of the head, opening towards it. It pops in and then holds still.
+function paintHoldUp(frame, mark) {
+  const { context, cell } = frame;
+  const size = popIn(mark.progress * 4);
+  const front = { x: mark.centre.x + mark.step.x * cell * 0.8, y: mark.centre.y + mark.step.y * cell * 0.8 };
+  const half = cell * 0.42 * size;
+  const arm = cell * 0.22 * size;
+  context.beginPath();
+  context.moveTo(front.x + mark.side.x * half - mark.step.x * arm, front.y + mark.side.y * half - mark.step.y * arm);
+  context.lineTo(front.x + mark.side.x * half, front.y + mark.side.y * half);
+  context.lineTo(front.x - mark.side.x * half, front.y - mark.side.y * half);
+  context.lineTo(front.x - mark.side.x * half - mark.step.x * arm, front.y - mark.side.y * half - mark.step.y * arm);
+  context.stroke();
+}
+
+const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp };
+
+// Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
+// Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
+function tailStep(snake, effect) {
+  const tail = snake.body[snake.body.length - 1];
+  const step = { x: Math.sign(tail.x - effect.x), y: Math.sign(tail.y - effect.y) };
+  const straight = (step.x !== 0 && step.y === 0) || (step.x === 0 && step.y !== 0);
+  return straight ? step : null;
+}
+
+function paintAction(frame, effect, snakes) {
+  const paint = ACTION_PAINTERS[effect.kind];
+  const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
+  const progress = effect.age / frame.palette.effectMs;
+  if (!paint || !snake || progress >= 1) return;
+  // An event's own direction wins, so a mark keeps its line for the whole effect even if the snake turns or moves.
+  const step = DIRECTIONS[effect.direction] || (effect.kind === "shed" && tailStep(snake, effect))
+    || DIRECTIONS[snake.heading] || DIRECTIONS.right;
+  const { context, cell, palette } = frame;
+  context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
+  context.strokeStyle = palette.team[effect.team];
+  context.lineWidth = cell * 0.1;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  paint(frame, { centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress });
   context.globalAlpha = 1;
 }
 
@@ -491,15 +589,16 @@ function paintInputs(frame, snake, directions) {
 // --- Weather from Open-Meteo, made visible ---
 
 // Slanted raindrops. They lean with the wind.
-function paintRain(frame, wind) {
-  const { context, cell, now, width, height, palette } = frame;
+function paintRain(frame, wind, ink) {
+  const { context, cell, calm, width, height } = frame;
+  const now = calm ? 0 : frame.now;
   const slant = (DIRECTIONS[wind] || { x: 0 }).x * 0.4;
-  context.strokeStyle = palette.ink;
-  context.globalAlpha = 0.16;
-  context.lineWidth = cell * 0.045;
+  context.strokeStyle = ink;
+  context.globalAlpha = 0.14;
+  context.lineWidth = cell * 0.04;
   context.lineCap = "round";
   for (let index = 0; index < RAIN_DROPS; index += 1) {
-    const speed = (7 + hash(index, 1) * 4) * cell / 1000;
+    const speed = (5 + hash(index, 1) * 3) * cell / 1000;
     const fall = (hash(index, 2) * height + now * speed) % (height + cell);
     const x = (((hash(index, 3) * width + fall * slant) % width) + width) % width;
     context.beginPath();
@@ -511,15 +610,16 @@ function paintRain(frame, wind) {
 }
 
 // Short streaks drifting the way the wind blows, the same way the apples drift.
-function paintWind(frame, wind) {
-  const { context, cell, now, width, height, palette } = frame;
+function paintWind(frame, wind, ink) {
+  const { context, cell, calm, width, height } = frame;
+  const now = calm ? 0 : frame.now;
   const step = DIRECTIONS[wind];
   if (!step) return;
   const along = step.x !== 0 ? width : height;
   const across = step.x !== 0 ? height : width;
-  context.strokeStyle = palette.ink;
-  context.globalAlpha = 0.14;
-  context.lineWidth = cell * 0.06;
+  context.strokeStyle = ink;
+  context.globalAlpha = 0.16;
+  context.lineWidth = cell * 0.05;
   context.lineCap = "round";
   for (let index = 0; index < WIND_STREAKS; index += 1) {
     const travel = (hash(index, 4) * along + now * (2.5 + hash(index, 5) * 2) * cell / 1000) % (along + cell * 2) - cell;
@@ -529,13 +629,21 @@ function paintWind(frame, wind) {
     const y = step.x !== 0 ? offset : forward;
     context.beginPath();
     context.moveTo(x, y);
-    context.lineTo(x - step.x * cell * 1.2, y - step.y * cell * 1.2);
+    context.lineTo(x - step.x * cell, y - step.y * cell);
+    if (calm) {
+      // A still arrow gives the same direction as a moving streak.
+      const backX = x - step.x * cell * 0.22;
+      const backY = y - step.y * cell * 0.22;
+      context.moveTo(backX - step.y * cell * 0.16, backY + step.x * cell * 0.16);
+      context.lineTo(x, y);
+      context.lineTo(backX + step.y * cell * 0.16, backY - step.x * cell * 0.16);
+    }
     context.stroke();
   }
   context.globalAlpha = 1;
 }
 
-// After sunset the board goes dark except for a soft light around each snake head.
+// After sunset the floor dims, with a soft light around each snake head.
 // The dark layer is drawn on its own canvas, so the lights can cut holes in it without touching the board.
 function paintNight(frame, memory, snakes, box) {
   const { context, cell, width, height, palette } = frame;
@@ -548,7 +656,7 @@ function paintNight(frame, memory, snakes, box) {
   const night = layer.getContext("2d");
   night.globalCompositeOperation = "source-over";
   night.clearRect(0, 0, width, height);
-  night.globalAlpha = 0.85;
+  night.globalAlpha = 0.62;
   night.fillStyle = palette.ink;
   night.fillRect(0, 0, width, height);
   night.globalAlpha = 1;
@@ -598,6 +706,12 @@ export function paintBoard(context, memory, palette, now, calm) {
   context.clearRect(0, 0, frame.width, frame.height);
   context.translate(shakeOffset(frame, effects), 0);
   paintFloor(frame, board);
+  // Weather belongs to the floor. Pickups, snakes and other gameplay marks stay at full contrast above it.
+  if (board.weather?.night) paintNight(frame, memory, snakes, board.box);
+  const weatherInk = board.weather?.night ? palette.surface : palette.ink;
+  if (board.weather?.wet) paintRain(frame, board.weather.wind, weatherInk);
+  if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
+  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
@@ -609,8 +723,5 @@ export function paintBoard(context, memory, palette, now, calm) {
     if (!snake.frozenTicks) paintInputs(frame, snake, board.inputs[snake.team]);
   });
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
-  if (!calm && board.weather?.wet) paintRain(frame, board.weather.wind);
-  if (!calm && board.weather?.wind) paintWind(frame, board.weather.wind);
-  if (board.weather?.night) paintNight(frame, memory, snakes, board.box);
   context.restore();
 }

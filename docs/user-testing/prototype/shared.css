@@ -1,0 +1,24 @@
+/* Shared look for the Push/Pull prototype screens: the app's colours and fonts (docs/design.md). */
+html, body { margin: 0; height: 100%; background: #FFF6EA; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; }
+a { color: #6D6377; } a:hover { color: #2A2134; }
+button { font-family: inherit; cursor: pointer; }
+.stage { flex: none; transform-origin: center center; box-sizing: border-box; background: #FFF6EA; color: #2A2134; font-family: 'Atkinson Hyperlegible Next', sans-serif; }
+.tv { width: 1280px; height: 720px; padding: 40px 64px; }
+.phone { width: 844px; height: 390px; padding: 20px 28px; }
+.display { font-family: 'Unbounded', sans-serif; font-weight: 800; }
+.chip-a { background: #FF5A1F; color: #2A2134; font-weight: 700; border-radius: 10px; }
+.chip-b { background: #2D5BFF; color: #FFFFFF; font-weight: 700; border-radius: 10px; }
+.muted { color: #6D6377; }
+.proto-link { font-size: 13px; }
+
+/* Player avatars: show who has chosen what (user test 1, finding 2). */
+.avatar { width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex: none; }
+.avatar.a { background: #FF5A1F; color: #2A2134; }
+.avatar.b { background: #2D5BFF; color: #FFFFFF; }
+.avatar.small { width: 32px; height: 32px; font-size: 13px; }
+.waiting-row { display: flex; align-items: center; gap: 14px; background: #F7E8D5; border-radius: 10px; padding: 10px 18px; }
+/* The last player still choosing wiggles so everyone notices them. */
+.wiggle { animation: wiggle 900ms ease-in-out infinite; outline: 3px solid #2A2134; outline-offset: 3px; }
+@keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } }
+@media (prefers-reduced-motion: reduce) { .wiggle { animation: none; } }

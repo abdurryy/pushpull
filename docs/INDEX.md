@@ -7,6 +7,7 @@ Read this first, then open only the file you need.
 | File | What it is |
 |---|---|
 | [design.md](design.md) | **Design system:** look, colours with contrast checks, fonts, components, controller touch rules, UI PR checklist. Values in `src/styles/tokens.css` |
+| [round-modes.md](round-modes.md) | Shared round rules and how action presses travel from phones to the TV |
 | [shared-control-modes.md](shared-control-modes.md) | Proposed seven-mode roster, action cues and paper playtests |
 | [visual-direction/](visual-direction/README.md) | **Screen direction for the revamp (#133):** four annotated reference screens (TV lobby, mode intro, scoreboard, phone join), type and art scale, motion limits, and who owns each shared piece |
 | [proposal.md](proposal.md) | Idea brainstorm, requirements checklist, and the proposal we submit |

@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
-import { demoModel } from "../src/model/DemoModel.js";
+import { demoModel, makeDemoModel } from "../src/model/DemoModel.js";
+import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { fixture } from "./fixtures/roundMode.js";
 
 test("host loss discards the round and the lobby can start it again", function () {
   const room = makeAutoObservable({
@@ -13,7 +15,7 @@ test("host loss discards the round and the lobby can start it again", function (
   });
 
   try {
-    demoModel.startRound(null, room);
+    demoModel.startRound("double-snake", null, room);
     demoModel.tick();
     assert.equal(demoModel.round.outcome, "b");
     assert.deepEqual(demoModel.round.score, { a: 0, b: 1 });
@@ -21,7 +23,7 @@ test("host loss discards the round and the lobby can start it again", function (
     runInAction(function releaseSteeringACB() {
       room.steering = [null, null, null, null];
     });
-    demoModel.startRound(null, room);
+    demoModel.startRound("double-snake", null, room);
     assert.equal(demoModel.roundNumber, 2);
 
     runInAction(function disconnectHostACB() {
@@ -41,11 +43,124 @@ test("host loss discards the round and the lobby can start it again", function (
       room.reconnectingHost = false;
       room.canStart = true;
     });
-    demoModel.startRound(null, room);
+    demoModel.startRound("double-snake", null, room);
     assert.equal(demoModel.roundNumber, 2);
     assert.deepEqual(demoModel.round.score, { a: 0, b: 1 });
     assert.equal(demoModel.interruptedRoomRound, null);
   } finally {
     demoModel.leaveDemo();
+  }
+});
+
+test("the keyboard starts an explicitly selected mode and sends both teammates' presses to it", function () {
+  const model = makeDemoModel(function selectMode(id) { return id === fixture.id ? fixture : getRoundMode(id); });
+  model.startRound(null);
+  model.startRound("removed");
+  assert.equal(model.round, null);
+
+  const forecast = {
+    city: { name: "Stockholm" },
+    weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
+  };
+  model.startRound(fixture.id, forecast);
+  assert.equal(model.weather, null);
+  model.changeKey("Digit1", true);
+  model.changeKey("Digit1", true);
+  model.tick();
+  assert.equal(model.actionSnapshot.a[0].state, "pending");
+  model.changeKey("Digit2", true);
+  model.tick();
+
+  assert.equal(model.actionSnapshot.a[0].state, "spent");
+  assert.equal(model.actionSnapshot.a[1].state, "ready");
+  const event = model.events.find(function actionCB(event) { return event.actionId === "fixture-duo"; });
+  assert.equal(event.team, "a");
+  assert.deepEqual(model.actionSnapshot.events[event.id], event);
+  assert.equal(model.round.fixtureActions, 1);
+
+  runInAction(function expireACB() { model.deadline = 0; });
+  model.tick();
+  assert.equal(model.round.outcome, "tie");
+  assert.equal(model.actionSnapshot.active, false);
+  assert.deepEqual(model.actionSnapshot.events[event.id], event);
+
+  const firstRound = model.actionSnapshot.id;
+  model.startRound(DOUBLE_SNAKE, forecast);
+  assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
+  assert.notEqual(model.actionSnapshot.id, firstRound);
+  assert.equal(model.mode.id, DOUBLE_SNAKE);
+  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "ping", "shed", "hold"]);
+  assert.deepEqual(model.actionSnapshot.events, {});
+  model.leaveDemo();
+});
+
+test("replaying the same board, input and random values produces the same result", function () {
+  const mode = getRoundMode(DOUBLE_SNAKE);
+  function run() {
+    const random = () => 0.1;
+    const round = mode.setup(undefined, random);
+    return mode.step(round, { inputs: ["right", null, "left", null], weather: { wet: true }, tick: 1, random });
+  }
+  assert.deepEqual(run(), run());
+});
+
+test("a reload in the middle of a round continues from the completed score without a point", function () {
+  const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3, interrupted: true });
+    assert.deepEqual(demoModel.interruptedRoomRound, { code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3 });
+
+    demoModel.startRound(DOUBLE_SNAKE, null, room);
+    assert.equal(demoModel.roundNumber, 4);
+    assert.deepEqual(demoModel.round.score, { a: 2, b: 1 });
+    // While the replayed round runs, a second reload would replay it again from the same score.
+    assert.deepEqual(demoModel.roomProgress, { code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3, interrupted: true });
+  } finally {
+    demoModel.leaveDemo();
+    demoModel.interruptedRoomRound = null;
+  }
+});
+
+test("a reload between rounds keeps the score and the next round number, even after leaving the board", function () {
+  const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 0, b: 2 }, roundNumber: 2, interrupted: false });
+    assert.equal(demoModel.interruptedRoomRound, null);
+    // "Back to room" before the next round must not lose the restored score.
+    demoModel.leaveDemo();
+    demoModel.startRound(DOUBLE_SNAKE, null, room);
+    assert.equal(demoModel.roundNumber, 3);
+    assert.deepEqual(demoModel.round.score, { a: 0, b: 2 });
+    assert.equal(demoModel.restoredRoomRound, null);
+  } finally {
+    demoModel.leaveDemo();
+  }
+});
+
+test("a keyboard round running during the reload check does not lose the restored score", function () {
+  const room = makeAutoObservable({ code: "Q7RT", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.startRound(DOUBLE_SNAKE, null);
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 1, b: 2 }, roundNumber: 3, interrupted: false });
+    demoModel.leaveDemo();
+    demoModel.startRound(DOUBLE_SNAKE, null, room);
+    assert.equal(demoModel.roundNumber, 4);
+    assert.deepEqual(demoModel.round.score, { a: 1, b: 2 });
+  } finally {
+    demoModel.leaveDemo();
+    demoModel.restoredRoomRound = null;
+  }
+});
+
+test("a restored score stays with its own room, so a new room starts at 0-0", function () {
+  const newRoom = makeAutoObservable({ code: "N3WR", canStart: true, reconnectingHost: false, steering: [null, null, null, null] });
+  try {
+    demoModel.restoreRoomProgress({ code: "Q7RT", score: { a: 2, b: 1 }, roundNumber: 3, interrupted: false });
+    demoModel.startRound(DOUBLE_SNAKE, null, newRoom);
+    assert.equal(demoModel.roundNumber, 1);
+    assert.deepEqual(demoModel.round.score, { a: 0, b: 0 });
+  } finally {
+    demoModel.leaveDemo();
+    demoModel.restoredRoomRound = null;
   }
 });

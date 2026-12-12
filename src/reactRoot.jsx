@@ -12,6 +12,7 @@ import { GalleryPresenter } from "./presenters/galleryPresenter.jsx";
 import { ProfilePresenter } from "./presenters/profilePresenter.jsx";
 import { NotFoundView } from "./views/notFoundView.jsx";
 import { TestSuitePresenter } from "./presenters/testSuitePresenter.jsx";
+import { DOUBLE_SNAKE, getRoundMode } from "./model/roundModes.js";
 import { demoModel } from "./model/DemoModel.js";
 
 // "#/play/join?code=K7M4" becomes "https://pushpull.live/play/join?code=K7M4". An old invite carried its room
@@ -48,8 +49,8 @@ function PhoneLoginRoute({ model }) {
 function RoomGameRoute({ app, room }) {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode");
-  const modeUnavailable = Boolean(mode && mode !== "double-snake");
-  return <RoomPresenter key="board" app={app} room={room} board modeUnavailable={modeUnavailable} />;
+  const modeUnavailable = !getRoundMode(mode);
+  return <RoomPresenter key="board" app={app} room={room} board modeId={mode} modeUnavailable={modeUnavailable} />;
 }
 
 function makeRouter({ model, roomModel, roomController, practiceModel, testSuiteModel }) {
@@ -59,18 +60,25 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     return null;
   }
 
+  // Opening the TV lobby looks up the host's local weather, so a round can use it before anyone types a city (#229).
+  function loadLobbyACB() {
+    model.findLocalWeather();
+    return null;
+  }
+
   const join = <JoinPresenter app={model} room={roomModel} />;
+  const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
 
   const router = createBrowserRouter([
     { path: "/", element: <HomePresenter model={model} /> },
     { path: "/profile", element: <ProfilePresenter model={model} /> },
-    { path: "/demo", element: <DemoPresenter model={model} /> },
+    { path: "/demo", element: <DemoPresenter model={model} modeId={DOUBLE_SNAKE} /> },
     { path: "/room", element: <RoomPresenter key="host" app={model} room={roomModel} practice={practiceModel} /> },
     { path: "/room/login", element: <LoginPresenter model={model} host /> },
     { path: "/room/game", element: <RoomGameRoute app={model} room={roomModel} /> },
     { path: "/room/practice", element: <RoomPresenter key="practice" app={model} room={roomModel} practice={practiceModel} showPractice /> },
     // The shared screen: the lobby, where phones join a room and the host checks the weather. The game board comes later.
-    { path: "/tv", element: <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} /> },
+    { path: "/tv", loader: loadLobbyACB, element: lobby, hydrateFallbackElement: lobby },
     // The phone flow starts with logging in: Log in -> Join a room -> Controller.
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
@@ -82,6 +90,24 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "*", element: <NotFoundView /> },
   ]);
 
+  const boardUrl = "/room/game?mode=" + DOUBLE_SNAKE;
+  const stopRoundLaunch = reaction(
+    function roundRequestedACB() { return roomModel.roundStarting; },
+    async function showRoundBoardACB(requested) {
+      if (!requested) return;
+      const code = roomModel.code;
+      const weather = model.chosenWeatherState.data;
+      try {
+        await router.navigate(boardUrl);
+        if (router.state.location.pathname === "/room/game" && roomModel.code === code) {
+          demoModel.startRound(DOUBLE_SNAKE, weather, roomModel);
+        }
+      } finally {
+        roomModel.clearRoundStart();
+      }
+    },
+  );
+
   const stopTestLaunch = reaction(
     function readyTestACB() {
       return roomModel.canStart && roomModel.activeTest?.phase === "ready" ? roomModel.activeTest.id : null;
@@ -89,11 +115,14 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     async function showTestBoardACB(id) {
       const path = router.state.location.pathname;
       if (!id || !["/room", "/tv", "/room/game"].includes(path)) return;
-      if (path !== "/room/game") await router.navigate("/room/game");
+      if (path + router.state.location.search !== boardUrl) await router.navigate(boardUrl);
       if (router.state.location.pathname === "/room/game") demoModel.startRoomTest(roomModel, id);
     },
   );
-  if (import.meta.hot) import.meta.hot.dispose(stopTestLaunch);
+  if (import.meta.hot) import.meta.hot.dispose(function stopNavigationACB() {
+    stopRoundLaunch();
+    stopTestLaunch();
+  });
   return router;
 }
 
