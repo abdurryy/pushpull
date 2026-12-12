@@ -1,4 +1,6 @@
 // API module: talks to Open-Meteo (free, no key, allows browser requests). Plain functions that return promises, like the lab's dishSource.
+import { findLocalCity } from "./locationSource.js";
+
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 
@@ -54,4 +56,16 @@ export function getWeatherForCity(name) {
   }
 
   return findCity(name).then(weatherForCityACB);
+}
+
+// The weather where this device is, found from its IP address: { city, weather }, like getWeatherForCity (#229).
+export function getLocalWeather() {
+  function weatherForLocalCityACB(city) {
+    function cityAndWeatherACB(weather) {
+      return { city, weather };
+    }
+    return getCurrentWeather(city.latitude, city.longitude).then(cityAndWeatherACB);
+  }
+
+  return findLocalCity().then(weatherForLocalCityACB);
 }

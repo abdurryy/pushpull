@@ -1,7 +1,7 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { resolvePromise } from "./resolvePromise.js";
-import { getWeatherForCity } from "../api/weatherSource.js";
+import { getLocalWeather, getWeatherForCity } from "../api/weatherSource.js";
 
 function profileName(value) {
   if (typeof value !== "string") return "";
@@ -34,6 +34,8 @@ export const model = {
 
   cityQuery: "",
   weatherPromiseState: {},
+  // The weather where the host is, found from the IP address when the TV lobby opens.
+  localWeatherPromiseState: {},
 
   // Called by the auth listener whenever someone's session changes.
   setUser(user) {
@@ -87,5 +89,23 @@ export const model = {
   // The TV host asks for that city's live weather, which will change how the next round plays.
   findWeather() {
     resolvePromise(getWeatherForCity(this.cityQuery.trim()), this.weatherPromiseState);
+  },
+
+  // Opening the TV lobby looks up the weather where the host is (#229). It runs once; after a failure the
+  // host can retry. Its own promise state means a late answer never replaces a city the host typed.
+  findLocalWeather() {
+    const state = this.localWeatherPromiseState;
+    if (state.promise && !state.error) return;
+    resolvePromise(getLocalWeather(), state);
+  },
+
+  // Where the lobby's weather comes from: a city the host typed wins, otherwise the local weather.
+  get weatherSource() {
+    return this.cityQuery.trim() ? "city" : "local";
+  },
+
+  // The promise state for that source. The lobby shows it, and the next round uses its data.
+  get chosenWeatherState() {
+    return this.weatherSource === "city" ? this.weatherPromiseState : this.localWeatherPromiseState;
   },
 };
