@@ -26,6 +26,19 @@ export const soundEffects = {
     instruments.drop(output, time, noteFrequency("E4") * pitch, 0.3);
   },
 
+  // Teammates started pulling apart: two low plucks a semitone apart, like a rope creaking. Quieter than a crash.
+  tug(output, time, pitch, team) {
+    const voice = pitchFor(team, pitch);
+    instruments.pluck(output, time, noteFrequency("D4") * voice, 0.32);
+    instruments.pluck(output, time + 0.05, noteFrequency("C#4") * voice, 0.32);
+    instruments.woodblock(output, time + 0.05, noteFrequency("A4") * voice, 0.12);
+  },
+
+  // Teammates pushed the same way for a moment: two notes in unison, then the fifth above, landing together.
+  sync(output, time, pitch, team) {
+    melody(instruments.marimba, output, time, pitchFor(team, pitch), 0.36, [["A5", 0], ["A5", 0.06], ["E6", 0.12]]);
+  },
+
   // Score went up: three rising notes.
   point(output, time, pitch, team) {
     melody(instruments.marimba, output, time, pitchFor(team, pitch), 0.45, [["C5", 0], ["E5", 0.08], ["G5", 0.16]]);
