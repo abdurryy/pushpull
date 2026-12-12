@@ -2,21 +2,30 @@
 
 A party game for four friends, two teams and one shared screen. Group project for DH2642/ID2216 *Developing Mobile Applications*, KTH HT26.
 
-**Live app:** [pushpull.live](https://pushpull.live)
+## Try the deployed app
 
-**Keyboard demo:** Open `/demo` on the shared computer. Four players can try Double Snake using one keyboard.
+- [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
+- [Keyboard demo](https://pushpull.live/demo) for four players sharing one keyboard
+- [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
+- [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
 
-**Phone controller preview:** Open [the controller](https://pushpull.live/play/controller), turn the phone sideways, and tap **Enter controller**. When browser fullscreen is unavailable, add Push/Pull to the Home Screen. It opens on the join screen, and the controller you open from there has no browser address bar. The phone still controls its system bars and gestures. This preview tests touch input locally while room sync is being built.
+### Try live weather without signing in
+
+1. Open the keyboard demo and expand **Weather settings**.
+2. Enter **Stockholm** and select **Check weather**. Wait for the message that the weather is ready.
+3. Select **Start round**. The weather summary below the board shows the city and current conditions used for that round.
+
+If the lookup is unavailable, the demo shows a status message and you can still start a round.
 
 ## About
 
-Push/Pull turns any big screen with a browser into a game console and every phone into a controller. Four players split into two teams. **Both players in a team steer the same character with their own joystick.** The app adds the two inputs together: pushing the same way moves the character, opposite ways cancel out, and an idle stick lets the partner steer. Each player also has four buttons, such as dash, that act on their own.
+Push/Pull turns a large screen into a game board and phones into controllers. Four players split into two teams. **Both players in a team steer the same snake with their own joystick.** Pushing the same way moves the snake, opposite directions cancel, and an idle stick lets the partner steer.
 
 The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) gives live weather for the city you play in (found automatically with [GeoJS](https://www.geojs.io/), or typed by the host), and it changes each round: wind drifts the apples, rain makes snakes slide, and after sunset the board goes dark. [Open Trivia DB](https://opentdb.com/) questions break ties, and both teammates steer one cursor to the answer.
-- **Saved per user:** profile, settings and match history in Firebase, after login.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain adds a movement step, and night darkens the board.
+- **Saved per user:** display name, avatar, handedness and vibration settings in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
 ## Team
@@ -95,6 +104,9 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
+│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Ping, Shed and Hold up
+│   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
+│   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
 │   │   ├── demoWeather.js        # game rules: applies the city's wind, rain and night to a tick
 │   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
@@ -210,11 +222,12 @@ _Required in the mid-project review._
 - Picked the idea and wrote the project proposal
 - Set up the repo: automated code reviews, a protected `main` branch and CI that builds every pull request
 - Design system: [docs/design.md](docs/design.md) and the CSS tokens
-- App skeleton: React + Vite, MobX model with actions, path routes (`/tv`, `/play/join`), API module for Open-Meteo and Open Trivia DB
+- React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
 - Homepage: explains Double Snake, links to the shared screen and phone setup, and offers Google sign-in
 - Account profile (`/profile`): edit the display name, choose the controller layout and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
+- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Per-account profile persistence for display name, Google avatar, handedness and vibration in Firebase
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
