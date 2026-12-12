@@ -367,7 +367,7 @@ export function GalleryView(props) {
             <GameBoard columns={props.columns} rows={props.rows} snakes={snakes} apples={SAMPLE_APPLES}
               box={luckyPreview ? null : SAMPLE_BOX}
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
-              inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={240}
+              inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
               label={snakes.map(describeSnakeCB).join(", ")} />
             <Countdown value={COUNTDOWN_STEPS[countdownStep]} introKey={introRun || null} />
           </div>
