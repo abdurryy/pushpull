@@ -5,16 +5,18 @@ import { hasCell, sameCell } from "./luckyBoxRules.js";
 const windDestinations = ["down", "left", "up", "right"];
 const DRIFT_EVERY_TICKS = 5;
 
-export function roundWeather(result) {
-  if (!result?.city || !result.weather) return null;
+export const DOUBLE_SNAKE_WEATHER = ["wet", "wind", "night"];
+
+export function roundWeather(result, supported = DOUBLE_SNAKE_WEATHER) {
+  if (!result?.city || !result.weather || !supported.length) return null;
   const { windSpeed, windDirection, precipitation, isDay } = result.weather;
   // Open-Meteo reports where the wind comes from, clockwise from north.
   const wind = windSpeed > 0 ? windDestinations[Math.round(windDirection / 90) % 4] : null;
   return {
     city: result.city.name,
-    wet: precipitation > 0,
-    night: isDay === false,
-    wind,
+    wet: supported.includes("wet") && precipitation > 0,
+    night: supported.includes("night") && isDay === false,
+    wind: supported.includes("wind") ? wind : null,
   };
 }
 
