@@ -34,6 +34,9 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
       onCreate={room.createRoom}
       onRetryRestore={room.retryRestore}
       onCloseRoom={room.departRoom}
+      lobbyEvents={room.lobbyEvents}
+      soundOn={demoModel.soundOn}
+      onToggleSound={demoModel.toggleSound}
     />
   );
 });

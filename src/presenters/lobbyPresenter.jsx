@@ -1,5 +1,6 @@
 // Presenter for the TV lobby: reads the app and room models, passes props to the view, and turns each view event into one model method.
 import { observer } from "mobx-react-lite";
+import { demoModel } from "../model/DemoModel.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { AccountSignIn } from "../views/accountSignIn.jsx";
 import { LobbyView } from "../views/lobbyView.jsx";
@@ -61,6 +62,9 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       onSearchWeather={searchWeatherACB}
       onRetryLocalWeather={props.model.findLocalWeather}
       onStartRound={startRoundACB}
+      lobbyEvents={roomModel.lobbyEvents}
+      soundOn={demoModel.soundOn}
+      onToggleSound={demoModel.toggleSound}
     />
   );
 });
