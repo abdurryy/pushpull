@@ -102,24 +102,11 @@ For a deployed build, publish the matching `database.rules.json` using the team'
 2. **Create a branch from `main`** that starts with the issue number: `feature/<issue>-<thing>`, `fix/<issue>-<thing>` or `docs/<issue>-<thing>`, e.g. `feature/12-search-view`.
 3. **Push the branch** (`git push -u origin <branch>`), then **open a pull request into `main`** and write `Closes #<issue>` in the description (the PR template has the line). The issue then closes when the PR merges. Keep PRs small: they get reviewed faster.
 4. **Turn on auto-merge** right away: the "Enable auto-merge" button on the PR, or `gh pr merge <pr> --auto --merge`.
-5. **CodeRabbit reviews automatically.** It requests changes when it finds problems and approves once they are fixed.
-6. **Teammates are welcome to review.** If the repository plan doesn't support Automatic Approvals, a teammate must approve the pull request; otherwise, CodeRabbit's approval is sufficient.
-7. **GitHub merges the PR by itself** when all of these are true:
-   - the `CodeRabbit` check has passed
-   - the PR has 1 approval: CodeRabbit gives it automatically when Automatic Approvals are available; otherwise, a teammate must approve
-   - nobody with write access has requested changes (CodeRabbit or a teammate). A change request keeps auto-merge waiting. CodeRabbit clears its own after your fix; a teammate's only clears when they approve the new version or dismiss their review, so ask them to look again
+5. **The review app reviews ready PRs and new commits automatically.** Drafts wait until they are ready for review.
+6. **GitHub auto-merges** when Build passes, the PR has one approval, and no blocking change request is active. A new push dismisses stale approvals.
+7. **The review app can supply the approval.** It withholds approval for open P0 or P1 findings. A teammate can approve after checking that those findings have been addressed.
 
-   Pushing new commits removes the earlier approval, so CodeRabbit looks at the latest version.
-
-Handling CodeRabbit comments:
-
-- **Major or critical** findings block the merge: CodeRabbit requests changes until they're fixed. Fix the code and push; CodeRabbit re-reviews and approves. (This needs Automatic Approvals. Without it, CodeRabbit only comments, and the teammate who approves must check that no major or critical finding is left open.)
-- **Minor** findings and nitpicks are advice. Fix them if it's quick, otherwise leave them. They don't block the merge.
-- If CodeRabbit keeps raising something the team has decided against, reply in the thread with the decision. It remembers that for later reviews.
-- Fix comments yourself on your branch. Don't use one-click fix buttons from bots: they have reverted other work before.
-- Still working? Open the PR as a **draft**. CodeRabbit waits until you mark it ready for review.
-- If you disagree, reply in the thread and explain why. You can also ask it questions by writing `@coderabbitai` in a comment.
-- **Don't use `@coderabbitai approve` to skip the review.** CodeRabbit is set up so you can't do it on your own PR. Ask the group if CodeRabbit is broken.
+Fix P0 and P1 findings on your branch and push for a fresh review. P2 and P3 findings can stay open. If you disagree with a finding, explain why in its thread and let the team decide. Apply fixes yourself on the branch.
 
 Commits:
 
@@ -129,7 +116,7 @@ Commits:
 
 ## Writing issues and pull requests
 
-CodeRabbit reads the linked issue and checks the PR against it, so **the issue is the spec**. Fill in every section of `.github/ISSUE_TEMPLATE/task.md`:
+The linked issue is the spec for the pull request. Fill in every section of `.github/ISSUE_TEMPLATE/task.md`:
 
 - **Priority:** `P0` (blocks other work), `P1` (needed for the next milestone) or `P2` (if there's time).
 - **Target date:** `YYYY-MM-DD`, or empty to use the milestone's due date.
@@ -149,7 +136,7 @@ With the CLI: `gh issue create --title "<what>" --body-file <brief.md>`. If an e
 
 **The pull request:** fill in `.github/pull_request_template.md`: `Closes #<issue>`, what changed per layer, each acceptance criterion with how it's met, the test steps you actually ran with what you saw, and the Visual work block. Don't tick a criterion you didn't verify. Say what's left instead.
 
-**Minor CodeRabbit findings:** fix them only if it's a one-line change in files you already touch. Don't open follow-up commits just to please a nitpick.
+**P2 and P3 findings.** Fix them only if it's a one-line change in files you already touch. Don't open follow-up commits just to please a nitpick.
 
 ## Who owns what
 
@@ -233,18 +220,17 @@ When someone provides saved Canvas pages (`.mhtml`/`.html`), convert each one to
 
 ## Repo setup (once, by the repo owner)
 
-Use a **GitHub.com** repo. CodeRabbit Cloud doesn't connect to KTH's own GitHub server. The course accepts a public GitHub repo that the TAs can access.
+Use a **GitHub.com** repo. The course accepts a public GitHub repo that the TAs can access.
 
-1. **Install CodeRabbit** on the repo (coderabbit.ai → sign in with GitHub → add the repo). It reads [.coderabbit.yaml](.coderabbit.yaml).
-   - Automatic Approvals requires CodeRabbit's **Essentials plan or higher**. Check that your plan, or a student/open-source offer, includes it. Without it, CodeRabbit still reviews but can't approve, so a teammate has to approve instead.
+1. **Connect the review app** to this repo from its GitHub installation page and verify the workspace can submit live approvals. The app reads [the repository review settings](cubic.yaml) from the default branch.
 2. **Protect `main`:** in the repo go to Settings → Rules → Rulesets → New ruleset → **Import a ruleset**, and pick [.github/rulesets/protect-main.json](.github/rulesets/protect-main.json). It sets:
    - no deletion and no force-push
-   - PRs required, with 1 approval (CodeRabbit's or a teammate's) and stale approvals dismissed on new commits
-   - open review threads don't block the merge (change requests from CodeRabbit or a teammate do)
-   - the `CodeRabbit` status check must pass
+   - PRs required, with one approval and stale approvals dismissed on new commits
+   - open review threads can remain when the PR merges
+   - the `Build` status check from GitHub Actions must pass
    - enforcement **Active** with an **empty bypass list**, so admins can't skip it either
 3. **Allow auto-merge:** Settings → General → Pull Requests → tick **Allow auto-merge** and **Automatically delete head branches**.
-4. After CodeRabbit has run once, open the ruleset and set the `CodeRabbit` check's source to the CodeRabbit app. Then nobody can fake the check.
+4. Verify a ready PR gets a GitHub approval from the review app and merges automatically once Build passes.
 5. **Project board token:** the "Project board fields" workflow copies Priority, Target date, View/presenter and Difficulty from each issue to the board. GitHub's built-in token can't edit a project owned by a personal account, so create a **classic** personal access token with the `project` and `public_repo` scopes (Settings → Developer settings → Personal access tokens → Tokens (classic)), and save it as the repository secret `PROJECT_TOKEN` (repo Settings → Secrets and variables → Actions). Without it the workflow only posts a notice.
 6. Add your 3 teammates as collaborators with **Write** access. Write access is enough for reviews; don't give out Admin.
 

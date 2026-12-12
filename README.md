@@ -189,7 +189,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   ├── scripts/fillProjectFields.mjs  # copies an issue's planning fields to the project board
 │   ├── ISSUE_TEMPLATE/task.md, pull_request_template.md  # templates for issues and PRs
 │   └── rulesets/         # branch protection for main (imported in repo settings)
-├── .coderabbit.yaml      # automated code review rules
+├── cubic.yaml           # automated code review rules
 ├── .editorconfig, .gitattributes  # 2-space indent and LF line endings
 ├── .gitignore            # keeps node_modules, dist and .env files out of git
 ├── AGENTS.md             # instructions for AI coding agents
