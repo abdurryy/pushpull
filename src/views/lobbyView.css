@@ -157,7 +157,8 @@
   font-weight: var(--weight-bold);
 }
 
-.lobby-undecided-player .remove-player-button {
+.lobby-undecided-player .button.remove-player-button {
+  margin-inline: 0;
   font-size: 0.85em;
 }
 
