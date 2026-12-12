@@ -4,6 +4,8 @@ import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RoomCode } from "./roomCode.jsx";
+import { SoundCues } from "./soundCues.jsx";
+import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import "./roomView.css";
@@ -28,6 +30,7 @@ export function RoomView(props) {
               {props.clearingSteering ? "Waiting for the phones to clear their steering…" : "Two players on each team can start the round."}
             </StatusMessage>)}
           {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
+          <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
           <CloseRoomButton disabled={props.loading || !props.connected} onCloseRoom={props.onCloseRoom} />
         </div>
       </>
@@ -78,6 +81,8 @@ export function RoomView(props) {
     <main className="room room-host">
       {/* The relaxed lobby track plays while friends join an open room (design.md, Sound). */}
       <MusicTrack name={props.code ? "lobby" : null} muted={!props.soundOn} />
+      {/* A pop when a player joins or leaves (design.md, Game feel). The rosters show the same change. */}
+      <SoundCues cues={props.lobbyEvents} />
       <Link className="button button-text" to="/">Back to home</Link>
       <h1>Host a room</h1>
       {props.available && props.userId && !props.connected && <StatusMessage kind="waiting">Reconnecting…</StatusMessage>}
