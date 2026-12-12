@@ -9,6 +9,7 @@ import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
+import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import "./demoView.css";
 
@@ -39,6 +40,53 @@ function boardLabel(snakes, box) {
   });
   if (box) descriptions.push("Lucky Box at column " + (box.x + 1) + ", row " + (box.y + 1));
   return descriptions.join(". ");
+}
+
+// The round's weather as icon and word pairs, so the whole room sees what is changing the board.
+function weatherParts(weather) {
+  const parts = [];
+  if (weather?.wet) parts.push({ icon: "rainy", text: "Rain" });
+  if (weather?.wind) parts.push({ icon: "air", text: "Wind " + weather.wind });
+  if (weather?.night) parts.push({ icon: "bedtime", text: "Night" });
+  return parts.length > 0 ? parts : [{ icon: "sunny", text: "Clear" }];
+}
+
+function renderWeatherPartCB(part) {
+  return (
+    <span key={part.icon} className="demo-weather-part">
+      <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
+    </span>
+  );
+}
+
+// The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
+function roomScoreTitle(interrupted, roundNumber, playing, weather) {
+  if (interrupted) return "Round ended";
+  if (roundNumber === 0) return "Double Snake";
+  return (
+    <>
+      Double Snake · Round {roundNumber}
+      {playing && weatherParts(weather).map(renderWeatherPartCB)}
+    </>
+  );
+}
+
+// Why a team's snake stopped, in words the room can read: each teammate and the way they push.
+// A long name is shortened on its own, so the direction after it always shows.
+function renderStopMarker(team, stopped, players, directions) {
+  function renderPushCB(player, index) {
+    return (
+      <span key={player.id} className="demo-stop-push">
+        <span className="demo-stop-name">{player.name}</span> {directions[index]}{index < players.length - 1 && ","}
+      </span>
+    );
+  }
+  // Always rendered, only hidden, so its space stays reserved and the board never jumps.
+  return (
+    <p className={"demo-stop demo-stop-" + team + (stopped ? "" : " demo-stop-idle")}>
+      <TeamChip team={team} /> <span>stopped:</span> {players.map(renderPushCB)}
+    </p>
+  );
 }
 
 // Round music while playing, the results track after a round, nothing before the first one.
@@ -100,7 +148,7 @@ export function DemoView(props) {
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
   const gameBoard = (
-    <main className={roomMode ? "demo" : "demo demo-local"}>
+    <main className={roomMode ? "demo demo-room" : "demo demo-local"}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
       <div className="demo-intro">
         <header className="demo-header">
@@ -120,7 +168,7 @@ export function DemoView(props) {
               {round ? "Play another round" : "Start round"}
             </button>
           )}
-          {playing && (props.teamACancelled || props.teamBCancelled) && (
+          {playing && !roomMode && (props.teamACancelled || props.teamBCancelled) && (
             <span>{props.teamACancelled && "Team A stopped. "}{props.teamBCancelled && "Team B stopped."}</span>
           )}
           <SoundToggle muted={!props.soundOn} onToggle={toggleSoundACB} />
@@ -133,50 +181,51 @@ export function DemoView(props) {
       </div>
       <div className="demo-playfield">
         {roomMode ? (
-          <div className="demo-score">
-            <strong className="demo-team demo-a">Team A <span className="numbers">{score.a}</span></strong>
-            {props.interrupted ? <strong>Round ended</strong>
-              : <strong className="numbers" aria-label={seconds + " seconds left"}>{seconds}s</strong>}
-            <strong className="demo-team demo-b">Team B <span className="numbers">{score.b}</span></strong>
-          </div>
+          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather)}
+            secondsLeft={props.interrupted ? null : seconds} />
         ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} />}
         {!props.interrupted && (roomMode || playing) && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
-        <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
-          aria-label={roomMode ? undefined : "Game board keyboard controls"}
-          onKeyDown={roomMode ? undefined : keyDownACB} onKeyUp={roomMode ? undefined : keyUpACB}
-          onBlur={roomMode ? undefined : onClearKeys}>
-          <GameBoard
-            columns={props.columns}
-            rows={props.rows}
-            snakes={props.snakes}
-            apples={props.apples}
-            box={props.box}
-            effects={props.events}
-            pings={playing ? round?.pings : undefined}
-            inputs={playing ? props.inputs : {}}
-            weather={playing ? weather : null}
-            tickMs={props.tickMs}
-            label={boardLabel(props.snakes, props.box)}
-          />
-          {!round && !props.interrupted && <p className="demo-overlay">Start a round to place both snakes on the board.</p>}
-          {props.interrupted && (
-            <div className="demo-overlay">
-              <StatusMessage kind="waiting">
-                The TV lost its connection. The round ended without a point. Reconnecting…
-              </StatusMessage>
-            </div>
-          )}
-          {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+        {/* The space the board may fill: on a TV the board takes the largest size that fits it (demoView.css). */}
+        <div className="demo-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
+          <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
+            aria-label={roomMode ? undefined : "Game board keyboard controls"}
+            onKeyDown={roomMode ? undefined : keyDownACB} onKeyUp={roomMode ? undefined : keyUpACB}
+            onBlur={roomMode ? undefined : onClearKeys}>
+            <GameBoard
+              columns={props.columns}
+              rows={props.rows}
+              snakes={props.snakes}
+              apples={props.apples}
+              box={props.box}
+              effects={props.events}
+              pings={playing ? round?.pings : undefined}
+              inputs={playing ? props.inputs : {}}
+              weather={playing ? weather : null}
+              tickMs={props.tickMs}
+              label={boardLabel(props.snakes, props.box)}
+            />
+            {!round && !props.interrupted && <p className="demo-overlay">Start a round to place both snakes on the board.</p>}
+            {props.interrupted && (
+              <div className="demo-overlay">
+                <StatusMessage kind="waiting">
+                  The TV lost its connection. The round ended without a point. Reconnecting…
+                </StatusMessage>
+              </div>
+            )}
+            {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+          </div>
         </div>
-        {playing && (weather || roomMode) && (
+        {roomMode && (
+          <div className="demo-stops">
+            {renderStopMarker("a", playing && props.teamACancelled, props.teams.a, props.inputs.a)}
+            {renderStopMarker("b", playing && props.teamBCancelled, props.teams.b, props.inputs.b)}
+          </div>
+        )}
+        {playing && weather && !roomMode && (
           <p className="demo-weather-summary">
-            {weather ? (
-              <>
-                {weather.city} · {weather.night ? "Night" : "Daylight"}
-                {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
-                {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
-              </>
-            ) : "Round weather: Clear conditions"}
+            {weather.city} · {weather.night ? "Night" : "Daylight"}
+            {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
+            {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
           </p>
         )}
       </div>
