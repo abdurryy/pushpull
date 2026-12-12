@@ -46,6 +46,7 @@ export function GameBoard(props) {
       apples: props.apples || [],
       box: props.box ?? null,
       effects: props.effects || [],
+      pings: props.pings || [],
       weather: props.weather || null,
       inputs: props.inputs || {},
       tickMs: props.tickMs || DEFAULT_TICK_MS,
@@ -98,7 +99,11 @@ export function GameBoard(props) {
   const { weather } = props;
   const weatherLabel = [weather?.wet && "Rain", weather?.wind && "Wind " + weather.wind,
     weather?.night && "Night"].filter(Boolean);
-  const boardLabel = [props.label || "Game board", ...weatherLabel].join(". ");
+  const pingLabels = (props.pings || []).map(function describePingCB({ team, direction, cells }) {
+    const distance = cells.length + (cells.length === 1 ? " cell" : " cells");
+    return "Team " + team.toUpperCase() + " Ping points " + direction + " for " + distance;
+  });
+  const boardLabel = [props.label || "Game board", ...weatherLabel, ...pingLabels].join(". ");
 
   return (
     <div className="game-board" style={{ "--columns": props.columns, "--rows": props.rows }}>

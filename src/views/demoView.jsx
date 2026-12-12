@@ -153,6 +153,7 @@ export function DemoView(props) {
             apples={props.apples}
             box={props.box}
             effects={props.events}
+            pings={playing ? round?.pings : undefined}
             inputs={playing ? props.inputs : {}}
             weather={playing ? weather : null}
             tickMs={props.tickMs}
