@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://cubic.dev/schema/cubic-repository-config.schema.json
+version: 1
+
+reviews:
+  enabled: true
+  incremental_commits: true
+  check_drafts: false
+  auto_approve_behavior: live
+  auto_approve: always
+  auto_approve_rules:
+    allow_open_issues: p2_and_p3
+  custom_instructions: |
+    Focus on bugs, broken acceptance criteria, accessibility, and the course MVP rules.
+    Use AGENTS.md and docs/design.md for the repository's conventions.
+    Flag problems that affect behavior or grading. Skip style and wording preferences.
+  ignore:
+    files:
+      - docs/course/**
+
+pr_descriptions:
+  generate: false
+
+issues:
+  fix_with_cubic_buttons: false
+  pr_comment_fixes: false
+  auto_fix: "off"
