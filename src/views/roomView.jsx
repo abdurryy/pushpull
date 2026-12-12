@@ -22,7 +22,7 @@ export function RoomView(props) {
         </div>
         <div className="room-actions">
           {!props.loading && (props.ready
-            ? <Link className="button" to="/room/game">Open game board</Link>
+            ? <Link className="button" to="/room/game?mode=double-snake">Open game board</Link>
             : <StatusMessage kind="empty">
               {props.clearingSteering ? "Waiting for the phones to clear their steering…" : "Two players on each team can start the round."}
             </StatusMessage>)}
