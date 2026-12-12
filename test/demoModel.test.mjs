@@ -164,3 +164,17 @@ test("a restored score stays with its own room, so a new room starts at 0-0", fu
     demoModel.restoredRoomRound = null;
   }
 });
+
+test("a round calls out a team pulling apart once, and a team pushing together after a few ticks", function () {
+  const model = makeDemoModel();
+  model.startRound(DOUBLE_SNAKE, null);
+  // Team A: W (up) and G (down) pull apart. Team B: both push the way the snake already goes.
+  const bKeys = { up: ["KeyI", "ArrowUp"], left: ["KeyJ", "ArrowLeft"], down: ["KeyK", "ArrowDown"], right: ["KeyL", "ArrowRight"] };
+  ["KeyW", "KeyG", ...bKeys[model.round.b.heading]].forEach(function pressCB(code) { model.changeKey(code, true); });
+  for (let tick = 0; tick < 6; tick += 1) model.tick();
+  const moments = model.events.filter(function momentCB(event) { return event.kind === "tug" || event.kind === "sync"; });
+  assert.deepEqual(moments.map(function kindCB(event) { return event.kind + ":" + event.team; }), ["tug:a", "sync:b"]);
+  // The moment is drawn where the head was on the fourth tick, two cells behind the head now.
+  assert.deepEqual({ x: moments[1].x, y: moments[1].y }, { x: model.round.b.body[2].x, y: model.round.b.body[2].y });
+  model.leaveDemo();
+});

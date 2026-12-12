@@ -7,6 +7,7 @@ import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
 import { checkTestRound, testSticks } from "./roomTestScenario.js";
+import { startTeamwork, teamworkEvents } from "./teamworkEvents.js";
 
 export const keyGroups = [
   { player: "A1", keys: ["W", "A", "S", "D"], codes: ["KeyW", "KeyA", "KeyS", "KeyD"] },
@@ -59,6 +60,8 @@ export function makeDemoModel(findMode = getRoundMode) {
     ticks: 0,
     weather: null,
     events: [],
+    // What each team's two players did last tick, for the tug and in-sync moments (#149).
+    teamwork: startTeamwork(),
     eventCount: 0,
     luckyResult: null,
     crashed: [],
@@ -153,6 +156,7 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.round = test ? mode.setup(undefined, () => 0) : mode.setup(savedRound?.score ?? this.regularScore);
       this.roundNumber = (savedRound?.roundNumber ?? this.roundNumber) + 1;
       this.crashed = [];
+      this.teamwork = startTeamwork();
       this.luckyResult = null;
       this.addEvents([{ kind: "go" }]);
       if (test) remoteRoom.reportTestPhase(test.id, "cancelling");
@@ -274,6 +278,7 @@ export function makeDemoModel(findMode = getRoundMode) {
       }
       this.seconds = Math.max(0, Math.ceil((this.deadline - performance.now()) / 1000));
       let accepted = [];
+      let moments = [];
       if (this.seconds === 0) {
         this.round = this.mode.timeout(this.round);
       } else {
@@ -292,6 +297,9 @@ export function makeDemoModel(findMode = getRoundMode) {
         });
         this.round = round;
         this.roundActions = grantRoundActions(state, actionGrants);
+        const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks);
+        this.teamwork = teamwork.state;
+        moments = teamwork.events;
       }
       if (this.testId) {
         const phase = checkTestRound(this.round, this.ticks);
@@ -306,6 +314,9 @@ export function makeDemoModel(findMode = getRoundMode) {
       const events = [...accepted, ...this.round.stepEvents];
       this.crashed = events.filter(function isCrashCB(event) { return event.kind === "crash"; })
         .map(function teamCB(event) { return event.team; });
+      // A crash says enough: the crashed team's tug or in-sync moment would only cover it.
+      const crashed = this.crashed;
+      events.push(...moments.filter(function notCrashedCB(moment) { return !crashed.includes(moment.team); }));
       if (this.round.outcome) events.push(outcomeEvent(this.round.outcome));
       if (events.length) this.addEvents(events);
     },
