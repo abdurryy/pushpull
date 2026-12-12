@@ -37,6 +37,11 @@
 }
 
 .score-bar-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: var(--space-3);
   color: var(--color-muted);
   font-weight: var(--weight-bold);
 }

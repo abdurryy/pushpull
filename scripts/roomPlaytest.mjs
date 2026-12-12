@@ -480,12 +480,13 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("button", { name: "Start round" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
-    await host.getByText("Round weather: Clear conditions", { exact: true }).waitFor();
+    const clearWeather = host.locator(".score-bar-title").getByText("Clear", { exact: true });
+    await clearWeather.waitFor();
     finishForecast();
     await host.waitForFunction(function weatherReadyACB() {
       return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
     });
-    assert.equal(await host.getByText("Round weather: Clear conditions", { exact: true }).isVisible(), true);
+    assert.equal(await clearWeather.isVisible(), true);
     await host.getByText("Team A stopped. Team B stopped.", { exact: true }).waitFor();
   });
 
