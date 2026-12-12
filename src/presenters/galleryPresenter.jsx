@@ -1,6 +1,9 @@
-// Presenter for the component gallery (/components). It needs no model data: the view shows sample props.
+// Presenter for the component gallery (/components). The view shows sample props; the model supplies the
+// board size and where a team action happens, so the view never works out game positions itself.
+import { actionEvent } from "../model/actionEvents.js";
+import { COLUMNS, ROWS } from "../model/doubleSnakeRules.js";
 import { GalleryView } from "../views/galleryView.jsx";
 
 export function GalleryPresenter() {
-  return <GalleryView />;
+  return <GalleryView columns={COLUMNS} rows={ROWS} actionEvent={actionEvent} />;
 }
