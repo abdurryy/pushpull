@@ -23,12 +23,12 @@ The first game mode is **Double Snake**: eat apples to grow and make the other t
 
 | Name | GitHub | Project email | Owns |
 |---|---|---|---|
-| Abdurrahman Giumale | [@abdurryy](https://github.com/abdurryy) | [abdurrahman@pushpull.live](mailto:abdurrahman@pushpull.live) | **Phone & match flow** · Sign-in, join, controls, voting and ready screens, round order, audio, and deployment.<br>**Modes:** In Sync, Switcheroo |
-| Casper Waller | [@CasperWaller](https://github.com/CasperWaller) | [casper@pushpull.live](mailto:casper@pushpull.live) | **TV & game art** · Home, lobby and QR code, board, scores, mode picker and vote display, countdown, rematch, art, effects, and gallery.<br>**Mode:** Orchard Sprint |
-| Aryan Masiul | [@aryanmasiul007](https://github.com/aryanmasiul007) | [aryan@pushpull.live](mailto:aryan@pushpull.live) | **Game rules & APIs** · Double Snake, shared mode interface, keyboard demo, weather, trivia, and round results.<br>**Modes:** Wraparound, Closing Walls |
-| Faraz Ahmad | [@faraz539](https://github.com/faraz539) | [faraz@pushpull.live](mailto:faraz@pushpull.live) | **Profiles & Firebase** *(proposed)* · Player settings, data design and rules, room and vote sync.<br>**Modes:** Checkpoint Chase, Hot Apple |
+| Abdurrahman Giumale | [@abdurryy](https://github.com/abdurryy) | [abdurrahman@pushpull.live](mailto:abdurrahman@pushpull.live) | **Lead & review** · Set up the project, CI, deployment, design system and agent guides, and built the first sign-in, join, phone controller, room sync and sound. Now reviews pull requests and coordinates the plan. |
+| Casper Waller | [@CasperWaller](https://github.com/CasperWaller) | [casper@pushpull.live](mailto:casper@pushpull.live) | **TV, game art & sound** · Home, lobby and QR code, board, scores, mode picker and vote display, countdown, rematch, pause and resume, art, effects, TV audio cues and handoffs, gallery, and user tests.<br>**Mode:** Orchard Sprint |
+| Aryan Masiul | [@aryanmasiul007](https://github.com/aryanmasiul007) | [aryan@pushpull.live](mailto:aryan@pushpull.live) | **Game rules & APIs** · Double Snake, shared mode interface, keyboard demo, weather, trivia, best-of match rules, the mode vote and round handoff, playlists, round results, and the regression suite for every mode.<br>**Modes:** Wraparound, Closing Walls, In Sync, Switcheroo |
+| Faraz Ahmad | [@faraz539](https://github.com/faraz539) | [faraz@pushpull.live](mailto:faraz@pushpull.live) | **Profiles, Firebase & phone flow** · Player settings, data design and rules, room and vote sync, input lag and countdown sync, phone ready screens and controller feedback, and the final submission.<br>**Modes:** Checkpoint Chase, Hot Apple |
 
-Screen owners maintain both the Presenter and the View. Abdurrahman coordinates the shared app model, routes, and room Presenter, with Casper reviewing the TV flow. Aryan coordinates the game model. Faraz is the proposed owner for the room model and persistence. See [the contribution guide](CONTRIBUTING.md#who-owns-what).
+Screen owners maintain both the Presenter and the View. Aryan coordinates the game model, Faraz the shared app model, the room model and persistence, and Casper the routes and the room Presenter. Abdurrahman reviews changes across all of them. See [the contribution guide](CONTRIBUTING.md#who-owns-what).
 
 ## Getting started
 
