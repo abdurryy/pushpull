@@ -1,18 +1,31 @@
 // Model tests: the lobby's team grouping and Start round rules, with a fake room service instead of Firebase.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeAutoObservable } from "mobx";
+import { makeAutoObservable, runInAction } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
+// `saved` plays the browser tab's sessionStorage, and checkHostRoom answers with `roomStatus`.
 function fakeSync() {
   return {
     available: true,
+    saved: null,
+    roomStatus: "open",
+    checkCalls: 0,
     watchConnection(receive) { receive(true); return function stopCB() {}; },
     async createRoom() { return "K7M4"; },
     watchRoom() { return function stopCB() {}; },
     trackInputDisconnect() { return Promise.resolve(); },
     clearInput() { return Promise.resolve(); },
+    trackHostConnection() { return Promise.resolve(); },
+    async checkHostRoom() {
+      this.checkCalls += 1;
+      if (this.roomStatus === "offline") throw new Error("Client is offline.");
+      return this.roomStatus;
+    },
+    savedHostRoom() { return this.saved; },
+    saveHostRoom(entry) { this.saved = entry; },
+    forgetHostRoom() { this.saved = null; },
   };
 }
 
@@ -126,6 +139,116 @@ test("a pending close keeps the host's room until Firebase accepts the deletion"
     assert.equal(model.loading, false);
     assert.equal(model.canStart, true);
     assert.equal(model.error, "Close failed");
+  } finally {
+    dispose();
+  }
+});
+
+// After a reload the TV tab has a saved room and a fresh model. Signing in should bring the room back.
+async function reloadedHost(sync, uid = "host") {
+  const session = makeAutoObservable({ user: null, authChecked: false });
+  const room = makeRoomModel(sync, session);
+  runInAction(function signInACB() {
+    session.user = { uid, name: "Host" };
+    session.authChecked = true;
+  });
+  // Let the room check finish.
+  await new Promise(setImmediate);
+  return room;
+}
+
+test("a reload reopens the room this tab hosted, with the same code", async function () {
+  const sync = fakeSync();
+  sync.saved = { uid: "host", code: "K7M4", progress: { code: "K7M4", score: { a: 1, b: 0 }, roundNumber: 1, interrupted: false } };
+  const { model, dispose } = await reloadedHost(sync);
+  try {
+    assert.equal(model.code, "K7M4");
+    assert.equal(model.role, "host");
+    assert.equal(model.restoringCode, "K7M4");
+    // The TV published its presence with a fresh input epoch. As after a lost connection (#92),
+    // Start waits until no phone is still steering.
+    assert.equal(model.hostRecovery, "clearing");
+    assert.deepEqual(model.restoredProgress.score, { a: 1, b: 0 });
+    // Opening the same room again keeps the saved progress.
+    assert.deepEqual(sync.saved.progress.score, { a: 1, b: 0 });
+
+    model.receiveRoom({ code: "K7M4", meta: { hostUid: "host" }, hostOnline: true, players: FULL_TEAMS });
+    assert.equal(model.restoringCode, null);
+    assert.equal(model.hostRecovery, null);
+    assert.equal(model.teams.a.length, 2);
+  } finally {
+    dispose();
+  }
+});
+
+test("a closed or expired room is forgotten and the TV asks for a new room", async function () {
+  for (const [status, words] of [["closed", "has closed"], ["expired", "has expired"], ["otherHost", "another account"]]) {
+    const sync = fakeSync();
+    sync.saved = { uid: "host", code: "K7M4" };
+    sync.roomStatus = status;
+    const { model, dispose } = await reloadedHost(sync);
+    try {
+      assert.equal(model.code, null);
+      assert.equal(model.loading, false);
+      assert.equal(model.restoreFailed, false);
+      assert.match(model.error, new RegExp(words));
+      assert.equal(sync.saved, null);
+    } finally {
+      dispose();
+    }
+  }
+});
+
+test("an offline check keeps the saved room and Try again reopens it", async function () {
+  const sync = fakeSync();
+  sync.saved = { uid: "host", code: "K7M4" };
+  sync.roomStatus = "offline";
+  const { model, dispose } = await reloadedHost(sync);
+  try {
+    assert.equal(model.code, null);
+    assert.equal(model.restoreFailed, true);
+    assert.match(model.error, /Couldn't reach your room K7M4/);
+    assert.equal(sync.saved.code, "K7M4");
+
+    sync.roomStatus = "open";
+    await model.retryRestore();
+    assert.equal(model.code, "K7M4");
+    assert.equal(model.restoreFailed, false);
+    assert.equal(model.error, null);
+  } finally {
+    dispose();
+  }
+});
+
+test("another account on the same tab does not reopen the saved room", async function () {
+  const sync = fakeSync();
+  sync.saved = { uid: "host", code: "K7M4" };
+  const { model, dispose } = await reloadedHost(sync, "someone-else");
+  try {
+    assert.equal(model.code, null);
+    assert.equal(sync.checkCalls, 0);
+    assert.match(model.error, /another account/);
+    // Kept, so the room comes back if its host signs in again.
+    assert.equal(sync.saved.code, "K7M4");
+  } finally {
+    dispose();
+  }
+});
+
+test("closing the room forgets it, so a reload starts fresh", async function () {
+  const sync = fakeSync();
+  sync.closeRoom = async function closeRoomACB() {};
+  const session = makeAutoObservable({ user: { uid: "host" } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  try {
+    await model.createRoom();
+    assert.deepEqual(sync.saved, { uid: "host", code: "K7M4" });
+    model.setMatchProgress({ code: "K7M4", score: { a: 0, b: 1 }, roundNumber: 1, interrupted: false });
+    assert.deepEqual(sync.saved.progress.score, { a: 0, b: 1 });
+
+    model.receiveRoom({ code: "K7M4", meta: { hostUid: "host" }, hostOnline: true, players: {} });
+    await model.departRoom();
+    assert.equal(sync.saved, null);
   } finally {
     dispose();
   }

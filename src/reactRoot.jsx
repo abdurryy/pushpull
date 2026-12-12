@@ -60,7 +60,14 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     return null;
   }
 
+  // Opening the TV lobby looks up the host's local weather, so a round can use it before anyone types a city (#229).
+  function loadLobbyACB() {
+    model.findLocalWeather();
+    return null;
+  }
+
   const join = <JoinPresenter app={model} room={roomModel} />;
+  const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
 
   const router = createBrowserRouter([
     { path: "/", element: <HomePresenter model={model} /> },
@@ -71,7 +78,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/room/game", element: <RoomGameRoute app={model} room={roomModel} /> },
     { path: "/room/practice", element: <RoomPresenter key="practice" app={model} room={roomModel} practice={practiceModel} showPractice /> },
     // The shared screen: the lobby, where phones join a room and the host checks the weather. The game board comes later.
-    { path: "/tv", element: <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} /> },
+    { path: "/tv", loader: loadLobbyACB, element: lobby, hydrateFallbackElement: lobby },
     // The phone flow starts with logging in: Log in -> Join a room -> Controller.
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
@@ -88,11 +95,16 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     function roundRequestedACB() { return roomModel.roundStarting; },
     async function showRoundBoardACB(requested) {
       if (!requested) return;
-      roomModel.clearRoundStart();
-      await router.navigate(boardUrl);
-      if (router.state.location.pathname !== "/room/game") return;
-      const weather = model.cityQuery.trim() ? model.weatherPromiseState.data : null;
-      demoModel.startRound(DOUBLE_SNAKE, weather, roomModel);
+      const code = roomModel.code;
+      const weather = model.chosenWeatherState.data;
+      try {
+        await router.navigate(boardUrl);
+        if (router.state.location.pathname === "/room/game" && roomModel.code === code) {
+          demoModel.startRound(DOUBLE_SNAKE, weather, roomModel);
+        }
+      } finally {
+        roomModel.clearRoundStart();
+      }
     },
   );
 

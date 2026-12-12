@@ -206,7 +206,38 @@ async function playRoom(browser, baseUrl) {
     }
   });
 
-  await step("Start at 0–0 and verify that opposite inputs cancel on both teams", async function startRoundACB() {
+  let finishForecast;
+  await step("Keep Start available for failed, unmatched and pending city searches", async function weatherFallbackACB() {
+    const forecastReady = new Promise(function waitForForecastACB(resolve) { finishForecast = resolve; });
+    let attempts = 0;
+    await host.route("https://geocoding-api.open-meteo.com/**", function cityRouteACB(route) {
+      const city = new URL(route.request().url()).searchParams.get("name");
+      if (city === "Missing") return route.fulfill({ json: { results: [] } });
+      if (++attempts === 1) return route.fulfill({ status: 503 });
+      return route.fulfill({ json: { results: [{ name: "Stockholm", country: "Sweden", latitude: 59, longitude: 18 }] } });
+    });
+    await host.route("https://api.open-meteo.com/**", async function forecastRouteACB(route) {
+      await forecastReady;
+      return route.fulfill({ json: { current: { wind_speed_10m: 0, wind_direction_10m: 0, precipitation: 1, is_day: 0 } } });
+    });
+    await host.goto(new URL("/tv", baseUrl).href);
+    const start = host.getByRole("button", { name: "Start round" });
+    await start.and(host.locator(":enabled")).waitFor();
+    for (const [city, message] of [
+      ["Missing", /No city with that name/],
+      ["Stockholm", /Couldn't get the weather/],
+    ]) {
+      await host.getByLabel("City", { exact: true }).fill(city);
+      await host.getByRole("button", { name: "Check weather" }).click();
+      await host.getByText(message).waitFor();
+      assert.equal(await start.isEnabled(), true);
+    }
+    await host.getByRole("button", { name: "Try again" }).click();
+    await host.getByText(/Checking the weather in Stockholm/).waitFor();
+    assert.equal(await start.isEnabled(), true);
+  });
+
+  await step("Start at 0–0 in clear conditions and keep them when the forecast arrives", async function startRoundACB() {
     await holdStick(phones[0], "left");
     await holdStick(phones[1], "right");
     await holdStick(phones[2], "up");
@@ -215,6 +246,12 @@ async function playRoom(browser, baseUrl) {
     await host.getByRole("button", { name: "Start round" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
+    await host.getByText("Round weather: Clear conditions", { exact: true }).waitFor();
+    finishForecast();
+    await host.waitForFunction(function weatherReadyACB() {
+      return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
+    });
+    assert.equal(await host.getByText("Round weather: Clear conditions", { exact: true }).isVisible(), true);
     await host.getByText("Team A stopped. Team B stopped.", { exact: true }).waitFor();
   });
 
@@ -228,18 +265,53 @@ async function playRoom(browser, baseUrl) {
   await step("Replay and check that the 0–1 score carries into Round 2", async function replayACB() {
     await Promise.all([phones[0].mouse.up(), phones[2].mouse.up(), phones[3].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
+    // Hold opposite sticks before the round starts, so Team A's snake stays still. Pressed one by one during
+    // the round, the first stick could steer the snake into its own neck and give Team B a point.
+    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right")]);
+    await waitForRoomSticks(host, ["left", "right", null, null]);
     await host.getByRole("button", { name: "Play another round" }).click();
+    await host.getByText("Round 2", { exact: true }).waitFor();
+    await host.getByText("Stockholm · Night · Wet: snakes slide one extra square · Calm").waitFor();
+    await expectScore(host, 0, 1);
+  });
+
+  await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
+    // Both phones keep holding their opposite sticks through the reload.
+    await host.reload();
+    await host.getByText(`Room ${code}`, { exact: true }).waitFor();
+    await host.waitForFunction(function hostBackACB() {
+      return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
+    });
+    // The phones still hold their sticks, but nothing from before the reload may steer.
+    await waitForRoomSticks(host, [null, null, null, null]);
+    await expectScore(host, 0, 1);
+    for (const [index, player] of PLAYERS.entries()) {
+      await phones[index].getByRole("status").getByText(`Team ${player.team} · ${code}`, { exact: true }).waitFor();
+    }
+    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
+    // The interrupted round gave no point, so the replay is Round 2 again at 0–1.
+    await host.getByRole("button", { name: "Start round" }).click();
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
   });
 
+  await step("Reload the TV lobby and check that the same code and teams come back", async function reloadLobbyACB() {
+    await host.goto(new URL("/tv", baseUrl).href);
+    await host.getByRole("img", { name: `QR code that opens the join screen for room ${code}` }).waitFor();
+    for (const player of PLAYERS) {
+      await (player.team === "A" ? rosterA : rosterB).getByText(player.name, { exact: true }).waitFor();
+    }
+    await host.goto(new URL("/room", baseUrl).href);
+    await host.getByRole("link", { name: "Open phone invite" }).waitFor();
+    assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
+  });
+
   await step("Close the test room", async function closeRoomACB() {
-    await host.getByRole("link", { name: "Back to room" }).click();
     await host.getByRole("button", { name: "Close room" }).click();
     await host.getByRole("dialog", { name: "Close this room?" }).getByRole("button", { name: "Close room" }).click();
     await host.getByRole("button", { name: "Create room" }).waitFor();
   });
-  console.log(`Room ${code} passed. Team B won 0–1 and the score carried into Round 2.`);
+  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
 }
 
 function playerStep(player, description, runACB) {

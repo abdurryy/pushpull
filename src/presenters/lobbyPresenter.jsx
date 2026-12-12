@@ -7,7 +7,8 @@ import { LoginPresenter } from "./loginPresenter.jsx";
 
 export const LobbyPresenter = observer(function LobbyPresenter(props) {
   const roomModel = props.roomModel;
-  const weatherState = props.model.weatherPromiseState;
+  // A typed city's weather, or the weather where the host is: the model decides which one counts.
+  const weatherState = props.model.chosenWeatherState;
   // Only show a room this screen hosts. A room joined as a player belongs to the phone screens.
   const hosting = roomModel.role === "host";
 
@@ -38,6 +39,8 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       code={hosting ? roomModel.code : null}
       hasRoom={hosting && Boolean(roomModel.room)}
       creating={roomModel.loading}
+      restoringCode={roomModel.restoringCode}
+      restoreFailed={roomModel.restoreFailed}
       closing={hosting && roomModel.loading}
       roomError={roomModel.error}
       teams={roomModel.teams}
@@ -45,14 +48,16 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       canPractice={Boolean(props.practice.readyTeams.length)}
       roundStarting={roomModel.roundStarting}
       city={props.model.cityQuery}
+      weatherSource={props.model.weatherSource}
       weatherStatus={promiseStatus(weatherState)}
       weatherResult={weatherState.data}
-      weatherError={weatherState.error}
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
       onCreateRoom={createRoomACB}
+      onRetryRestore={roomModel.retryRestore}
       onCloseRoom={roomModel.departRoom}
       onCityChange={cityChangedACB}
       onSearchWeather={searchWeatherACB}
+      onRetryLocalWeather={props.model.findLocalWeather}
       onStartRound={startRoundACB}
     />
   );

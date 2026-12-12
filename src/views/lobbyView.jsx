@@ -20,11 +20,13 @@ function playerNameCB(player) {
 }
 
 // One short line about the weather, e.g. "Stockholm, Sweden: 4 m/s wind, rain or snow, night".
-function describeWeather(result) {
+// "near you" marks the weather found from the host's location, so it reads as a guess the host can change.
+function describeWeather(result, nearYou) {
   const weather = result.weather;
   const wet = weather.precipitation > 0 ? "rain or snow" : "dry";
   const light = weather.isDay ? "daytime" : "night";
-  return result.city.name + ", " + result.city.country + ": " + weather.windSpeed + " m/s wind, " + wet + ", " + light;
+  const place = [result.city.name, result.city.country].filter(Boolean).join(", ");
+  return place + (nearYou ? " (near you)" : "") + ": " + weather.windSpeed + " m/s wind, " + wet + ", " + light;
 }
 
 export function LobbyView(props) {
@@ -34,6 +36,10 @@ export function LobbyView(props) {
 
   function startRoundACB() {
     props.onStartRound();
+  }
+
+  function retryRestoreACB() {
+    props.onRetryRestore();
   }
 
   function cityInputACB(event) {
@@ -47,6 +53,10 @@ export function LobbyView(props) {
 
   function retryWeatherACB() {
     props.onSearchWeather();
+  }
+
+  function retryLocalWeatherACB() {
+    props.onRetryLocalWeather();
   }
 
   function renderJoinStrip() {
@@ -77,22 +87,41 @@ export function LobbyView(props) {
     return <p className="lobby-muted lobby-undecided">Still picking a side: {undecided.map(playerNameCB).join(", ")}</p>;
   }
 
+  // Nobody has typed a city: the weather where the host is, found when the lobby opened.
+  function renderLocalWeatherStatus() {
+    if (props.weatherStatus === "loading") {
+      return <StatusMessage kind="searching">Finding the weather where you are… You can start in clear conditions.</StatusMessage>;
+    }
+    if (props.weatherStatus === "error") {
+      return (
+        <StatusMessage kind="error" onRetry={retryLocalWeatherACB}>
+          Weather near you is unavailable. Type a city, or start in clear conditions.
+        </StatusMessage>
+      );
+    }
+    if (props.weatherStatus === "done") {
+      return <p className="lobby-weather-result">{describeWeather(props.weatherResult, true)}</p>;
+    }
+    return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
+  }
+
   function renderWeatherStatus() {
+    if (props.weatherSource === "local") return renderLocalWeatherStatus();
     if (props.weatherStatus === "idle") {
-      return <p className="lobby-muted">The weather changes how rounds play.</p>;
+      return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
     }
     if (props.weatherStatus === "loading") {
-      return <StatusMessage kind="searching">Checking the weather in {props.city}…</StatusMessage>;
+      return <StatusMessage kind="searching">Checking the weather in {props.city}… You can start in clear conditions.</StatusMessage>;
     }
     if (props.weatherStatus === "error") {
       return (
         <StatusMessage kind="error" onRetry={retryWeatherACB}>
-          Couldn't get the weather: {props.weatherError.message}.
+          Couldn't get the weather. You can start in clear conditions.
         </StatusMessage>
       );
     }
     if (!props.weatherResult.city) {
-      return <StatusMessage kind="empty">No city with that name. Check the spelling and try again.</StatusMessage>;
+      return <StatusMessage kind="empty">No city with that name. Try another city or start in clear conditions.</StatusMessage>;
     }
     return <p className="lobby-weather-result">{describeWeather(props.weatherResult)}</p>;
   }
@@ -139,13 +168,27 @@ export function LobbyView(props) {
       );
     }
     let status = <StatusMessage kind="empty">Create a room, then everyone joins on their phone.</StatusMessage>;
-    if (props.creating) status = <StatusMessage kind="loading">Creating your room…</StatusMessage>;
+    if (props.restoringCode) status = <StatusMessage kind="loading">Reopening room {props.restoringCode}…</StatusMessage>;
+    else if (props.creating) status = <StatusMessage kind="loading">Creating your room…</StatusMessage>;
     else if (props.roomError) status = <RecoveryMessage title="Couldn't open room" reason={props.roomError} />;
+    // A temporary failure to reopen the room after a reload: retrying keeps the same code and players.
+    if (props.restoreFailed) {
+      return (
+        <>
+          {status}
+          <div className="lobby-actions">
+            <button className="button button-secondary" type="button" onClick={createRoomACB}>Create new room</button>
+            <button className="button" type="button" onClick={retryRestoreACB}>Try again</button>
+          </div>
+        </>
+      );
+    }
+    // After an error the button still creates a room: a lost room's message asks for a new one.
     return (
       <>
         {status}
         <button className="button" type="button" onClick={createRoomACB} disabled={props.creating} aria-busy={props.creating}>
-          {props.roomError ? "Try again" : "Create room"}
+          Create room
         </button>
       </>
     );
