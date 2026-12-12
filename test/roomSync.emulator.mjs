@@ -7,6 +7,7 @@ import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
+import { TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
 
@@ -279,7 +280,8 @@ async function checkRoundActions() {
     assert.equal(host.model.room.inputs[first.session.user.uid].button, "dash");
     game.tick();
     assert.equal(game.round.a.body[0].x, 6);
-    assert.equal(game.round.b.body[0].x, 14);
+    // Team B has taken one step left from its start.
+    assert.equal(game.round.b.body[0].x, TEAM_B_START_X - 1);
     const confirmed = game.events.filter(event => event.actionId === "dash" || event.actionId === "ping");
     assert.deepEqual(confirmed.map(event => [event.actionId, event.team]), [["dash", "a"], ["ping", "b"]]);
     assert.equal(game.round.pings[0].cells.length, 3);
@@ -297,7 +299,7 @@ async function checkRoundActions() {
     await eventually(() => currentPresses().length === 4);
     game.tick();
     assert.deepEqual(game.round.a.body[0], { x: 6, y: 6 });
-    assert.deepEqual(game.round.b.body[0], { x: 14, y: 5 });
+    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 1, y: 5 });
     assert.equal(game.round.b.body.length, 2);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[3]?.state === "spent"
       && phone.model.liveRoundActions.b[2]?.state === "spent"));
