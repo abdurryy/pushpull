@@ -320,7 +320,34 @@ function paintHoldUp(frame, mark) {
   context.stroke();
 }
 
-const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp };
+// --- Shared steering moments (#149): marks at the head when teammates pull apart or push together ---
+
+// Tug: two ink arrowheads on either side of the head, pointing the two ways the teammates pull.
+// They stretch out and snap back once, like a rope pulled from both ends. Ink, like a crash, because it is a mistake.
+function paintTug(frame, mark) {
+  const { cell } = frame;
+  const reach = cell * (0.62 + 0.22 * Math.sin(Math.PI * Math.min(mark.progress * 1.6, 1)));
+  [1, -1].forEach(function paintPullCB(sign) {
+    const step = { x: mark.step.x * sign, y: mark.step.y * sign };
+    const tip = { x: mark.centre.x + step.x * reach, y: mark.centre.y + step.y * reach };
+    paintPingArrow(frame, tip, step, mark.side);
+  });
+}
+
+// In sync: one chevron for each teammate starts beside the head and they slide together into one ahead of it,
+// in the team colour, so the two players see their pushes become one.
+function paintSync(frame, mark) {
+  const { cell } = frame;
+  const join = Math.min(mark.progress * 2, 1);
+  const ahead = cell * lerp(0.75, 1.15, mark.progress);
+  [1, -1].forEach(function paintTeammateCB(sign) {
+    const apart = cell * 0.34 * (1 - join) * sign;
+    const tip = { x: mark.centre.x + mark.step.x * ahead + mark.side.x * apart, y: mark.centre.y + mark.step.y * ahead + mark.side.y * apart };
+    paintPingArrow(frame, tip, mark.step, mark.side);
+  });
+}
+
+const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync };
 
 // Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
 // Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
@@ -341,7 +368,7 @@ function paintAction(frame, effect, snakes) {
     || DIRECTIONS[snake.heading] || DIRECTIONS.right;
   const { context, cell, palette } = frame;
   context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
-  context.strokeStyle = palette.team[effect.team];
+  context.strokeStyle = effect.kind === "tug" ? palette.ink : palette.team[effect.team];
   context.lineWidth = cell * 0.1;
   context.lineCap = "round";
   context.lineJoin = "round";
