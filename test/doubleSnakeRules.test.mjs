@@ -23,6 +23,15 @@ function makeRound() {
   };
 }
 
+test("the board is 24 × 12 and both snakes start mirrored, the same distance from their own wall", () => {
+  assert.deepEqual([COLUMNS, ROWS], [24, 12]);
+  const round = createRound(undefined, firstFreeCell);
+  // Mirroring a cell across the board's middle turns Team A's snake into Team B's.
+  const mirrored = round.a.body.map(({ x, y }) => ({ x: COLUMNS - 1 - x, y }));
+  assert.deepEqual(round.b.body, mirrored);
+  assert.deepEqual([round.a.heading, round.b.heading], ["right", "left"]);
+});
+
 test("matching sticks agree and opposite sticks cancel", () => {
   assert.equal(combineSticks("up", "up", "right"), "up");
   assert.equal(combineSticks("right", "left", "right"), null);
