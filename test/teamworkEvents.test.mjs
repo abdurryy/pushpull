@@ -19,7 +19,7 @@ function run(ticks, inputs, round = ROUND, state = startTeamwork()) {
 
 test("teammates pulling apart make one tug when it starts, at the snake's head", function () {
   const { events, state } = run(3, { a: ["left", "right"], b: [null, null] });
-  assert.deepEqual(events, [{ kind: "tug", team: "a", x: 3, y: 4 }]);
+  assert.deepEqual(events, [{ kind: "tug", team: "a", x: 3, y: 4, direction: "left" }]);
   // Letting go and pulling apart again is a new tug.
   const released = run(1, { a: ["left", null], b: [] }, ROUND, state);
   assert.deepEqual(released.events, []);
