@@ -25,6 +25,7 @@ const STICK_OFFSETS = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 
 const ACTIONS = { Dash: "dash", Ping: "ping", Shed: "shed", "Hold up": "hold" };
 const USAGE = `Usage:
   npm run test:room
+  npm run test:room -- --input-timing
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
 
@@ -106,6 +107,48 @@ async function holdStick(phone, direction) {
   await phone.getByRole("group", { name: `Joystick: ${direction}` }).waitFor();
 }
 
+async function checkInputTiming(host, phones) {
+  await host.evaluate(async function watchTimingACB() {
+    const { watchRoomInput } = await import("/scripts/roomInputTrace.mjs");
+    window.roomInputTrace = watchRoomInput(window.roomModel);
+  });
+  try {
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Round 1", { exact: true }).waitFor();
+
+    for (const [seat, phone] of phones.entries()) {
+      await phone.getByRole("group", { name: "Joystick: idle" }).evaluate(function watchMoveACB(stick) {
+        stick.addEventListener("pointermove", function captureMoveACB(event) {
+          if (event.buttons !== 1) return;
+          window.steeringSentAt = performance.timeOrigin + event.timeStamp;
+          stick.removeEventListener("pointermove", captureMoveACB);
+        });
+      });
+      await holdStick(phone, "up");
+      try {
+        const pressedAt = await phone.evaluate(function readMoveACB() { return window.steeringSentAt; });
+        const result = await host.waitForFunction(function readSampleACB(measurement) {
+          return window.roomInputTrace.sample(measurement.seat, "up", measurement.pressedAt);
+        }, { seat, pressedAt });
+        const { receivedMs, appliedMs, tick } = await result.jsonValue();
+        await result.dispose();
+        console.log(`${PLAYERS[seat].name}: phone to TV ${receivedMs} ms, TV to tick ${appliedMs} ms (tick ${tick})`);
+      } finally {
+        await phone.mouse.up();
+      }
+      await waitForRoomSticks(host, [null, null, null, null]);
+    }
+
+    assert.equal(await host.getByRole("button", { name: "Play another round" }).count(), 0);
+    await expectScore(host, 0, 0);
+  } finally {
+    await host.evaluate(function stopTimingACB() {
+      window.roomInputTrace?.stop();
+      delete window.roomInputTrace;
+    });
+  }
+}
+
 async function expectScore(host, scoreA, scoreB) {
   await host.getByText(`Team A ${scoreA}`, { exact: true }).waitFor();
   await host.getByText(`Team B ${scoreB}`, { exact: true }).waitFor();
@@ -147,7 +190,7 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("link", { name: "Return to room" }).click();
 }
 
-async function playRoom(browser, baseUrl) {
+async function playRoom(browser, baseUrl, inputTiming) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(15_000);
   const rosterA = host.getByRole("region", { name: "Team A" });
@@ -207,6 +250,15 @@ async function playRoom(browser, baseUrl) {
   });
 
   let finishForecast;
+  if (inputTiming) {
+    await step("Measure steering from four phones to the TV and from the TV to the game tick", function measureACB() {
+      return checkInputTiming(host, phones);
+    });
+    await host.goto(new URL("/room", baseUrl).href);
+    await closeRoom(host);
+    return;
+  }
+
   await step("Keep Start available for failed, unmatched and pending city searches", async function weatherFallbackACB() {
     const forecastReady = new Promise(function waitForForecastACB(resolve) { finishForecast = resolve; });
     let attempts = 0;
@@ -306,12 +358,16 @@ async function playRoom(browser, baseUrl) {
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
   });
 
+  await closeRoom(host);
+  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
+}
+
+async function closeRoom(host) {
   await step("Close the test room", async function closeRoomACB() {
     await host.getByRole("button", { name: "Close room" }).click();
     await host.getByRole("dialog", { name: "Close this room?" }).getByRole("button", { name: "Close room" }).click();
     await host.getByRole("button", { name: "Create room" }).waitFor();
   });
-  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
 }
 
 function playerStep(player, description, runACB) {
@@ -555,6 +611,7 @@ async function startEmulatorSite() {
 async function main() {
   const { values } = parseArgs({ options: {
     room: { type: "string" },
+    "input-timing": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -566,6 +623,7 @@ async function main() {
   const code = values.room === undefined ? null : normalizeRoomCode(values.room);
   if (code !== null && !validRoomCode(code)) throw new Error("Enter a valid four-character room code with --room.");
   const hosted = values["preview-url"] !== undefined;
+  assert.ok(!values["input-timing"] || (!code && !hosted), "--input-timing starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");
@@ -581,7 +639,7 @@ async function main() {
     if (!code) {
       const browser = await chromium.launch({ headless: !headed });
       try {
-        await playRoom(browser, baseUrl);
+        await playRoom(browser, baseUrl, values["input-timing"]);
       } finally {
         await browser.close();
       }
