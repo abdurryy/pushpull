@@ -104,6 +104,7 @@ Rules:
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
 - **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it.
+- **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
 ## Motion
 
@@ -137,7 +138,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
-| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272) | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Double Snake: Dash = two streaks along the body's sides; Ping = a ring round the head and three chevrons ahead; Shed = the released tail piece drifting away; Hold up = a bracket in front of the head | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
 | Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
