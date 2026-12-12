@@ -20,6 +20,44 @@ function appleStat({ a, b }) {
   return teamName(team) + " ate the most apples (" + count + ").";
 }
 
+function otherTeam(team) { return team === "a" ? "b" : "a"; }
+
+// What one team's snake hit, as words: "Team A hit the wall".
+function crashText(team, cause) {
+  if (cause === "wall") return teamName(team) + " hit the wall";
+  if (cause === "self") return teamName(team) + " ran into its own body";
+  return teamName(team) + " ran into " + teamName(otherTeam(team));
+}
+
+// How a round decided by length ended: who was longer, or that both were the same.
+function lengthText(endCause) {
+  const { kind, lengths } = endCause;
+  const start = kind === "fullBoard" ? "The board filled up" : "Time ran out";
+  if (lengths.a === lengths.b) return start + " with both snakes " + lengths.a + " long";
+  const longer = lengths.a > lengths.b ? "a" : "b";
+  return start + " and " + teamName(longer) + " was longer, " + lengths[longer] + " to " + lengths[otherTeam(longer)];
+}
+
+// Why the round ended, in one sentence (#356). A tied round that trivia decided says so. No cause, no sentence.
+function endCauseText(endCause, winner) {
+  if (!endCause) return null;
+  let reason;
+  let tied;
+  if (endCause.kind === "headOn") {
+    reason = "Both snakes crashed head-on";
+    tied = true;
+  } else if (endCause.kind === "crash") {
+    const crashed = teams.filter(function crashedCB(team) { return endCause.teams[team]; });
+    reason = crashed.map(function describeCB(team) { return crashText(team, endCause.teams[team]); }).join(" and ");
+    tied = crashed.length === 2;
+  } else {
+    reason = lengthText(endCause);
+    tied = endCause.lengths.a === endCause.lengths.b;
+  }
+  if (tied && winner) return reason + ", so " + teamName(winner) + " won the trivia tie-break.";
+  return reason + ".";
+}
+
 function weatherLabel(weather) {
   if (!weather) return "Clear conditions";
   return [
@@ -43,6 +81,7 @@ function Winner({ result, seconds, nextWeather, onReplay, waitingForPlayers, hea
     <div className="results-winner">
       <div>
         <h1 id="results-title" tabIndex={-1} ref={headingRef}>{teamName(result.winner)} wins the round!</h1>
+        {result.endCause && <p className="results-cause">{endCauseText(result.endCause, result.winner)}</p>}
         <p>{appleStat(result.apples)}</p>
       </div>
       <div className="results-next">
@@ -156,6 +195,7 @@ export function ResultsView(props) {
       ) : (
         <section className="results-trivia" aria-labelledby="results-title">
           <h1 id="results-title" tabIndex={-1} ref={heading}>Trivia tie-break</h1>
+          {props.result.endCause && <p className="results-cause">{endCauseText(props.result.endCause, null)}</p>}
           <Trivia {...props} />
           {keyboardTrivia && props.triviaStatus === "done" && (
             <ul className="results-keys" aria-label="Keyboard controls in up, left, down, right order">
