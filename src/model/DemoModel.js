@@ -2,7 +2,7 @@
 import { makeAutoObservable, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
-import { DOUBLE_SNAKE, getRoundMode, weatherForMode } from "./roundModes.js";
+import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -149,7 +149,7 @@ export function makeDemoModel(findMode = getRoundMode) {
       this.seconds = mode.seconds;
       this.deadline = performance.now() + mode.seconds * 1000;
       this.ticks = 0;
-      this.weather = test ? null : weatherForMode(roundWeather(weatherResult), mode.weather);
+      this.weather = test ? null : roundWeather(weatherResult, mode.weather);
       this.round = test ? mode.setup(undefined, () => 0) : mode.setup(savedRound?.score ?? this.regularScore);
       this.roundNumber = (savedRound?.roundNumber ?? this.roundNumber) + 1;
       this.crashed = [];

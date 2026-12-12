@@ -58,7 +58,12 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   model.startRound("removed");
   assert.equal(model.round, null);
 
-  model.startRound(fixture.id);
+  const forecast = {
+    city: { name: "Stockholm" },
+    weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
+  };
+  model.startRound(fixture.id, forecast);
+  assert.equal(model.weather, null);
   model.changeKey("Digit1", true);
   model.changeKey("Digit1", true);
   model.tick();
@@ -80,7 +85,8 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.actionSnapshot.events[event.id], event);
 
   const firstRound = model.actionSnapshot.id;
-  model.startRound(DOUBLE_SNAKE);
+  model.startRound(DOUBLE_SNAKE, forecast);
+  assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
   assert.notEqual(model.actionSnapshot.id, firstRound);
   assert.equal(model.mode.id, DOUBLE_SNAKE);
   assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "ping", "shed", "hold"]);
