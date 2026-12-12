@@ -133,6 +133,8 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Apple eaten | The apple bursts into six dots in the team colour, a ring grows from its cell, and a bulge travels down the snake's body | `eat`: two quick rising wooden notes, a little higher for Team B | Short buzz for both teammates |
 | Lucky Box opened | A short team-coloured ring marks the crate cell. A distinct icon, team name and written outcome appear below the scores, including with reduced motion. | Growth spurt springs up, Shrink zips down, Length heist rattles and flicks, Tail snip scrapes and snaps, Length swap crosses two pitches, Triple bite crunches three times, Freeze rings like ice, and Apple delivery whooshes and lands. A muted pop marks no change. | Short buzz for both teammates when played in a phone-controlled room |
 | Snake crashes | A spark at the crashed head, the board shakes once, the snake flashes ink twice and its eyes turn to "x" | `crash`: a low thud that slides down | Long buzz for the team that crashed |
+| Teammates start pulling apart (tug) | Three short ink strain lines fan out on each side of the head, across the pull, shiver once and fade. They sit where the input chevrons never are. The snake's eyes already look across while it is stuck | `tug`: two low plucks a semitone apart, like a rope creaking | None: the players are already holding the sticks that caused it |
+| Teammates push the same way for four ticks (in sync) | Two team-coloured chevrons, one per teammate, slide together into one bigger chevron beyond the input chevrons, ahead of the head | `sync`: two notes in unison, then the fifth above, a fourth higher for Team B | None |
 | Score changes | The score number pops once | `point`: three rising notes | None |
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
 | Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
@@ -153,7 +155,8 @@ Rules:
 4. **Bigger event, bigger effect.** Eating is small, a crash is medium, winning a round is the biggest. If everything is loud, nothing is.
 5. **Safe flashing.** No full-screen flashes, and nothing flashes more than three times a second (WCAG 2.3.1).
 6. **Reduced motion.** The effect tokens become 0: no particles, no shake, no pops. The board change and the sound still tell what happened.
-7. **The model says what happened, the View shows it.** The model keeps a short list of recent events (`{ id, kind, team, x, y }`) and the View animates each new `id` once. A View never works out events by comparing the old and new board.
+7. **Shared steering moments** (#149) fire once each: a tug when a team's sticks start to cancel, and in sync on the fourth tick of a shared push. A crashed or frozen snake has neither, so they never sit on top of a crash.
+8. **The model says what happened, the View shows it.** The model keeps a short list of recent events (`{ id, kind, team, x, y }`) and the View animates each new `id` once. A View never works out events by comparing the old and new board.
 
 ### Mode action sounds
 
