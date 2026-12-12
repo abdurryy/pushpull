@@ -18,6 +18,21 @@ function morePlayers(count) {
   return count + (count === 1 ? " more player" : " more players");
 }
 
+// Most recent lobby events kept for the TV's sounds. The View plays each new id once, so a short list is enough.
+const LOBBY_EVENT_LIMIT = 8;
+
+// Who joined or left between two versions of the room's player list: { kind: "join" | "leave", team }.
+function playerChanges(previousPlayers, nextPlayers) {
+  const changes = [];
+  for (const [uid, player] of Object.entries(nextPlayers)) {
+    if (!previousPlayers[uid]) changes.push({ kind: "join", team: player.side });
+  }
+  for (const [uid, player] of Object.entries(previousPlayers)) {
+    if (!nextPlayers[uid]) changes.push({ kind: "leave", team: player.side });
+  }
+  return changes;
+}
+
 // Why the room this tab hosted before a reload can't be reopened, in words for the TV.
 function lostRoomMessage(code, status) {
   if (status === "expired") return "Your last room, " + code + ", has expired. Create a new room to play again.";
@@ -50,6 +65,9 @@ export function makeRoomModel(sync, appModel) {
     actionFeedback: [],
     requestId: 0,
     testTime: Date.now(),
+    // TV: players joining and leaving the lobby, as { id, kind, team } events for the join and leave sounds (#98).
+    lobbyEvents: [],
+    lobbyEventCount: 0,
     // Set when the host starts a round. The game board (#28) takes over from here.
     roundStarting: false,
     // After a reload: the code of the room being reopened, whether a temporary failure can be retried,
@@ -287,6 +305,8 @@ export function makeRoomModel(sync, appModel) {
         this.clearSteering();
       }
       this.updateActionFeedback(room);
+      // Only changes after the TV has the room count: the players already there when it opens or reloads stay quiet.
+      if (this.role === "host" && this.room) this.addLobbyEvents(this.room.players ?? {}, room.players ?? {});
       this.room = room;
       if (this.lostInputRecord()) {
         this.clearSteering();
@@ -294,6 +314,16 @@ export function makeRoomModel(sync, appModel) {
       }
       this.finishHostRecovery();
       this.updateTestTime();
+    },
+
+    // Each change gets a new id, so the TV plays it exactly once.
+    addLobbyEvents(previousPlayers, nextPlayers) {
+      const events = [];
+      for (const change of playerChanges(previousPlayers, nextPlayers)) {
+        this.lobbyEventCount += 1;
+        events.push({ id: "lobby-" + this.lobbyEventCount, ...change });
+      }
+      if (events.length) this.lobbyEvents = [...this.lobbyEvents, ...events].slice(-LOBBY_EVENT_LIMIT);
     },
 
     // This phone's player record vanished while it was not leaving on its own: the host removed it.

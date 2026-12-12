@@ -388,3 +388,32 @@ async function joinedPhone(sync) {
   model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
   return model;
 }
+
+test("the TV lobby records a join and a leave event once each", async function () {
+  const model = await hostWithPlayers({ ada: player("Ada", "a", "s1") });
+  // Ada was already there when the TV got the room, so nothing plays for her.
+  assert.deepEqual(model.lobbyEvents, []);
+
+  model.receiveRoom({ ...model.room, players: { ada: player("Ada", "a", "s1"), bo: player("Bo", "b", "s3") } });
+  model.receiveRoom({ ...model.room, players: { bo: player("Bo", "b", "s3") } });
+  // A room update that changes nobody's seat adds nothing.
+  model.receiveRoom({ ...model.room, players: { bo: player("Bo", "b", "s3") } });
+
+  assert.deepEqual(model.lobbyEvents, [
+    { id: "lobby-1", kind: "join", team: "b" },
+    { id: "lobby-2", kind: "leave", team: "a" },
+  ]);
+});
+
+test("a phone records no lobby events", async function () {
+  const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
+  const { model } = makeRoomModel(fakeSync(), session);
+  runInAction(function joinAsPlayerACB() {
+    model.role = "player";
+    model.code = "K7M4";
+  });
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: { ada: player("Ada", "a", "s1") } });
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: { ada: player("Ada", "a", "s1"), bo: player("Bo", "b", "s3") } });
+
+  assert.deepEqual(model.lobbyEvents, []);
+});
