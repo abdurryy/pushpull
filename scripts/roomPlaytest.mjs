@@ -232,9 +232,10 @@ async function checkInRoundReconnect(host, phone) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  // The score bar shows Team A's score first and Team B's last.
+  // The board's score bar and the results screen both show Team A's score first and Team B's last.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const shown = [...document.querySelectorAll(".score-bar-score")].map(function textCB(score) { return score.textContent; });
+    const scores = document.querySelectorAll(".score-bar-score, .results-score-number");
+    const shown = [...scores].map(function textCB(score) { return score.textContent; });
     return shown.join(",") === expected;
   }, `${scoreA},${scoreB}`);
 }
@@ -509,7 +510,10 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await waitForRoomSticks(host, ["left", "right", null, null]);
     await host.getByRole("button", { name: "Play another round" }).click();
     await host.getByText("Round 2", { exact: true }).waitFor();
-    await host.getByText("Stockholm · Night · Wet: snakes slide one extra square · Calm").waitFor();
+    // The Stockholm forecast arrived during Round 1, so Round 2 plays in its rain at night.
+    const weather = host.locator(".score-bar-title .demo-weather-part");
+    await weather.filter({ hasText: "Rain" }).waitFor();
+    await weather.filter({ hasText: "Night" }).waitFor();
     await expectScore(host, 0, 1);
   });
 
