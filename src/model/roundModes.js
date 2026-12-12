@@ -2,6 +2,7 @@
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
+import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 
 export const DOUBLE_SNAKE = "double-snake";
@@ -15,17 +16,11 @@ const doubleSnake = {
   weather: DOUBLE_SNAKE_WEATHER,
   combineSticks,
   setup: createRound,
-  step(round, { inputs, weather, tick, random }) {
-    return weatherStep(round, inputs, weather, tick, random);
+  step(round, { inputs, weather, tick, random, actions }) {
+    return weatherStep(round, inputs, weather, tick, random, actions);
   },
   timeout: timeOutRound,
-  // #27 supplies the rules for executing these action calls.
-  actions: [
-    { id: "dash", label: "Dash", icon: "bolt", call: "Aim down the same lane" },
-    { id: "ping", label: "Ping", icon: "radar", call: "Point out the route together", charges: 2, cooldown: 4 },
-    { id: "shed", label: "Shed", icon: "content_cut", call: "Agree on a tight turn" },
-    { id: "hold", label: "Hold up", icon: "front_hand", call: "Call a stop and let go" },
-  ],
+  actions: doubleSnakeActions,
 };
 
 const modes = new Map([[doubleSnake.id, doubleSnake]]);

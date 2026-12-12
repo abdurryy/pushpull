@@ -249,23 +249,45 @@ function paintDash(frame, mark) {
   });
 }
 
-// Ping: a ring outside the face, and a chevron on each of the next three cells the team calls, stopping at the edge.
+function paintPingArrow(frame, tip, step, side) {
+  const { context, cell } = frame;
+  const size = cell * 0.22;
+  context.beginPath();
+  context.moveTo(tip.x - step.x * size + side.x * size, tip.y - step.y * size + side.y * size);
+  context.lineTo(tip.x, tip.y);
+  context.lineTo(tip.x - step.x * size - side.x * size, tip.y - step.y * size - side.y * size);
+  context.stroke();
+}
+
+// The mode supplies the cells and their lifetime. The route stays visible with reduced motion.
+function paintPingRoute(frame, { team, direction, cells }) {
+  const { context, cell, palette } = frame;
+  const step = DIRECTIONS[direction];
+  const side = { x: -step.y, y: step.x };
+  context.save();
+  context.strokeStyle = palette.team[team];
+  context.lineWidth = cell * 0.1;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  cells.forEach(function paintCellCB(point) {
+    paintPingArrow(frame, toPixels(frame, point), step, side);
+  });
+  context.restore();
+}
+
+// Ping's confirmation ring and the animated route used by the component preview.
 function paintPing(frame, mark) {
   const { context, cell } = frame;
   context.beginPath();
   context.arc(mark.centre.x, mark.centre.y, cell * lerp(0.52, 0.8, mark.progress), 0, Math.PI * 2);
   context.stroke();
+  if (mark.hasRoute) return;
   [1, 2, 3].forEach(function paintCallCB(distance) {
     // The chevrons step out one after another, within the first third of the effect.
     if (mark.progress < (distance - 1) * 0.1) return;
     const tip = { x: mark.centre.x + mark.step.x * cell * distance, y: mark.centre.y + mark.step.y * cell * distance };
     if (tip.x < 0 || tip.y < 0 || tip.x > frame.boardWidth || tip.y > frame.boardHeight) return;
-    const size = cell * 0.22;
-    context.beginPath();
-    context.moveTo(tip.x - mark.step.x * size + mark.side.x * size, tip.y - mark.step.y * size + mark.side.y * size);
-    context.lineTo(tip.x, tip.y);
-    context.lineTo(tip.x - mark.step.x * size - mark.side.x * size, tip.y - mark.step.y * size - mark.side.y * size);
-    context.stroke();
+    paintPingArrow(frame, tip, mark.step, mark.side);
   });
 }
 
@@ -323,7 +345,9 @@ function paintAction(frame, effect, snakes) {
   context.lineWidth = cell * 0.1;
   context.lineCap = "round";
   context.lineJoin = "round";
-  paint(frame, { centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress });
+  paint(frame, {
+    centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress, hasRoute: Boolean(effect.cells),
+  });
   context.globalAlpha = 1;
 }
 
@@ -711,6 +735,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   const weatherInk = board.weather?.night ? palette.surface : palette.ink;
   if (board.weather?.wet) paintRain(frame, board.weather.wind, weatherInk);
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
+  board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
