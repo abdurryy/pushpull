@@ -3,6 +3,7 @@
 import QRCode from "react-qr-code";
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
+import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
@@ -233,6 +234,8 @@ export function LobbyView(props) {
 
   return (
     <main className="lobby">
+      {/* The relaxed lobby track plays while friends join an open room (design.md, Sound). */}
+      <MusicTrack name={props.hasRoom ? "lobby" : null} muted={!props.soundOn} />
       <header className="lobby-rail">
         <Link className="lobby-brand" to="/"><PushMark /> PUSH/PULL</Link>
         {renderWeather()}

@@ -1,6 +1,7 @@
 // View: shares the host's room code and tracks the live team rosters.
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
+import { MusicTrack } from "./musicTrack.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -75,6 +76,8 @@ export function RoomView(props) {
 
   return (
     <main className="room room-host">
+      {/* The relaxed lobby track plays while friends join an open room (design.md, Sound). */}
+      <MusicTrack name={props.code ? "lobby" : null} muted={!props.soundOn} />
       <Link className="button button-text" to="/">Back to home</Link>
       <h1>Host a room</h1>
       {props.available && props.userId && !props.connected && <StatusMessage kind="waiting">Reconnecting…</StatusMessage>}
