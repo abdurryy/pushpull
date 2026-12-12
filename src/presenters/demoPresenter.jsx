@@ -8,9 +8,9 @@ import { DemoView } from "../views/demoView.jsx";
 export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null }) {
   const mode = demoModel.mode ?? getRoundMode(modeId);
   const weather = model.weatherPromiseState;
-  const selectedWeather = model.cityQuery.trim() ? weather.data : null;
-  const savedRound = room && demoModel.interruptedRoomRound?.code === room.code
-    ? demoModel.interruptedRoomRound : null;
+  const selectedWeather = room ? model.chosenWeatherState.data : model.cityQuery.trim() ? weather.data : null;
+  const savedRound = room ? demoModel.savedRoundFor(room.code) : null;
+  const interruptedRound = savedRound === demoModel.interruptedRoomRound ? savedRound : null;
 
   function startRoundACB() { demoModel.startRound(modeId, selectedWeather, room); }
 
@@ -34,8 +34,8 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       teams={room?.teams}
       reconnecting={Boolean(room?.reconnectingHost)}
       roomError={room?.error}
-      interrupted={Boolean(savedRound && demoModel.remoteRoom === room && !demoModel.round)}
-      interruptedScore={savedRound?.score}
+      interrupted={Boolean(interruptedRound && demoModel.remoteRoom === room && !demoModel.round)}
+      interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? room.canStart : true}
       columns={mode.columns}
       rows={mode.rows}

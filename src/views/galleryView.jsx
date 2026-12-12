@@ -81,6 +81,16 @@ const MODE_ACTIONS = [
   { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
   { mode: "Switcheroo", actions: [{ id: "switch-steady-stick", label: "Steady stick" }, { id: "switch-pass-flip", label: "Pass the flip" }] },
 ];
+// The actions the board can draw so far (#272). The other modes follow as their rules land.
+const DOUBLE_SNAKE_ACTIONS = MODE_ACTIONS[0].actions;
+
+// The cell just behind the tail, where Shed lets go of a tail cell. The sample board doesn't shorten the snake.
+function releasedTailCell(body) {
+  const tail = body[body.length - 1];
+  const beforeTail = body[body.length - 2] || tail;
+  return { x: tail.x * 2 - beforeTail.x, y: tail.y * 2 - beforeTail.y };
+}
+
 const ACTION_IDS = MODE_ACTIONS.flatMap(function actionIdsCB(group) {
   return group.actions.map(function actionIdCB(action) { return action.id; });
 });
@@ -228,12 +238,26 @@ export function GalleryView() {
     setLastSound(kind + " · Team " + soundTeam.toUpperCase());
   }
 
-  // An action happens at the team's snake head, so the board can draw it too once its picture exists (#272).
+  // An action happens at the team's snake head, and Shed at the tail cell it lets go of, so the board draws it there (#272).
+  // The board's own action buttons name their team. The sound test buttons use the chosen team voice.
   function actionClickACB(event) {
     const { action, label } = event.currentTarget.dataset;
-    const head = snakes.find(function isSoundTeamCB(snake) { return snake.team === soundTeam; }).body[0];
-    addEvent({ kind: action, team: soundTeam, x: head.x, y: head.y });
-    setLastSound("Team " + soundTeam.toUpperCase() + " used " + label);
+    const team = event.currentTarget.dataset.team || soundTeam;
+    const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
+    const cell = action === "shed" ? releasedTailCell(body) : body[0];
+    addEvent({ kind: action, team, x: cell.x, y: cell.y });
+    setLastSound("Team " + team.toUpperCase() + " used " + label);
+  }
+
+  function renderBoardActionButtonCB(team) {
+    return function renderButtonCB(action) {
+      return (
+        <button className="button button-secondary" key={team + action.id} type="button" data-action={action.id}
+          data-label={action.label} data-team={team} onClick={actionClickACB}>
+          {"Team " + team.toUpperCase() + " " + action.label}
+        </button>
+      );
+    };
   }
 
   function renderActionButtonCB(action) {
@@ -365,6 +389,10 @@ export function GalleryView() {
         </div>
         <div className="gallery-row">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
+        </div>
+        <div className="gallery-row" role="group" aria-label="Preview Double Snake actions on the board">
+          {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
+          {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
         </div>
       </section>
 

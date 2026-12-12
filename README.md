@@ -15,7 +15,7 @@ Push/Pull turns any big screen with a browser into a game console and every phon
 The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) gives live weather for the city you play in, and it changes each round: wind drifts the apples, rain makes snakes slide, and after sunset the board goes dark. [Open Trivia DB](https://opentdb.com/) questions break ties, and both teammates steer one cursor to the answer.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) gives live weather for the city you play in (found automatically with [GeoJS](https://www.geojs.io/), or typed by the host), and it changes each round: wind drifts the apples, rain makes snakes slide, and after sunset the board goes dark. [Open Trivia DB](https://opentdb.com/) questions break ties, and both teammates steer one cursor to the answer.
 - **Saved per user:** profile, settings and match history in Firebase, after login.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
@@ -44,7 +44,7 @@ npm run dev      # http://localhost:8080
 npm run build    # production build in dist/ (not minified, a course rule)
 ```
 
-Open http://localhost:8080 and pick **Play on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. Type a city and press **Check weather** to see live data from Open-Meteo.
+Open http://localhost:8080 and pick **Play on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
 
 Tip: in the browser console, `myModel` shows the current application state.
 
@@ -100,6 +100,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
 │   ├── api/
 │   │   ├── weatherSource.js      # Open-Meteo: find a city, get its wind, rain and day/night
+│   │   ├── locationSource.js     # GeoJS: the host's approximate city from the IP address
 │   │   └── triviaSource.js       # Open Trivia DB: tie-break questions
 │   ├── presenters/               # one per screen: model ↔ view, one model method per event
 │   │   ├── homePresenter.jsx     # start screen
@@ -229,12 +230,12 @@ _Required in the mid-project review._
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start round stays disabled (and says why) until each team has two players
+- Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
 
 **Planned**
 - Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
 - More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
 - Trivia tie-break with Open Trivia DB (second API)
-- Live weather for the host's own city, looked up automatically so every room round gets it without a search
 - Profile: match history and stats
 - Formative user test of the deployed app, and fixes based on it
 
