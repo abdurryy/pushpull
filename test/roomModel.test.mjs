@@ -253,3 +253,104 @@ test("closing the room forgets it, so a reload starts fresh", async function () 
     dispose();
   }
 });
+
+test("the host removes a guest and the roster updates when Firebase confirms", async function () {
+  const removed = [];
+  let finish;
+  const sync = fakeRemoval(removed, function holdACB(resolve) { finish = resolve; });
+  const { model: host } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "host", name: "Host" } }));
+  await host.createRoom();
+  host.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
+  const removing = host.removeGuest("max");
+  assert.equal(host.removingUid, "max");
+  host.removeGuest("bo");
+  assert.deepEqual(removed, ["max"]);
+  host.receiveRoom({ code: "K7M4", hostOnline: true, players: withoutPlayer("max") });
+  finish();
+  await removing;
+  assert.equal(host.removingUid, null);
+  assert.deepEqual(host.teams.a.map(p => p.name), ["Ada"]);
+  assert.equal(host.startBlockedReason, "Waiting for 1 more player on Team A…");
+  assert.equal(host.room.code, "K7M4");
+});
+
+test("a failed removal keeps the guest and explains what happened", async function () {
+  const sync = fakeRemoval([], function failACB(resolve, reject) { reject(Object.assign(new Error("denied"), { code: "PERMISSION_DENIED" })); });
+  const { model } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "host", name: "Host" } }));
+  await model.createRoom();
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
+  await model.removeGuest("kim");
+  assert.equal(model.removingUid, null);
+  assert.match(model.error, /Couldn't remove Kim/);
+  assert.equal(model.teams.b.length, 2);
+  await model.removeGuest("nobody");
+  assert.match(model.error, /Couldn't remove Kim/);
+});
+
+test("only the host can remove guests, and not once a round is starting", async function () {
+  const removed = [];
+  const sync = fakeRemoval(removed, function doneACB(resolve) { resolve(); });
+  const { model } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "host", name: "Host" } }));
+  await model.createRoom();
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
+  model.startRound();
+  await model.removeGuest("ada");
+  assert.deepEqual(removed, []);
+
+  const phone = await joinedPhone(fakeRemoval(removed, function doneACB(resolve) { resolve(); }));
+  await phone.removeGuest("max");
+  assert.deepEqual(removed, []);
+});
+
+test("a removed phone leaves the room and says the host removed it", async function () {
+  const phone = await joinedPhone(fakeRemoval([], function doneACB(resolve) { resolve(); }));
+  assert.equal(phone.joined, true);
+  phone.receiveRoom({ code: "K7M4", hostOnline: true, players: withoutPlayer("ada") });
+  assert.equal(phone.code, null);
+  assert.equal(phone.room, null);
+  assert.equal(phone.inputReady, false);
+  assert.equal(phone.removedRoomCode, "K7M4");
+  assert.equal(phone.codeInput, "");
+  phone.setCodeInput("K7M4");
+  await phone.joinRoom();
+  assert.equal(phone.removedRoomCode, null);
+});
+
+test("a phone leaving on its own is not reported as removed", async function () {
+  const sync = fakeRemoval([], function doneACB(resolve) { resolve(); });
+  let phone;
+  sync.removePlayer = async function removeSelfACB() {
+    phone.receiveRoom({ code: "K7M4", hostOnline: true, players: withoutPlayer("ada") });
+  };
+  phone = await joinedPhone(sync);
+  await phone.departRoom();
+  assert.equal(phone.code, null);
+  assert.equal(phone.removedRoomCode, null);
+});
+
+// The full teams after one player is gone.
+function withoutPlayer(uid) {
+  const players = { ...FULL_TEAMS };
+  delete players[uid];
+  return players;
+}
+
+// A fake room service whose removePlayer records the uid and settles the way `settle` says.
+function fakeRemoval(removed, settle) {
+  const sync = fakeSync();
+  sync.trackHostConnection = async function trackHostConnectionACB() {};
+  sync.joinRoom = async function joinRoomACB(code) { return code; };
+  sync.removePlayer = function removePlayerACB(code, uid) {
+    removed.push(uid);
+    return new Promise(settle);
+  };
+  return sync;
+}
+
+// Ada's phone, joined to room K7M4 on Team A.
+async function joinedPhone(sync) {
+  const { model } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "ada", name: "Ada" } }));
+  await model.joinRoom("K7M4");
+  model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
+  return model;
+}
