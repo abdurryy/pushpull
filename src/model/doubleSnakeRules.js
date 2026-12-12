@@ -7,7 +7,8 @@ export const ROWS = 12;
 // The snakes start mirrored: each head is the same number of cells from its own side wall.
 export const TEAM_A_START_X = 4;
 export const TEAM_B_START_X = COLUMNS - 1 - TEAM_A_START_X;
-export const TICK_MS = 240;
+// One step every 350 ms: both teammates must agree on each turn, so a team needs time to react (#369).
+export const TICK_MS = 350;
 export const ROUND_SECONDS = 60;
 
 export const directions = {
