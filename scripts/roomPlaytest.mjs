@@ -480,7 +480,8 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("button", { name: "Start round" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
-    const clearWeather = host.locator(".score-bar-title").getByText("Clear", { exact: true });
+    // The weather word shares its element with the icon's text, so match the part that contains "Clear".
+    const clearWeather = host.locator(".score-bar-title .demo-weather-part").filter({ hasText: "Clear" });
     await clearWeather.waitFor();
     finishForecast();
     await host.waitForFunction(function weatherReadyACB() {
