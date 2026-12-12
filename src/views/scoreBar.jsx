@@ -11,7 +11,9 @@ function formatTime(seconds) {
 }
 
 export function ScoreBar(props) {
-  const warning = props.secondsLeft <= WARNING_SECONDS;
+  // No seconds means no running clock (an interrupted round), so the bar shows only the title.
+  const hasTimer = props.secondsLeft !== null && props.secondsLeft !== undefined;
+  const warning = hasTimer && props.secondsLeft <= WARNING_SECONDS;
 
   return (
     <header className="score-bar">
@@ -22,12 +24,14 @@ export function ScoreBar(props) {
       </div>
       <div className="score-bar-middle">
         <span className="score-bar-title">{props.title}</span>
-        <span
-          key={warning ? props.secondsLeft : "calm"}
-          className={"score-bar-timer numbers" + (warning ? " score-bar-warning" : "")}
-        >
-          {formatTime(props.secondsLeft)}
-        </span>
+        {hasTimer && (
+          <span
+            key={warning ? props.secondsLeft : "calm"}
+            className={"score-bar-timer numbers" + (warning ? " score-bar-warning" : "")}
+          >
+            {formatTime(props.secondsLeft)}
+          </span>
+        )}
       </div>
       <div className="score-bar-team score-bar-team-b">
         <span key={props.scoreB} className="score-bar-score numbers">{props.scoreB}</span>

@@ -232,8 +232,11 @@ async function checkInRoundReconnect(host, phone) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  await host.getByText(`Team A ${scoreA}`, { exact: true }).waitFor();
-  await host.getByText(`Team B ${scoreB}`, { exact: true }).waitFor();
+  // The score bar shows Team A's score first and Team B's last.
+  await host.waitForFunction(function scoresShownACB(expected) {
+    const shown = [...document.querySelectorAll(".score-bar-score")].map(function textCB(score) { return score.textContent; });
+    return shown.join(",") === expected;
+  }, `${scoreA},${scoreB}`);
 }
 
 function waitForRoomSticks(page, expected) {
