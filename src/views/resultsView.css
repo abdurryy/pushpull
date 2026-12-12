@@ -73,6 +73,9 @@
 }
 
 .results-next p + p { color: var(--color-muted); }
+
+/* Why the round ended: the first thing to read after the winner. */
+.results-cause { font-weight: var(--weight-bold); }
 .results .button { font-size: inherit; }
 
 .results-question {

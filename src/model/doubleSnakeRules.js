@@ -30,7 +30,7 @@ function spawnApple(round, random) {
 export function createRound(score = { a: 0, b: 0 }, random = Math.random) {
   const a = { heading: "right", body: [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }] };
   const b = { heading: "left", body: [{ x: 15, y: 6 }, { x: 16, y: 6 }, { x: 17, y: 6 }] };
-  const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, stepEvents: [] };
+  const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, endCause: null, stepEvents: [] };
   return advanceLuckyBox(round, COLUMNS, ROWS, random);
 }
 
@@ -61,16 +61,22 @@ function outside({ x, y }) {
   return x < 0 || x >= COLUMNS || y < 0 || y >= ROWS;
 }
 
-function crashesMove(move, opponent) {
-  if (!move.moved) return false;
+// What a snake's head hit on this move: "wall", "self" or "rival", or null when the move is safe.
+function crashCause(move, opponent) {
+  if (!move.moved) return null;
   const [head, ...body] = move.snake.body;
-  return outside(head) || hasCell(body, head) || hasCell(opponent.snake.body, head);
+  if (outside(head)) return "wall";
+  if (hasCell(body, head)) return "self";
+  if (hasCell(opponent.snake.body, head)) return "rival";
+  return null;
 }
 
-function finishRound(round, outcome) {
+// endCause records why the round ended, so the results screen can explain it (#356).
+function finishRound(round, outcome, endCause) {
   return {
     ...round,
     outcome,
+    endCause,
     stepEvents: [],
     score: {
       a: round.score.a + Number(outcome === "a"),
@@ -79,24 +85,25 @@ function finishRound(round, outcome) {
   };
 }
 
-function finishCrash(round, crashed) {
+function finishCrash(round, crashed, endCause) {
   let outcome = "tie";
   if (crashed.length === 1) outcome = crashed[0] === "a" ? "b" : "a";
   return {
-    ...finishRound(round, outcome),
+    ...finishRound(round, outcome, endCause),
     stepEvents: crashed.map(function crashEventCB(team) {
       return { kind: "crash", team, ...round[team].body[0] };
     }),
   };
 }
 
-export function timeOutRound(round) {
+// The longer snake wins when the clock runs out, or when the board has no free cell left ("fullBoard").
+export function timeOutRound(round, kind = "timeout") {
   if (round.outcome) return round;
-  const aLength = snakeLength(round.a);
-  const bLength = snakeLength(round.b);
-  if (aLength > bLength) return finishRound(round, "a");
-  if (bLength > aLength) return finishRound(round, "b");
-  return finishRound(round, "tie");
+  const lengths = { a: snakeLength(round.a), b: snakeLength(round.b) };
+  const endCause = { kind, lengths };
+  if (lengths.a > lengths.b) return finishRound(round, "a", endCause);
+  if (lengths.b > lengths.a) return finishRound(round, "b", endCause);
+  return finishRound(round, "tie", endCause);
 }
 
 function moveRound(round, inputs, random, moveA, moveB) {
@@ -109,11 +116,10 @@ function moveRound(round, inputs, random, moveA, moveB) {
   const sameHead = sameCell(a.snake.body[0], b.snake.body[0]);
   const swappedHeads = sameCell(a.snake.body[0], round.b.body[0])
     && sameCell(b.snake.body[0], round.a.body[0]);
-  if (a.moved && b.moved && (sameHead || swappedHeads)) return finishCrash(round, ["a", "b"]);
-  const crashed = [];
-  if (crashesMove(a, b)) crashed.push("a");
-  if (crashesMove(b, a)) crashed.push("b");
-  if (crashed.length) return finishCrash(round, crashed);
+  if (a.moved && b.moved && (sameHead || swappedHeads)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
+  const causes = { a: crashCause(a, b), b: crashCause(b, a) };
+  const crashed = ["a", "b"].filter(function crashedCB(team) { return causes[team]; });
+  if (crashed.length) return finishCrash(round, crashed, { kind: "crash", teams: causes });
 
   let next = { ...round, a: a.snake, b: b.snake, stepEvents: [] };
   if (a.ate || b.ate) {
@@ -130,7 +136,7 @@ function moveRound(round, inputs, random, moveA, moveB) {
     }
   }
   if (!next.apple) next.apple = spawnApple(next, random);
-  return next.apple || next.box ? next : { ...timeOutRound(next), stepEvents: next.stepEvents };
+  return next.apple || next.box ? next : { ...timeOutRound(next, "fullBoard"), stepEvents: next.stepEvents };
 }
 
 function movesThisTick(action, slide) {

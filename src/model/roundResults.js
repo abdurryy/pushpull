@@ -7,11 +7,14 @@ export function countRoundApples(counts, events) {
   return next;
 }
 
+// The finished round in a form the results screen can show. endCause says why the round ended; a mode
+// that doesn't record one gives null, and the screen still shows the winner.
 export function summarizeRound(round, apples) {
   if (!round?.outcome) return null;
   return {
     winner: round.outcome === "tie" ? null : round.outcome,
     score: round.score,
     apples,
+    endCause: round.endCause ?? null,
   };
 }
