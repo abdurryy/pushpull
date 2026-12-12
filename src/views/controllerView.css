@@ -117,6 +117,15 @@
   position: relative;
 }
 
+.controller-inputs[data-left-handed="true"] .controller-actions {
+  order: -1;
+  padding-inline: max(var(--space-1), var(--controller-safe-left)) 0;
+}
+
+.controller-inputs[data-left-handed="true"] .controller-stick-pad {
+  inset-inline: var(--space-2) max(var(--space-3), var(--controller-safe-right));
+}
+
 .controller-stick-pad {
   position: absolute;
   inset: calc(max(var(--space-3), var(--controller-safe-top)) + var(--space-2))
@@ -164,7 +173,7 @@
 }
 
 .controller-stick-ring {
-  /* Clamp only the drawing so the whole left half still picks up a drag. */
+  /* Clamp only the drawing so the whole stick half still picks up a drag. */
   --ring-clearance: calc(var(--controller-button) / 2 + var(--space-2));
   left: clamp(var(--ring-clearance), var(--stick-x, 50%), calc(100% - var(--ring-clearance)));
   top: clamp(var(--ring-clearance), var(--stick-y, 50%), calc(100% - var(--ring-clearance)));

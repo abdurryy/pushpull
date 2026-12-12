@@ -31,6 +31,7 @@ export const model = {
   profile: null,
   profileLoadStatus: "idle",
   profileSaveStatus: "idle",
+  profileRetry: 0,
 
   cityQuery: "",
   weatherPromiseState: {},
@@ -63,6 +64,12 @@ export const model = {
   setDisplayName(value) {
     const name = profileName(value);
     if (this.profile && name) this.profile.displayName = name;
+  },
+
+  retryProfile() {
+    if (this.user && (this.profileLoadStatus === "error" || this.profileSaveStatus === "error")) {
+      this.profileRetry += 1;
+    }
   },
 
   setLeftHanded(enabled) {
