@@ -277,9 +277,61 @@ async function checkRoundActions() {
   }
 }
 
+// #225: the host removes one guest. Guests can't remove each other, and the removed phone leaves cleanly.
+async function checkHostRemoval() {
+  const host = client("remover", "remover");
+  const kept = client("kept", "kept");
+  const removed = client("removed", "removed");
+  await eventually(() => [host, kept, removed].every(each => each.model.connected));
+  await host.model.createRoom();
+  const code = host.model.code;
+  const path = "rooms/" + code;
+  await eventually(() => host.model.room?.hostOnline === true);
+  await kept.model.joinRoom(code);
+  await removed.model.joinRoom(code);
+  await eventually(() => kept.model.inputReady && removed.model.inputReady);
+  const seat = host.model.room.players.removed.seat;
+
+  // A guest can't remove another guest, in parts or all at once.
+  await assert.rejects(set(ref(kept.db, path + "/players/removed"), null), /permission.denied/i);
+  await assert.rejects(set(ref(kept.db, path + "/seats/" + seat), null), /permission.denied/i);
+  await assert.rejects(set(ref(kept.db, path + "/inputs/removed"), null), /permission.denied/i);
+  await assert.rejects(makeRoomSync(kept.db).removePlayer(code, "removed"), /permission.denied/i);
+  // The host can't free a seat or clear an input while the player stays.
+  await assert.rejects(set(ref(host.db, path + "/seats/" + seat), null), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, path + "/inputs/removed"), null), /permission.denied/i);
+
+  await host.model.removeGuest("removed");
+  assert.equal(host.model.error, null);
+  await eventually(() => !host.model.room.players?.removed && !host.model.room.seats?.[seat] && !host.model.room.inputs?.removed);
+  await eventually(() => removed.model.removedRoomCode === code && removed.model.code === null);
+  assert.equal(removed.model.inputReady, false);
+  assert.equal(kept.model.code, code);
+  assert.equal(kept.model.joined, true);
+  assert.equal(host.model.room.code, code);
+  await assert.rejects(set(ref(removed.db, path + "/inputs/removed"), { stick: "left" }), /permission.denied/i);
+
+  // Removing a guest who already left changes nothing, and the lobby stays usable.
+  await host.model.removeGuest("removed");
+  await makeRoomSync(host.db).removePlayer(code, "removed");
+  assert.equal(host.model.error, null);
+
+  // The removed phone can join again, and self-leave still works.
+  await removed.model.joinRoom(code);
+  assert.equal(removed.model.code, code, removed.model.error);
+  await eventually(() => removed.model.joined);
+  await removed.model.departRoom();
+  assert.equal(removed.model.removedRoomCode, null);
+  await eventually(() => !host.model.room.players?.removed);
+  await kept.model.departRoom();
+  await host.model.departRoom();
+  console.log("Host removal passed: guests can't remove others, the seat frees, the phone leaves, self-leave still works.");
+}
+
 try {
   await check();
   await checkRoundActions();
+  await checkHostRemoval();
 } finally {
   for (const room of models) room.dispose();
   await Promise.all(apps.map(app => deleteApp(app)));
