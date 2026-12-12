@@ -38,6 +38,10 @@ export function makeRoomModel(sync, appModel) {
     pendingSide: null,
     error: null,
     closedRoomCode: null,
+    // Phone: the room whose host removed this phone, for the message on the join screen.
+    removedRoomCode: null,
+    // TV: the guest being removed while the write is on its way.
+    removingUid: null,
     hostRecovery: null,
     stick: "idle",
     // Counts how often the server dropped this phone's input record, so the phone registers again.
@@ -191,6 +195,7 @@ export function makeRoomModel(sync, appModel) {
       this.pendingSide = null;
       this.error = null;
       this.closedRoomCode = null;
+      this.removedRoomCode = null;
       this.restoreFailed = false;
       this.requestId += 1;
       return this.requestId;
@@ -267,6 +272,13 @@ export function makeRoomModel(sync, appModel) {
         }
         return;
       }
+      if (this.removedByHost(room)) {
+        const removedCode = this.code;
+        this.leaveRoom();
+        this.removedRoomCode = removedCode;
+        if (this.codeInput === removedCode) this.codeInput = "";
+        return;
+      }
       if (!this.room) this.loading = false;
       this.restoringCode = null;
       if (this.role === "player" && (room.hostOnline !== true || this.room?.hostInputEpoch !== room.hostInputEpoch)) {
@@ -280,6 +292,11 @@ export function makeRoomModel(sync, appModel) {
       }
       this.finishHostRecovery();
       this.updateTestTime();
+    },
+
+    // This phone's player record vanished while it was not leaving on its own: the host removed it.
+    removedByHost(room) {
+      return this.joined && !this.loading && !room.players?.[this.user.uid];
     },
 
     // A late disconnect cleanup on the server can remove the record after the phone registered.
@@ -404,10 +421,32 @@ export function makeRoomModel(sync, appModel) {
       this.hostRecovery = null;
       this.error = null;
       this.closedRoomCode = null;
+      this.removedRoomCode = null;
+      this.removingUid = null;
       this.roundStarting = false;
       this.restoringCode = null;
       this.restoreFailed = false;
       this.restoredProgress = null;
+    },
+
+    // The host removes one guest before a round starts. Their seat is freed in the same write.
+    async removeGuest(uid) {
+      if (this.role !== "host" || !this.connected || this.loading || this.removingUid || this.roundStarting) return;
+      if (this.liveRoundActions?.active) return;
+      const guest = this.room?.players?.[uid];
+      if (!guest) return;
+      const { code, requestId } = this;
+      this.error = null;
+      this.removingUid = uid;
+      try {
+        await sync.removePlayer(code, uid);
+      } catch {
+        if (this.requestId === requestId) this.error = "Couldn't remove " + guest.name + ". Check the connection and try again.";
+      } finally {
+        runInAction(function clearRemovingACB() {
+          if (model.requestId === requestId) model.removingUid = null;
+        });
+      }
     },
 
     async departRoom() {
@@ -545,7 +584,7 @@ export function makeRoomModel(sync, appModel) {
       if (!connected) return;
       const next = code && role === "player" && uid ? { code, uid } : null;
       // The host's delete already removed the old input record.
-      if (previousInput && previousInput.code !== model.closedRoomCode
+      if (previousInput && previousInput.code !== model.closedRoomCode && previousInput.code !== model.removedRoomCode
         && (previousInput.code !== next?.code || previousInput.uid !== next?.uid)
         && previousInput.uid === uid) {
         sync.clearInput(previousInput.code, uid).catch(reportRoomError());
