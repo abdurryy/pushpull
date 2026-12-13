@@ -6,6 +6,8 @@ import { TeamChip } from "./teamChip.jsx";
 import "./matchSummaryView.css";
 
 const teams = ["a", "b"];
+// Drawn rounds give no point, so a match has no fixed length. Ten cells is the most that stay readable in one row.
+const MAX_SHOWN_ROUNDS = 10;
 
 function teamName(team) { return "Team " + team.toUpperCase(); }
 
@@ -63,12 +65,14 @@ function ModeStrip({ rounds }) {
 
 export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
   const { winner, score, bestOf, rounds } = summary;
+  const shownRounds = rounds.slice(-MAX_SHOWN_ROUNDS);
   return (
     <section className="summary" aria-labelledby="results-title">
       <div className="summary-result">
         <h1 id="results-title" tabIndex={-1} ref={headingRef}>{teamName(winner)} wins the match</h1>
         <p className="summary-played">
           <span className="numbers">{scoreLine(winner, score)}</span> · best of {bestOf} · {plural(rounds.length, "round")} played
+          {shownRounds.length < rounds.length && " · last " + shownRounds.length + " shown"}
         </p>
       </div>
       <div className="summary-podium">
@@ -76,7 +80,7 @@ export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers
           return <TeamPanel key={team} team={team} wins={score[team]} players={rosters?.[team] || []} winner={winner} />;
         })}
       </div>
-      <ModeStrip rounds={rounds} />
+      <ModeStrip rounds={shownRounds} />
       {/* The status sits beside the buttons, so it never adds a row under them. */}
       <div className="summary-actions">
         <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
