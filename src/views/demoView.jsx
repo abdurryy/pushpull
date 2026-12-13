@@ -66,7 +66,7 @@ function renderWeatherPartCB(part) {
 
 // The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
 function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId) {
-  if (interrupted) return "Round ended";
+  if (interrupted) return modeName(modeId) + " · Round ended";
   if (roundNumber === 0) return modeName(modeId);
   return (
     <>
