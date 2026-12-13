@@ -460,7 +460,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = { ...this.round, score: this.matchSeries.score };
       }
       this.regularScore = this.round.score;
-      this.remoteRoom?.finishVotedRound?.(this.roundActions.id);
+      this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner));
       if (this.matchSeries?.winner) return;
       this.resultSeconds = RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
@@ -473,6 +473,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         return;
       }
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
+    },
+
+    rematch() {
+      if (!this.roundResult || this.pendingTie) return;
+      if (this.remoteRoom?.rematch) return this.remoteRoom.rematch(this.nextForecast);
+      return this.playNextRound();
     },
 
     startTieBreak(now, rematch = false) {

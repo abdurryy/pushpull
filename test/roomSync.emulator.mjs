@@ -1,14 +1,15 @@
 // Integration check: run against the local Realtime Database emulator only.
 import assert from "node:assert/strict";
 import { deleteApp, initializeApp } from "firebase/app";
-import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, set } from "firebase/database";
+import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, set } from "firebase/database";
 import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
 import { TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
-import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
+import { openVote } from "../src/model/roomVoting.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
 import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
 
@@ -207,7 +208,7 @@ async function check() {
 
 // #85: use real room action slots to verify that a teammate's tap is required for Unison.
 async function checkInSyncActions() {
-  const host = client("in-sync-tv");
+  const host = client("in-sync-tv", "in-sync-tv", () => [DOUBLE_SNAKE, IN_SYNC]);
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("in-sync-" + uid));
   const controls = phones.map(phone => makeControllerModel(phone.model));
   const game = makeDemoModel();
@@ -215,6 +216,10 @@ async function checkInSyncActions() {
 
   async function startInSync() {
     assert.equal(await host.model.openRoundVote(null, IN_SYNC), true, host.model.error);
+    await eventually(() => phones.every(phone => phone.model.canCastVote));
+    await Promise.all(phones.map(async function voteCB(phone) {
+      assert.equal(await phone.model.castVote(IN_SYNC), true, phone.model.error);
+    }));
     await eventually(() => host.model.liveMatch?.phase === "playing");
     const id = host.model.liveMatch.activeRoundId;
     assert.equal(game.startRound(IN_SYNC, null, host.model, null, id), true);
@@ -301,18 +306,36 @@ async function checkRoundActions() {
     assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);
     await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === id));
     const matchPath = "rooms/" + host.model.code + "/match";
+    const ballotsPath = "rooms/" + host.model.code + "/ballots/" + id;
     await assert.rejects(set(ref(phones[0].db, matchPath + "/phase"), "playing"), /permission.denied/i);
     await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
-    const result = modeId === DOUBLE_SNAKE
-      ? { modeId, votesFirst: 3, votesSecond: 1 }
-      : { modeId, votesFirst: 1, votesSecond: 3 };
-    assert.equal(await host.model.resolveRoundVote(id, result), true, host.model.error);
+    await assert.rejects(set(ref(host.db, matchPath + "/phase"), "resolving"), /permission.denied/i);
+    const otherMode = modeId === DOUBLE_SNAKE ? fixture.id : DOUBLE_SNAKE;
+    const first = phones[0];
+    const firstBallot = ref(first.db, ballotsPath + "/" + first.session.user.uid);
+    const secondUid = phones[1].session.user.uid;
+    await assert.rejects(set(ref(first.db, ballotsPath + "/" + secondUid), { choice: "first" }), /permission.denied/i);
+    assert.equal(await first.model.castVote(modeId), true);
+    await eventually(() => first.model.playerVote === modeId);
+    goOffline(first.db);
+    await eventually(() => !first.model.connected);
+    goOnline(first.db);
+    await eventually(() => first.model.inputReady && first.model.playerVote === modeId);
+    assert.equal(await first.model.castVote(otherMode), false);
+    await assert.rejects(set(firstBallot, { choice: "second" }), /permission.denied/i);
+    await assert.rejects(remove(firstBallot), /permission.denied/i);
+    await Promise.all(phones.slice(1).map(async function voteCB(phone, index) {
+      assert.equal(await phone.model.castVote(index === 2 ? otherMode : modeId), true);
+    }));
+    await eventually(() => [host, ...phones].every(phone => phone.model.liveMatch?.phase === "modeIntro"
+      && phone.model.votedRound.voteResult.modeId === modeId));
+    const expected = modeId === DOUBLE_SNAKE ? [3, 1] : [1, 3];
+    assert.deepEqual([host.model.votedRound.voteResult.votesFirst, host.model.votedRound.voteResult.votesSecond], expected);
+    await assert.rejects(set(firstBallot, { choice: "first" }), /permission.denied/i);
     await eventually(() => host.model.liveMatch?.phase === "countdown");
-    assert.equal(await host.model.resolveRoundVote(id, { ...result, modeId: DOUBLE_SNAKE }), false);
     await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
     assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);
     await eventually(() => host.model.liveMatch?.phase === "playing");
-    const otherMode = modeId === DOUBLE_SNAKE ? fixture.id : DOUBLE_SNAKE;
     assert.equal(game.startRound(otherMode, null, host.model, null, id), undefined);
     assert.equal(game.startRound(modeId, null, host.model, null, id), true);
     assert.equal(game.roundActions.id, id);
@@ -471,6 +494,120 @@ async function checkRoundActions() {
 }
 
 // #225: the host removes one guest. Guests can't remove each other, and the removed phone leaves cleanly.
+async function checkBallotDeadline() {
+  const host = client("deadline-tv", "deadline-tv", () => [DOUBLE_SNAKE, fixture.id]);
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("deadline-" + uid));
+  await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+  await host.model.createRoom();
+  await eventually(() => host.model.room?.hostOnline === true);
+  for (const [index, phone] of phones.entries()) {
+    await phone.model.joinRoom(host.model.code);
+    await eventually(() => phone.model.inputReady);
+    const side = index < 2 ? "a" : "b";
+    await phone.model.pickSide(side);
+    await eventually(() => phone.model.side === side);
+  }
+  await eventually(() => host.model.canStart);
+
+  for (const castTie of [true, false]) {
+    assert.equal(await host.model.openRoundVote(null), true);
+    await eventually(() => host.model.liveMatch?.phase === "voting");
+    const id = host.model.liveMatch.activeRoundId;
+    const { choices, tieBreakChoice } = host.model.votedRound;
+    await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === id));
+    if (castTie) {
+      assert.equal(await phones[0].model.castVote(choices.first), true);
+      assert.equal(await phones[1].model.castVote(choices.second), true);
+    }
+    assert.equal(host.model.liveMatch.phase, "voting");
+    await when(() => host.model.liveMatch?.phase === "playing", { timeout: 15_000 });
+    const count = castTie ? 1 : 0;
+    const result = { modeId: choices[tieBreakChoice], votesFirst: count, votesSecond: count };
+    assert.deepEqual({ ...host.model.votedRound.voteResult }, result);
+    const abstained = phones[2];
+    const votePath = "rooms/" + host.model.code + "/ballots/" + id + "/" + abstained.session.user.uid;
+    await assert.rejects(set(ref(abstained.db, votePath), { choice: "first" }), /permission.denied/i);
+    assert.deepEqual({ ...host.model.votedRound.voteResult }, result);
+    await host.model.finishVotedRound(id);
+    await eventually(() => host.model.liveMatch?.phase === "results");
+  }
+  await host.model.departRoom();
+  console.log("Ballot deadline passed: tied and empty ballots use the stored draw, and an abstainer cannot vote late.");
+}
+
+async function checkHostedRematch() {
+  const host = client("rematch-tv", "rematch-tv", () => [DOUBLE_SNAKE, ORCHARD_SPRINT]);
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("rematch-" + uid));
+  const game = makeDemoModel();
+  await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+  await host.model.createRoom();
+  const { code } = host.model;
+  await eventually(() => host.model.room?.hostOnline);
+  for (const [index, phone] of phones.entries()) {
+    await phone.model.joinRoom(code);
+    await eventually(() => phone.model.inputReady);
+    const side = index < 2 ? "a" : "b";
+    await phone.model.pickSide(side);
+    await eventually(() => phone.model.side === side);
+  }
+  await eventually(() => host.model.canStart);
+  assert.equal(await host.model.openRoundVote(null), true);
+  await eventually(() => phones.every(phone => phone.model.canCastVote));
+  await Promise.all(phones.map(async function voteCB(phone) { assert.equal(await phone.model.castVote(ORCHARD_SPRINT), true); }));
+  await eventually(() => host.model.liveMatch?.phase === "playing");
+  const completedId = host.model.liveMatch.activeRoundId;
+  game.setMatchLength(1);
+  assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, completedId), true);
+  runInAction(function bLeadsACB() {
+    game.round = { ...game.round, pickups: { a: 0, b: 2 } };
+    game.deadline = 0;
+  });
+  game.tick();
+  await eventually(() => host.model.canRematch);
+  const seats = { ...host.model.room.seats };
+
+  const forged = openVote(host.model.liveMatch, {
+    epoch: host.model.actionHostEpoch, id: crypto.randomUUID(), eligible: host.model.voteEligibleSeats,
+    rematchOf: completedId, now: Date.now(), expiresAt: host.model.room.meta.expiresAt,
+  });
+  forged.rounds[forged.activeRoundId].choices.first = DOUBLE_SNAKE;
+  await assert.rejects(set(ref(host.db, "rooms/" + code + "/match"), forged), /permission.denied/i);
+
+  const first = game.rematch();
+  assert.equal(game.rematch(), false);
+  assert.equal(await first, true);
+  await eventually(() => host.model.votedRound?.rematchOf === completedId);
+  const cancelledId = host.model.liveMatch.activeRoundId;
+  const departing = phones[3];
+  await departing.model.departRoom();
+  await eventually(() => host.model.liveMatch?.activeRoundId === completedId && !host.model.canRematch
+    && phones[0].model.phoneRematchStatus === "Waiting for 1 more player on Team B…");
+  assert.equal(game.rematch(), false);
+  await departing.model.joinRoom(code);
+  await eventually(() => departing.model.inputReady);
+  await departing.model.pickSide("b");
+  await eventually(() => host.model.canRematch);
+
+  assert.equal(await game.rematch(), true);
+  await eventually(() => host.model.votedRound?.rematchOf === completedId);
+  const rematchId = host.model.liveMatch.activeRoundId;
+  assert.notEqual(rematchId, cancelledId);
+  assert.deepEqual({ ...host.model.room.seats }, seats);
+  const staleSteering = ref(phones[0].db, "rooms/" + code + "/inputs/" + phones[0].session.user.uid + "/stick");
+  await set(staleSteering, "up");
+  await when(() => host.model.liveMatch?.phase === "playing", { timeout: 12_000 });
+  await eventually(() => phones[0].model.steeringRoundId === rematchId);
+  assert.equal(host.model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
+  assert.deepEqual(host.model.steering, [null, null, null, null]);
+  assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, rematchId), true);
+  assert.deepEqual(game.round.score, { a: 0, b: 0 });
+  assert.equal(game.roundNumber, 1);
+  phones[0].model.setStick("up");
+  await eventually(() => host.model.steering[0] === "up");
+  await host.model.departRoom();
+  console.log("Rematch passed: same mode and seats, one request, missing-seat recovery, score reset and fresh input.");
+}
+
 async function checkHostRemoval() {
   const host = client("remover", "remover");
   const kept = client("kept", "kept");
@@ -525,6 +662,8 @@ try {
   await checkInSyncActions();
   await check();
   await checkRoundActions();
+  await checkBallotDeadline();
+  await checkHostedRematch();
   await checkHostRemoval();
 } finally {
   for (const room of models) room.dispose();

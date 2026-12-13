@@ -50,6 +50,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
+      countdown={room?.roundCountdown}
       columns={mode.columns}
       rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}

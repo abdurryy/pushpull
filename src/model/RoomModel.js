@@ -3,11 +3,15 @@ import { makeAutoObservable, reaction, runInAction } from "mobx";
 import { activeRoomTest, normalizeRoomCode, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
 import { roundVoteChoices, getRoundMode } from "./roundModes.js";
-import { acceptVote, activeVote, currentMatch, openVote, startVotedPlay, updateVote } from "./roomVoting.js";
+import { tallyBallot } from "./ballot.js";
+import {
+  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, openVote, startVotedCountdown, startVotedPlay, updateVote,
+} from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
 const BUTTONS = ["dash", "ping", "shed", "hold"];
+const VOTE_PHASES = ["voting", "resolving", "modeIntro", "countdown"];
 // Double Snake is two against two: a round can start only with exactly this many players on each team.
 const TEAM_SIZE = 2;
 
@@ -71,8 +75,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     lobbyEvents: [],
     lobbyEventCount: 0,
     voteRequest: null,
+    voteSubmission: null,
     votedRoundStarted: null,
     voteClockOffset: 0,
+    countdownTime: Date.now(),
+    goUntil: null,
     voteForecast: null,
     // After a reload: the code of the room being reopened, whether a temporary failure can be retried,
     // and the completed score and round number saved with the room.
@@ -121,13 +128,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
 
     get steering() {
-      if (this.reconnectingHost) return [null, null, null, null];
+      if (this.reconnectingHost || this.countdownInputPaused) return [null, null, null, null];
       const { a, b } = this.teams;
       const inputs = this.room.inputs;
       const epoch = this.room.hostInputEpoch;
+      const roundId = this.steeringRoundId;
       function stickFor(player) {
         const input = inputs?.[player?.id];
-        const stick = input?.hostInputEpoch === epoch ? input?.stick : null;
+        // A delayed phone can still send lobby input without having seen Go.
+        if (input?.hostInputEpoch !== epoch || (roundId && input?.stickRoundId !== roundId)) return null;
+        const stick = input?.stick;
         return stick !== "idle" && STICKS.includes(stick) ? stick : null;
       }
       return [stickFor(a[0]), stickFor(a[1]), stickFor(b[0]), stickFor(b[1])];
@@ -140,9 +150,105 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     get liveMatch() { return currentMatch(this.room); },
 
     get votedRound() { return activeVote(this.liveMatch); },
+    get syncedCountdownRound() { return this.votedRound?.number === 1 || Boolean(this.votedRound?.rematchOf); },
+
+    get countdownInputPaused() {
+      return this.liveMatch?.phase === "countdown" && this.syncedCountdownRound;
+    },
+
+    get steeringRoundId() {
+      if (this.liveMatch?.phase === "playing" && this.syncedCountdownRound) return this.liveMatch.activeRoundId;
+      return null;
+    },
+
+    setVoteClockOffset(offset) { this.voteClockOffset = offset; },
+
+    get roundCountdown() {
+      if (this.reconnectingHost) return null;
+      if (this.countdownInputPaused) {
+        const remaining = this.votedRound.countdownEndsAt - this.countdownTime - this.voteClockOffset;
+        // Keep showing 1 until the host's transition to playing arrives.
+        return String(Math.min(COUNTDOWN_MS / 1000, Math.max(1, Math.ceil(remaining / 1000))));
+      }
+      if (this.liveMatch?.phase === "playing" && this.goUntil > this.countdownTime) return "Go!";
+      return null;
+    },
+
+    updateCountdownTime() { this.countdownTime = Date.now(); },
+
+
+    get currentBallots() { return this.room?.ballots?.[this.liveMatch?.activeRoundId] ?? {}; },
+
+    get playerVote() {
+      const choice = this.currentBallots[this.user?.uid]?.choice;
+      return this.votedRound?.choices?.[choice] ?? null;
+    },
+
+    get ballotPending() {
+      return this.voteSubmission?.roundId === this.liveMatch?.activeRoundId && Boolean(this.voteSubmission?.pending);
+    },
+
+    get ballotError() {
+      if (this.voteSubmission?.roundId === this.liveMatch?.activeRoundId) return this.voteSubmission?.error;
+      return null;
+    },
+
+    get playerBallot() {
+      const phase = this.liveMatch?.phase;
+      if (!this.joined || !this.votedRound || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      const choices = Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
+        return { id, label: getRoundMode(id)?.label ?? id };
+      });
+      return {
+        choices,
+        savedMode: choices.find(option => option.id === this.playerVote)?.label,
+        winner: phase === "modeIntro" ? this.winningModeLabel : null,
+        counting: phase === "resolving",
+        pending: this.ballotPending,
+        error: this.playerVote ? null : this.ballotError,
+        canVote: this.canCastVote,
+      };
+    },
+
+    get canCastVote() {
+      if (!this.joined || this.reconnectingHost || this.liveMatch?.phase !== "voting" || this.playerVote || this.ballotPending) return false;
+      const { uid } = this.user;
+      const { seat, side } = this.room.players[uid];
+      const voter = this.votedRound?.eligible[seat];
+      return voter?.uid === uid && voter.team === side && this.room.seats?.[seat] === uid;
+    },
+
+    async castVote(modeId) {
+      if (!this.canCastVote) return false;
+      const { first, second } = this.votedRound.choices;
+      const choice = modeId === first ? "first" : second && modeId === second ? "second" : null;
+      if (!choice) return false;
+
+      const { code, requestId } = this;
+      const { uid } = this.user;
+      const roundId = this.liveMatch.activeRoundId;
+      this.voteSubmission = { roundId, pending: true };
+      try {
+        return await sync.castVote(code, roundId, uid, choice);
+      } catch {
+        runInAction(function reportVoteErrorACB() {
+          if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId && !model.playerVote) {
+            model.voteSubmission = { roundId, error: "Couldn't save your vote. Try again if voting is still open." };
+          }
+        });
+        return false;
+      } finally {
+        runInAction(function clearVoteSubmissionACB() {
+          if (model.requestId === requestId && model.voteSubmission?.roundId === roundId && model.voteSubmission.pending) {
+            model.voteSubmission = null;
+          }
+        });
+      }
+    },
+
 
     get roundStarting() {
-      return Boolean(this.voteRequest || ["voting", "countdown"].includes(this.liveMatch?.phase));
+      return Boolean(this.voteRequest || VOTE_PHASES.includes(this.liveMatch?.phase));
     },
 
     get winningModeLabel() {
@@ -151,8 +257,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
 
     get voteStatus() {
       if (this.liveMatch?.phase === "voting") return "Voting for a game mode…";
+      if (this.liveMatch?.phase === "resolving") return "Counting votes…";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
+      if (this.liveMatch?.phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
       if (this.liveMatch?.phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
       return null;
     },
@@ -178,7 +286,21 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         && (phase === "lobby" || phase === "results");
     },
 
-    async openRoundVote(forecast, preferredModeId) {
+    get rematchResult() { return this.liveMatch?.phase === "results" && this.votedRound?.matchComplete === true; },
+
+    get canRematch() { return this.canOpenVote && this.rematchResult; },
+
+    get phoneRematchStatus() {
+      if (!this.rematchResult) return null;
+      return this.teamStartBlockedReason ?? "Waiting for the host to start the next match…";
+    },
+
+    rematch(forecast) {
+      if (!this.canRematch) return false;
+      return this.openRoundVote(forecast, undefined, this.liveMatch.activeRoundId);
+    },
+
+    async openRoundVote(forecast, preferredModeId, rematchOf = null) {
       if (!this.canOpenVote) return false;
       const { actionHostEpoch: epoch, requestId, code } = this;
       const id = crypto.randomUUID();
@@ -191,9 +313,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         runInAction(function setVoteClockACB() { model.voteClockOffset = offset; });
         const eligible = this.voteEligibleSeats;
         const expiresAt = this.room.meta.expiresAt;
-        const modes = modeIds(preferredModeId);
+        const modes = rematchOf ? [] : modeIds(preferredModeId);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
-        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice };
+        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf };
         const written = await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
         if (!written && this.requestId === requestId && this.liveMatch?.activeRoundId !== id) {
           this.setError(new Error("Couldn't open the vote. Try again or create a new room."));
@@ -209,30 +331,40 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       }
     },
 
-    resolveRoundVote(id, result) {
-      const expiresAt = this.room?.meta.expiresAt;
-      if (!this.voteRosterReady) return;
-      return changeMatch(function resolveVoteACB(match, epoch, now) {
-        return acceptVote(match, { epoch, id, result, modeIds: modeIds(result.modeId), now, expiresAt });
-      });
-    },
-
-    advanceRoundVote() {
+    async advanceRoundVote() {
       const { liveMatch, votedRound } = this;
-      if (!votedRound) return;
+      if (!this.actionHostEpoch || !votedRound) return;
       const { phase, activeRoundId: id } = liveMatch;
-      if (phase !== "voting" && phase !== "countdown") return;
+      if (!VOTE_PHASES.includes(phase)) return;
       if (!this.voteRosterReady) {
         return changeMatch(function abandonVoteACB(match, epoch) {
+          if (votedRound.rematchOf) return cancelRematch(match, epoch, id, phase);
           return updateVote(match, epoch, id, phase, "lobby");
         });
       }
-      if (phase === "voting" && !votedRound.choices.second) {
-        return this.resolveRoundVote(id, { modeId: votedRound.choices.first, votesFirst: 0, votesSecond: 0 });
+      if (phase === "voting") {
+        const votes = this.currentBallots;
+        return changeMatch(function freezeVoteACB(match, epoch, now) { return freezeVote(match, epoch, id, votes, now); });
       }
-      if (phase === "countdown") {
-        return changeMatch(function beginPlayACB(match, epoch, now) { return startVotedPlay(match, epoch, id, now); });
+      if (phase === "resolving") {
+        const { code, requestId } = this;
+        try {
+          // Read once the freeze is committed so an accepted vote can't miss the tally.
+          const votes = await sync.readBallots(code, id);
+          if (this.requestId !== requestId || this.liveMatch?.activeRoundId !== id || !this.voteRosterReady) return false;
+          const expiresAt = this.room.meta.expiresAt;
+          return changeMatch(function resolveVoteACB(match, epoch, now) {
+            return acceptVote(match, { epoch, id, votes, now, expiresAt });
+          });
+        } catch (error) {
+          if (this.requestId === requestId) this.setError(error);
+          return false;
+        }
       }
+      if (phase === "modeIntro") {
+        return changeMatch(function beginCountdownACB(match, epoch, now) { return startVotedCountdown(match, epoch, id, now); });
+      }
+      return changeMatch(function beginPlayACB(match, epoch, now) { return startVotedPlay(match, epoch, id, now); });
     },
 
     claimVotedRound(id, modeId) {
@@ -242,10 +374,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       return true;
     },
 
-    finishVotedRound(id) {
+    finishVotedRound(id, matchComplete = false) {
       if (!id) return;
       return changeMatch(function finishVoteRoundACB(match, epoch) {
-        return updateVote(match, epoch, id, "playing", "results");
+        const fields = matchComplete ? { matchComplete: true } : undefined;
+        return updateVote(match, epoch, id, "playing", "results", fields);
       });
     },
 
@@ -288,6 +421,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       if (this.hostRecovery === "clearing") return "Waiting for the phones to clear their steering…";
       // The roster on screen still shows the guest being removed, so a round must wait for the removal.
       if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
+      return this.teamStartBlockedReason;
+    },
+
+    get teamStartBlockedReason() {
       const { a, b } = this.teams;
       if (a.length > TEAM_SIZE) return "Team A has " + a.length + " players. One of them needs to switch to Team B.";
       if (b.length > TEAM_SIZE) return "Team B has " + b.length + " players. One of them needs to switch to Team A.";
@@ -382,6 +519,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       this.voteRequest = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
+      this.goUntil = null;
       // Keep the saved progress when the same room opens again, for example right after a reload.
       const uid = this.user.uid;
       if (role === "host" && (this.savedRoom?.code !== code || this.savedRoom?.uid !== uid)) this.savedRoom = { uid, code };
@@ -417,7 +555,23 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       this.updateActionFeedback(room);
       // Only changes after the TV has the room count: the players already there when it opens or reloads stay quiet.
       if (this.role === "host" && this.room) this.addLobbyEvents(this.room.players ?? {}, room.players ?? {});
+      const previousMatch = this.liveMatch;
+      const previousCountdown = this.countdownInputPaused;
       this.room = room;
+      if (this.countdownInputPaused && !previousCountdown) {
+        this.goUntil = null;
+        if (this.role === "player") this.setStick("idle");
+      }
+      if (this.steeringRoundId && previousMatch?.phase !== "playing" && this.role === "player") {
+        this.setStick("idle");
+      }
+      if (previousCountdown && this.liveMatch?.phase === "playing"
+        && previousMatch.activeRoundId === this.liveMatch.activeRoundId) {
+        const now = Date.now();
+        const goUntil = this.votedRound.countdownEndsAt - this.voteClockOffset + 1000;
+        // The TV shows Go even if approving the phase change was slow. A late phone just resumes play.
+        this.goUntil = this.role === "host" ? Math.max(now + 600, goUntil) : goUntil;
+      }
       if (this.lostInputRecord()) {
         this.clearSteering();
         this.inputResets += 1;
@@ -526,8 +680,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
 
     setStick(direction) {
       if (!this.inputReady || this.reconnectingHost || !STICKS.includes(direction) || this.stick === direction) return;
+      if (this.countdownInputPaused && direction !== "idle") return;
       this.stick = direction;
-      sync.setStick(this.code, this.user.uid, direction).catch(reportRoomError());
+      sync.setStick(this.code, this.user.uid, direction, this.steeringRoundId).catch(reportRoomError());
     },
 
     pressButton(button) {
@@ -696,6 +851,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
   }
 
   const stopConnection = sync.watchConnection(model.setConnected);
+  const stopServerOffset = sync.watchServerOffset(model.setVoteClockOffset);
   let stopRoom;
   let previousInput;
   let inputRegistration = 0;
@@ -727,25 +883,55 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
   );
   let voteTimer;
+  let voteSchedule = 0;
   const stopVoteTimer = reaction(
     function voteDeadlineACB() {
       const { liveMatch, votedRound } = model;
       if (!model.actionHostEpoch || !votedRound) return null;
-      if (liveMatch.phase === "voting" && !votedRound.choices.second) return [liveMatch.activeRoundId, votedRound.voteClosesAt];
-      if (liveMatch.phase === "countdown") return [liveMatch.activeRoundId, votedRound.countdownEndsAt];
-      return null;
-    },
-    function scheduleVoteTransitionACB(deadline) {
-      clearTimeout(voteTimer);
-      if (deadline) {
-        // Allow for small estimation errors in the server offset at the countdown deadline.
-        voteTimer = setTimeout(model.advanceRoundVote, Math.max(0, deadline[1] - Date.now() - model.voteClockOffset + 150));
+      const { phase, activeRoundId } = liveMatch;
+      if (!VOTE_PHASES.includes(phase)) return null;
+      let deadline = 0;
+      if (model.voteRosterReady) {
+        if (phase === "voting" && !tallyBallot(votedRound, model.currentBallots).allVoted) deadline = votedRound.voteClosesAt;
+        if (phase === "modeIntro") deadline = votedRound.modeIntroEndsAt;
+        if (phase === "countdown") deadline = votedRound.countdownEndsAt;
       }
+      return [activeRoundId, phase, deadline, deadline ? model.voteClockOffset : 0];
+    },
+    function scheduleVoteTransitionACB(transition) {
+      clearTimeout(voteTimer);
+      const schedule = ++voteSchedule;
+      if (!transition) return;
+      const [, , deadline, offset] = transition;
+      // Allow for small estimation errors at server deadlines. An all-voted ballot can close immediately.
+      const delay = deadline ? Math.max(0, deadline - Date.now() - offset + 150) : 0;
+      let retries = 0;
+      async function advanceACB() {
+        const committed = await model.advanceRoundVote();
+        if (!committed && schedule === voteSchedule && retries < 3) {
+          retries += 1;
+          voteTimer = setTimeout(advanceACB, 500);
+        }
+      }
+      voteTimer = setTimeout(advanceACB, delay);
     },
     {
       equals(first, second) {
-        return first?.[0] === second?.[0] && first?.[1] === second?.[1];
+        return first?.[0] === second?.[0] && first?.[1] === second?.[1] && first?.[2] === second?.[2] && first?.[3] === second?.[3];
       },
+    },
+  );
+  let countdownTimer;
+  const stopCountdownClock = reaction(
+    function countdownVisibleACB() {
+      return !model.reconnectingHost && (model.countdownInputPaused
+        || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime));
+    },
+    function updateCountdownClockACB(visible) {
+      clearInterval(countdownTimer);
+      if (!visible) return;
+      model.updateCountdownTime();
+      countdownTimer = setInterval(model.updateCountdownTime, 100);
     },
   );
   let testExpiry;
@@ -806,10 +992,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     model,
     dispose() {
       stopConnection();
+      stopServerOffset();
       stopRoom?.();
       stopRoomReaction();
       stopVoteTimer();
+      voteSchedule += 1;
       clearTimeout(voteTimer);
+      stopCountdownClock();
+      clearInterval(countdownTimer);
       stopTestExpiry();
       clearTimeout(testExpiry);
       stopAuth();

@@ -155,7 +155,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
 │   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
-│   │   ├── countdown.jsx/.css    # TV round logo and countdown over the board
+│   │   ├── countdown.jsx/.css    # shared countdown for the TV board and phone controller
 │   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
 │   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
 │   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
@@ -239,7 +239,7 @@ _Required in the mid-project review._
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
-- In Sync rules and direct keyboard/room boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)
+- In Sync rules for keyboard and hosted boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)
 - A TV sound cue for every mode action in the release roster, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
@@ -250,8 +250,11 @@ _Required in the mid-project review._
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 
 **Planned**
-- Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
-- More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
+- The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
+- Match flow between rounds: scoreboard, final podium and rematch (prototype tested with users this week)
+- The TV and phones show a shared countdown for the first round and for rematches. Steering starts at Go and requires a fresh press.
+- A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
+- More game modes: Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
 - Profile: match history and stats
 - Formative user test of the deployed app, and fixes based on it
 

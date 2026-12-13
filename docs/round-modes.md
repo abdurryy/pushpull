@@ -38,7 +38,7 @@ In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one
 - **Echo step** (`sync-echo-step`). After an agreed move, call the action and let one stick go neutral while the other keeps the last direction. The snake takes exactly one straight step. Turning or agreeing after a stop requires both sticks again.
 - **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
 
-**Try it.** Open `/demo?mode=in-sync` on the keyboard or `/room/game?mode=in-sync` as a room host. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Mode-specific phone buttons are tracked in [#141](https://github.com/abdurryy/pushpull/issues/141).
+**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Mode-specific phone buttons are tracked in [#141](https://github.com/abdurryy/pushpull/issues/141).
 
 Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room` checks agreement through the phone joysticks.
 

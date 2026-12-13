@@ -1,4 +1,4 @@
-// View component (TV): the optional round logo and countdown displayed over the board.
+// View component: the round countdown for the TV board and phone controller.
 import { useState } from "react";
 import { PushMark } from "./pushMark.jsx";
 import { SoundCues } from "./soundCues.jsx";
@@ -38,12 +38,13 @@ function RoundIntro() {
   );
 }
 
-export function Countdown({ value, introKey }) {
+export function Countdown({ value, introKey, compact }) {
   const showIntro = introKey != null && (!value || value === "3");
   if (!value && !showIntro) return null;
+  const layout = compact ? " countdown-compact" : "";
 
   return (
-    <div className={showIntro ? "countdown countdown-with-intro" : "countdown"} role="status">
+    <div className={"countdown" + layout + (showIntro ? " countdown-with-intro" : "")} role="status">
       {showIntro && <RoundIntro key={introKey} />}
       {/* A new key for each step replays the entry animation. */}
       {value && <span key={value} className="countdown-value">{value}</span>}

@@ -1,5 +1,6 @@
 /* TV View: a score strip, one outcome or question, and the next action. */
 .results {
+  position: relative;
   box-sizing: border-box;
   display: grid;
   gap: var(--space-5);

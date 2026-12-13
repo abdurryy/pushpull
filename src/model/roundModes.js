@@ -1,4 +1,5 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
+import { chooseBallotModes } from "./ballot.js";
 import { inSyncActions } from "./inSyncActions.js";
 import { combineInSyncSticks, createInSyncRound, IN_SYNC, inSyncStopReason, stepInSyncRound } from "./inSyncRules.js";
 import {
@@ -93,7 +94,8 @@ export function getRoundMode(id) {
   return modes.get(id);
 }
 
-// Until #130 adds the ballot, the host screen offers the mode it opened, or Double Snake in the lobby.
-export function roundVoteChoices(modeId = DOUBLE_SNAKE) {
-  return modes.has(modeId) ? [modeId] : [];
+export function roundVoteChoices(modeId) {
+  const available = [...modes.keys()].filter(function defaultModeCB(id) { return id !== ORCHARD_SPRINT_CRATES; });
+  const choices = chooseBallotModes(available);
+  return modeId === ORCHARD_SPRINT_CRATES ? [modeId, ...choices.slice(0, 1)] : choices;
 }

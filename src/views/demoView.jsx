@@ -3,6 +3,7 @@ import { Fragment, useEffect, useRef } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { PushMark } from "./pushMark.jsx";
 import { GameBoard } from "./gameBoard.jsx";
+import { Countdown } from "./countdown.jsx";
 import { LuckyBoxNotice } from "./luckyBoxNotice.jsx";
 import { modeName, modeRule } from "./modeCopy.js";
 import { SoundCues } from "./soundCues.jsx";
@@ -217,7 +218,9 @@ export function DemoView(props) {
               tickMs={props.tickMs}
               label={boardLabel(props.snakes, props.box)}
             />
-            {!round && !props.interrupted && <p className="demo-overlay">Start a round to place both snakes on the board.</p>}
+            {!round && !props.interrupted && !props.countdown && (
+              <p className="demo-overlay">Start a round to place both snakes on the board.</p>
+            )}
             {props.interrupted && (
               <div className="demo-overlay">
                 <StatusMessage kind="waiting">
@@ -226,6 +229,7 @@ export function DemoView(props) {
               </div>
             )}
             {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+            <Countdown value={props.countdown} />
           </div>
         </div>
         {(roomMode || teamStopReasons) && (
