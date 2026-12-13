@@ -65,12 +65,12 @@ function renderWeatherPartCB(part) {
 }
 
 // The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
-function roomScoreTitle(interrupted, roundNumber, playing, weather, modeLabel) {
+function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId) {
   if (interrupted) return "Round ended";
-  if (roundNumber === 0) return modeLabel;
+  if (roundNumber === 0) return modeName(modeId);
   return (
     <>
-      {modeLabel} · Round {roundNumber}
+      {modeName(modeId)} · Round {roundNumber}
       {playing && weatherParts(weather).map(renderWeatherPartCB)}
     </>
   );
@@ -149,7 +149,6 @@ export function DemoView(props) {
   }
 
   const { round, roundNumber, seconds, weather } = props;
-  const modeLabel = modeName(props.modeId);
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
@@ -159,7 +158,7 @@ export function DemoView(props) {
       <div className="demo-intro">
         <header className="demo-header">
           {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
-          <h1>{modeLabel}</h1>
+          <h1>{modeName(props.modeId)}</h1>
           {roomMode
             ? <p>Room <strong className="numbers">{props.roomCode}</strong> · {modeRule(props.modeId)}</p>
             : <p>{modeRule(props.modeId)}</p>}
@@ -188,7 +187,7 @@ export function DemoView(props) {
       </div>
       <div className="demo-playfield">
         {roomMode ? (
-          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, modeLabel)}
+          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId)}
             secondsLeft={props.interrupted ? null : seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />
         ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
         {props.crate && !props.interrupted && (roomMode || playing) && (
