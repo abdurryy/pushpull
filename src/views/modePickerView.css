@@ -103,3 +103,16 @@
 .mode-picker-grid > li {
   display: grid;
 }
+
+/* A laptop window (design.md, Laptop hosts) is too short for two rows of full-size tiles and the picked mode,
+   so the tiles shrink and the gaps tighten there, never on a 1080p TV. */
+@media (max-height: 48rem) {
+  .mode-picker { gap: var(--space-3); }
+  .mode-picker-stage { gap: var(--space-3); }
+  .mode-picker-grid {
+    grid-template-columns: repeat(4, minmax(0, 28svh));
+    gap: var(--space-3);
+  }
+  .mode-picker-grid .mode-tile { padding: var(--space-2); }
+  .mode-picker-detail { gap: var(--space-1); min-height: 0; }
+}
