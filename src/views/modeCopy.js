@@ -1,6 +1,10 @@
 // View text: each round mode's name and its one-line explanation, shared by the board and the scorecard.
 export const modeCopy = {
   "double-snake": { name: "Double Snake", rule: "Eat apples to grow. Outlast the other team." },
+  wraparound: {
+    name: "Wraparound",
+    rule: "Cross an edge to come out on the opposite side. A blocked exit still crashes.",
+  },
   "orchard-sprint": { name: "Orchard Sprint", rule: "First team to five apples wins, or the most apples when time runs out. A crash sends your snake back to the start." },
   "orchard-sprint-crates": {
     name: "Orchard Sprint",

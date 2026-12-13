@@ -7,8 +7,11 @@ import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
+import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
+
 export const DOUBLE_SNAKE = "double-snake";
 export const ORCHARD_SPRINT = "orchard-sprint";
+export const WRAPAROUND = "wraparound";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
 export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
 
@@ -61,8 +64,26 @@ const orchardSprintCrates = {
   },
 };
 
+const wraparound = {
+  id: WRAPAROUND,
+  label: "Wraparound",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createWraparoundRound,
+  step(round, { inputs, random }) {
+    return stepWraparoundRound(round, inputs, random);
+  },
+  timeout: timeOutRound,
+  crate: null,
+};
+
 const modes = new Map([
   [doubleSnake.id, doubleSnake],
+  [wraparound.id, wraparound],
   [orchardSprint.id, orchardSprint],
   [orchardSprintCrates.id, orchardSprintCrates],
 ]);
