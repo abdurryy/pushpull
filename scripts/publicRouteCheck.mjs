@@ -2,6 +2,28 @@
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
+async function checkClosingWalls(page, baseUrl) {
+  console.log("Checking Closing Walls warning, contraction and keyboard replay");
+  await page.goto(new URL("/demo?mode=closing-walls", baseUrl).href);
+  await page.getByRole("heading", { name: "Closing Walls", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Start round", exact: true }).click();
+  await page.getByText(/^Walls close in/).waitFor();
+  await page.evaluate(async function watchAreaACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    window.testWallInset = function insetACB() { return demoModel.round?.safeArea.left; };
+  });
+  await page.waitForFunction(function narrowedACB() { return window.testWallInset() === 1; });
+  try {
+    await page.keyboard.down("a");
+    await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
+  } finally {
+    await page.keyboard.up("a");
+  }
+  await page.getByRole("button", { name: "Play another round", exact: true }).click();
+  await page.getByText("Round 2", { exact: true }).waitFor();
+  await page.waitForFunction(function resetACB() { return window.testWallInset() === 0; });
+}
+
 async function openFromHome(page, baseUrl, path, linkName) {
   console.log(`Checking ${path}`);
   await page.goto(baseUrl);
@@ -47,6 +69,7 @@ async function checkRoutes(page, baseUrl) {
   await page.waitForURL(new URL("/room", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Host a room" }).waitFor();
 
+  await checkClosingWalls(page, baseUrl);
   console.log("Public routes and recovery links passed, and the demo round started.");
 }
 
