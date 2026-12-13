@@ -367,9 +367,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       return changeMatch(function beginPlayACB(match, epoch, now) { return startVotedPlay(match, epoch, id, now); });
     },
 
+    canClaimVotedRound(id, modeId) {
+      return Boolean(id && this.actionHostEpoch && this.liveMatch?.phase === "playing" && this.liveMatch.activeRoundId === id
+        && this.votedRound?.voteResult?.modeId === modeId && this.votedRoundStarted !== id);
+    },
+
     claimVotedRound(id, modeId) {
-      if (!id || !this.actionHostEpoch || this.liveMatch?.phase !== "playing" || this.liveMatch.activeRoundId !== id
-        || this.votedRound?.voteResult?.modeId !== modeId || this.votedRoundStarted === id) return false;
+      if (!this.canClaimVotedRound(id, modeId)) return false;
       this.votedRoundStarted = id;
       return true;
     },
