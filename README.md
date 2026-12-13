@@ -245,6 +245,7 @@ _Required in the mid-project review._
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start match stays disabled (and says why) until each team has two players
 - Match settings in the TV lobby: the host picks Best of 1, 3, 5 or 7 and sees "First to N wins". The format locks once the match starts and stays locked until a team wins
+- Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
 - Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 
