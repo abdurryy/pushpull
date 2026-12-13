@@ -176,9 +176,9 @@ function startArea(team, x) {
 function orchardSprint() {
   return startArea("a", 1) + startArea("b", 20)
     + tally("a", 2, 3) + tally("b", 17, 2)
-    + apple(12, 6)
-    + snake("a", { x: 2, y: 6 }, "RRRRRUU")
-    + snake("b", { x: 21, y: 5 }, "LLLLDDDD");
+    + apple(12, 8)
+    + snake("a", { x: 2, y: 5 }, "RRRRDDDRRR")
+    + snake("b", { x: 21, y: 6 }, "LLLDDLLL");
 }
 
 // A gate on the rim, in the team's colour, on both sides of the board: where the snake leaves and where it comes back.
