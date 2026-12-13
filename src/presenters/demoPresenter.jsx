@@ -8,6 +8,8 @@ import { ResultsPresenter } from "./resultsPresenter.jsx";
 
 export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null }) {
   const mode = demoModel.mode ?? getRoundMode(modeId);
+  // Before a round, the TV explains the mode the phones voted for, not the one just played (#104).
+  const shownMode = (!demoModel.playing && getRoundMode(room?.votedRound?.voteResult?.modeId)) || mode;
   const weather = model.weatherPromiseState;
   function readWeatherACB() {
     return room ? model.chosenWeatherState.data : model.cityQuery.trim() ? model.weatherPromiseState.data : null;
@@ -28,7 +30,10 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       snakes={demoModel.boardSnakes}
       apples={demoModel.boardApples}
       box={demoModel.round?.box}
-      modeId={mode.id}
+      modeId={shownMode.id}
+      rule={shownMode.rule}
+      goal={shownMode.goal}
+      modeActions={shownMode.actions}
       crate={mode.crate}
       pickups={demoModel.round?.pickups}
       pickupGoal={mode.pickupGoal}
