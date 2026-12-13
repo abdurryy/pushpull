@@ -3,7 +3,7 @@ import { makeAutoObservable, reaction, runInAction } from "mobx";
 import { activeRoomTest, normalizeRoomCode, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
 import { roundVoteChoices, getRoundMode } from "./roundModes.js";
-import { acceptVote, activeVote, currentMatch, openVote, startVotedPlay, updateVote } from "./roomVoting.js";
+import { acceptVote, activeVote, COUNTDOWN_MS, currentMatch, openVote, startVotedPlay, updateVote } from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
@@ -73,6 +73,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     voteRequest: null,
     votedRoundStarted: null,
     voteClockOffset: 0,
+    countdownTime: Date.now(),
+    firstRoundGoUntil: null,
     voteForecast: null,
     // After a reload: the code of the room being reopened, whether a temporary failure can be retried,
     // and the completed score and round number saved with the room.
@@ -121,13 +123,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
 
     get steering() {
-      if (this.reconnectingHost) return [null, null, null, null];
+      if (this.reconnectingHost || this.firstRoundInputPaused) return [null, null, null, null];
       const { a, b } = this.teams;
       const inputs = this.room.inputs;
       const epoch = this.room.hostInputEpoch;
+      const roundId = this.firstPlayingRoundId;
       function stickFor(player) {
         const input = inputs?.[player?.id];
-        const stick = input?.hostInputEpoch === epoch ? input?.stick : null;
+        // A delayed phone can still send lobby input without having seen Go.
+        if (input?.hostInputEpoch !== epoch || (roundId && input?.stickRoundId !== roundId)) return null;
+        const stick = input?.stick;
         return stick !== "idle" && STICKS.includes(stick) ? stick : null;
       }
       return [stickFor(a[0]), stickFor(a[1]), stickFor(b[0]), stickFor(b[1])];
@@ -140,6 +145,30 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     get liveMatch() { return currentMatch(this.room); },
 
     get votedRound() { return activeVote(this.liveMatch); },
+    get firstRoundInputPaused() {
+      return this.liveMatch?.phase === "countdown" && this.votedRound?.number === 1;
+    },
+
+    get firstPlayingRoundId() {
+      if (this.liveMatch?.phase === "playing" && this.votedRound?.number === 1) return this.liveMatch.activeRoundId;
+      return null;
+    },
+
+    setVoteClockOffset(offset) { this.voteClockOffset = offset; },
+
+    get firstRoundCountdown() {
+      if (this.reconnectingHost) return null;
+      if (this.firstRoundInputPaused) {
+        const remaining = this.votedRound.countdownEndsAt - this.countdownTime - this.voteClockOffset;
+        // Keep showing 1 until the host's transition to playing arrives.
+        return String(Math.min(COUNTDOWN_MS / 1000, Math.max(1, Math.ceil(remaining / 1000))));
+      }
+      if (this.liveMatch?.phase === "playing" && this.firstRoundGoUntil > this.countdownTime) return "Go!";
+      return null;
+    },
+
+    updateCountdownTime() { this.countdownTime = Date.now(); },
+
 
     get roundStarting() {
       return Boolean(this.voteRequest || ["voting", "countdown"].includes(this.liveMatch?.phase));
@@ -382,6 +411,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       this.voteRequest = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
+      this.firstRoundGoUntil = null;
       // Keep the saved progress when the same room opens again, for example right after a reload.
       const uid = this.user.uid;
       if (role === "host" && (this.savedRoom?.code !== code || this.savedRoom?.uid !== uid)) this.savedRoom = { uid, code };
@@ -417,7 +447,23 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       this.updateActionFeedback(room);
       // Only changes after the TV has the room count: the players already there when it opens or reloads stay quiet.
       if (this.role === "host" && this.room) this.addLobbyEvents(this.room.players ?? {}, room.players ?? {});
+      const previousMatch = this.liveMatch;
+      const previousCountdown = this.firstRoundInputPaused;
       this.room = room;
+      if (this.firstRoundInputPaused && !previousCountdown) {
+        this.firstRoundGoUntil = null;
+        if (this.role === "player") this.setStick("idle");
+      }
+      if (this.firstPlayingRoundId && previousMatch?.phase !== "playing" && this.role === "player") {
+        this.setStick("idle");
+      }
+      if (previousCountdown && this.liveMatch?.phase === "playing"
+        && previousMatch.activeRoundId === this.liveMatch.activeRoundId) {
+        const now = Date.now();
+        const goUntil = this.votedRound.countdownEndsAt - this.voteClockOffset + 1000;
+        // The TV shows Go even if approving the phase change was slow. A late phone just resumes play.
+        this.firstRoundGoUntil = this.role === "host" ? Math.max(now + 600, goUntil) : goUntil;
+      }
       if (this.lostInputRecord()) {
         this.clearSteering();
         this.inputResets += 1;
@@ -526,8 +572,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
 
     setStick(direction) {
       if (!this.inputReady || this.reconnectingHost || !STICKS.includes(direction) || this.stick === direction) return;
+      if (this.firstRoundInputPaused && direction !== "idle") return;
       this.stick = direction;
-      sync.setStick(this.code, this.user.uid, direction).catch(reportRoomError());
+      sync.setStick(this.code, this.user.uid, direction, this.firstPlayingRoundId).catch(reportRoomError());
     },
 
     pressButton(button) {
@@ -696,6 +743,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
   }
 
   const stopConnection = sync.watchConnection(model.setConnected);
+  const stopServerOffset = sync.watchServerOffset(model.setVoteClockOffset);
   let stopRoom;
   let previousInput;
   let inputRegistration = 0;
@@ -731,21 +779,35 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     function voteDeadlineACB() {
       const { liveMatch, votedRound } = model;
       if (!model.actionHostEpoch || !votedRound) return null;
-      if (liveMatch.phase === "voting" && !votedRound.choices.second) return [liveMatch.activeRoundId, votedRound.voteClosesAt];
-      if (liveMatch.phase === "countdown") return [liveMatch.activeRoundId, votedRound.countdownEndsAt];
+      if (liveMatch.phase === "voting" && !votedRound.choices.second) return [liveMatch.activeRoundId, votedRound.voteClosesAt, model.voteClockOffset];
+      if (liveMatch.phase === "countdown") return [liveMatch.activeRoundId, votedRound.countdownEndsAt, model.voteClockOffset];
       return null;
     },
-    function scheduleVoteTransitionACB(deadline) {
+    function scheduleVoteTransitionACB(transition) {
       clearTimeout(voteTimer);
-      if (deadline) {
+      if (transition) {
+        const [, deadline, offset] = transition;
         // Allow for small estimation errors in the server offset at the countdown deadline.
-        voteTimer = setTimeout(model.advanceRoundVote, Math.max(0, deadline[1] - Date.now() - model.voteClockOffset + 150));
+        voteTimer = setTimeout(model.advanceRoundVote, Math.max(0, deadline - Date.now() - offset + 150));
       }
     },
     {
       equals(first, second) {
-        return first?.[0] === second?.[0] && first?.[1] === second?.[1];
+        return first?.[0] === second?.[0] && first?.[1] === second?.[1] && first?.[2] === second?.[2];
       },
+    },
+  );
+  let countdownTimer;
+  const stopCountdownClock = reaction(
+    function countdownVisibleACB() {
+      return !model.reconnectingHost && (model.firstRoundInputPaused
+        || (model.liveMatch?.phase === "playing" && model.firstRoundGoUntil > model.countdownTime));
+    },
+    function updateCountdownClockACB(visible) {
+      clearInterval(countdownTimer);
+      if (!visible) return;
+      model.updateCountdownTime();
+      countdownTimer = setInterval(model.updateCountdownTime, 100);
     },
   );
   let testExpiry;
@@ -806,10 +868,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     model,
     dispose() {
       stopConnection();
+      stopServerOffset();
       stopRoom?.();
       stopRoomReaction();
       stopVoteTimer();
       clearTimeout(voteTimer);
+      stopCountdownClock();
+      clearInterval(countdownTimer);
       stopTestExpiry();
       clearTimeout(testExpiry);
       stopAuth();

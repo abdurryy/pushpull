@@ -155,7 +155,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
 │   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
-│   │   ├── countdown.jsx/.css    # TV round logo and countdown over the board
+│   │   ├── countdown.jsx/.css    # shared countdown for the TV board and phone controller
 │   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
 │   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
 │   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
@@ -250,6 +250,7 @@ _Required in the mid-project review._
 
 **Planned**
 - Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
+- The TV and phones show the shared first-round countdown. Steering starts at Go and requires a fresh press.
 - More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
 - Profile: match history and stats
 - Formative user test of the deployed app, and fixes based on it

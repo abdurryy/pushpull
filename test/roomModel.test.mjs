@@ -13,6 +13,7 @@ function fakeSync() {
     roomStatus: "open",
     checkCalls: 0,
     watchConnection(receive) { receive(true); return function stopCB() {}; },
+    watchServerOffset(receive) { receive(this.offset ?? 0); return function stopCB() {}; },
     async createRoom() { return "K7M4"; },
     async serverOffset() { return 0; },
     async updateMatch() { return false; },
@@ -424,4 +425,88 @@ test("a phone records no lobby events", async function () {
   model.receiveRoom({ code: "K7M4", hostOnline: true, players: { ada: player("Ada", "a", "s1"), bo: player("Bo", "b", "s3") } });
 
   assert.deepEqual(model.lobbyEvents, []);
+});
+
+const COUNTDOWN_ROOM = {
+  code: "K7M4",
+  hostOnline: true,
+  hostInputEpoch: "host-epoch",
+  players: FULL_TEAMS,
+  inputs: { ada: { stick: "right", hostInputEpoch: "host-epoch" } },
+};
+
+function firstRoundMatch(phase, countdownEndsAt) {
+  return {
+    hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+    phase,
+    activeRoundId: "first-round",
+    rounds: { "first-round": { number: 1, countdownEndsAt } },
+  };
+}
+
+async function countdownPhone(t, presses = [], offset = 0) {
+  const sync = fakeSync();
+  sync.offset = offset;
+  sync.joinRoom = async function joinRoomACB(code) { return code; };
+  sync.openInput = async function openInputACB() {};
+  sync.setStick = async function setStickACB(code, uid, direction, roundId) { presses.push([direction, roundId]); };
+  sync.sendButton = async function sendButtonACB(code, uid, button) { presses.push(button); };
+  const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  await model.joinRoom(COUNTDOWN_ROOM.code);
+  model.receiveRoom(COUNTDOWN_ROOM);
+  model.setInputReady();
+  return model;
+}
+
+test("the first countdown releases a held stick and ignores steering and actions before Go", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const presses = [];
+  const phone = await countdownPhone(t, presses);
+  phone.setStick("right");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("countdown", 13_000) });
+
+  assert.equal(phone.firstRoundCountdown, "3");
+  assert.equal(phone.stick, "idle");
+  assert.deepEqual(phone.steering, [null, null, null, null]);
+  phone.setStick("up");
+  phone.pressButton("dash");
+  assert.deepEqual(presses, [["right", null], ["idle", null]]);
+
+  t.mock.timers.tick(3100);
+  phone.updateCountdownTime();
+  assert.equal(phone.firstRoundCountdown, "1");
+  assert.equal(phone.firstRoundInputPaused, true);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
+  assert.equal(phone.firstRoundCountdown, "Go!");
+  assert.equal(phone.firstRoundInputPaused, false);
+  assert.deepEqual(phone.steering, [null, null, null, null]);
+  phone.setStick("up");
+  assert.deepEqual(presses, [["right", null], ["idle", null], ["up", "first-round"]]);
+  phone.receiveRoom({
+    ...phone.room,
+    inputs: { ada: { stick: "up", hostInputEpoch: "host-epoch", stickRoundId: "first-round" } },
+  });
+  assert.deepEqual(phone.steering, ["up", null, null, null]);
+});
+
+test("a reconnecting phone uses the shared deadline and a late phone joins play without a countdown", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 12_500 });
+  const phone = await countdownPhone(t, [], 4000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("countdown", 17_000) });
+  assert.equal(phone.firstRoundCountdown, "1");
+  phone.setConnected(false);
+  assert.equal(phone.firstRoundCountdown, null);
+
+  t.mock.timers.tick(2000);
+  phone.setConnected(true);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 17_000) });
+  assert.equal(phone.firstRoundCountdown, null);
+
+  const latePhone = await countdownPhone(t);
+  latePhone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
+  assert.equal(latePhone.firstRoundCountdown, null);
+  assert.equal(latePhone.firstRoundInputPaused, false);
 });
