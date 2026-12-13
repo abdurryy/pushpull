@@ -39,7 +39,7 @@ const orchardSprint = {
   id: ORCHARD_SPRINT,
   label: "Orchard Sprint",
   rule: "Race for the apples. A crash sends your snake back to the start.",
-  goal: "First team to five apples wins.",
+  goal: "Reach five apples first, or lead when time runs out.",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,

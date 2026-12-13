@@ -75,14 +75,19 @@ test("a crate grant can refill or replace a spent slot and leaves a ready slot a
   assert.equal(roundActionSnapshot(refilled, 1, []).a[0].charges, 1);
 });
 
+// A line the TV can show: a string with more than spaces in it.
+function isText(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
 // The TV rules card (#104) needs every mode to say how to win and when to use each action.
 test("every registered mode has a rule, a goal and a call with its moment for each action", function () {
   for (const mode of allRoundModes()) {
-    assert.ok(mode.rule, mode.id + " has a rule");
-    assert.ok(mode.goal, mode.id + " has a goal");
+    assert.ok(isText(mode.rule), mode.id + " has a rule");
+    assert.ok(isText(mode.goal), mode.id + " has a goal");
     assert.ok(mode.actions.length > 0, mode.id + " has actions");
     for (const action of mode.actions) {
-      assert.ok(action.label && action.call && action.when, mode.id + " explains " + action.id);
+      assert.ok([action.label, action.call, action.when].every(isText), mode.id + " explains " + action.id);
     }
   }
 });
