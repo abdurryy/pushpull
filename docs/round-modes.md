@@ -49,6 +49,17 @@ Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board.
 3. Call Sprint once down a clear lane and once just before a wall. Reel an apple, try a pull into a snake, and have both teams reel the same apple.
 4. In the crate pilot, cross the crate with both actions ready, then again after using one.
 
+## Wraparound
+
+In Wraparound ([#84](https://github.com/abdurryy/pushpull/issues/84)), crossing any edge carries the snake to the opposite side in the same direction. Apples grow the snake. A crash gives the other team a point, two simultaneous crashes tie, and the longer snake wins when time runs out. The mode uses a calm board without a crate.
+
+- **Edge hook** (`wrap-edge-hook`). With the head facing out at the edge, the caller holds outward and their partner holds a perpendicular direction. The snake lands one cell to that side of the usual exit and faces the turn. At a corner the offset can cross the second edge. Only the actual landing can collect an apple or hit a body.
+- **Slipstream** (`wrap-slipstream`). Both teammates push out across an edge. The snake crosses and takes one more straight step during the same tick. Both cells are checked separately for apples and crashes.
+
+**Try it.** Open `/demo?mode=wraparound` for the keyboard board or `/room/game?mode=wraparound` as a room host. On the keyboard, Edge hook uses `1 2 3 4` and Slipstream uses `5 6 7 8`, in player order. The room publishes both action slots and their states; the phone controls for mode-specific actions are tracked in [#141](https://github.com/abdurryy/pushpull/issues/141).
+
+Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` for crossings, occupied exits and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated players and `npm run test:room` steers across a seam through the phone joystick.
+
 ## From phone to TV
 
 The phone writes a press to its own input record. A press carries an action ID, slot, round ID, mode ID, current host input epoch and unique press ID. The host checks both teammates' requests in the game tick and publishes the slots and the numbered action events. The board and sound use the same event list. The controller reads the current slot state and only receives new confirmations as feedback after reconnecting.

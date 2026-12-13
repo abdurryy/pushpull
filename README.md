@@ -229,6 +229,7 @@ _Required in the mid-project review._
 - Account profile (`/profile`): edit the display name, choose the controller layout and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
+- Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Per-account profile persistence for display name, Google avatar, handedness and vibration in Firebase
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
@@ -250,7 +251,7 @@ _Required in the mid-project review._
 
 **Planned**
 - Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
-- More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
+- More game modes: In Sync, Switcheroo, Orchard Sprint, Closing Walls, Checkpoint Chase, Hot Apple
 - Profile: match history and stats
 - Formative user test of the deployed app, and fixes based on it
 
