@@ -479,6 +479,38 @@ test("a double rematch request opens one ballot in the same room and mode with t
   assert.equal(model.votedRound.voteResult, undefined);
 });
 
+test("a missing seat pauses rematch and a replacement can restart the same completed match", async function (t) {
+  const { model, writes } = await hostAfterMatch(t);
+  const fullRoom = model.room;
+  const { s4: departed, ...remainingSeats } = fullRoom.seats;
+  const shortRoom = { seats: remainingSeats, players: withoutPlayer(departed) };
+  model.receiveRoom({ ...fullRoom, ...shortRoom });
+  assert.equal(model.rematch(null), false);
+  assert.equal(model.startBlockedReason, "Waiting for 1 more player on Team B…");
+  assert.equal(model.phoneRematchStatus, model.startBlockedReason);
+  assert.equal(writes.length, 0);
+
+  model.receiveRoom(fullRoom);
+  assert.equal(await model.rematch(null), true);
+  const cancelledId = model.liveMatch.activeRoundId;
+  model.receiveRoom({ ...model.room, ...shortRoom });
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(model.liveMatch.phase, "results");
+  assert.equal(model.liveMatch.activeRoundId, "completed-match");
+  assert.equal(model.phoneRematchStatus, "Waiting for 1 more player on Team B…");
+
+  model.receiveRoom({
+    ...model.room,
+    seats: { ...remainingSeats, s4: "sam" },
+    players: { ...shortRoom.players, sam: player("Sam", "b", "s4") },
+  });
+  assert.equal(model.phoneRematchStatus, "Waiting for the host to start the next match…");
+  assert.equal(await model.rematch(null), true);
+  assert.notEqual(model.liveMatch.activeRoundId, cancelledId);
+  assert.equal(model.votedRound.eligible.s4.uid, "sam");
+  assert.equal(model.votedRound.choices.first, "orchard-sprint");
+});
+
 function firstRoundMatch(phase, countdownEndsAt) {
   return {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,

@@ -284,8 +284,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         && (phase === "lobby" || phase === "results");
     },
 
-    get canRematch() {
-      return this.canOpenVote && this.liveMatch?.phase === "results" && this.votedRound?.matchComplete === true;
+    get rematchResult() { return this.liveMatch?.phase === "results" && this.votedRound?.matchComplete === true; },
+
+    get canRematch() { return this.canOpenVote && this.rematchResult; },
+
+    get phoneRematchStatus() {
+      if (!this.rematchResult) return null;
+      return this.teamStartBlockedReason ?? "Waiting for the host to start the next match…";
     },
 
     rematch(forecast) {
@@ -414,6 +419,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       if (this.hostRecovery === "clearing") return "Waiting for the phones to clear their steering…";
       // The roster on screen still shows the guest being removed, so a round must wait for the removal.
       if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
+      return this.teamStartBlockedReason;
+    },
+
+    get teamStartBlockedReason() {
       const { a, b } = this.teams;
       if (a.length > TEAM_SIZE) return "Team A has " + a.length + " players. One of them needs to switch to Team B.";
       if (b.length > TEAM_SIZE) return "Team B has " + b.length + " players. One of them needs to switch to Team A.";
