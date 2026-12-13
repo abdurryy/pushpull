@@ -9,6 +9,14 @@ export function combineInSyncSticks(first, second) {
   return first === second && Object.hasOwn(directions, first) ? first : null;
 }
 
+export function inSyncStopReason(first, second) {
+  const firstActive = Object.hasOwn(directions, first);
+  const secondActive = Object.hasOwn(directions, second);
+  if (firstActive !== secondActive) return "one-idle";
+  if (firstActive && first !== second) return "different-directions";
+  return null;
+}
+
 export function createInSyncRound(score, random) {
   return { ...createRound(score, random), lastAgreed: { a: null, b: null } };
 }

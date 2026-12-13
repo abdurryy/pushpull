@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COLUMNS, createRound, directions, stepRound, timeOutRound } from "../src/model/doubleSnakeRules.js";
-import { combineInSyncSticks, createInSyncRound, stepInSyncRound } from "../src/model/inSyncRules.js";
+import { combineInSyncSticks, createInSyncRound, inSyncStopReason, stepInSyncRound } from "../src/model/inSyncRules.js";
 
 const firstFree = () => 0;
 
@@ -78,4 +78,13 @@ test("a fresh In Sync round starts with no agreement and Double Snake still acce
   assert.deepEqual(sync.lastAgreed, { a: null, b: null });
   assert.equal(stepRound(original, ["right", null, null, null], firstFree).a.body[0].x, original.a.body[0].x + 1);
   assert.equal(stepInSyncRound(sync, ["right", null, null, null], firstFree).a.body[0].x, sync.a.body[0].x);
+});
+
+test("the stop message distinguishes one idle player from disagreement", function () {
+  assert.equal(inSyncStopReason("down", null), "one-idle");
+  assert.equal(inSyncStopReason("idle", "right"), "one-idle");
+  assert.equal(inSyncStopReason("right", "up"), "different-directions");
+  assert.equal(inSyncStopReason("left", "right"), "different-directions");
+  assert.equal(inSyncStopReason(null, "idle"), null);
+  assert.equal(inSyncStopReason("left", "left"), null);
 });
