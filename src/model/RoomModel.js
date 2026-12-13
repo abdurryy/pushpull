@@ -3,11 +3,15 @@ import { makeAutoObservable, reaction, runInAction } from "mobx";
 import { activeRoomTest, normalizeRoomCode, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
 import { roundVoteChoices, getRoundMode } from "./roundModes.js";
-import { acceptVote, activeVote, COUNTDOWN_MS, currentMatch, openVote, startVotedPlay, updateVote } from "./roomVoting.js";
+import { tallyBallot } from "./ballot.js";
+import {
+  acceptVote, activeVote, COUNTDOWN_MS, currentMatch, freezeVote, openVote, startVotedCountdown, startVotedPlay, updateVote,
+} from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
 const BUTTONS = ["dash", "ping", "shed", "hold"];
+const VOTE_PHASES = ["voting", "resolving", "modeIntro", "countdown"];
 // Double Snake is two against two: a round can start only with exactly this many players on each team.
 const TEAM_SIZE = 2;
 
@@ -225,7 +229,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
 
 
     get roundStarting() {
-      return Boolean(this.voteRequest || ["voting", "countdown"].includes(this.liveMatch?.phase));
+      return Boolean(this.voteRequest || VOTE_PHASES.includes(this.liveMatch?.phase));
     },
 
     get winningModeLabel() {
@@ -234,6 +238,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
 
     get voteStatus() {
       if (this.liveMatch?.phase === "voting") return "Voting for a game mode…";
+      if (this.liveMatch?.phase === "resolving") return "Counting votes…";
+      if (this.liveMatch?.phase === "modeIntro") return "Vote complete.";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
       if (this.liveMatch?.phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
@@ -292,30 +298,39 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       }
     },
 
-    resolveRoundVote(id, result) {
-      const expiresAt = this.room?.meta.expiresAt;
-      if (!this.voteRosterReady) return;
-      return changeMatch(function resolveVoteACB(match, epoch, now) {
-        return acceptVote(match, { epoch, id, result, modeIds: modeIds(result.modeId), now, expiresAt });
-      });
-    },
-
-    advanceRoundVote() {
+    async advanceRoundVote() {
       const { liveMatch, votedRound } = this;
-      if (!votedRound) return;
+      if (!this.actionHostEpoch || !votedRound) return;
       const { phase, activeRoundId: id } = liveMatch;
-      if (phase !== "voting" && phase !== "countdown") return;
+      if (!VOTE_PHASES.includes(phase)) return;
       if (!this.voteRosterReady) {
         return changeMatch(function abandonVoteACB(match, epoch) {
           return updateVote(match, epoch, id, phase, "lobby");
         });
       }
-      if (phase === "voting" && !votedRound.choices.second) {
-        return this.resolveRoundVote(id, { modeId: votedRound.choices.first, votesFirst: 0, votesSecond: 0 });
+      if (phase === "voting") {
+        const votes = this.currentBallots;
+        return changeMatch(function freezeVoteACB(match, epoch, now) { return freezeVote(match, epoch, id, votes, now); });
       }
-      if (phase === "countdown") {
-        return changeMatch(function beginPlayACB(match, epoch, now) { return startVotedPlay(match, epoch, id, now); });
+      if (phase === "resolving") {
+        const { code, requestId } = this;
+        try {
+          // Read once the freeze is committed so an accepted vote can't miss the tally.
+          const votes = await sync.readBallots(code, id);
+          if (this.requestId !== requestId || this.liveMatch?.activeRoundId !== id || !this.voteRosterReady) return false;
+          const expiresAt = this.room.meta.expiresAt;
+          return changeMatch(function resolveVoteACB(match, epoch, now) {
+            return acceptVote(match, { epoch, id, votes, now, expiresAt });
+          });
+        } catch (error) {
+          if (this.requestId === requestId) this.setError(error);
+          return false;
+        }
       }
+      if (phase === "modeIntro") {
+        return changeMatch(function beginCountdownACB(match, epoch, now) { return startVotedCountdown(match, epoch, id, now); });
+      }
+      return changeMatch(function beginPlayACB(match, epoch, now) { return startVotedPlay(match, epoch, id, now); });
     },
 
     claimVotedRound(id, modeId) {
@@ -829,25 +844,41 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
   );
   let voteTimer;
+  let voteSchedule = 0;
   const stopVoteTimer = reaction(
     function voteDeadlineACB() {
       const { liveMatch, votedRound } = model;
       if (!model.actionHostEpoch || !votedRound) return null;
-      if (liveMatch.phase === "voting" && !votedRound.choices.second) return [liveMatch.activeRoundId, votedRound.voteClosesAt, model.voteClockOffset];
-      if (liveMatch.phase === "countdown") return [liveMatch.activeRoundId, votedRound.countdownEndsAt, model.voteClockOffset];
-      return null;
+      const { phase, activeRoundId } = liveMatch;
+      if (!VOTE_PHASES.includes(phase)) return null;
+      let deadline = 0;
+      if (model.voteRosterReady) {
+        if (phase === "voting" && !tallyBallot(votedRound, model.currentBallots).allVoted) deadline = votedRound.voteClosesAt;
+        if (phase === "modeIntro") deadline = votedRound.modeIntroEndsAt;
+        if (phase === "countdown") deadline = votedRound.countdownEndsAt;
+      }
+      return [activeRoundId, phase, deadline, deadline ? model.voteClockOffset : 0];
     },
     function scheduleVoteTransitionACB(transition) {
       clearTimeout(voteTimer);
-      if (transition) {
-        const [, deadline, offset] = transition;
-        // Allow for small estimation errors in the server offset at the countdown deadline.
-        voteTimer = setTimeout(model.advanceRoundVote, Math.max(0, deadline - Date.now() - offset + 150));
+      const schedule = ++voteSchedule;
+      if (!transition) return;
+      const [, , deadline, offset] = transition;
+      // Allow for small estimation errors at server deadlines. An all-voted ballot can close immediately.
+      const delay = deadline ? Math.max(0, deadline - Date.now() - offset + 150) : 0;
+      let retries = 0;
+      async function advanceACB() {
+        const committed = await model.advanceRoundVote();
+        if (!committed && schedule === voteSchedule && retries < 3) {
+          retries += 1;
+          voteTimer = setTimeout(advanceACB, 500);
+        }
       }
+      voteTimer = setTimeout(advanceACB, delay);
     },
     {
       equals(first, second) {
-        return first?.[0] === second?.[0] && first?.[1] === second?.[1] && first?.[2] === second?.[2];
+        return first?.[0] === second?.[0] && first?.[1] === second?.[1] && first?.[2] === second?.[2] && first?.[3] === second?.[3];
       },
     },
   );
@@ -926,6 +957,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       stopRoom?.();
       stopRoomReaction();
       stopVoteTimer();
+      voteSchedule += 1;
       clearTimeout(voteTimer);
       stopCountdownClock();
       clearInterval(countdownTimer);

@@ -158,6 +158,19 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return result.committed;
     },
 
+    async castVote(code, roundId, uid, choice) {
+      const ballot = roomRef(code, "/ballots/" + roundId + "/" + uid);
+      const result = await runTransaction(ballot, function castVoteACB(existing) {
+        if (existing === null) return { choice };
+      }, { applyLocally: false });
+      return result.committed;
+    },
+
+    async readBallots(code, roundId) {
+      const snapshot = await get(roomRef(code, "/ballots/" + roundId));
+      return snapshot.val() ?? {};
+    },
+
     async startTestRun(code, uid) {
       const tester = await get(ref(database, "roomTesters/" + uid));
       if (tester.val() !== true) throw new Error("This account does not have room test access.");
