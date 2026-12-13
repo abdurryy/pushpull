@@ -43,7 +43,7 @@ function TeamPanel({ team, wins, players, winner }) {
   );
 }
 
-// One small cell per round played: its number, its mode and who won it. A drawn round is a plain "Draw" cell.
+// One small cell per round played: its number, its mode and who won it, in words. A drawn round is a plain "Draw" cell.
 function ModeStrip({ rounds }) {
   return (
     <ol className="summary-rounds" aria-label="Rounds played">
@@ -53,7 +53,7 @@ function ModeStrip({ rounds }) {
             <span className="summary-round-number numbers">Round {round.index}</span>
             {/* Rounds saved before modes were recorded have no mode, so none is shown. */}
             {round.modeId && <span className="summary-round-mode">{modeName(round.modeId)}</span>}
-            {round.winner ? <TeamChip team={round.winner}>{teamName(round.winner)}</TeamChip> : <strong>Draw</strong>}
+            {round.winner ? <TeamChip team={round.winner}>{teamName(round.winner)} won</TeamChip> : <strong>Draw</strong>}
           </li>
         );
       })}
@@ -77,13 +77,12 @@ export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers
         })}
       </div>
       <ModeStrip rounds={rounds} />
+      {/* The status sits beside the buttons, so it never adds a row under them. */}
       <div className="summary-actions">
-        <div className="summary-buttons">
-          <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
-            Rematch
-          </button>
-          <Link className="button button-secondary" to={roomCode ? "/tv" : "/"}>{roomCode ? "Back to lobby" : "Back to home"}</Link>
-        </div>
+        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
+          Rematch
+        </button>
+        <Link className="button button-secondary" to={roomCode ? "/tv" : "/"}>{roomCode ? "Back to lobby" : "Back to home"}</Link>
         {waitingForPlayers && <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>}
         {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
       </div>
