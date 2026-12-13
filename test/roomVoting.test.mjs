@@ -1,0 +1,60 @@
+// Model tests: voting and countdown use a single active round ID and freeze its result.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { acceptVote, activeVote, currentMatch, openVote, startVotedPlay, updateVote } from "../src/model/roomVoting.js";
+
+const eligible = {
+  s1: { uid: "ada", team: "a" }, s2: { uid: "max", team: "a" },
+  s3: { uid: "bo", team: "b" }, s4: { uid: "kim", team: "b" },
+};
+const epoch = "host-connection-1";
+const modeIds = ["double-snake", "fixture"];
+const expiresAt = 60_000;
+
+function open(match, id, hostInputEpoch = epoch) {
+  return openVote(match, { epoch: hostInputEpoch, id, eligible, modeIds, now: 1_000, expiresAt, tieBreakChoice: "second" });
+}
+
+function resolve(match, id, modeId = "fixture") {
+  return acceptVote(match, {
+    epoch, id, result: { modeId, votesFirst: 1, votesSecond: 3 }, modeIds, now: 10_000, expiresAt,
+  });
+}
+
+test("Start and Continue only open a ballot, with a different ID for each round", function () {
+  const vote = open(null, "first");
+  assert.equal(vote.phase, "voting");
+  assert.deepEqual(activeVote(vote).eligible, eligible);
+  assert.equal(activeVote(vote).voteResult, undefined);
+  assert.equal(open(vote, "second"), undefined);
+  assert.equal(startVotedPlay(vote, epoch, "first", 60_000), undefined);
+
+  const countdown = resolve(vote, "first");
+  const playing = startVotedPlay(countdown, epoch, "first", 13_000);
+  assert.equal(open(playing, "second"), undefined);
+  const results = updateVote(playing, epoch, "first", "playing", "results");
+  assert.equal(open(results, "first"), undefined);
+  const next = open(results, "second");
+  assert.equal(next.phase, "voting");
+  assert.equal(next.activeRoundId, "second");
+  assert.equal(activeVote(next).number, 2);
+  assert.equal(activeVote(next).voteResult, undefined);
+  assert.equal(next.rounds.first.voteResult.modeId, "fixture");
+  assert.equal(resolve(next, "first"), undefined);
+});
+
+test("the accepted mode remains the same through countdown, play, and a fresh room snapshot", function () {
+  const vote = open(null, "first");
+  assert.equal(resolve(vote, "first", "unavailable"), undefined);
+  const countdown = resolve(vote, "first");
+  assert.equal(countdown.phase, "countdown");
+  assert.equal(resolve(countdown, "first", "double-snake"), undefined);
+  assert.equal(startVotedPlay(countdown, epoch, "first", 12_999), undefined);
+  const playing = startVotedPlay(countdown, epoch, "first", 13_000);
+  assert.equal(playing.phase, "playing");
+  assert.equal(startVotedPlay(playing, epoch, "first", 13_000), undefined);
+  const reconnect = currentMatch(JSON.parse(JSON.stringify({ hostInputEpoch: epoch, match: playing })));
+  assert.equal(activeVote(reconnect).voteResult.modeId, "fixture");
+  assert.equal(currentMatch({ hostInputEpoch: "new-connection", match: playing }), null);
+  assert.equal(open(playing, "fresh", "new-connection").activeRoundId, "fresh");
+});

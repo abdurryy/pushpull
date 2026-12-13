@@ -8,7 +8,7 @@ import { demoModel } from "../model/DemoModel.js";
 export const RoomPresenter = observer(function RoomPresenter({ app, room, board, modeId, modeUnavailable, practice, showPractice }) {
   const active = room.role === "host" && Boolean(room.room);
 
-  if (board && active && !modeUnavailable) return <DemoPresenter key={modeId} model={app} modeId={modeId} room={room} />;
+  if (board && active && !modeUnavailable) return <DemoPresenter model={app} modeId={modeId} room={room} />;
   if (showPractice && active) return <PracticePresenter model={practice} room={room} />;
 
   return (

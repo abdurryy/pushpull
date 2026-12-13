@@ -33,7 +33,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   }
 
   function startRoundACB() {
-    roomModel.startRound();
+    roomModel.openRoundVote(weatherState.data);
   }
 
   // The sign-in control is the login presenter's, like on the home screen, so the lobby never calls the auth service.
@@ -55,6 +55,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       startBlockedReason={roomModel.startBlockedReason}
       canPractice={Boolean(props.practice.readyTeams.length)}
       roundStarting={roomModel.roundStarting}
+      voteStatus={roomModel.voteStatus}
       removingId={roomModel.removingUid}
       city={props.model.cityQuery}
       weatherSource={props.model.weatherSource}

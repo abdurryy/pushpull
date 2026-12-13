@@ -14,6 +14,7 @@ export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
 
 const doubleSnake = {
   id: DOUBLE_SNAKE,
+  label: "Double Snake",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
@@ -32,6 +33,7 @@ const doubleSnake = {
 // A race to five apples on a calm board: no weather, so a crash is always the team's own doing.
 const orchardSprint = {
   id: ORCHARD_SPRINT,
+  label: "Orchard Sprint",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
@@ -67,4 +69,9 @@ const modes = new Map([
 
 export function getRoundMode(id) {
   return modes.get(id);
+}
+
+// Until #130 adds the ballot, the host screen offers the mode it opened, or Double Snake in the lobby.
+export function roundVoteChoices(modeId = DOUBLE_SNAKE) {
+  return modes.has(modeId) ? [modeId] : [];
 }
