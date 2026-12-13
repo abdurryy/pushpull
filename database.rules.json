@@ -36,6 +36,84 @@
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && newData.exists()",
           ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
         },
+        "match": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && newData.child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val() && ((newData.child('phase').val() == 'voting' && (!data.exists() || !(newData.child('hostInputEpoch').val() == data.child('hostInputEpoch').val()) || data.child('phase').val() == 'lobby' || data.child('phase').val() == 'results') && !data.child('rounds').child(newData.child('activeRoundId').val()).exists() && !newData.child('rounds').child(newData.child('activeRoundId').val()).child('voteResult').exists() && newData.child('rounds').child(newData.child('activeRoundId').val()).child('voteClosesAt').val() > now) || (newData.child('hostInputEpoch').val() == data.child('hostInputEpoch').val() && newData.child('activeRoundId').val() == data.child('activeRoundId').val() && ((data.child('phase').val() == 'voting' && newData.child('phase').val() == 'countdown' && newData.child('rounds').child(newData.child('activeRoundId').val()).child('voteResult').exists() && newData.child('rounds').child(newData.child('activeRoundId').val()).child('countdownEndsAt').val() > now) || (data.child('phase').val() == 'countdown' && newData.child('phase').val() == 'playing' && data.child('rounds').child(data.child('activeRoundId').val()).child('countdownEndsAt').val() <= now) || (data.child('phase').val() == 'playing' && newData.child('phase').val() == 'results') || ((data.child('phase').val() == 'voting' || data.child('phase').val() == 'countdown') && newData.child('phase').val() == 'lobby'))))",
+          ".validate": "newData.hasChildren(['phase', 'hostInputEpoch', 'activeRoundId', 'rounds']) && newData.child('rounds').child(newData.child('activeRoundId').val()).exists()",
+          "phase": {
+            ".validate": "newData.isString()"
+          },
+          "hostInputEpoch": {
+            ".validate": "newData.isString()"
+          },
+          "activeRoundId": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
+          },
+          "rounds": {
+            "$id": {
+              ".validate": "$id.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['number', 'choices', 'eligible', 'voteClosesAt', 'tieBreakChoice']) && (!data.child('voteResult').exists() || newData.hasChildren(['voteResult', 'countdownEndsAt']))",
+              "number": {
+                ".validate": "(newData.isNumber() && newData.val() > 0) && (!data.exists() || newData.val() == data.val())"
+              },
+              "choices": {
+                ".validate": "newData.hasChild('first') && (!data.hasChild('second') || newData.hasChild('second')) && (!newData.hasChild('second') || newData.child('second').val() != newData.child('first').val())",
+                "first": {
+                  ".validate": "(newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)) && (!data.exists() || newData.val() == data.val())"
+                },
+                "second": {
+                  ".validate": "(newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/) && (!data.parent().exists() || data.exists())) && (!data.exists() || newData.val() == data.val())"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "eligible": {
+                ".validate": "newData.hasChildren(['s1', 's2', 's3', 's4'])",
+                "$seat": {
+                  ".validate": "$seat.matches(/^s[1-4]$/) && newData.hasChildren(['uid', 'team']) && (data.exists() || (root.child('rooms').child($code).child('seats').child($seat).val() == newData.child('uid').val() && root.child('rooms').child($code).child('players').child(newData.child('uid').val()).child('side').val() == newData.child('team').val()))",
+                  "uid": {
+                    ".validate": "(newData.isString()) && (!data.exists() || newData.val() == data.val())"
+                  },
+                  "team": {
+                    ".validate": "(newData.val() == 'a' || newData.val() == 'b') && (!data.exists() || newData.val() == data.val())"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "tieBreakChoice": {
+                ".validate": "(newData.val() == 'first' || (newData.val() == 'second' && newData.parent().child('choices/second').exists())) && (!data.exists() || newData.val() == data.val())"
+              },
+              "voteClosesAt": {
+                ".validate": "(newData.isNumber() && newData.val() < root.child('rooms').child($code).child('meta/expiresAt').val()) && (!data.exists() || newData.val() == data.val())"
+              },
+              "voteResult": {
+                ".validate": "newData.hasChildren(['modeId', 'votesFirst', 'votesSecond']) && newData.parent().hasChild('countdownEndsAt') && (data.exists() || ($id == newData.parent().parent().parent().child('activeRoundId').val() && newData.parent().parent().parent().child('phase').val() == 'countdown'))",
+                "modeId": {
+                  ".validate": "(newData.isString() && (newData.val() == newData.parent().parent().child('choices/first').val() || newData.val() == newData.parent().parent().child('choices/second').val())) && (!data.exists() || newData.val() == data.val())"
+                },
+                "votesFirst": {
+                  ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 == 0) && (!data.exists() || newData.val() == data.val())"
+                },
+                "votesSecond": {
+                  ".validate": "(newData.isNumber() && newData.val() >= 0 && newData.val() + newData.parent().child('votesFirst').val() <= 4 && newData.val() % 1 == 0 && (newData.val() == 0 || newData.parent().parent().child('choices/second').exists())) && (!data.exists() || newData.val() == data.val())"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "countdownEndsAt": {
+                ".validate": "(newData.isNumber() && newData.parent().hasChild('voteResult') && newData.val() < root.child('rooms').child($code).child('meta/expiresAt').val()) && (!data.exists() || newData.val() == data.val())"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "roundActions": {
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now",
           ".validate": "newData.hasChildren(['id', 'modeId', 'hostInputEpoch', 'active']) && root.child('rooms').child($code).child('hostOnline').val() == true && newData.child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val()",
