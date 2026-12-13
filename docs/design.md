@@ -140,7 +140,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
 | Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
-| Next mode revealed (#124) | The Push/Pull arrows glide together in the middle of the empty board, then the mode's name rises into place under "Next mode" | None of its own: the countdown's `count` follows within a second and a half | None: each phone already shows the winning mode under the vote |
+| Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | None of its own: the board's heading and the vote status already name the mode, and `go` plays when the round starts | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
 | A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Double Snake: Dash = two streaks along the body's sides; Ping = a ring round the head and up to three chevrons ahead; Shed = the released tail piece drifting away; Hold up = a bracket in front of the head | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
 | Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
@@ -162,7 +162,7 @@ Rules:
 
 ### Between modes
 
-The handoff from one mode to the next is four beats (#124). Each beat is driven by the shared match phase and keyed by the round ID, never by a timer of its own, so a repeated phase update or a reload never plays a beat twice.
+The handoff from one mode to the next is four beats (#124). Each beat is driven by the shared match phase and keyed by the round ID, never by a timer of its own, so a repeated phase update never plays a beat twice. A TV that reloads mid-beat starts that beat once more on its fresh page.
 
 | Beat | Phase | On the TV | Motion |
 |---|---|---|---|
