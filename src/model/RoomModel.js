@@ -79,7 +79,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     votedRoundStarted: null,
     voteClockOffset: 0,
     countdownTime: Date.now(),
-    firstRoundGoUntil: null,
+    goUntil: null,
     voteForecast: null,
     // After a reload: the code of the room being reopened, whether a temporary failure can be retried,
     // and the completed score and round number saved with the room.
@@ -128,11 +128,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
 
     get steering() {
-      if (this.reconnectingHost || this.firstRoundInputPaused) return [null, null, null, null];
+      if (this.reconnectingHost || this.countdownInputPaused) return [null, null, null, null];
       const { a, b } = this.teams;
       const inputs = this.room.inputs;
       const epoch = this.room.hostInputEpoch;
-      const roundId = this.firstPlayingRoundId;
+      const roundId = this.steeringRoundId;
       function stickFor(player) {
         const input = inputs?.[player?.id];
         // A delayed phone can still send lobby input without having seen Go.
@@ -150,25 +150,27 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     get liveMatch() { return currentMatch(this.room); },
 
     get votedRound() { return activeVote(this.liveMatch); },
-    get firstRoundInputPaused() {
-      return this.liveMatch?.phase === "countdown" && this.votedRound?.number === 1;
+    get syncedCountdownRound() { return this.votedRound?.number === 1 || Boolean(this.votedRound?.rematchOf); },
+
+    get countdownInputPaused() {
+      return this.liveMatch?.phase === "countdown" && this.syncedCountdownRound;
     },
 
-    get firstPlayingRoundId() {
-      if (this.liveMatch?.phase === "playing" && this.votedRound?.number === 1) return this.liveMatch.activeRoundId;
+    get steeringRoundId() {
+      if (this.liveMatch?.phase === "playing" && this.syncedCountdownRound) return this.liveMatch.activeRoundId;
       return null;
     },
 
     setVoteClockOffset(offset) { this.voteClockOffset = offset; },
 
-    get firstRoundCountdown() {
+    get roundCountdown() {
       if (this.reconnectingHost) return null;
-      if (this.firstRoundInputPaused) {
+      if (this.countdownInputPaused) {
         const remaining = this.votedRound.countdownEndsAt - this.countdownTime - this.voteClockOffset;
         // Keep showing 1 until the host's transition to playing arrives.
         return String(Math.min(COUNTDOWN_MS / 1000, Math.max(1, Math.ceil(remaining / 1000))));
       }
-      if (this.liveMatch?.phase === "playing" && this.firstRoundGoUntil > this.countdownTime) return "Go!";
+      if (this.liveMatch?.phase === "playing" && this.goUntil > this.countdownTime) return "Go!";
       return null;
     },
 
@@ -517,7 +519,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       this.voteRequest = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
-      this.firstRoundGoUntil = null;
+      this.goUntil = null;
       // Keep the saved progress when the same room opens again, for example right after a reload.
       const uid = this.user.uid;
       if (role === "host" && (this.savedRoom?.code !== code || this.savedRoom?.uid !== uid)) this.savedRoom = { uid, code };
@@ -554,13 +556,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       // Only changes after the TV has the room count: the players already there when it opens or reloads stay quiet.
       if (this.role === "host" && this.room) this.addLobbyEvents(this.room.players ?? {}, room.players ?? {});
       const previousMatch = this.liveMatch;
-      const previousCountdown = this.firstRoundInputPaused;
+      const previousCountdown = this.countdownInputPaused;
       this.room = room;
-      if (this.firstRoundInputPaused && !previousCountdown) {
-        this.firstRoundGoUntil = null;
+      if (this.countdownInputPaused && !previousCountdown) {
+        this.goUntil = null;
         if (this.role === "player") this.setStick("idle");
       }
-      if (this.firstPlayingRoundId && previousMatch?.phase !== "playing" && this.role === "player") {
+      if (this.steeringRoundId && previousMatch?.phase !== "playing" && this.role === "player") {
         this.setStick("idle");
       }
       if (previousCountdown && this.liveMatch?.phase === "playing"
@@ -568,7 +570,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         const now = Date.now();
         const goUntil = this.votedRound.countdownEndsAt - this.voteClockOffset + 1000;
         // The TV shows Go even if approving the phase change was slow. A late phone just resumes play.
-        this.firstRoundGoUntil = this.role === "host" ? Math.max(now + 600, goUntil) : goUntil;
+        this.goUntil = this.role === "host" ? Math.max(now + 600, goUntil) : goUntil;
       }
       if (this.lostInputRecord()) {
         this.clearSteering();
@@ -678,9 +680,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
 
     setStick(direction) {
       if (!this.inputReady || this.reconnectingHost || !STICKS.includes(direction) || this.stick === direction) return;
-      if (this.firstRoundInputPaused && direction !== "idle") return;
+      if (this.countdownInputPaused && direction !== "idle") return;
       this.stick = direction;
-      sync.setStick(this.code, this.user.uid, direction, this.firstPlayingRoundId).catch(reportRoomError());
+      sync.setStick(this.code, this.user.uid, direction, this.steeringRoundId).catch(reportRoomError());
     },
 
     pressButton(button) {
@@ -922,8 +924,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
   let countdownTimer;
   const stopCountdownClock = reaction(
     function countdownVisibleACB() {
-      return !model.reconnectingHost && (model.firstRoundInputPaused
-        || (model.liveMatch?.phase === "playing" && model.firstRoundGoUntil > model.countdownTime));
+      return !model.reconnectingHost && (model.countdownInputPaused
+        || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime));
     },
     function updateCountdownClockACB(visible) {
       clearInterval(countdownTimer);

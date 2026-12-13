@@ -8,7 +8,8 @@ import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
 import { TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
-import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
+import { openVote } from "../src/model/roomVoting.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
 
 const apps = [];
@@ -448,6 +449,79 @@ async function checkBallotDeadline() {
   console.log("Ballot deadline passed: tied and empty ballots use the stored draw, and an abstainer cannot vote late.");
 }
 
+async function checkHostedRematch() {
+  const host = client("rematch-tv", "rematch-tv", () => [DOUBLE_SNAKE, ORCHARD_SPRINT]);
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("rematch-" + uid));
+  const game = makeDemoModel();
+  await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+  await host.model.createRoom();
+  const { code } = host.model;
+  await eventually(() => host.model.room?.hostOnline);
+  for (const [index, phone] of phones.entries()) {
+    await phone.model.joinRoom(code);
+    await eventually(() => phone.model.inputReady);
+    const side = index < 2 ? "a" : "b";
+    await phone.model.pickSide(side);
+    await eventually(() => phone.model.side === side);
+  }
+  await eventually(() => host.model.canStart);
+  assert.equal(await host.model.openRoundVote(null), true);
+  await eventually(() => phones.every(phone => phone.model.canCastVote));
+  await Promise.all(phones.map(async function voteCB(phone) { assert.equal(await phone.model.castVote(ORCHARD_SPRINT), true); }));
+  await eventually(() => host.model.liveMatch?.phase === "playing");
+  const completedId = host.model.liveMatch.activeRoundId;
+  game.setMatchLength(1);
+  assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, completedId), true);
+  runInAction(function bLeadsACB() {
+    game.round = { ...game.round, pickups: { a: 0, b: 2 } };
+    game.deadline = 0;
+  });
+  game.tick();
+  await eventually(() => host.model.canRematch);
+  const seats = { ...host.model.room.seats };
+
+  const forged = openVote(host.model.liveMatch, {
+    epoch: host.model.actionHostEpoch, id: crypto.randomUUID(), eligible: host.model.voteEligibleSeats,
+    rematchOf: completedId, now: Date.now(), expiresAt: host.model.room.meta.expiresAt,
+  });
+  forged.rounds[forged.activeRoundId].choices.first = DOUBLE_SNAKE;
+  await assert.rejects(set(ref(host.db, "rooms/" + code + "/match"), forged), /permission.denied/i);
+
+  const first = game.rematch();
+  assert.equal(game.rematch(), false);
+  assert.equal(await first, true);
+  await eventually(() => host.model.votedRound?.rematchOf === completedId);
+  const cancelledId = host.model.liveMatch.activeRoundId;
+  const departing = phones[3];
+  await departing.model.departRoom();
+  await eventually(() => host.model.liveMatch?.activeRoundId === completedId && !host.model.canRematch
+    && phones[0].model.phoneRematchStatus === "Waiting for 1 more player on Team B…");
+  assert.equal(game.rematch(), false);
+  await departing.model.joinRoom(code);
+  await eventually(() => departing.model.inputReady);
+  await departing.model.pickSide("b");
+  await eventually(() => host.model.canRematch);
+
+  assert.equal(await game.rematch(), true);
+  await eventually(() => host.model.votedRound?.rematchOf === completedId);
+  const rematchId = host.model.liveMatch.activeRoundId;
+  assert.notEqual(rematchId, cancelledId);
+  assert.deepEqual({ ...host.model.room.seats }, seats);
+  const staleSteering = ref(phones[0].db, "rooms/" + code + "/inputs/" + phones[0].session.user.uid + "/stick");
+  await set(staleSteering, "up");
+  await when(() => host.model.liveMatch?.phase === "playing", { timeout: 12_000 });
+  await eventually(() => phones[0].model.steeringRoundId === rematchId);
+  assert.equal(host.model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
+  assert.deepEqual(host.model.steering, [null, null, null, null]);
+  assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, rematchId), true);
+  assert.deepEqual(game.round.score, { a: 0, b: 0 });
+  assert.equal(game.roundNumber, 1);
+  phones[0].model.setStick("up");
+  await eventually(() => host.model.steering[0] === "up");
+  await host.model.departRoom();
+  console.log("Rematch passed: same mode and seats, one request, missing-seat recovery, score reset and fresh input.");
+}
+
 async function checkHostRemoval() {
   const host = client("remover", "remover");
   const kept = client("kept", "kept");
@@ -502,6 +576,7 @@ try {
   await check();
   await checkRoundActions();
   await checkBallotDeadline();
+  await checkHostedRematch();
   await checkHostRemoval();
 } finally {
   for (const room of models) room.dispose();

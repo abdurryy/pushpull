@@ -543,7 +543,7 @@ test("the first countdown releases a held stick and ignores steering and actions
   phone.setStick("right");
   phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("countdown", 13_000) });
 
-  assert.equal(phone.firstRoundCountdown, "3");
+  assert.equal(phone.roundCountdown, "3");
   assert.equal(phone.stick, "idle");
   assert.deepEqual(phone.steering, [null, null, null, null]);
   phone.setStick("up");
@@ -552,12 +552,12 @@ test("the first countdown releases a held stick and ignores steering and actions
 
   t.mock.timers.tick(3100);
   phone.updateCountdownTime();
-  assert.equal(phone.firstRoundCountdown, "1");
-  assert.equal(phone.firstRoundInputPaused, true);
+  assert.equal(phone.roundCountdown, "1");
+  assert.equal(phone.countdownInputPaused, true);
 
   phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
-  assert.equal(phone.firstRoundCountdown, "Go!");
-  assert.equal(phone.firstRoundInputPaused, false);
+  assert.equal(phone.roundCountdown, "Go!");
+  assert.equal(phone.countdownInputPaused, false);
   assert.deepEqual(phone.steering, [null, null, null, null]);
   phone.setStick("up");
   assert.deepEqual(presses, [["right", null], ["idle", null], ["up", "first-round"]]);
@@ -572,17 +572,17 @@ test("a reconnecting phone uses the shared deadline and a late phone joins play 
   t.mock.timers.enable({ apis: ["Date"], now: 12_500 });
   const phone = await countdownPhone(t, [], 4000);
   phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("countdown", 17_000) });
-  assert.equal(phone.firstRoundCountdown, "1");
+  assert.equal(phone.roundCountdown, "1");
   phone.setConnected(false);
-  assert.equal(phone.firstRoundCountdown, null);
+  assert.equal(phone.roundCountdown, null);
 
   t.mock.timers.tick(2000);
   phone.setConnected(true);
   phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 17_000) });
-  assert.equal(phone.firstRoundCountdown, null);
+  assert.equal(phone.roundCountdown, null);
 
   const latePhone = await countdownPhone(t);
   latePhone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
-  assert.equal(latePhone.firstRoundCountdown, null);
-  assert.equal(latePhone.firstRoundInputPaused, false);
+  assert.equal(latePhone.roundCountdown, null);
+  assert.equal(latePhone.countdownInputPaused, false);
 });
