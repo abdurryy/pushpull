@@ -1,6 +1,8 @@
 // Rules regressions: run Orchard Sprint's Sprint and Reel apple actions (#83) through the shared mode interface.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { runInAction } from "mobx";
+import { makeDemoModel } from "../src/model/DemoModel.js";
 import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { COLUMNS, TEAM_A_START_X } from "../src/model/doubleSnakeRules.js";
 import { ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
@@ -106,9 +108,24 @@ test("both teams reeling the same apple leave it in place and both keep the char
   assert.equal(result.slots[REEL].state, "ready");
 });
 
-test("a replay starts both actions ready again", () => {
-  const spent = tick(setup(), 1, right, [tap("orchard-sprint")]);
-  assert.equal(spent.slots[SPRINT].state, "spent");
-  const replay = roundActionSnapshot(startRoundActions("round-two", mode), 0, []);
-  assert.deepEqual(replay.a.map(({ state }) => state), ["ready", "ready"]);
+test("playing another round after a win starts both actions ready again", () => {
+  const game = makeDemoModel();
+  game.startRound(ORCHARD_SPRINT);
+  // Team A agrees on right (D and H) and A1 calls Sprint (key 1).
+  game.changeKey("KeyD", true);
+  game.changeKey("KeyH", true);
+  game.changeKey("Digit1", true);
+  game.tick();
+  assert.equal(game.actionSnapshot.a[SPRINT].state, "spent");
+
+  runInAction(function winOnTimeACB() {
+    game.round = { ...game.round, pickups: { a: 1, b: 0 } };
+    game.deadline = 0;
+  });
+  game.tick();
+  assert.equal(game.round.outcome, "a");
+  game.playNextRound();
+  assert.equal(game.playing, true);
+  assert.deepEqual(game.actionSnapshot.a.map(({ state }) => state), ["ready", "ready"]);
+  game.leaveDemo();
 });

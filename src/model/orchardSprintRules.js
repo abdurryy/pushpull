@@ -8,6 +8,8 @@ export const WINNING_PICKUPS = 5;
 export const RESPAWN_TICKS = 3;
 // The opt-in crate pilot drops one crate per round, 40 ticks (about 14 seconds) in, once the race has started.
 export const CRATE_TICK = 40;
+// The refill event's kind is also the name of its sound cue (#271).
+export const CRATE_REFILL = "orchard-crate-refill";
 const START_ROW = 6;
 const START_LENGTH = 3;
 const TEAMS = ["a", "b"];
@@ -112,13 +114,15 @@ function finishRound(round, outcome, endCause) {
 }
 
 // The higher apple count wins when the clock runs out. Snake length doesn't matter in this mode.
+// Nothing moves on the timeout tick, so the last tick's events are cleared instead of playing twice.
 export function timeOutOrchardRound(round) {
   if (round.outcome) return round;
   const { pickups } = round;
   const endCause = { kind: "orchardTimeout", pickups };
-  if (pickups.a > pickups.b) return finishRound(round, "a", endCause);
-  if (pickups.b > pickups.a) return finishRound(round, "b", endCause);
-  return finishRound(round, "tie", endCause);
+  const stopped = { ...round, stepEvents: [] };
+  if (pickups.a > pickups.b) return finishRound(stopped, "a", endCause);
+  if (pickups.b > pickups.a) return finishRound(stopped, "b", endCause);
+  return finishRound(stopped, "tie", endCause);
 }
 
 // One substep for both snakes at once. moving says which teams take this substep.
@@ -186,7 +190,7 @@ function openCrate(round, team) {
   return {
     box: null,
     spent: { ...round.spent, [team]: stillSpent },
-    stepEvents: [...round.stepEvents, { kind: "crateRefill", outcome: "refill", team, slot, actionId: id, label, ...round.box }],
+    stepEvents: [...round.stepEvents, { kind: CRATE_REFILL, outcome: "refill", team, slot, actionId: id, label, ...round.box }],
   };
 }
 
@@ -236,7 +240,7 @@ export function stepOrchardRound(round, inputs, random = Math.random, actions = 
   if (!crates) return next;
   // Each opened crate becomes a grant, which the shared action state uses to refill that slot.
   const actionGrants = events
-    .filter(function isRefillCB(event) { return event.kind === "crateRefill"; })
+    .filter(function isRefillCB(event) { return event.kind === CRATE_REFILL; })
     .map(function grantCB({ team, slot }) { return { team, slot }; });
   return { ...placeCrate(next, tick, random), actionGrants };
 }
