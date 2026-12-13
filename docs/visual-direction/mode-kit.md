@@ -35,7 +35,7 @@ The stills reuse a small set of marks, so a player learns them once.
 | Mark | Means | Used in |
 |---|---|---|
 | Snake: a thick rounded line with a snout and two eyes | A team's snake, the head shows where it goes | All |
-| Apple | Something to eat or carry | Double Snake, Orchard Sprint, In Sync, Hot Apple |
+| Apple | Something to eat or carry. Like the model, a board has one apple at a time. | Every mode but Checkpoint Chase |
 | Small chevron next to a head | One player's stick | In Sync, Switcheroo |
 | Dashed line | Something that will happen: a route, the next wall | Checkpoint Chase, Closing Walls |
 | Striped cells | A wall you can't enter | Closing Walls |
@@ -43,12 +43,12 @@ The stills reuse a small set of marks, so a player learns them once.
 
 ## What each still shows
 
-Each still shows the one thing that only that mode has. It never shows a rule the mode doesn't have (the issue's out-of-scope rule).
+Each still shows the one thing that only that mode has. It never shows a rule the mode doesn't have (the issue's out-of-scope rule): for example, never more than one apple on the board.
 
 | Mode | The mechanic in the picture |
 |---|---|
 | Double Snake | Two snakes head to head, racing to the same apple. |
-| Orchard Sprint | Apples all over the board, each team's start area, and a five-apple tally per team. |
+| Orchard Sprint | Each team's start area and a five-apple tally per team, with both snakes racing for the apple. |
 | Wraparound | Both snakes cut in two by the edges: one leaves on the right and comes back on the left, the other leaves at the bottom and comes back at the top. |
 | In Sync | Team A's two sticks agree and its snake moves. Team B's sticks disagree, so its snake waits next to an apple. |
 | Checkpoint Chase | Ringed checkpoints with dots for their order, a dashed route and a chequered finish. |

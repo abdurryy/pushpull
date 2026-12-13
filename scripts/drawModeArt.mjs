@@ -150,7 +150,7 @@ function badge(x, y, symbol) {
 
 // Double Snake: the two snakes meet head to head, both going for the same apple.
 function doubleSnake() {
-  return apple(11, 5) + apple(4, 2) + apple(19, 9)
+  return apple(11, 5)
     + snake("a", { x: 1, y: 9 }, "RRRRUUUURRRR")
     + snake("b", { x: 20, y: 10 }, "UUUUULLLLLL");
 }
@@ -171,11 +171,12 @@ function startArea(team, x) {
   return `<rect x="${x * CELL + 1}" y="${4 * CELL + 1}" width="${3 * CELL - 2}" height="${4 * CELL - 2}" rx="4" fill="${C.soft[team]}"/>`;
 }
 
-// Orchard Sprint: apples everywhere, a start area for each team, and a race to five on the tallies.
+// Orchard Sprint: a start area for each team, one apple to race for, and a race to five on the tallies.
+// Like the model, the board holds one apple at a time.
 function orchardSprint() {
   return startArea("a", 1) + startArea("b", 20)
     + tally("a", 2, 3) + tally("b", 17, 2)
-    + apple(7, 4) + apple(9, 8) + apple(12, 3) + apple(13, 6) + apple(16, 9) + apple(17, 3) + apple(5, 10)
+    + apple(12, 6)
     + snake("a", { x: 2, y: 6 }, "RRRRRUU")
     + snake("b", { x: 21, y: 5 }, "LLLLDDDD");
 }
@@ -197,7 +198,7 @@ function columnGate(team, column) {
 // Team B leaves at the bottom and comes back at the top.
 function wraparound() {
   return rowGate("a", 4) + columnGate("b", 14)
-    + apple(6, 4) + apple(18, 8)
+    + apple(6, 4)
     + snake("a", { x: 13, y: 4 }, "RRRRRRRRRRRRR")
     + snake("b", { x: 9, y: 7 }, "RRRRRDDDDDDD");
 }
@@ -206,7 +207,7 @@ function wraparound() {
 // Team B's sticks disagree, so its snake waits one cell from an apple, with a pause badge.
 function inSync() {
   const pause = `<path d="M-1.4 -2.4V2.4M1.4 -2.4V2.4" stroke="${C.ink}" stroke-width="1.5" stroke-linecap="round"/>`;
-  return apple(15, 7) + apple(18, 3)
+  return apple(15, 7)
     + snake("a", { x: 2, y: 8 }, "RRRUUUURRRR")
     + `<g opacity=".9">${chevron(10, 3, "R", C.team.a)}${chevron(10, 5, "R", C.team.a)}</g>`
     + chevron(11, 4, "R", C.ink, 1.4)
@@ -283,7 +284,7 @@ function closingWalls() {
 // and the zigzag a swapped turn left behind. Team B steers normally.
 function switcheroo() {
   const swap = `<path d="M-2.6 -1.3H2.4M1 -2.7 2.4 -1.3 1 .1M2.6 1.3H-2.4M-1 -.1-2.4 1.3-1 2.7" fill="none" stroke="${C.ink}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return apple(16, 6) + apple(5, 5)
+  return apple(16, 6)
     + snake("a", { x: 2, y: 9 }, "RRUURRDDRRUUUU")
     + chevron(7, 4, "L", C.team.a) + chevron(9, 4, "R", C.team.a)
     + badge(8, 2, swap)
