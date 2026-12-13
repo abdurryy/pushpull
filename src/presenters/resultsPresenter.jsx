@@ -33,6 +33,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       retryIn={game.triviaRetrySeconds}
       triviaRematch={game.triviaRematch}
       cursors={game.triviaCursors}
+      cancelled={{ a: game.teamACancelled, b: game.teamBCancelled }}
       directions={ANSWER_DIRECTIONS}
       keyGroups={keyGroups}
       onKeyChange={game.changeKey}
