@@ -482,6 +482,11 @@ async function playRoom(browser, baseUrl, inputTiming) {
     const bestOf = host.getByRole("group", { name: "Best of" });
     assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");
     await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    // Pressing another length changes the wins needed. Back to three, so the rest of the run is a best-of-three.
+    await bestOf.getByRole("button", { name: "5" }).click();
+    await host.getByText("First to 3 wins.", { exact: true }).waitFor();
+    await bestOf.getByRole("button", { name: "3" }).click();
+    await host.getByText("First to 2 wins.", { exact: true }).waitFor();
     await host.getByRole("button", { name: "Start match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
@@ -556,10 +561,13 @@ async function playRoom(browser, baseUrl, inputTiming) {
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
   });
 
-  await step("Finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
-    await host.getByRole("link", { name: "Open game board" }).click();
-    await host.getByRole("button", { name: "Start round" }).click();
+  await step("Continue the match from the TV lobby, finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
+    // Continue match opens the game board and replays the interrupted Round 2 at 0–1 (#121).
+    await host.goto(new URL("/tv", baseUrl).href);
+    await host.getByRole("button", { name: "Continue match" }).and(host.locator(":enabled")).click();
+    await host.waitForURL(/\/room\/game/);
     await host.getByText("Round 2", { exact: true }).waitFor();
+    await expectScore(host, 0, 1);
     await holdStick(phones[0], "left");
     await host.getByRole("heading", { name: "Team B wins the match!" }).waitFor();
     await expectScore(host, 0, 2);
