@@ -435,6 +435,50 @@ const COUNTDOWN_ROOM = {
   inputs: { ada: { stick: "right", hostInputEpoch: "host-epoch" } },
 };
 
+async function hostAfterMatch(t) {
+  const sync = fakeSync();
+  const writes = [];
+  const session = makeAutoObservable({ user: { uid: "host", name: "Host" } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  sync.updateMatch = async function updateMatchACB(code, change) {
+    const match = change(model.room.match);
+    if (!match) return false;
+    writes.push(match);
+    model.receiveRoom({ ...model.room, match });
+    return true;
+  };
+  await model.createRoom();
+  const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
+  const match = {
+    hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+    phase: "results",
+    activeRoundId: "completed-match",
+    rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" } } },
+  };
+  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
+  return { model, writes, seats };
+}
+
+test("a double rematch request opens one ballot in the same room and mode with the same seats", async function (t) {
+  const { model, writes, seats } = await hostAfterMatch(t);
+  const first = model.rematch(null);
+  assert.equal(model.rematch(null), false);
+  assert.equal(await first, true);
+  assert.equal(model.rematch(null), false);
+
+  assert.equal(writes.length, 1);
+  assert.equal(model.code, "K7M4");
+  assert.deepEqual({ ...model.room.seats }, seats);
+  assert.deepEqual(model.teams.a.map(player => player.id), ["ada", "max"]);
+  assert.deepEqual(model.teams.b.map(player => player.id), ["bo", "kim"]);
+  assert.equal(model.liveMatch.phase, "voting");
+  assert.notEqual(model.liveMatch.activeRoundId, "completed-match");
+  assert.equal(model.votedRound.rematchOf, "completed-match");
+  assert.deepEqual({ ...model.votedRound.choices }, { first: "orchard-sprint" });
+  assert.equal(model.votedRound.voteResult, undefined);
+});
+
 function firstRoundMatch(phase, countdownEndsAt) {
   return {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,

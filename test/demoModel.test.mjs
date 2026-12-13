@@ -204,6 +204,36 @@ test("a hosted best-of-five stops at three wins and a deliberate replay starts a
   assert.deepEqual(game.matchSeries.results, []);
 });
 
+test("the hosted rematch keeps the result visible until a fresh round resets the score and actions", function () {
+  const game = makeDemoModel();
+  const finishes = [];
+  const rematches = [];
+  const room = {
+    code: "RPLY",
+    canStart: true,
+    steering: ["left", null, null, null],
+    finishVotedRound(id, completed) { finishes.push([id, completed]); },
+    rematch(forecast) { rematches.push(forecast); return true; },
+  };
+  game.setMatchLength(1);
+  game.startRound(DOUBLE_SNAKE, null, room, null, "previous-round");
+  game.tick();
+  assert.deepEqual(finishes, [["previous-round", true]]);
+  assert.equal(game.rematch(), true);
+  assert.deepEqual(rematches, [null]);
+  assert.deepEqual(game.round.score, { a: 0, b: 1 });
+  assert.equal(game.roundActions.id, "previous-round");
+
+  room.steering = [null, null, null, null];
+  game.startRound(DOUBLE_SNAKE, null, room, null, "rematch-round");
+  assert.equal(game.remoteRoom.code, "RPLY");
+  assert.equal(game.modeId, DOUBLE_SNAKE);
+  assert.equal(game.roundNumber, 1);
+  assert.deepEqual(game.round.score, { a: 0, b: 0 });
+  assert.equal(game.roundActions.id, "rematch-round");
+  assert.deepEqual(game.inputs, [null, null, null, null]);
+});
+
 test("the lobby's match settings follow the host's choice and lock once the match starts", function () {
   const game = makeDemoModel();
   const room = { code: "L0CK", canStart: true, steering: ["left", null, null, null] };
