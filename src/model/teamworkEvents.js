@@ -6,29 +6,40 @@
 const TEAMS = ["a", "b"];
 // Four ticks is about a second: long enough to be on purpose, short enough to happen in every round.
 export const SYNC_TICKS = 4;
+export const HIGHLIGHT_STREAK_TICKS = 2 * SYNC_TICKS;
+const LATE_TUG_SECONDS = 3;
 
 export function startTeamwork() {
-  return { a: { tugging: false, streak: 0 }, b: { tugging: false, streak: 0 } };
+  const team = { tugging: false, streak: 0, longestStreak: 0, lateTug: false };
+  return { a: { ...team }, b: { ...team } };
 }
 
 // previous: what each team was doing last tick. inputs: each team's two sticks this tick.
 // Returns the new state and the events to add. A frozen or missing snake has no moments.
-export function teamworkEvents(previous, inputs, round, combineSticks) {
+export function teamworkEvents(previous, inputs, round, combineSticks, seconds = Infinity) {
   const state = {};
   const events = [];
   TEAMS.forEach(function checkTeamCB(team) {
+    const last = previous[team];
     const snake = round?.[team];
     const head = snake?.body?.[0];
     const [first, second] = inputs[team] ?? [];
     if (!head || snake.frozenTicks) {
-      state[team] = { tugging: false, streak: 0 };
+      state[team] = { ...last, tugging: false, streak: 0 };
       return;
     }
     const tugging = Boolean(first && second && !combineSticks(first, second));
-    const streak = first && first === second ? previous[team].streak + 1 : 0;
-    if (tugging && !previous[team].tugging) events.push({ kind: "tug", team, x: head.x, y: head.y, direction: first });
+    const streak = first && first === second ? Math.min(last.streak + 1, HIGHLIGHT_STREAK_TICKS) : 0;
+    const newTug = tugging && !last.tugging;
+    if (newTug) events.push({ kind: "tug", team, x: head.x, y: head.y, direction: first });
     if (streak === SYNC_TICKS) events.push({ kind: "sync", team, x: head.x, y: head.y, direction: first });
-    state[team] = { tugging, streak };
+    const crashed = round.stepEvents?.some(event => event.kind === "crash" && event.team === team);
+    state[team] = {
+      tugging,
+      streak,
+      longestStreak: crashed ? last.longestStreak : Math.max(last.longestStreak, streak),
+      lateTug: last.lateTug || Boolean(!crashed && newTug && seconds > 0 && seconds <= LATE_TUG_SECONDS),
+    };
   });
   return { state, events };
 }
