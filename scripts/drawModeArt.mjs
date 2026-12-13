@@ -1,0 +1,183 @@
+// Export script: draws one still SVG per round mode into public/modes (#146). Run it with `npm run art`.
+// Each still is the 24 × 12 board, 10 units per cell, in the token colours. The rules are in
+// docs/visual-direction/mode-kit.md. The art is plain SVG text, so there is nothing to install.
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { APPLE_ART, pickupColors } from "../src/views/pickupArt.js";
+
+const COLUMNS = 24;
+const ROWS = 12;
+const CELL = 10;
+const BODY_WIDTH = 8.4;   // 1 - 2 × --tile-inset (8 %) of a cell, like the live board
+const MOVES = { U: { x: 0, y: -1 }, D: { x: 0, y: 1 }, L: { x: -1, y: 0 }, R: { x: 1, y: 0 } };
+const OUTPUT = new URL("../public/modes/", import.meta.url);
+
+// --- Colours: read from tokens.css, so the art follows the design tokens ---
+
+function readTokens() {
+  const css = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+  const tokens = {};
+  for (const match of css.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+    // The first value wins: later blocks (reduced motion) only change durations.
+    if (!(match[1] in tokens)) tokens[match[1]] = match[2].trim();
+  }
+  return tokens;
+}
+
+const tokens = readTokens();
+
+// "--color-apple" -> "#C62828", following var(...) until a real value.
+function colour(name) {
+  const value = tokens[name.replace(/^--/, "")];
+  const alias = value.match(/^var\(--([\w-]+)\)$/);
+  return alias ? colour(alias[1]) : value;
+}
+
+const C = {
+  board: colour("color-board"),
+  dot: colour("color-board-dot"),
+  ink: colour("color-ink"),
+  muted: colour("color-muted"),
+  surface: colour("color-surface"),
+  sunken: colour("color-sunken"),
+  team: { a: colour("color-team-a"), b: colour("color-team-b") },
+  soft: { a: colour("color-team-a-soft"), b: colour("color-team-b-soft") },
+};
+
+// --- Cells and paths ---
+
+function centre(cell) {
+  return { x: (cell.x + 0.5) * CELL, y: (cell.y + 0.5) * CELL };
+}
+
+// A snake is written as its tail cell plus the moves its head made, for example "RRRUU".
+// Returns the cells head first. Moves past an edge come back on the other side (Wraparound).
+function snakeCells(tail, moves) {
+  const cells = [tail];
+  for (const letter of moves) {
+    const last = cells[cells.length - 1];
+    const step = MOVES[letter];
+    cells.push({ x: (last.x + step.x + COLUMNS) % COLUMNS, y: (last.y + step.y + ROWS) % ROWS });
+  }
+  return { cells: cells.reverse(), heading: moves[moves.length - 1] };
+}
+
+// The body as one path. Where two cells sit on opposite edges, the line runs out of the board on one
+// side and comes back in on the other, and the board's edge crops it.
+function bodyPath(cells) {
+  let path = "";
+  cells.forEach(function addCellCB(cell, index) {
+    const point = centre(cell);
+    const before = cells[index - 1];
+    if (!before) {
+      path += `M${point.x} ${point.y}`;
+      return;
+    }
+    const dx = cell.x - before.x;
+    const dy = cell.y - before.y;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+      const out = centre({ x: before.x - Math.sign(dx), y: before.y - Math.sign(dy) });
+      const back = centre({ x: cell.x + Math.sign(dx), y: cell.y + Math.sign(dy) });
+      path += `L${out.x} ${out.y}M${back.x} ${back.y}`;
+    }
+    path += `L${point.x} ${point.y}`;
+  });
+  return path;
+}
+
+// --- Shapes shared by every still ---
+
+// The floor: the board colour with faint cell seams and a dot in every cell, drawn once as a pattern.
+function floor() {
+  return `<defs><pattern id="cell" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse">`
+    + `<path d="M${CELL} 0V${CELL}H0" fill="none" stroke="${C.dot}" stroke-width=".25" opacity=".32"/>`
+    + `<circle cx="5" cy="5" r=".45" fill="${C.dot}"/></pattern>`
+    + `<symbol id="apple" viewBox="0 0 32 32">${appleShapes()}</symbol></defs>`
+    + `<rect width="${COLUMNS * CELL}" height="${ROWS * CELL}" fill="${C.board}"/>`
+    + `<rect width="${COLUMNS * CELL}" height="${ROWS * CELL}" fill="url(#cell)"/>`;
+}
+
+// The same apple the board paints (pickupArt.js), as SVG paths.
+function appleShapes() {
+  return APPLE_ART.map(function shapeCB(shape) {
+    const fill = shape.fill ? colour(pickupColors[shape.fill]) : "none";
+    const stroke = shape.stroke ? ` stroke="${colour(pickupColors[shape.stroke])}" stroke-width="${shape.width}"` : "";
+    return `<path d="${shape.d}" fill="${fill}"${stroke} stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
+}
+
+function apple(x, y, size = 1) {
+  const width = CELL * size;
+  const point = centre({ x, y });
+  return `<use href="#apple" x="${point.x - width / 2}" y="${point.y - width / 2}" width="${width}" height="${width}"/>`;
+}
+
+// A snake: its body line, a rounded snout on the head and two eyes looking where it goes.
+function snake(team, tail, moves) {
+  const { cells, heading } = snakeCells(tail, moves);
+  const head = centre(cells[0]);
+  const ahead = MOVES[heading];
+  const side = { x: -ahead.y, y: ahead.x };
+  const eyes = [-1, 1].map(function eyeCB(sign) {
+    const x = head.x + ahead.x * 1.8 + side.x * 1.8 * sign;
+    const y = head.y + ahead.y * 1.8 + side.y * 1.8 * sign;
+    return `<circle cx="${x}" cy="${y}" r="1.45" fill="${C.surface}"/>`
+      + `<circle cx="${x + ahead.x * 0.6}" cy="${y + ahead.y * 0.6}" r=".75" fill="${C.ink}"/>`;
+  }).join("");
+  const snout = `<ellipse cx="${head.x}" cy="${head.y}" rx="${ahead.x ? 5 : BODY_WIDTH / 2}" ry="${ahead.y ? 5 : BODY_WIDTH / 2}" fill="${C.team[team]}"/>`;
+  return `<path d="${bodyPath(cells)}" fill="none" stroke="${C.team[team]}" stroke-width="${BODY_WIDTH}" stroke-linecap="round" stroke-linejoin="round"/>`
+    + snout + eyes;
+}
+
+// --- The stills, one function per mode ---
+
+// Double Snake: the two snakes meet head to head, both going for the same apple.
+function doubleSnake() {
+  return apple(11, 5) + apple(4, 2) + apple(19, 9)
+    + snake("a", { x: 1, y: 9 }, "RRRRUUUURRRR")
+    + snake("b", { x: 20, y: 10 }, "UUUUULLLLLL");
+}
+
+// A tally of five apple slots: the apples a team has, then empty rings for the rest.
+function tally(team, firstX, eaten) {
+  let shapes = `<rect x="${firstX * CELL + 1}" y="${CELL + 1}" width="${5 * CELL - 2}" height="${CELL - 2}" rx="4" fill="${C.soft[team]}"/>`;
+  for (let slot = 0; slot < 5; slot += 1) {
+    shapes += slot < eaten
+      ? apple(firstX + slot, 1, 0.8)
+      : `<circle cx="${(firstX + slot + 0.5) * CELL}" cy="${1.5 * CELL}" r="2.2" fill="none" stroke="${C.muted}" stroke-width="1"/>`;
+  }
+  return shapes;
+}
+
+// A team's start area: the soft team colour under the cells where a crashed snake comes back.
+function startArea(team, x) {
+  return `<rect x="${x * CELL + 1}" y="${4 * CELL + 1}" width="${3 * CELL - 2}" height="${4 * CELL - 2}" rx="4" fill="${C.soft[team]}"/>`;
+}
+
+// Orchard Sprint: apples everywhere, a start area for each team, and a race to five on the tallies.
+function orchardSprint() {
+  return startArea("a", 1) + startArea("b", 20)
+    + tally("a", 2, 3) + tally("b", 17, 2)
+    + apple(7, 4) + apple(9, 8) + apple(12, 3) + apple(13, 6) + apple(16, 9) + apple(17, 3) + apple(5, 10)
+    + snake("a", { x: 2, y: 6 }, "RRRRRUU")
+    + snake("b", { x: 21, y: 5 }, "LLLLDDDD");
+}
+
+// --- Writing the files ---
+
+const STILLS = {
+  "double-snake": doubleSnake,
+  "orchard-sprint": orchardSprint,
+};
+
+function svg(content) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${COLUMNS * CELL} ${ROWS * CELL}">${floor()}${content}</svg>\n`;
+}
+
+mkdirSync(OUTPUT, { recursive: true });
+for (const [id, draw] of Object.entries(STILLS)) {
+  const file = new URL(`${id}.svg`, OUTPUT);
+  const text = svg(draw());
+  writeFileSync(file, text);
+  console.log(`${id}.svg  ${(text.length / 1024).toFixed(1)} KB`);
+}
