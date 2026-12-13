@@ -99,6 +99,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return this.roundResult?.winner === null && !this.resultsUntil;
     },
 
+    get canAcceptTie() {
+      return this.pendingTie && Boolean(this.triviaPromiseState.error);
+    },
+
     get nextForecast() {
       return this.nextWeatherSource ? this.nextWeatherSource() : this.roundForecast;
     },
@@ -445,6 +449,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const { promise, error } = this.triviaPromiseState;
       if (promise && !error) return;
       this.startTieBreak(now, this.triviaRematch);
+    },
+
+    acceptTie(now = performance.now()) {
+      if (!this.canAcceptTie) return;
+      this.resetResults();
+      this.showResults(now);
     },
 
     tickTrivia(now) {
