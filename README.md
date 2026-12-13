@@ -251,7 +251,8 @@ _Required in the mid-project review._
 **Planned**
 - The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
 - Match flow between rounds: scoreboard, final podium and rematch (prototype tested with users this week)
-- The TV and phones show the shared first-round countdown. Steering starts at Go and requires a fresh press.
+- The TV and phones show a shared countdown for the first round and for rematches. Steering starts at Go and requires a fresh press.
+- A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
 - More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
 - Profile: match history and stats
 - Formative user test of the deployed app, and fixes based on it

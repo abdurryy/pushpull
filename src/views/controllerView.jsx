@@ -118,6 +118,7 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
 
 export function ControllerView({
   onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  rematchStatus,
   ballot, onVote, countdown, countdownPaused,
   leftHanded = false, vibration = true, ...heldActions
 }) {
@@ -131,6 +132,7 @@ export function ControllerView({
   const active = mode === "active" || mode === "fullscreen";
   const connectionPaused = Boolean(unavailable || reconnecting || hostAway);
   const inputPaused = connectionPaused || countdownPaused || Boolean(ballot);
+  const waitingForNextMatch = Boolean(rematchStatus);
 
   // The live controller stays open between rounds, including while the TV starts one.
   useControllerWakeLock(Boolean(active && team && !connectionPaused));
@@ -171,7 +173,7 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused, leftHanded]);
+  }, [onClear, inputPaused, leftHanded, waitingForNextMatch]);
 
   async function enterACB() {
     if (isInstalled()) {
@@ -338,7 +340,7 @@ export function ControllerView({
     );
   }
 
-  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode);
+  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode || rematchStatus);
   const statusRole = error ? "alert" : "status";
   const teamAndRoom = team && <><TeamChip team={team} />{" · "}<span className="numbers">{roomCode}</span></>;
 
@@ -387,7 +389,7 @@ export function ControllerView({
               return (
                 <button key={button.id} type="button" value={button.id}
                   className="controller-action" data-held={Boolean(heldActions[button.heldProp])}
-                  disabled={inputPaused} onClick={actionClickACB}
+                  disabled={inputPaused || waitingForNextMatch} onClick={actionClickACB}
                   onPointerDown={actionDownACB} onPointerUp={actionReleaseACB}
                   onPointerCancel={actionReleaseACB} onLostPointerCapture={actionReleaseACB}
                   onKeyDown={actionKeyDownACB} onKeyUp={actionKeyUpACB} onBlur={actionBlurACB}>
