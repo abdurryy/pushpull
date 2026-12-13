@@ -46,6 +46,14 @@ function PhoneLoginRoute({ model }) {
   return <LoginPresenter model={model} joinSearch={joinSearch} />;
 }
 
+// The keyboard board plays Double Snake, or another mode named in the URL: /demo?mode=orchard-sprint (#83).
+function DemoRoute({ model }) {
+  const [searchParams] = useSearchParams();
+  const mode = searchParams.get("mode");
+  const modeId = getRoundMode(mode) ? mode : DOUBLE_SNAKE;
+  return <DemoPresenter key={modeId} model={model} modeId={modeId} />;
+}
+
 function RoomGameRoute({ app, room }) {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode");
@@ -72,7 +80,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const router = createBrowserRouter([
     { path: "/", element: <HomePresenter model={model} /> },
     { path: "/profile", element: <ProfilePresenter model={model} /> },
-    { path: "/demo", element: <DemoPresenter model={model} modeId={DOUBLE_SNAKE} /> },
+    { path: "/demo", element: <DemoRoute model={model} /> },
     { path: "/room", element: <RoomPresenter key="host" app={model} room={roomModel} practice={practiceModel} /> },
     { path: "/room/login", element: <LoginPresenter model={model} host /> },
     { path: "/room/game", element: <RoomGameRoute app={model} room={roomModel} /> },

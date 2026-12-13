@@ -4,6 +4,9 @@ import { test } from "node:test";
 import { createRound, stepRound, TEAM_B_START_X, timeOutRound } from "../src/model/doubleSnakeRules.js";
 import { weatherStep } from "../src/model/demoWeather.js";
 import { snakeLength } from "../src/model/luckyBoxRules.js";
+import { CRATE_TICK, createOrchardRound, stepOrchardRound } from "../src/model/orchardSprintRules.js";
+import { ORCHARD_SPRINT_CRATES, getRoundMode } from "../src/model/roundModes.js";
+import { grantRoundActions, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 
 const RIGHT = ["right", null, null, null];
 const IDLE = [null, null, null, null];
@@ -144,4 +147,87 @@ test("wind cannot blow an apple onto the crate and respawn waits fifty ticks", (
   round = weatherStep(round, IDLE, null, 51, roll(0));
   assert.ok(round.box);
   assert.ok(![round.apple, ...round.a.body, ...round.b.body].some(cell => cell.x === round.box.x && cell.y === round.box.y));
+});
+
+// Orchard Sprint's opt-in crate pilot (#83): one neutral crate that refills a spent action.
+const orchardCrates = getRoundMode(ORCHARD_SPRINT_CRATES);
+const CRATE_RIGHT = ["right", "right", null, null];
+
+function orchardWithCrate(spent) {
+  const round = createOrchardRound(undefined, () => 0.5);
+  // The crate sits right in front of Team A, and the apple is out of the way.
+  return { ...round, apple: { x: 0, y: 0 }, box: { x: 5, y: 6 }, crateDropped: true, spent };
+}
+
+function seededRandom(seed) {
+  let value = seed;
+  return function nextCB() {
+    value = (value * 9301 + 49297) % 233280;
+    return value / 233280;
+  };
+}
+
+function playSeed(crates, ticks) {
+  const random = seededRandom(7);
+  let round = createOrchardRound(undefined, random);
+  const boxes = [];
+  for (let tick = 1; tick <= ticks; tick += 1) {
+    round = stepOrchardRound(round, IDLE, random, [], { crates, tick });
+    if (round.box) boxes.push(tick);
+  }
+  return { round, boxes };
+}
+
+test("the same seed drops no crate with the pilot off and one crate after the opening with it on", () => {
+  const off = playSeed(false, CRATE_TICK + 5);
+  const on = playSeed(true, CRATE_TICK + 5);
+  assert.deepEqual(off.boxes, []);
+  assert.equal(on.boxes[0], CRATE_TICK);
+  assert.deepEqual(off.round.apple, on.round.apple);
+  assert.equal(on.round.crateDropped, true);
+});
+
+test("a team with both actions ready leaves the crate on the board", () => {
+  const round = orchardWithCrate({ a: [], b: [] });
+  const next = orchardCrates.step(round, { inputs: CRATE_RIGHT, random: () => 0, actions: [], tick: CRATE_TICK + 1 });
+  assert.deepEqual(next.box, { x: 5, y: 6 });
+  assert.deepEqual(next.actionGrants, []);
+});
+
+test("a crate refills the first spent slot only, never scores and names the returned action", () => {
+  const round = orchardWithCrate({ a: ["orchard-reel", "orchard-sprint"], b: [] });
+  const next = orchardCrates.step(round, { inputs: CRATE_RIGHT, random: () => 0, actions: [], tick: CRATE_TICK + 1 });
+  assert.equal(next.box, null);
+  assert.deepEqual(next.pickups, { a: 0, b: 0 });
+  assert.deepEqual(next.actionGrants, [{ team: "a", slot: 0 }]);
+  assert.deepEqual(next.spent.a, ["orchard-reel"]);
+  const refill = next.stepEvents.find(({ kind }) => kind === "crateRefill");
+  assert.deepEqual([refill.team, refill.actionId, refill.label], ["a", "orchard-sprint", "Sprint"]);
+
+  // The shared action state gives the slot one charge back and leaves the other slot spent.
+  const slots = startRoundActions("round-one", orchardCrates);
+  const spentBoth = { ...slots, a: slots.a.map((slot) => ({ ...slot, charges: 0 })) };
+  const refilled = grantRoundActions(spentBoth, next.actionGrants);
+  const shown = roundActionSnapshot(refilled, CRATE_TICK + 1, []).a;
+  assert.deepEqual(shown.map(({ state, charges }) => [state, charges]), [["ready", 1], ["spent", 0]]);
+
+  // No second crate drops later in the round.
+  const later = orchardCrates.step(next, { inputs: CRATE_RIGHT, random: () => 0, actions: [], tick: CRATE_TICK + 2 });
+  assert.equal(later.box, null);
+});
+
+test("a contested crate pickup is a head-on crash and grants nothing", () => {
+  const round = {
+    ...orchardWithCrate({ a: ["orchard-sprint"], b: ["orchard-sprint"] }),
+    b: { heading: "left", body: [{ x: 6, y: 6 }, { x: 7, y: 6 }, { x: 8, y: 6 }] },
+  };
+  const next = orchardCrates.step(round, { inputs: ["right", "right", "left", "left"], random: () => 0, actions: [], tick: CRATE_TICK + 1 });
+  assert.deepEqual(next.box, { x: 5, y: 6 });
+  assert.deepEqual(next.actionGrants, []);
+  assert.deepEqual(next.stepEvents.map(({ kind }) => kind), ["crash", "crash"]);
+});
+
+test("a ready slot is never overwritten by a crate grant", () => {
+  const slots = startRoundActions("round-one", orchardCrates);
+  assert.equal(grantRoundActions(slots, [{ team: "a", slot: 0 }]), slots);
 });
