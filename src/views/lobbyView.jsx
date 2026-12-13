@@ -1,4 +1,5 @@
-// View (TV): the lobby. Shows the room code and QR code, both teams filling up live, the weather search and Start round.
+// View (TV): the lobby. Shows the room code and QR code, both teams filling up live, the weather search, the match settings
+// and Start match.
 // Layout from docs/visual-direction (lobby reference): rail on top, join strip, teams, and the next step at the bottom.
 import QRCode from "react-qr-code";
 import { Link } from "react-router-dom";
@@ -212,7 +213,7 @@ export function LobbyView(props) {
     );
   }
 
-  // With a room: why Start round is still disabled, or that everyone's in.
+  // With a room: why Start match is still disabled, or that everyone's in.
   function renderStartStep() {
     let status = <StatusMessage kind="success">Everyone's in. Start when you're ready.</StatusMessage>;
     if (props.closing) status = <StatusMessage kind="loading">Closing room…</StatusMessage>;
@@ -228,7 +229,7 @@ export function LobbyView(props) {
           {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
           <button className="button" type="button" onClick={startRoundACB}
             disabled={Boolean(props.startBlockedReason) || props.roundStarting} aria-busy={props.roundStarting}>
-            Start round
+            {props.matchStarted ? "Continue match" : "Start match"}
           </button>
         </div>
       </>
@@ -253,7 +254,14 @@ export function LobbyView(props) {
           <TeamRoster team="b" players={props.teams.b} removingId={props.removingId}
             removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
         </div>
-        {renderUndecided()}
+        {/* Players still picking a side and the match settings share one row, so a short laptop window still fits.
+            The match settings come from the lobby presenter, like the sign-in control. */}
+        {props.hasRoom && (
+          <div className="lobby-extras">
+            {renderUndecided()}
+            {props.matchSettings}
+          </div>
+        )}
       </div>
       <footer className="lobby-next">
         {props.hasRoom ? renderStartStep() : renderSetupStep()}

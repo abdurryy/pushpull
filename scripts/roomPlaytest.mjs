@@ -456,7 +456,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
       return route.fulfill({ json: { current: { wind_speed_10m: 0, wind_direction_10m: 0, precipitation: 1, is_day: 0 } } });
     });
     await host.goto(new URL("/tv", baseUrl).href);
-    const start = host.getByRole("button", { name: "Start round" });
+    const start = host.getByRole("button", { name: "Start match" });
     await start.and(host.locator(":enabled")).waitFor();
     for (const [city, message] of [
       ["Missing", /No city with that name/],
@@ -478,7 +478,16 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await holdStick(phones[2], "up");
     await holdStick(phones[3], "down");
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
-    await host.getByRole("button", { name: "Start round" }).click();
+    // A new room offers the default best-of-three before the first round (#121).
+    const bestOf = host.getByRole("group", { name: "Best of" });
+    assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");
+    await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    // Pressing another length changes the wins needed. Back to three, so the rest of the run is a best-of-three.
+    await bestOf.getByRole("button", { name: "5" }).click();
+    await host.getByText("First to 3 wins.", { exact: true }).waitFor();
+    await bestOf.getByRole("button", { name: "3" }).click();
+    await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    await host.getByRole("button", { name: "Start match" }).click();
     await Promise.all([host, ...phones].map(function votingCB(page) {
       return page.getByText("Voting for a game mode…", { exact: true }).waitFor();
     }));
@@ -503,7 +512,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
     // Releasing Team A's right stick lets its partner steer left into the snake's neck.
     await phones[1].mouse.up();
-    await host.getByText("Team B wins the round!", { exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await expectScore(host, 0, 1);
   });
 
@@ -514,7 +523,11 @@ async function playRoom(browser, baseUrl, inputTiming) {
     // the round, the first stick could steer the snake into its own neck and give Team B a point.
     await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right")]);
     await waitForRoomSticks(host, ["left", "right", null, null]);
-    await host.getByRole("button", { name: "Play another round" }).click();
+    const firstVoteId = await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; });
+    await host.getByRole("button", { name: "Continue now" }).click();
+    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
+    await host.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
     await host.getByText("Round 2", { exact: true }).waitFor();
     // The Stockholm forecast arrived during Round 1, so Round 2 plays in its rain at night.
     const weather = host.locator(".score-bar-title .demo-weather-part");
@@ -549,15 +562,22 @@ async function playRoom(browser, baseUrl, inputTiming) {
     for (const player of PLAYERS) {
       await (player.team === "A" ? rosterA : rosterB).getByText(player.name, { exact: true }).waitFor();
     }
+    // The match is under way, so its format is locked and the lobby continues it (#121).
+    await host.getByText("First to 2 wins. Locked until this match ends.", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("group", { name: "Best of" }).getByRole("button", { name: "5" }).isDisabled(), true);
+    await host.getByRole("button", { name: "Continue match" }).waitFor();
     await host.goto(new URL("/room", baseUrl).href);
     await host.getByRole("link", { name: "Open phone invite" }).waitFor();
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
   });
 
-  await step("Finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
-    await host.getByRole("link", { name: "Open game board" }).click();
-    await host.getByRole("button", { name: "Start round" }).click();
+  await step("Continue the match from the TV lobby, finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
+    // Continue match opens the game board and replays the interrupted Round 2 at 0–1 (#121).
+    await host.goto(new URL("/tv", baseUrl).href);
+    await host.getByRole("button", { name: "Continue match" }).and(host.locator(":enabled")).click();
+    await host.waitForURL(/\/room\/game/);
     await host.getByText("Round 2", { exact: true }).waitFor();
+    await expectScore(host, 0, 1);
     await holdStick(phones[0], "left");
     await host.getByRole("heading", { name: "Team B wins the match!" }).waitFor();
     await expectScore(host, 0, 2);

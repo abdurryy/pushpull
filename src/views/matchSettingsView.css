@@ -1,0 +1,38 @@
+/* View styles: the lobby's match settings (design.md, Components: toggle buttons). One quiet row at the TV text size. */
+
+/* Label, the four choices and the wins needed on one line, left-aligned under the teams. */
+.match-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.match-settings-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: var(--weight-bold);
+}
+
+.match-settings-options {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Square choices, so 1, 3, 5 and 7 read as one set of equal buttons. */
+.match-settings-option.button {
+  min-width: var(--hit-min);
+  margin: 0;
+  padding-inline: var(--space-3);
+}
+
+/* A locked choice keeps its ink fill, so the room can still see which format is being played. */
+.match-settings-option.button[aria-pressed="true"]:disabled {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.match-settings-summary {
+  margin: 0;
+  font-weight: var(--weight-bold);
+}

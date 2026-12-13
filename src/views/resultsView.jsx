@@ -1,6 +1,7 @@
 // View: shows the TV result or lets two teammates steer each trivia cursor.
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -199,7 +200,11 @@ export function ResultsView(props) {
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
-      {!props.pendingTie ? (
+      {!props.pendingTie && props.series && !props.matchWinner ? (
+        <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
+          waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
+          onReplay={props.onReplay} headingRef={heading} />
+      ) : !props.pendingTie ? (
         <RoundOutcome result={props.result} matchWinner={props.matchWinner} seconds={props.seconds} nextWeather={props.nextWeather}
           waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
           onReplay={props.onReplay} headingRef={heading} />
