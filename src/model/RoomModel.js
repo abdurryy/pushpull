@@ -5,7 +5,7 @@ import { TEST_TEAMS } from "./roomTestScenario.js";
 import { roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import {
-  acceptVote, activeVote, COUNTDOWN_MS, currentMatch, freezeVote, openVote, startVotedCountdown, startVotedPlay, updateVote,
+  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, openVote, startVotedCountdown, startVotedPlay, updateVote,
 } from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
@@ -284,7 +284,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         && (phase === "lobby" || phase === "results");
     },
 
-    async openRoundVote(forecast, preferredModeId) {
+    get canRematch() {
+      return this.canOpenVote && this.liveMatch?.phase === "results" && this.votedRound?.matchComplete === true;
+    },
+
+    rematch(forecast) {
+      if (!this.canRematch) return false;
+      return this.openRoundVote(forecast, undefined, this.liveMatch.activeRoundId);
+    },
+
+    async openRoundVote(forecast, preferredModeId, rematchOf = null) {
       if (!this.canOpenVote) return false;
       const { actionHostEpoch: epoch, requestId, code } = this;
       const id = crypto.randomUUID();
@@ -297,9 +306,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         runInAction(function setVoteClockACB() { model.voteClockOffset = offset; });
         const eligible = this.voteEligibleSeats;
         const expiresAt = this.room.meta.expiresAt;
-        const modes = modeIds(preferredModeId);
+        const modes = rematchOf ? [] : modeIds(preferredModeId);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
-        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice };
+        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf };
         const written = await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
         if (!written && this.requestId === requestId && this.liveMatch?.activeRoundId !== id) {
           this.setError(new Error("Couldn't open the vote. Try again or create a new room."));
@@ -322,6 +331,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       if (!VOTE_PHASES.includes(phase)) return;
       if (!this.voteRosterReady) {
         return changeMatch(function abandonVoteACB(match, epoch) {
+          if (votedRound.rematchOf) return cancelRematch(match, epoch, id, phase);
           return updateVote(match, epoch, id, phase, "lobby");
         });
       }
@@ -357,10 +367,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       return true;
     },
 
-    finishVotedRound(id) {
+    finishVotedRound(id, matchComplete = false) {
       if (!id) return;
       return changeMatch(function finishVoteRoundACB(match, epoch) {
-        return updateVote(match, epoch, id, "playing", "results");
+        const fields = matchComplete ? { matchComplete: true } : undefined;
+        return updateVote(match, epoch, id, "playing", "results", fields);
       });
     },
 
