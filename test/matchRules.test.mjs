@@ -1,7 +1,7 @@
 // Model tests: match setup, round results and the win target.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createMatchSeries, recordMatchRound } from "../src/model/matchRules.js";
+import { createMatchSeries, recordMatchRound, summarizeMatch } from "../src/model/matchRules.js";
 
 test("best-of 1, 3, 5 and 7 need 1, 2, 3 and 4 wins", () => {
   for (const [bestOf, winsNeeded] of [[1, 1], [3, 2], [5, 3], [7, 4]]) {
@@ -50,4 +50,23 @@ test("a draw earns no point and an interrupted attempt reuses its round number",
   assert.deepEqual(replay.results.map(result => [result.index, result.outcome]), [[1, "tie"], [2, "interrupted"], [2, "a"]]);
   assert.equal(replay.nextRoundIndex, 3);
   assert.deepEqual(replay.score, { a: 1, b: 0 });
+});
+
+test("the match summary lists each played round with its mode, a draw included, and skips interrupted rounds", () => {
+  let series = createMatchSeries(3);
+  series = recordMatchRound(series, "r1", "tie", "double-snake");
+  assert.equal(summarizeMatch(series), null);
+  series = recordMatchRound(series, "r2", "interrupted", "orchard-sprint");
+  series = recordMatchRound(series, "r3", "b", "orchard-sprint");
+  series = recordMatchRound(series, "r4", "b", "double-snake");
+  assert.deepEqual(summarizeMatch(series), {
+    winner: "b",
+    score: { a: 0, b: 2 },
+    bestOf: 3,
+    rounds: [
+      { index: 1, winner: null, modeId: "double-snake" },
+      { index: 2, winner: "b", modeId: "orchard-sprint" },
+      { index: 3, winner: "b", modeId: "double-snake" },
+    ],
+  });
 });
