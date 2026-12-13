@@ -6,6 +6,10 @@ export const modeCopy = {
     name: "Orchard Sprint",
     rule: "First team to five apples wins, or the most apples when time runs out. One crate per round gives a used action back.",
   },
+  "in-sync": {
+    name: "In Sync",
+    rule: "Both teammates must push in the same direction to move their snake.",
+  },
 };
 
 export function modeName(modeId) {

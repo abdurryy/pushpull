@@ -1,4 +1,5 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
+import { combineInSyncSticks, createInSyncRound, IN_SYNC, stepInSyncRound } from "./inSyncRules.js";
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
@@ -27,6 +28,23 @@ const doubleSnake = {
   },
   timeout: timeOutRound,
   actions: doubleSnakeActions,
+  crate: "lucky",
+};
+
+const inSync = {
+  id: IN_SYNC,
+  label: "In Sync",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks: combineInSyncSticks,
+  setup: createInSyncRound,
+  step(round, { inputs, random }) {
+    return stepInSyncRound(round, inputs, random);
+  },
+  timeout: timeOutRound,
   crate: "lucky",
 };
 
@@ -65,6 +83,7 @@ const modes = new Map([
   [doubleSnake.id, doubleSnake],
   [orchardSprint.id, orchardSprint],
   [orchardSprintCrates.id, orchardSprintCrates],
+  [inSync.id, inSync],
 ]);
 
 export function getRoundMode(id) {
