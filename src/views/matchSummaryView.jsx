@@ -24,14 +24,16 @@ function Totals({ score }) {
   );
 }
 
+// Two columns read top to bottom. Draws add rounds without a win, so the row count follows the list.
 function RoundList({ rounds }) {
   return (
-    <ol className="summary-rounds" aria-label="Rounds played">
+    <ol className="summary-rounds" aria-label="Rounds played" style={{ "--summary-rows": Math.ceil(rounds.length / 2) }}>
       {rounds.map(function roundCB(round) {
         return (
           <li key={round.index} className="summary-round">
             <span className="summary-round-number numbers">Round {round.index}</span>
-            <span>{modeName(round.modeId)}</span>
+            {/* Rounds saved before modes were recorded have no mode, so none is shown. */}
+            {round.modeId && <span>{modeName(round.modeId)}</span>}
             {round.winner ? <TeamChip team={round.winner}>{teamName(round.winner)} won</TeamChip> : <strong>Draw</strong>}
           </li>
         );
@@ -40,7 +42,7 @@ function RoundList({ rounds }) {
   );
 }
 
-export function MatchSummaryView({ summary, roomCode, waitingForPlayers, onReplay, headingRef }) {
+export function MatchSummaryView({ summary, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
   const { winner, score, bestOf, rounds } = summary;
   const loser = winner === "a" ? "b" : "a";
   return (
@@ -53,8 +55,11 @@ export function MatchSummaryView({ summary, roomCode, waitingForPlayers, onRepla
       <RoundList rounds={rounds} />
       <div className="summary-actions">
         {waitingForPlayers && <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>}
+        {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
         <div className="summary-buttons">
-          <button className="button" type="button" onClick={onReplay} disabled={Boolean(waitingForPlayers)}>Rematch</button>
+          <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
+            Rematch
+          </button>
           <Link className="button button-secondary" to={roomCode ? "/room" : "/"}>End session</Link>
         </div>
       </div>
