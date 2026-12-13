@@ -109,6 +109,18 @@
 
 .results-direction { font-weight: var(--weight-bold); }
 
+.results-trivia-fallback {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.results-trivia-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .results-cursors {
   grid-column: 2;
   display: flex;

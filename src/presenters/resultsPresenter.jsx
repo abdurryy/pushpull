@@ -8,10 +8,12 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
   const trivia = game.triviaPromiseState;
 
   function retryACB() { game.retryTieBreak(); }
+  function acceptTieACB() { game.acceptTie(); }
 
   return (
     <ResultsView
       result={game.roundResult}
+      pendingTie={game.pendingTie}
       matchWinner={game.matchSeries?.winner}
       roundNumber={game.roundNumber}
       nextWeather={game.nextRoundWeather}
@@ -30,6 +32,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       onKeyChange={game.changeKey}
       onClearKeys={game.clearKeys}
       onRetry={retryACB}
+      onAcceptTie={game.canAcceptTie ? acceptTieACB : undefined}
       onReplay={game.playNextRound}
       onToggleSound={game.toggleSound}
     />

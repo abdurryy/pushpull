@@ -76,8 +76,9 @@ function ScoreStrip({ score, roundNumber }) {
   );
 }
 
-function Winner({ result, matchWinner, seconds, nextWeather, onReplay, waitingForPlayers, headingRef }) {
-  const title = matchWinner ? teamName(matchWinner) + " wins the match!" : teamName(result.winner) + " wins the round!";
+function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, waitingForPlayers, headingRef }) {
+  const title = matchWinner ? teamName(matchWinner) + " wins the match!"
+    : result.winner ? teamName(result.winner) + " wins the round!" : "Round drawn";
   return (
     <div className="results-winner">
       <div>
@@ -137,7 +138,7 @@ function TriviaAnswers({ question, directions, cursors }) {
   );
 }
 
-function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, onRetry }) {
+function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, onRetry, onAcceptTie }) {
   if (triviaStatus === "done") {
     return <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} />;
   }
@@ -148,12 +149,18 @@ function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRema
       empty: "No trivia question came back.",
     }[triviaError] || "Couldn't load the trivia question.";
     return (
-      <>
+      <div className="results-trivia-fallback">
         <StatusMessage kind={empty ? "empty" : "error"}>{message}</StatusMessage>
-        <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>
-          {retryIn ? "Try again in " + retryIn + "s" : "Try again"}
-        </button>
-      </>
+        {retryIn > 0 && <p>Try again in {retryIn} {retryIn === 1 ? "second" : "seconds"}.</p>}
+        <div className="results-trivia-actions">
+          <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>Try again</button>
+          {onAcceptTie && (
+            <button className="button button-secondary" type="button" onClick={onAcceptTie}>
+              Continue with a draw
+            </button>
+          )}
+        </div>
+      </div>
     );
   }
   return (
@@ -166,9 +173,10 @@ function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRema
 
 export function ResultsView(props) {
   const heading = useRef(null);
-  const won = Boolean(props.result.winner);
-  const keyboardTrivia = !props.roomCode && !won;
-  useEffect(function focusResultsACB() { heading.current?.focus(); }, [won]);
+  const keyboardTrivia = !props.roomCode && props.pendingTie;
+  // Retry disappears as soon as the request starts. Restore focus for shared keyboard input.
+  const questionReady = props.triviaStatus === "done";
+  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady]);
 
   function steerACB(event, down) {
     const gameKey = props.keyGroups.some(function matchesCB(group) { return group.codes.includes(event.code); });
@@ -184,14 +192,14 @@ export function ResultsView(props) {
       onKeyDown={keyboardTrivia ? keyDownACB : undefined}
       onKeyUp={keyboardTrivia ? keyUpACB : undefined}
       onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
-      <MusicTrack name={won ? "results" : "trivia"} muted={!props.soundOn} />
+      <MusicTrack name={props.pendingTie ? "trivia" : "results"} muted={!props.soundOn} />
       <div className="results-tools">
         <Link to={props.roomCode ? "/room" : "/"}>{props.roomCode ? "Back to room" : "Back to home"}</Link>
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
-      {won ? (
-        <Winner result={props.result} matchWinner={props.matchWinner} seconds={props.seconds} nextWeather={props.nextWeather}
+      {!props.pendingTie ? (
+        <RoundOutcome result={props.result} matchWinner={props.matchWinner} seconds={props.seconds} nextWeather={props.nextWeather}
           waitingForPlayers={props.waitingForPlayers} onReplay={props.onReplay} headingRef={heading} />
       ) : (
         <section className="results-trivia" aria-labelledby="results-title">
