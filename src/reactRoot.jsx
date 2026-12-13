@@ -94,19 +94,27 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   function readHostWeatherACB() { return model.chosenWeatherState.data; }
 
   const stopRoundLaunch = reaction(
-    function roundRequestedACB() { return roomModel.roundStarting; },
-    async function showRoundBoardACB(requested) {
-      if (!requested) return;
+    function readyRoundACB() {
+      const match = roomModel.liveMatch;
+      return roomModel.actionHostEpoch && match?.phase === "playing" ? match.activeRoundId : null;
+    },
+    async function showRoundBoardACB(id) {
+      if (!id) return;
+      const path = router.state.location.pathname;
       const code = roomModel.code;
-      const weather = readHostWeatherACB();
-      try {
-        await router.navigate(boardUrl);
-        if (router.state.location.pathname === "/room/game" && roomModel.code === code) {
-          demoModel.startRound(DOUBLE_SNAKE, weather, roomModel, readHostWeatherACB);
-        }
-      } finally {
-        roomModel.clearRoundStart();
+      const modeId = roomModel.votedRound.voteResult.modeId;
+      if (!["/room", "/tv", "/room/game"].includes(path) || !getRoundMode(modeId)) {
+        roomModel.finishVotedRound(id);
+        return;
       }
+      const saved = roomModel.voteForecast;
+      const weather = saved?.id === id ? saved.forecast : readHostWeatherACB();
+      const url = "/room/game?mode=" + encodeURIComponent(modeId);
+      if (path + router.state.location.search !== url) await router.navigate(url);
+      if (roomModel.code !== code) return;
+      if (router.state.location.pathname === "/room/game"
+        && demoModel.startRound(modeId, weather, roomModel, readHostWeatherACB, id)) return;
+      roomModel.finishVotedRound(id);
     },
   );
 

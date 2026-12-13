@@ -183,12 +183,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.matchLength = bestOf;
     },
 
-    startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null) {
+    startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null, votedRoundId = null) {
       const mode = findMode(modeId);
       if (!mode || this.playing || this.pendingTie) return;
       if (remoteRoom && !remoteRoom.canStart) return;
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
+      if (!test && remoteRoom?.claimVotedRound && !remoteRoom.claimVotedRound(votedRoundId, modeId)) return;
       const savedRound = remoteRoom ? this.savedRoundFor(remoteRoom.code) : null;
       const sameRoom = Boolean(remoteRoom && remoteRoom.code === this.remoteRoom?.code);
       if (remoteRoom && !test) {
@@ -210,7 +211,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.resetResults();
       this.events = [];
       this.modeId = mode.id;
-      this.roundActions = startRoundActions(crypto.randomUUID(), mode);
+      this.roundActions = startRoundActions(votedRoundId ?? crypto.randomUUID(), mode);
       this.seconds = mode.seconds;
       this.deadline = performance.now() + mode.seconds * 1000;
       this.ticks = 0;
@@ -227,6 +228,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.appleCounts = { a: 0, b: 0 };
       this.addEvents([{ kind: "go" }]);
       if (test) remoteRoom.reportTestPhase(test.id, "cancelling");
+      return true;
     },
 
     startRoomTest(room, id) {
@@ -302,6 +304,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
           this.interruptedRoomRound.series = this.matchSeries;
         }
       }
+      if (!this.testId) this.remoteRoom.finishVotedRound?.(this.roundActions.id);
       this.round = null;
       this.resetResults();
       this.roundActions = null;
@@ -336,6 +339,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     leaveDemo() {
       const progress = this.roomProgress;
       if (progress?.series) this.restoreRoomProgress(progress);
+      if (progress?.interrupted) this.remoteRoom.finishVotedRound?.(this.roundActions?.id);
       this.clearKeys();
       this.resetResults();
       this.remoteRoom = null;
@@ -425,6 +429,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = { ...this.round, score: this.matchSeries.score };
       }
       this.regularScore = this.round.score;
+      this.remoteRoom?.finishVotedRound?.(this.roundActions.id);
       if (this.matchSeries?.winner) return;
       this.resultSeconds = RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
@@ -432,6 +437,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     playNextRound() {
       if (!this.roundResult || this.pendingTie) return;
+      if (this.remoteRoom?.openRoundVote) {
+        this.remoteRoom.openRoundVote(this.nextForecast);
+        return;
+      }
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
     },
 
@@ -495,7 +504,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
         this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-        if (!this.resultSeconds) this.playNextRound();
+        if (!this.resultSeconds && (!this.remoteRoom?.openRoundVote || this.remoteRoom.canOpenVote)) this.playNextRound();
       }
     },
 

@@ -217,7 +217,7 @@ export function LobbyView(props) {
     let status = <StatusMessage kind="success">Everyone's in. Start when you're ready.</StatusMessage>;
     if (props.closing) status = <StatusMessage kind="loading">Closing room…</StatusMessage>;
     else if (props.roomError) status = <StatusMessage kind="error">{props.roomError}</StatusMessage>;
-    else if (props.roundStarting) status = <StatusMessage kind="loading">Starting the round…</StatusMessage>;
+    else if (props.voteStatus) status = <StatusMessage kind="loading">{props.voteStatus}</StatusMessage>;
     else if (props.startBlockedReason) status = <StatusMessage kind="waiting">{props.startBlockedReason}</StatusMessage>;
     return (
       <>

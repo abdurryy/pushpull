@@ -157,7 +157,7 @@ export function DemoView(props) {
       <div className="demo-intro">
         <header className="demo-header">
           {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
-          <h1>Double Snake</h1>
+          <h1>{props.modeLabel}</h1>
           {roomMode
             ? <p>Room <strong className="numbers">{props.roomCode}</strong></p>
             : <p>Eat apples to grow. Outlast the other team.</p>}
@@ -179,7 +179,8 @@ export function DemoView(props) {
         </div>
         {props.reconnecting && !props.interrupted && <StatusMessage kind="waiting">Reconnecting to the room…</StatusMessage>}
         {props.roomError && <StatusMessage kind="error">{props.roomError}</StatusMessage>}
-        {roomMode && !playing && !props.canStart && !props.reconnecting && (
+        {props.voteStatus && <StatusMessage kind="waiting">{props.voteStatus}</StatusMessage>}
+        {roomMode && !playing && !props.canStart && !props.reconnecting && !props.voteStatus && (
           <StatusMessage kind="empty">Two players on each team can start the round.</StatusMessage>
         )}
       </div>

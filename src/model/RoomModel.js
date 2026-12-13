@@ -70,8 +70,6 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
     // TV: players joining and leaving the lobby, as { id, kind, team } events for the join and leave sounds (#98).
     lobbyEvents: [],
     lobbyEventCount: 0,
-    // Set when the host starts a round. The game board (#28) takes over from here.
-    roundStarting: false,
     voteRequest: null,
     votedRoundStarted: null,
     voteClockOffset: 0,
@@ -143,10 +141,18 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
 
     get votedRound() { return activeVote(this.liveMatch); },
 
+    get roundStarting() {
+      return Boolean(this.voteRequest || ["voting", "countdown"].includes(this.liveMatch?.phase));
+    },
+
+    get winningModeLabel() {
+      return getRoundMode(this.votedRound?.voteResult?.modeId)?.label;
+    },
+
     get voteStatus() {
       if (this.liveMatch?.phase === "voting") return "Voting for a game mode…";
       if (this.voteRequest) return "Opening the vote…";
-      const label = getRoundMode(this.votedRound?.voteResult?.modeId)?.label;
+      const label = this.winningModeLabel;
       if (label && this.liveMatch.phase === "countdown") return label + " starts in a moment…";
       return null;
     },
@@ -215,6 +221,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
       const { liveMatch, votedRound } = this;
       if (!votedRound) return;
       const { phase, activeRoundId: id } = liveMatch;
+      if (phase !== "voting" && phase !== "countdown") return;
       if (!this.voteRosterReady) {
         return changeMatch(function abandonVoteACB(match, epoch) {
           return updateVote(match, epoch, id, phase, "lobby");
@@ -270,7 +277,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
     },
 
     // Why the host can't start a round yet, in words for the TV, or null when everything is ready.
-    // canStart, the Start button and startRound() all read this, so they can never disagree.
+    // The vote entry points use this alongside the shared phase.
     get startBlockedReason() {
       if (!this.room) return "Create a room first.";
       if (this.loading) return "Closing room…";
@@ -291,14 +298,6 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
       if (missingB > 0) return "Waiting for " + morePlayers(missingB) + " on Team B…";
       return null;
     },
-
-    // The host starts the round once both teams are full.
-    startRound() {
-      if (this.role !== "host" || this.startBlockedReason) return;
-      this.roundStarting = true;
-    },
-
-    clearRoundStart() { this.roundStarting = false; },
 
     setCodeInput(code) {
       this.codeInput = normalizeRoomCode(code).replace(/[^A-Z0-9]/g, "").slice(0, 4);
@@ -380,7 +379,6 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
       this.loading = true;
       this.clearSteering();
       this.hostRecovery = null;
-      this.roundStarting = false;
       this.voteRequest = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
@@ -534,6 +532,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
 
     pressButton(button) {
       if (!this.inputReady || this.reconnectingHost) return;
+      if (this.roundStarting || this.liveMatch?.phase === "results") return;
       const round = this.liveRoundActions;
       if (!round) {
         if (BUTTONS.includes(button)) sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
@@ -567,7 +566,6 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
       this.closedRoomCode = null;
       this.removedRoomCode = null;
       this.removingUid = null;
-      this.roundStarting = false;
       this.voteRequest = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;

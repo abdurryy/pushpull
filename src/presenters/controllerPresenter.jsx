@@ -22,6 +22,8 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       reconnecting={hasTeam && (!room.connected || !room.inputReady)}
       hostAway={hasTeam && room.room?.hostOnline !== true}
       error={hasTeam ? room.error : null}
+      voteStatus={hasTeam ? room.voteStatus : null}
+      playingMode={hasTeam && room.liveMatch?.phase === "playing" ? room.winningModeLabel : null}
       onStick={controller.setStick}
       onAction={controller.setActionHeld}
       onClear={controller.clearInput}
