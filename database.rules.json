@@ -231,6 +231,7 @@
             ".validate": "newData.hasChildren(['stick'])",
             "stick": { ".validate": "newData.val() == 'idle' || newData.val() == 'up' || newData.val() == 'down' || newData.val() == 'left' || newData.val() == 'right'" },
             "hostInputEpoch": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)" },
+            "stickRoundId": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)" },
             "button": { ".validate": "newData.val() == 'dash' || newData.val() == 'ping' || newData.val() == 'shed' || newData.val() == 'hold'" },
             "buttonAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
             "actionPresses": {

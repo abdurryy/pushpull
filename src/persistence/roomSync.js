@@ -146,6 +146,13 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
 
     serverOffset,
 
+    watchServerOffset(receive) {
+      if (!database) return function unsubscribeACB() {};
+      return onValue(ref(database, ".info/serverTimeOffset"), function serverTimeACB(snapshot) {
+        receive(snapshot.val() || 0);
+      });
+    },
+
     async updateMatch(code, change) {
       const result = await runTransaction(roomRef(code, "/match"), change, { applyLocally: false });
       return result.committed;
@@ -231,8 +238,8 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
 
     // Stick and button writes leave the TV's epoch alone. Only openInput writes it, so a write
     // replayed after the server removed this record has no epoch and the TV ignores it.
-    setStick(code, uid, stick) {
-      return update(roomRef(code, "/inputs/" + uid), { stick });
+    setStick(code, uid, stick, stickRoundId = null) {
+      return update(roomRef(code, "/inputs/" + uid), { stick, stickRoundId });
     },
 
     sendButton(code, uid, button, stick) {

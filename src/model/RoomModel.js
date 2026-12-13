@@ -127,9 +127,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       const { a, b } = this.teams;
       const inputs = this.room.inputs;
       const epoch = this.room.hostInputEpoch;
+      const roundId = this.firstPlayingRoundId;
       function stickFor(player) {
         const input = inputs?.[player?.id];
-        const stick = input?.hostInputEpoch === epoch ? input?.stick : null;
+        // A delayed phone can still send lobby input without having seen Go.
+        if (input?.hostInputEpoch !== epoch || (roundId && input?.stickRoundId !== roundId)) return null;
+        const stick = input?.stick;
         return stick !== "idle" && STICKS.includes(stick) ? stick : null;
       }
       return [stickFor(a[0]), stickFor(a[1]), stickFor(b[0]), stickFor(b[1])];
@@ -145,6 +148,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     get firstRoundInputPaused() {
       return this.liveMatch?.phase === "countdown" && this.votedRound?.number === 1;
     },
+
+    get firstPlayingRoundId() {
+      if (this.liveMatch?.phase === "playing" && this.votedRound?.number === 1) return this.liveMatch.activeRoundId;
+      return null;
+    },
+
+    setVoteClockOffset(offset) { this.voteClockOffset = offset; },
 
     get firstRoundCountdown() {
       if (this.reconnectingHost) return null;
@@ -444,6 +454,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
         this.firstRoundGoUntil = null;
         if (this.role === "player") this.setStick("idle");
       }
+      if (this.firstPlayingRoundId && previousMatch?.phase !== "playing" && this.role === "player") {
+        this.setStick("idle");
+      }
       if (previousCountdown && this.liveMatch?.phase === "playing"
         && previousMatch.activeRoundId === this.liveMatch.activeRoundId) {
         const now = Date.now();
@@ -561,7 +574,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       if (!this.inputReady || this.reconnectingHost || !STICKS.includes(direction) || this.stick === direction) return;
       if (this.firstRoundInputPaused && direction !== "idle") return;
       this.stick = direction;
-      sync.setStick(this.code, this.user.uid, direction).catch(reportRoomError());
+      sync.setStick(this.code, this.user.uid, direction, this.firstPlayingRoundId).catch(reportRoomError());
     },
 
     pressButton(button) {
@@ -730,6 +743,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
   }
 
   const stopConnection = sync.watchConnection(model.setConnected);
+  const stopServerOffset = sync.watchServerOffset(model.setVoteClockOffset);
   let stopRoom;
   let previousInput;
   let inputRegistration = 0;
@@ -765,20 +779,21 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     function voteDeadlineACB() {
       const { liveMatch, votedRound } = model;
       if (!model.actionHostEpoch || !votedRound) return null;
-      if (liveMatch.phase === "voting" && !votedRound.choices.second) return [liveMatch.activeRoundId, votedRound.voteClosesAt];
-      if (liveMatch.phase === "countdown") return [liveMatch.activeRoundId, votedRound.countdownEndsAt];
+      if (liveMatch.phase === "voting" && !votedRound.choices.second) return [liveMatch.activeRoundId, votedRound.voteClosesAt, model.voteClockOffset];
+      if (liveMatch.phase === "countdown") return [liveMatch.activeRoundId, votedRound.countdownEndsAt, model.voteClockOffset];
       return null;
     },
-    function scheduleVoteTransitionACB(deadline) {
+    function scheduleVoteTransitionACB(transition) {
       clearTimeout(voteTimer);
-      if (deadline) {
+      if (transition) {
+        const [, deadline, offset] = transition;
         // Allow for small estimation errors in the server offset at the countdown deadline.
-        voteTimer = setTimeout(model.advanceRoundVote, Math.max(0, deadline[1] - Date.now() - model.voteClockOffset + 150));
+        voteTimer = setTimeout(model.advanceRoundVote, Math.max(0, deadline - Date.now() - offset + 150));
       }
     },
     {
       equals(first, second) {
-        return first?.[0] === second?.[0] && first?.[1] === second?.[1];
+        return first?.[0] === second?.[0] && first?.[1] === second?.[1] && first?.[2] === second?.[2];
       },
     },
   );
@@ -853,6 +868,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     model,
     dispose() {
       stopConnection();
+      stopServerOffset();
       stopRoom?.();
       stopRoomReaction();
       stopVoteTimer();
