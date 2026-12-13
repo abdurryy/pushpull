@@ -1,0 +1,24 @@
+// View component: the pre-round rules card on the TV board, with the mode's goal, rule and one line per action (#104).
+import "./modeIntro.css";
+
+// One line per action: its name, then what the pair calls and when, so it reads as one sentence.
+function renderActionCB(action) {
+  return (
+    <li key={action.id} className="mode-intro-action">
+      <span className="icon" aria-hidden="true">{action.icon}</span>
+      <span><strong>{action.label}:</strong> {action.call} {action.when}</span>
+    </li>
+  );
+}
+
+export function ModeIntro({ goal, rule, actions = [] }) {
+  return (
+    <section className="mode-intro" aria-labelledby="mode-intro-goal">
+      <div className="mode-intro-rules">
+        <h2 id="mode-intro-goal" className="mode-intro-goal">{goal}</h2>
+        <p>{rule}</p>
+      </div>
+      {actions.length > 0 && <ul className="mode-intro-actions">{actions.map(renderActionCB)}</ul>}
+    </section>
+  );
+}
