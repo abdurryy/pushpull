@@ -160,9 +160,9 @@ export function DemoView(props) {
   }
 
   const { round, roundNumber, seconds, weather } = props;
-  const walls = wallTimer(round, props.tickMs);
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
+  const walls = wallTimer(round, props.tickMs);
 
   const gameBoard = (
     <main className={roomMode ? "demo demo-room" : "demo demo-local"}>
