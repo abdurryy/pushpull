@@ -204,6 +204,21 @@ test("a hosted best-of-five stops at three wins and a deliberate replay starts a
   assert.deepEqual(game.matchSeries.results, []);
 });
 
+test("the lobby's match settings follow the host's choice and lock once the match starts", function () {
+  const game = makeDemoModel();
+  const room = { code: "L0CK", canStart: true, steering: ["left", null, null, null] };
+  assert.deepEqual(game.matchSettingsFor(room.code), { options: [1, 3, 5, 7], bestOf: 3, winsNeeded: 2, locked: false });
+  game.setMatchLength(5);
+  assert.equal(game.matchSettingsFor(room.code).winsNeeded, 3);
+
+  game.startRound(DOUBLE_SNAKE, null, room);
+  game.tick();
+  game.leaveDemo();
+  // Back in the lobby after one round, the saved series keeps Best of 5 locked. Another room starts fresh.
+  assert.deepEqual(game.matchSettingsFor(room.code), { options: [1, 3, 5, 7], bestOf: 5, winsNeeded: 3, locked: true });
+  assert.equal(game.matchSettingsFor("N3WR").locked, false);
+});
+
 test("the saved room restores the series and replays the interrupted round with a new ID", function () {
   const room = { code: "S4VE", canStart: true, steering: ["left", null, null, null] };
   const original = makeDemoModel();
