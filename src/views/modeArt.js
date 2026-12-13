@@ -4,34 +4,34 @@
 export const modeArt = {
   "double-snake": {
     src: "/modes/double-snake.svg",
-    alt: "An orange and a blue snake race head to head towards the same apple.",
+    alt: "Team A's orange snake and Team B's blue snake race head to head towards the same apple.",
   },
   "orchard-sprint": {
     src: "/modes/orchard-sprint.svg",
-    alt: "Apples all over the board. Each team has a start area and a tally of five apples: orange has three, blue has two.",
+    alt: "Both snakes race from their start areas for the apple. Each team has a tally of five apples: Team A (orange) has three, Team B (blue) has two.",
   },
   wraparound: {
     src: "/modes/wraparound.svg",
-    alt: "The orange snake leaves on the right and comes back on the left. The blue snake leaves at the bottom and comes back at the top.",
+    alt: "Team A's orange snake leaves on the right and comes back on the left. Team B's blue snake leaves at the bottom and comes back at the top.",
   },
   "in-sync": {
     src: "/modes/in-sync.svg",
-    alt: "The orange snake moves on because both its arrows point the same way. The blue snake's arrows point opposite ways, so it waits, paused, next to an apple.",
+    alt: "Team A's orange snake moves on because both its arrows point the same way. Team B's blue snake has arrows pointing opposite ways, so it waits, paused, next to the apple.",
   },
   "checkpoint-chase": {
     src: "/modes/checkpoint-chase.svg",
-    alt: "A dashed route links checkpoints one, two and three to a chequered finish. Both snakes follow the route.",
+    alt: "A dashed route links checkpoints one, two and three to a chequered finish. Team A's orange snake and Team B's blue snake both follow it.",
   },
   "hot-apple": {
     src: "/modes/hot-apple.svg",
-    alt: "The orange snake carries a hot apple with a timer ring almost full. The blue snake chases right behind.",
+    alt: "Team A's orange snake carries the hot apple with a timer ring almost full. Team B's blue snake chases right behind.",
   },
   "closing-walls": {
     src: "/modes/closing-walls.svg",
-    alt: "Striped walls fill the edge of the board, and a dashed line with arrows shows where the walls close in next.",
+    alt: "Striped walls fill the edge of the board, and a dashed line with arrows shows where the walls close in next. Team A's orange snake and Team B's blue snake are inside.",
   },
   switcheroo: {
     src: "/modes/switcheroo.svg",
-    alt: "A swap sign over the orange snake, whose two arrows point opposite ways after a zigzag. The blue snake steers normally.",
+    alt: "A swap sign over Team A's orange snake, whose two arrows point opposite ways after a zigzag. Team B's blue snake steers normally.",
   },
 };
