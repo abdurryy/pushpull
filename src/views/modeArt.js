@@ -8,7 +8,7 @@ export const modeArt = {
   },
   "orchard-sprint": {
     src: "/modes/orchard-sprint.svg",
-    alt: "Both snakes race from their start areas for the apple. Each team has a tally of five apples: Team A (orange) has three, Team B (blue) has two.",
+    alt: "Team A's orange snake and Team B's blue snake race from their start areas towards the apple. Out of five apples, Team A's tally shows three and Team B's shows two.",
   },
   wraparound: {
     src: "/modes/wraparound.svg",
