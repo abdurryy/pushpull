@@ -8,10 +8,10 @@ import { TeamChip } from "./teamChip.jsx";
 import "./controllerView.css";
 
 const buttons = [
-  { id: "dash", label: "Dash", icon: "bolt", heldProp: "dashHeld" },
-  { id: "ping", label: "Ping", icon: "radar", heldProp: "pingHeld" },
-  { id: "shed", label: "Shed", icon: "content_cut", heldProp: "shedHeld" },
-  { id: "hold", label: "Hold up", icon: "front_hand", heldProp: "holdHeld" },
+  { id: "dash", label: "Dash", icon: "bolt" },
+  { id: "ping", label: "Ping", icon: "radar" },
+  { id: "shed", label: "Shed", icon: "content_cut" },
+  { id: "hold", label: "Hold up", icon: "front_hand" },
 ];
 
 function readToken(name) {
@@ -120,7 +120,7 @@ export function ControllerView({
   onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   rematchStatus,
   ballot, onVote, countdown, countdownPaused,
-  leftHanded = false, vibration = true, ...heldActions
+  leftHanded = false, vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
   const stickPad = useRef(null);
@@ -388,7 +388,7 @@ export function ControllerView({
             {buttons.map(function actionButtonCB(button) {
               return (
                 <button key={button.id} type="button" value={button.id}
-                  className="controller-action" data-held={Boolean(heldActions[button.heldProp])}
+                  className="controller-action" data-held={Boolean(heldActions[button.id])}
                   disabled={inputPaused || waitingForNextMatch} onClick={actionClickACB}
                   onPointerDown={actionDownACB} onPointerUp={actionReleaseACB}
                   onPointerCancel={actionReleaseACB} onLostPointerCapture={actionReleaseACB}
