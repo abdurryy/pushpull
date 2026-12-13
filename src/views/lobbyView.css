@@ -128,6 +128,21 @@
   padding-block: var(--space-1);
 }
 
+/* Below the teams: players still picking a side on the left, the match settings on the right. They wrap onto two
+   rows only when both are long. */
+.lobby-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-7);
+}
+
+/* The settings stay under Team B, so they don't move when someone starts or stops picking a side. */
+.lobby-extras > .match-settings {
+  margin-inline-start: auto;
+}
+
 /* Players still picking a side: names in a row, each with the host's Remove button. */
 .lobby-undecided {
   display: flex;
@@ -291,4 +306,11 @@
   justify-items: start;
   max-width: 28em;
   text-align: start;
+}
+
+/* A laptop window is too short for the join strip, both teams and the match settings at full spacing
+   (design.md, Laptop hosts), so the gaps between them tighten there and never on a 1080p TV. */
+@media (max-height: 48rem) {
+  .lobby { gap: var(--space-4); }
+  .lobby-stage { gap: var(--space-3); }
 }

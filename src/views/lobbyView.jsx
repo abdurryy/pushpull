@@ -254,9 +254,14 @@ export function LobbyView(props) {
           <TeamRoster team="b" players={props.teams.b} removingId={props.removingId}
             removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
         </div>
-        {renderUndecided()}
-        {/* The match settings come from the lobby presenter, like the sign-in control. */}
-        {props.hasRoom && props.matchSettings}
+        {/* Players still picking a side and the match settings share one row, so a short laptop window still fits.
+            The match settings come from the lobby presenter, like the sign-in control. */}
+        {props.hasRoom && (
+          <div className="lobby-extras">
+            {renderUndecided()}
+            {props.matchSettings}
+          </div>
+        )}
       </div>
       <footer className="lobby-next">
         {props.hasRoom ? renderStartStep() : renderSetupStep()}

@@ -1,4 +1,5 @@
 // View (TV): the match settings in the lobby. The host picks Best of 1, 3, 5 or 7 and sees how many wins that takes.
+import "./matchSettingsView.css";
 
 export function MatchSettingsView(props) {
   function renderOptionCB(bestOf) {
@@ -16,7 +17,7 @@ export function MatchSettingsView(props) {
 
   // Once a match has started its format stays the same, so the sentence says why the buttons are disabled.
   const summary = props.locked
-    ? "First to " + props.winsNeeded + " wins. Locked until a team wins this match."
+    ? "First to " + props.winsNeeded + " wins. Locked until this match ends."
     : "First to " + props.winsNeeded + " wins.";
 
   return (
