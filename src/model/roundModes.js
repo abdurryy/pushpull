@@ -75,3 +75,10 @@ export function getRoundMode(id) {
 export function roundVoteChoices(modeId = DOUBLE_SNAKE) {
   return modes.has(modeId) ? [modeId] : [];
 }
+
+// QA can enumerate registered modes, including opt-in modes when requested.
+export function listRoundModes({ includePilots = false } = {}) {
+  return [...modes.values()].filter(function releasedCB(mode) {
+    return includePilots || mode.id !== ORCHARD_SPRINT_CRATES;
+  });
+}
