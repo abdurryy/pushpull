@@ -590,6 +590,34 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 
+  await step("Play In Sync from the same room and compare a lone stick to agreement", async function playInSyncACB() {
+    await host.goto(new URL("/room/game?mode=in-sync", baseUrl).href);
+    await host.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("In Sync starts in a moment…", { exact: true }).waitFor();
+    await host.getByRole("img", { name: /Team A has/ }).waitFor();
+    await phones[0].getByText("In Sync", { exact: true }).waitFor();
+    await host.evaluate(async function observeInSyncACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      window.inSyncBoard = function boardACB() {
+        return { tick: demoModel.ticks, head: demoModel.round.a.body[0] };
+      };
+    });
+
+    await holdStick(phones[0], "right");
+    try {
+      await host.getByText("One player is idle.", { exact: true }).waitFor();
+      const before = await host.evaluate(function readBoardACB() { return window.inSyncBoard(); });
+      await host.waitForFunction(function waitedACB(tick) { return window.inSyncBoard().tick > tick; }, before.tick);
+      assert.deepEqual(await host.evaluate(function readHeadACB() { return window.inSyncBoard().head; }), before.head);
+      await holdStick(phones[1], "right");
+      await host.waitForFunction(function wentRightACB(x) { return window.inSyncBoard().head.x > x; }, before.head.x);
+    } finally {
+      await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
+    }
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
+
   await step("Open Orchard Sprint and check that its vote launches the apple race", async function orchardVoteACB() {
     await host.getByRole("link", { name: "Open game board" }).waitFor();
     await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
