@@ -28,3 +28,7 @@ const modes = new Map([[doubleSnake.id, doubleSnake]]);
 export function getRoundMode(id) {
   return modes.get(id);
 }
+
+export function enabledRoundModeIds() {
+  return [...modes.keys()];
+}
