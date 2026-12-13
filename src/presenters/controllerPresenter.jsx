@@ -25,8 +25,9 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       ballot={hasTeam ? room.playerBallot : null}
       onVote={hasTeam ? room.castVote : undefined}
       voteStatus={hasTeam ? room.voteStatus : null}
-      countdown={hasTeam ? room.firstRoundCountdown : null}
-      countdownPaused={hasTeam && room.firstRoundInputPaused}
+      rematchStatus={hasTeam ? room.phoneRematchStatus : null}
+      countdown={hasTeam ? room.roundCountdown : null}
+      countdownPaused={hasTeam && room.countdownInputPaused}
       playingMode={hasTeam && room.liveMatch?.phase === "playing" ? room.winningModeLabel : null}
       onStick={controller.setStick}
       onAction={controller.setActionHeld}

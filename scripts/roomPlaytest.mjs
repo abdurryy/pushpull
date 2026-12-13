@@ -83,7 +83,7 @@ async function joinTeam(phone, baseUrl, invite, player) {
   await expectRoomResult(phone, phone.getByText(`You're on Team ${player.team}.`, { exact: true }));
 }
 
-async function openController(phone, player, code) {
+async function openController(phone, player, code, readyText = `Team ${player.team} · ${code}`) {
   await phone.getByRole("link", { name: "Open controller" }).tap();
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.getByRole("button", { name: "Enter controller" }).tap();
@@ -92,7 +92,7 @@ async function openController(phone, player, code) {
   await stick.or(fallback).first().waitFor();
   if (await fallback.isVisible()) await fallback.tap();
   await stick.waitFor();
-  await phone.getByRole("status").getByText(`Team ${player.team} · ${code}`, { exact: true }).waitFor();
+  await phone.getByRole("status").getByText(readyText, { exact: true }).waitFor();
 }
 
 async function holdStick(phone, direction) {
@@ -627,10 +627,38 @@ async function playRoom(browser, baseUrl, inputTiming) {
     assert.equal(await host.getByRole("timer").count(), 0);
     await phones[0].mouse.up();
     await waitForRoomSticks(host, [null, null, null, null]);
-    await host.getByRole("button", { name: "Rematch" }).click();
-    await voteForMode(phones, "Double Snake");
+    const rematch = host.getByRole("button", { name: "Rematch", exact: true });
+    await phones[0].getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("link", { name: "Back to lobby" }).getAttribute("href"), "/tv");
+    const completed = await host.evaluate(function readCompletedMatchACB() {
+      return { id: window.roomModel.liveMatch.activeRoundId, seats: { ...window.roomModel.room.seats } };
+    });
+    const departingPhone = phones[3];
+    const departingUid = await departingPhone.evaluate(function uidACB() { return window.roomModel.user.uid; });
+    await leavePlayer({ phone: departingPhone, uid: departingUid }, new URL(invite, baseUrl).href, code);
+    const missingPlayer = "Waiting for 1 more player on Team B…";
+    await host.getByText(missingPlayer, { exact: true }).waitFor();
+    await phones[0].getByText(missingPlayer, { exact: true }).waitFor();
+    assert.equal(await rematch.isDisabled(), true);
+    assert.equal(await phones[0].getByRole("button", { name: "Dash" }).isDisabled(), true);
+    await joinTeam(departingPhone, baseUrl, invite, PLAYERS[3]);
+    await openController(departingPhone, PLAYERS[3], code, "Waiting for the host to start the next match…");
+
+    await rematch.and(host.locator(":enabled")).waitFor();
+    await rematch.evaluate(function pressTwiceACB(button) { button.click(); button.click(); });
+    await Promise.all([host, ...phones].map(function countdownCB(page) {
+      return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
+    }));
     await host.getByText("Round 1", { exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
     await expectScore(host, 0, 0);
+    const replay = await host.evaluate(function readRematchACB(id) {
+      return {
+        seats: { ...window.roomModel.room.seats },
+        attempts: Object.values(window.roomModel.liveMatch.rounds).filter(round => round.rematchOf === id).length,
+      };
+    }, completed.id);
+    assert.deepEqual(replay, { seats: completed.seats, attempts: 1 });
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 

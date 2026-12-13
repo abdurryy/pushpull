@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
+import { Countdown } from "./countdown.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
@@ -238,6 +239,7 @@ export function ResultsView(props) {
           )}
         </section>
       )}
+      <Countdown value={props.countdown} />
     </main>
   );
 }

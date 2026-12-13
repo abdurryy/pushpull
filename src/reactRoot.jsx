@@ -104,7 +104,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const stopRoundLaunch = reaction(
     function readyRoundACB() {
       const match = roomModel.liveMatch;
-      if (!roomModel.actionHostEpoch || (!roomModel.firstRoundInputPaused && match?.phase !== "playing")) return null;
+      if (!roomModel.actionHostEpoch || (!roomModel.countdownInputPaused && match?.phase !== "playing")) return null;
       return [match.activeRoundId, match.phase];
     },
     async function showRoundBoardACB(round) {

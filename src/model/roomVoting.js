@@ -15,19 +15,23 @@ export function activeVote(match) {
   return match?.rounds?.[match.activeRoundId] ?? null;
 }
 
-export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice }) {
+export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice, rematchOf }) {
   if (match?.hostInputEpoch === epoch && !["lobby", "results"].includes(match.phase)) return;
-  if (!modeIds.length || match?.rounds?.[id]) return;
-  const [first, second] = modeIds;
+  const previous = activeVote(match);
+  if (rematchOf && (match?.phase !== "results" || match.hostInputEpoch !== epoch || match.activeRoundId !== rematchOf
+    || !previous?.matchComplete || !previous.voteResult?.modeId)) return;
+  const [first, second] = rematchOf ? [previous.voteResult.modeId] : modeIds;
+  if (!first || match?.rounds?.[id]) return;
   const voteClosesAt = now + (second ? VOTE_MS : SINGLE_CHOICE_VOTE_MS);
   if (voteClosesAt + MODE_INTRO_MS + COUNTDOWN_MS >= expiresAt) return;
   const round = {
-    number: (activeVote(match)?.number ?? 0) + 1,
+    number: (previous?.number ?? 0) + 1,
     choices: second ? { first, second } : { first },
     eligible,
     voteClosesAt,
     tieBreakChoice: second ? tieBreakChoice : "first",
   };
+  if (rematchOf) round.rematchOf = rematchOf;
   return {
     ...match,
     hostInputEpoch: epoch,
@@ -35,6 +39,13 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
     activeRoundId: id,
     rounds: { ...match?.rounds, [id]: round },
   };
+}
+
+export function cancelRematch(match, epoch, id, phase) {
+  const round = activeVote(match);
+  if (!round?.rematchOf || !match.rounds[round.rematchOf]?.matchComplete) return;
+  const cancelled = updateVote(match, epoch, id, phase, "results");
+  if (cancelled) return { ...cancelled, activeRoundId: round.rematchOf };
 }
 
 export function updateVote(match, epoch, id, phase, next, fields = {}) {
