@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
+import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -210,8 +211,11 @@ export function ResultsView(props) {
         <Link to={props.roomCode ? "/room" : "/"}>{props.roomCode ? "Back to room" : "Back to home"}</Link>
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
-      <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
-      {!props.pendingTie && props.series && !props.matchWinner ? (
+      {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
+      {props.summary ? (
+        <MatchSummaryView summary={props.summary} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
+          onReplay={props.onReplay} headingRef={heading} />
+      ) : !props.pendingTie && props.series && !props.matchWinner ? (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
           nextModeId={props.nextModeId} waitingForPlayers={props.waitingForPlayers} onReplay={props.onReplay} headingRef={heading} />
       ) : !props.pendingTie ? (
