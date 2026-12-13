@@ -29,14 +29,16 @@ export function combineSticks(first, second, heading) {
 }
 
 function spawnApple(round, random) {
-  return pickCell(freeCells(round, COLUMNS, ROWS, [round.box]), random);
+  const open = freeCells(round, COLUMNS, ROWS, [round.box]);
+  const area = round.safeArea;
+  return pickCell(area ? open.filter(function safeCB(cell) { return !outside(cell, area); }) : open, random);
 }
 
-export function createRound(score = { a: 0, b: 0 }, random = Math.random) {
+export function createRound(score = { a: 0, b: 0 }, random = Math.random, { crates = true } = {}) {
   const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: 6 }, { x: TEAM_A_START_X - 1, y: 6 }, { x: TEAM_A_START_X - 2, y: 6 }] };
   const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: 6 }, { x: TEAM_B_START_X + 1, y: 6 }, { x: TEAM_B_START_X + 2, y: 6 }] };
   const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, endCause: null, stepEvents: [] };
-  return advanceLuckyBox(round, COLUMNS, ROWS, random);
+  return crates ? advanceLuckyBox(round, COLUMNS, ROWS, random) : round;
 }
 
 function moveSnake(snake, heading, apple) {
@@ -62,12 +64,14 @@ function moveSnake(snake, heading, apple) {
   return { snake: { ...snake, heading, body, growth, bonusApples }, ate, moved: true };
 }
 
-function outside({ x, y }) {
-  return x < 0 || x >= COLUMNS || y < 0 || y >= ROWS;
+function outside({ x, y }, { left = 0, right = COLUMNS - 1, top = 0, bottom = ROWS - 1 } = {}) {
+  return x < left || x > right || y < top || y > bottom;
 }
 
 // What a snake's head hit on this move: "wall", "self" or "rival", or null when the move is safe.
-function crashCause(move, opponent) {
+function crashCause(move, opponent, area) {
+  // A closing wall can catch a stationary snake, or a tail that did not escape with its head.
+  if (area && move.snake.body.some(function caughtCB(cell) { return outside(cell, area); })) return "wall";
   if (!move.moved) return null;
   const [head, ...body] = move.snake.body;
   if (outside(head)) return "wall";
@@ -122,7 +126,7 @@ function moveRound(round, inputs, random, moveA, moveB) {
   const swappedHeads = sameCell(a.snake.body[0], round.b.body[0])
     && sameCell(b.snake.body[0], round.a.body[0]);
   if (a.moved && b.moved && (sameHead || swappedHeads)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
-  const causes = { a: crashCause(a, b), b: crashCause(b, a) };
+  const causes = { a: crashCause(a, b, round.safeArea), b: crashCause(b, a, round.safeArea) };
   const crashed = ["a", "b"].filter(function crashedCB(team) { return causes[team]; });
   if (crashed.length) return finishCrash(round, crashed, { kind: "crash", teams: causes });
 
@@ -164,7 +168,7 @@ function keepPings(round, actions, tick) {
   return { ...round, pings };
 }
 
-export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], tick = 0 } = {}) {
+export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], tick = 0, crates = true } = {}) {
   if (round.outcome) return round;
   const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
@@ -178,6 +182,7 @@ export function stepRound(round, inputs, random = Math.random, { slide = false, 
     next = moveRound(next, inputs, random, step < aMoves, step < bMoves);
     events.push(...next.stepEvents);
   }
+  if (!crates) return keepPings({ ...next, stepEvents: events }, actions, tick);
   next = advanceLuckyBox({ ...next, stepEvents: events }, COLUMNS, ROWS, random);
   return keepPings(next, actions, tick);
 }
