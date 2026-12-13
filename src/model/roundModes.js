@@ -9,6 +9,7 @@ export const DOUBLE_SNAKE = "double-snake";
 
 const doubleSnake = {
   id: DOUBLE_SNAKE,
+  label: "Double Snake",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
