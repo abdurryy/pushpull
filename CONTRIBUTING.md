@@ -62,6 +62,22 @@ npx firebase-tools emulators:start --project demo-pushpull --only auth,database
 
 In another terminal, run `npm run test:room`. It starts its own local Vite server, uses the Auth emulator's Google accounts, and opens one TV session and four phone-sized sessions in headless Chromium. It checks when the board unlocks, what the TV shows when phone inputs cancel, and whether a win adds one point and carries it into the next round. With the stick and Dash held together, it verifies that both controls clear after touch release, cancellation, rotation, simulated tab backgrounding, and a disconnect. After reconnect, the original touch stays idle and a fresh touch steers again. The timing samples run from sending a touch move in Playwright to observing the direction in the TV's room model on the same computer. Rerun against the same emulators to test a fresh room.
 
+#### Mode regression scenarios (#244)
+
+Use the same local Auth and Database emulators as above. The original smoke test, input timing and operator room commands also remain available.
+
+```sh
+npm run test:room -- --list-modes
+npm run test:room -- --mode all --seed 42
+npm run test:room -- --mode double-snake --seed 42
+```
+
+The runner reads the game catalogue and reports registered modes with no scenario. A missing scenario makes an `all` run fail after trying the scenarios it has. Add `--include-pilots` to list or run with opt-in modes included. A particular opt-in mode can also be named directly. The seed sets the random sequence on the test TV; the room code, player accounts and network timing vary between runs.
+
+Current scenarios cover a missed Dash window, a successful Dash, a repeat after spending its charge, a decisive result and replay in Double Snake. Orchard Sprint checks that a crash preserves apple counts and keeps the race running. Add the remaining scenarios alongside the modes as they land. Two-action modes need the phone buttons from #141 for button-level browser checks, and the voted handoff is tracked in #122 and #130.
+
+A failure prints its mode, seed and failing step, followed by a temporary folder with the TV and seated controllers' screenshots and Playwright traces. Rerun a scenario using its reported mode and seed and open the relevant trace with `npx playwright show-trace <path-to-zip>`.
+
 #### Check input on a physical phone
 
 1. Note the build, phone model, OS, browser and connection. Start a four-player room on the TV. Pick one phone to test and ask its teammate to leave their stick idle.
