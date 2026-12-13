@@ -456,7 +456,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
       return route.fulfill({ json: { current: { wind_speed_10m: 0, wind_direction_10m: 0, precipitation: 1, is_day: 0 } } });
     });
     await host.goto(new URL("/tv", baseUrl).href);
-    const start = host.getByRole("button", { name: "Start round" });
+    const start = host.getByRole("button", { name: "Start match" });
     await start.and(host.locator(":enabled")).waitFor();
     for (const [city, message] of [
       ["Missing", /No city with that name/],
@@ -478,7 +478,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await holdStick(phones[2], "up");
     await holdStick(phones[3], "down");
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
-    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByRole("button", { name: "Start match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
     // The weather word shares its element with the icon's text, so match the part that contains "Clear".

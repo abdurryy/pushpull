@@ -4,6 +4,7 @@ import { demoModel } from "../model/DemoModel.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { AccountSignIn } from "../views/accountSignIn.jsx";
 import { LobbyView } from "../views/lobbyView.jsx";
+import { MatchSettingsView } from "../views/matchSettingsView.jsx";
 import { LoginPresenter } from "./loginPresenter.jsx";
 
 export const LobbyPresenter = observer(function LobbyPresenter(props) {
@@ -12,6 +13,8 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   const weatherState = props.model.chosenWeatherState;
   // Only show a room this screen hosts. A room joined as a player belongs to the phone screens.
   const hosting = roomModel.role === "host";
+  // Best of 1, 3, 5 or 7 for this room, and whether a started match has locked it.
+  const matchSettings = demoModel.matchSettingsFor(roomModel.code);
 
   function createRoomACB() {
     roomModel.createRoom();
@@ -23,6 +26,10 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
 
   function searchWeatherACB() {
     props.model.findWeather();
+  }
+
+  function chooseBestOfACB(bestOf) {
+    demoModel.setMatchLength(bestOf);
   }
 
   function startRoundACB() {
@@ -54,6 +61,9 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       weatherStatus={promiseStatus(weatherState)}
       weatherResult={weatherState.data}
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
+      matchStarted={matchSettings.locked}
+      matchSettings={<MatchSettingsView options={matchSettings.options} bestOf={matchSettings.bestOf}
+        winsNeeded={matchSettings.winsNeeded} locked={matchSettings.locked} onChooseBestOf={chooseBestOfACB} />}
       onCreateRoom={createRoomACB}
       onRetryRestore={roomModel.retryRestore}
       onCloseRoom={roomModel.departRoom}
