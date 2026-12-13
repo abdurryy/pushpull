@@ -219,7 +219,7 @@ export function ResultsView(props) {
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
       {props.summary ? (
-        <MatchSummaryView summary={props.summary} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
+        <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
       ) : !props.pendingTie && props.series && !props.matchWinner ? (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
