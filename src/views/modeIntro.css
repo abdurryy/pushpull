@@ -63,3 +63,10 @@
     max-width: none;
   }
 }
+
+/* In a short laptop window, the next-mode reveal needs the space between the rules and the actions. */
+@media (min-width: 45rem) and (orientation: landscape) and (max-height: 48rem) {
+  .mode-intro:has(.mode-transition) {
+    gap: var(--space-1);
+  }
+}

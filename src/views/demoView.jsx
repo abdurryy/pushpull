@@ -6,6 +6,7 @@ import { GameBoard } from "./gameBoard.jsx";
 import { Countdown } from "./countdown.jsx";
 import { LuckyBoxNotice } from "./luckyBoxNotice.jsx";
 import { ModeIntro } from "./modeIntro.jsx";
+import { ModeTransition } from "./modeTransition.jsx";
 import { modeName } from "./modeCopy.js";
 import { SoundCues } from "./soundCues.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -220,7 +221,10 @@ export function DemoView(props) {
               label={boardLabel(props.snakes, props.box)}
             />
             {!playing && !round?.outcome && !props.interrupted && (
-              <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions} />
+              <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
+                {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+                {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
+              </ModeIntro>
             )}
             {props.interrupted && (
               <div className="demo-overlay">

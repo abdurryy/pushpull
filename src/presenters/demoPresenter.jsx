@@ -14,6 +14,8 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
   // also after a round, so the results make way for the next mode's card.
   const nextMode = INTRO_PHASES.includes(room?.liveMatch?.phase) ? getRoundMode(room.votedRound?.voteResult?.modeId) : null;
   const mode = nextMode ?? demoModel.mode ?? getRoundMode(modeId);
+  // The round ID keys the next-mode reveal (#124), so a repeated phase update never replays it.
+  const revealKey = nextMode ? room.liveMatch.activeRoundId : null;
   const round = nextMode ? null : demoModel.round;
   const weather = model.weatherPromiseState;
   function readWeatherACB() {
@@ -61,6 +63,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
       countdown={room?.roundCountdown}
+      revealKey={revealKey}
       columns={mode.columns}
       rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}
