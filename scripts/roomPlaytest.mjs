@@ -478,6 +478,10 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await holdStick(phones[2], "up");
     await holdStick(phones[3], "down");
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
+    // A new room offers the default best-of-three before the first round (#121).
+    const bestOf = host.getByRole("group", { name: "Best of" });
+    assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");
+    await host.getByText("First to 2 wins.", { exact: true }).waitFor();
     await host.getByRole("button", { name: "Start match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
@@ -543,6 +547,10 @@ async function playRoom(browser, baseUrl, inputTiming) {
     for (const player of PLAYERS) {
       await (player.team === "A" ? rosterA : rosterB).getByText(player.name, { exact: true }).waitFor();
     }
+    // The match is under way, so its format is locked and the lobby continues it (#121).
+    await host.getByText("First to 2 wins. Locked until this match ends.", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("group", { name: "Best of" }).getByRole("button", { name: "5" }).isDisabled(), true);
+    await host.getByRole("button", { name: "Continue match" }).waitFor();
     await host.goto(new URL("/room", baseUrl).href);
     await host.getByRole("link", { name: "Open phone invite" }).waitFor();
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
