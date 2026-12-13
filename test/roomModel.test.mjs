@@ -586,3 +586,31 @@ test("a reconnecting phone uses the shared deadline and a late phone joins play 
   assert.equal(latePhone.roundCountdown, null);
   assert.equal(latePhone.countdownInputPaused, false);
 });
+
+test("later rounds reset held directions and ignore steering from the previous round", async function (t) {
+  const presses = [];
+  const phone = await countdownPhone(t, presses);
+  const first = firstRoundMatch("playing", 0);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: first });
+  phone.setStick("up");
+  assert.deepEqual(presses, [["up", "first-round"]]);
+
+  const next = {
+    ...first,
+    phase: "playing",
+    activeRoundId: "second-round",
+    rounds: { ...first.rounds, "second-round": { number: 2 } },
+  };
+  const oldInput = { stick: "up", hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch, stickRoundId: "first-round" };
+  phone.receiveRoom({ ...phone.room, match: next, inputs: { ada: oldInput } });
+
+  assert.equal(phone.stick, "idle");
+  assert.deepEqual(phone.steering, [null, null, null, null]);
+  phone.setStick("up");
+  assert.deepEqual(presses, [["up", "first-round"], ["idle", "second-round"], ["up", "second-round"]]);
+  phone.receiveRoom({
+    ...phone.room,
+    inputs: { ada: { ...oldInput, stickRoundId: "second-round" } },
+  });
+  assert.deepEqual(phone.steering, ["up", null, null, null]);
+});

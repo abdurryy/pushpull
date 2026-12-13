@@ -157,7 +157,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
 
     get steeringRoundId() {
-      if (this.liveMatch?.phase === "playing" && this.syncedCountdownRound) return this.liveMatch.activeRoundId;
+      if (this.liveMatch?.phase === "playing") return this.liveMatch.activeRoundId;
       return null;
     },
 
@@ -557,12 +557,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       if (this.role === "host" && this.room) this.addLobbyEvents(this.room.players ?? {}, room.players ?? {});
       const previousMatch = this.liveMatch;
       const previousCountdown = this.countdownInputPaused;
+      const previousSteeringRoundId = this.steeringRoundId;
       this.room = room;
       if (this.countdownInputPaused && !previousCountdown) {
         this.goUntil = null;
         if (this.role === "player") this.setStick("idle");
       }
-      if (this.steeringRoundId && previousMatch?.phase !== "playing" && this.role === "player") {
+      if (this.steeringRoundId && this.steeringRoundId !== previousSteeringRoundId && this.role === "player") {
         this.setStick("idle");
       }
       if (previousCountdown && this.liveMatch?.phase === "playing"
