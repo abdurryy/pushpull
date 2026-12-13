@@ -66,7 +66,7 @@ Each still shows the one thing that only that mode has. It never shows a rule th
 
 ## Alt text
 
-The art carries meaning, so every still has an alt text that says what the picture shows, not the mode name (the name is live text next to it). The texts live with the image paths in `src/views/modeArt.js`. Write them as one sentence about the mechanic, for example: "Two snakes race head to head towards the same apple."
+The art carries meaning, so every still has an alt text that says what the picture shows, not the mode name (the name is live text next to it). The texts live with the image paths in `src/views/modeArt.js`. Write them as one sentence about the mechanic, and name each team with its colour, because colour alone means nothing to a screen reader. For example: "Team A's orange snake and Team B's blue snake race head to head towards the same apple."
 
 ## Checking a still
 
