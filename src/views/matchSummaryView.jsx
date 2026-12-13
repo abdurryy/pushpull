@@ -60,7 +60,7 @@ export function MatchSummaryView({ summary, roomCode, waitingForPlayers, roomErr
           <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
             Rematch
           </button>
-          <Link className="button button-secondary" to={roomCode ? "/room" : "/"}>End session</Link>
+          <Link className="button button-secondary" to={roomCode ? "/tv" : "/"}>{roomCode ? "Back to lobby" : "Back to home"}</Link>
         </div>
       </div>
     </section>

@@ -1,7 +1,9 @@
 // View: a landscape controller with a floating stick and four independent touch zones.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./controllerView.css";
 
@@ -71,8 +73,53 @@ function useControllerWakeLock(enabled) {
   }, [enabled]);
 }
 
+function ControllerBallot({ ballot, reconnecting, onVote }) {
+  function voteACB(event) { onVote(event.currentTarget.value); }
+
+  if (ballot.winner) {
+    return (
+      <section className="controller-ballot" aria-labelledby="controller-ballot-title">
+        <div role="status"><h1 id="controller-ballot-title">{ballot.winner} won the vote.</h1></div>
+      </section>
+    );
+  }
+
+  if (ballot.counting) {
+    return (
+      <section className="controller-ballot" aria-labelledby="controller-ballot-title">
+        <div role="status"><h1 id="controller-ballot-title">Counting votes…</h1></div>
+      </section>
+    );
+  }
+
+  let status = "Choose one mode or wait for the vote to end.";
+  if (ballot.savedMode) status = "You voted for " + ballot.savedMode + ".";
+  if (ballot.pending) status = "Saving your vote…";
+  if (reconnecting) status = "Reconnecting…";
+
+  return (
+    <section className="controller-ballot" aria-labelledby="controller-ballot-title">
+      <h1 id="controller-ballot-title">Vote for a game mode</h1>
+      <StatusMessage kind="waiting">{status}</StatusMessage>
+      {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
+      <div className="controller-ballot-choices">
+        {ballot.choices.map(function voteChoiceCB(mode) {
+          return (
+            <button key={mode.id} value={mode.id} type="button" className="button button-secondary"
+              onClick={voteACB} disabled={!ballot.canVote}>
+              {mode.label}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function ControllerView({
   onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  rematchStatus,
+  ballot, onVote, countdown, countdownPaused,
   leftHanded = false, vibration = true, ...heldActions
 }) {
   const screen = useRef(null);
@@ -83,10 +130,12 @@ export function ControllerView({
   const [mode, setMode] = useState("setup");
   const [stick, setStick] = useState(null);
   const active = mode === "active" || mode === "fullscreen";
-  const inputPaused = Boolean(unavailable || reconnecting || hostAway);
+  const connectionPaused = Boolean(unavailable || reconnecting || hostAway);
+  const inputPaused = connectionPaused || countdownPaused || Boolean(ballot);
+  const waitingForNextMatch = Boolean(rematchStatus);
 
   // The live controller stays open between rounds, including while the TV starts one.
-  useControllerWakeLock(Boolean(active && team && !inputPaused));
+  useControllerWakeLock(Boolean(active && team && !connectionPaused));
 
   useEffect(function watchScreenACB() {
     function clearACB() {
@@ -124,7 +173,7 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused, leftHanded]);
+  }, [onClear, inputPaused, leftHanded, waitingForNextMatch]);
 
   async function enterACB() {
     if (isInstalled()) {
@@ -283,7 +332,15 @@ export function ControllerView({
     );
   }
 
-  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode);
+  if (ballot) {
+    return (
+      <main ref={screen} className="controller" aria-label="Push/Pull room controller">
+        <ControllerBallot ballot={ballot} reconnecting={reconnecting} onVote={onVote} />
+      </main>
+    );
+  }
+
+  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode || rematchStatus);
   const statusRole = error ? "alert" : "status";
   const teamAndRoom = team && <><TeamChip team={team} />{" · "}<span className="numbers">{roomCode}</span></>;
 
@@ -332,7 +389,7 @@ export function ControllerView({
               return (
                 <button key={button.id} type="button" value={button.id}
                   className="controller-action" data-held={Boolean(heldActions[button.heldProp])}
-                  disabled={inputPaused} onClick={actionClickACB}
+                  disabled={inputPaused || waitingForNextMatch} onClick={actionClickACB}
                   onPointerDown={actionDownACB} onPointerUp={actionReleaseACB}
                   onPointerCancel={actionReleaseACB} onLostPointerCapture={actionReleaseACB}
                   onKeyDown={actionKeyDownACB} onKeyUp={actionKeyUpACB} onBlur={actionBlurACB}>
@@ -344,6 +401,7 @@ export function ControllerView({
               );
             })}
           </div>
+          <Countdown value={countdown} compact />
         </div>
       )}
     </main>

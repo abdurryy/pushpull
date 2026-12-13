@@ -1,7 +1,7 @@
 // Browser regression: Double Snake confirms Dash only when the two sticks agree.
 import assert from "node:assert/strict";
 
-export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound }) {
+export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode }) {
   const [first, second] = phones;
   const dash = first.getByRole("button", { name: "Dash", exact: true });
   const slot = state => host.waitForFunction(function dashStateACB(expected) {
@@ -55,6 +55,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     await host.getByRole("button", { name: "Continue now" }).click();
+    await voteForMode(phones, "Double Snake");
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
     await slot("ready");
