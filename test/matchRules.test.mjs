@@ -37,3 +37,17 @@ test("duplicate or conflicting delivery of a round ID cannot score twice", () =>
   assert.equal(recordMatchRound(once, "", "a"), once);
   assert.deepEqual(once.score, { a: 1, b: 0 });
 });
+
+test("a draw earns no point and an interrupted attempt reuses its round number", () => {
+  const tied = recordMatchRound(createMatchSeries(3), "draw", "tie");
+  const interrupted = recordMatchRound(tied, "lost-host", "interrupted");
+  assert.deepEqual(interrupted.score, { a: 0, b: 0 });
+  assert.equal(interrupted.nextRoundIndex, 2);
+  assert.equal(interrupted.winner, null);
+  assert.equal(recordMatchRound(interrupted, "lost-host", "a"), interrupted);
+
+  const replay = recordMatchRound(interrupted, "replay", "a");
+  assert.deepEqual(replay.results.map(result => [result.index, result.outcome]), [[1, "tie"], [2, "interrupted"], [2, "a"]]);
+  assert.equal(replay.nextRoundIndex, 3);
+  assert.deepEqual(replay.score, { a: 1, b: 0 });
+});
