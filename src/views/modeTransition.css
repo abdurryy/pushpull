@@ -42,3 +42,28 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+
+/* Motion: the card settles in while the arrows glide together (PushMark "entry"), then the name rises into place.
+   All of it ends by --duration + --duration-effect, well inside the mode intro. Reduced motion sets both to 0,
+   so the card shows at once in its final state: the same words in the same order. */
+.mode-transition-card {
+  animation: mode-transition-card var(--duration) var(--ease-out) both;
+}
+
+.mode-transition-name {
+  animation: mode-transition-name var(--duration-effect) var(--ease-out) var(--duration) both;
+}
+
+@keyframes mode-transition-card {
+  from {
+    opacity: 0;
+    transform: scale(var(--press-scale));
+  }
+}
+
+@keyframes mode-transition-name {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-5));
+  }
+}
