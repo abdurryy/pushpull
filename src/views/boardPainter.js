@@ -1,4 +1,4 @@
-// View helper: paints the Double Snake board on a canvas, one frame at a time (used by gameBoard.jsx).
+// View helper: paints the game board on a canvas, one frame at a time (used by gameBoard.jsx).
 // It only decides how the board looks. Where everything is comes from the model through GameBoard's props.
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
@@ -54,8 +54,7 @@ function circle(context, x, y, radius, colour) {
   context.fill();
 }
 
-// The gallery wraps at the edges. Draw a seam-crossing link from both sides so the canvas
-// crops it at the rim, with no rounded cap or line through the middle of the board.
+// Draw a wrapped link on both edges. Clipping at the rim keeps the link off the middle of the board.
 function strokeBody(frame, points, width, colour) {
   const { context, cell } = frame;
   if (points.length === 1) {
@@ -530,7 +529,10 @@ function paintHead(frame, snake, colour) {
   const { context, cell, palette } = frame;
   const [head, neck] = snake.points;
   const link = neck && scaleLink(frame, head, neck);
-  const angle = link ? Math.atan2(-link.y, -link.x) : snake.face.facing;
+  // Edge hook joins the neck diagonally across the seam, but the new head faces its exit turn.
+  const hooked = link && Math.abs(link.x) > cell / 2 && Math.abs(link.y) > cell / 2
+    && (Math.abs(head.x - neck.x) > frame.boardWidth / 2 || Math.abs(head.y - neck.y) > frame.boardHeight / 2);
+  const angle = link && !hooked ? Math.atan2(-link.y, -link.x) : snake.face.facing;
   atWrappedPoint(frame, head, cell * 0.5, function paintHeadAtEdgeCB() {
     context.fillStyle = colour;
     context.beginPath();
