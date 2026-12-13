@@ -6,6 +6,7 @@ import { GameBoard } from "./gameBoard.jsx";
 import { Countdown } from "./countdown.jsx";
 import { LuckyBoxNotice } from "./luckyBoxNotice.jsx";
 import { ModeIntro } from "./modeIntro.jsx";
+import { ModeTransition } from "./modeTransition.jsx";
 import { modeName } from "./modeCopy.js";
 import { SoundCues } from "./soundCues.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -230,6 +231,8 @@ export function DemoView(props) {
               </div>
             )}
             {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+            {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+            {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
             <Countdown value={props.countdown} />
           </div>
         </div>

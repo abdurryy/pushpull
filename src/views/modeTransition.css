@@ -1,0 +1,44 @@
+/* View styles: the next-mode reveal sits in the middle of the board, where the countdown appears next.
+   Its parent needs position: relative. */
+.mode-transition {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  pointer-events: none;
+}
+
+.mode-transition-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+/* Team colours on the two arrows, as in the round intro: Team A pushes from the left, Team B from the right. */
+.mode-transition .push-mark {
+  font-size: var(--tv-title);
+}
+
+.mode-transition .push-mark-left { fill: var(--color-team-a); }
+.mode-transition .push-mark-right { fill: var(--color-team-b); }
+
+.mode-transition-label {
+  color: var(--color-muted);
+  font-size: var(--tv-text);
+  font-weight: var(--weight-bold);
+}
+
+.mode-transition-name {
+  font-family: var(--font-display);
+  font-size: var(--tv-score);
+  font-weight: var(--weight-display);
+  line-height: 1.1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}

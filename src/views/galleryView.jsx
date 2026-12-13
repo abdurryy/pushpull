@@ -16,6 +16,7 @@ import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundCues } from "./soundCues.jsx";
+import { ModeTransition } from "./modeTransition.jsx";
 import { modeArt } from "./modeArt.js";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
@@ -134,6 +135,7 @@ export function GalleryView(props) {
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [countdownStep, setCountdownStep] = useState(4);
   const [introRun, setIntroRun] = useState(0);
+  const [revealRun, setRevealRun] = useState(0);
   // One list of events feeds both GameBoard (pictures) and SoundCues (sounds), like the model's event list will.
   const [events, setEvents] = useState([]);
   const [luckyPreview, setLuckyPreview] = useState(null);
@@ -237,7 +239,15 @@ export function GalleryView(props) {
   function replayRoundIntroACB() {
     prepareSound();
     setCountdownStep(COUNTDOWN_STEPS.length - 1);
+    setRevealRun(0);
     setIntroRun(introRun + 1);
+  }
+
+  // Like the TV between two modes: the reveal holds the middle until "Next countdown step" shows "3".
+  function revealNextModeACB() {
+    setCountdownStep(COUNTDOWN_STEPS.length - 1);
+    setIntroRun(0);
+    setRevealRun(revealRun + 1);
   }
 
   function countdownACB() {
@@ -394,6 +404,7 @@ export function GalleryView(props) {
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
               label={snakes.map(describeSnakeCB).join(", ")} />
+            {revealRun > 0 && !COUNTDOWN_STEPS[countdownStep] && <ModeTransition key={revealRun} modeId="orchard-sprint" />}
             <Countdown value={COUNTDOWN_STEPS[countdownStep]} introKey={introRun || null} />
           </div>
         </div>
@@ -413,6 +424,7 @@ export function GalleryView(props) {
           <button className="button button-secondary" type="button" onClick={nextSecondACB}>Next second</button>
           <button className="button button-secondary" type="button" onClick={lastTenACB}>Last 10 seconds</button>
           <button className="button button-secondary" type="button" onClick={replayRoundIntroACB}>Replay round intro</button>
+          <button className="button button-secondary" type="button" onClick={revealNextModeACB}>Reveal next mode</button>
           <button className="button button-secondary" type="button" onClick={countdownACB}>Next countdown step</button>
         </div>
         <div className="gallery-row">
