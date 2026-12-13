@@ -104,25 +104,32 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const stopRoundLaunch = reaction(
     function readyRoundACB() {
       const match = roomModel.liveMatch;
-      return roomModel.actionHostEpoch && match?.phase === "playing" ? match.activeRoundId : null;
+      if (!roomModel.actionHostEpoch || (!roomModel.countdownInputPaused && match?.phase !== "playing")) return null;
+      return [match.activeRoundId, match.phase];
     },
-    async function showRoundBoardACB(id) {
-      if (!id) return;
+    async function showRoundBoardACB(round) {
+      if (!round) return;
+      const [id, phase] = round;
       const path = router.state.location.pathname;
       const code = roomModel.code;
       const modeId = roomModel.votedRound.voteResult.modeId;
       if (!["/room", "/tv", "/room/game"].includes(path) || !getRoundMode(modeId)) {
-        roomModel.finishVotedRound(id);
+        if (phase === "playing") roomModel.finishVotedRound(id);
         return;
       }
       const saved = roomModel.voteForecast;
       const weather = saved?.id === id ? saved.forecast : readHostWeatherACB();
       const url = "/room/game?mode=" + encodeURIComponent(modeId);
       if (path + router.state.location.search !== url) await router.navigate(url);
-      if (roomModel.code !== code) return;
+      if (phase === "countdown" || roomModel.code !== code) return;
       if (router.state.location.pathname === "/room/game"
         && demoModel.startRound(modeId, weather, roomModel, readHostWeatherACB, id)) return;
       roomModel.finishVotedRound(id);
+    },
+    {
+      equals(previous, next) {
+        return previous?.[0] === next?.[0] && previous?.[1] === next?.[1];
+      },
     },
   );
 

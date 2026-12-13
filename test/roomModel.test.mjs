@@ -13,6 +13,7 @@ function fakeSync() {
     roomStatus: "open",
     checkCalls: 0,
     watchConnection(receive) { receive(true); return function stopCB() {}; },
+    watchServerOffset(receive) { receive(this.offset ?? 0); return function stopCB() {}; },
     async createRoom() { return "K7M4"; },
     async serverOffset() { return 0; },
     async updateMatch() { return false; },
@@ -424,4 +425,164 @@ test("a phone records no lobby events", async function () {
   model.receiveRoom({ code: "K7M4", hostOnline: true, players: { ada: player("Ada", "a", "s1"), bo: player("Bo", "b", "s3") } });
 
   assert.deepEqual(model.lobbyEvents, []);
+});
+
+const COUNTDOWN_ROOM = {
+  code: "K7M4",
+  hostOnline: true,
+  hostInputEpoch: "host-epoch",
+  players: FULL_TEAMS,
+  inputs: { ada: { stick: "right", hostInputEpoch: "host-epoch" } },
+};
+
+async function hostAfterMatch(t) {
+  const sync = fakeSync();
+  const writes = [];
+  const session = makeAutoObservable({ user: { uid: "host", name: "Host" } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  sync.updateMatch = async function updateMatchACB(code, change) {
+    const match = change(model.room.match);
+    if (!match) return false;
+    writes.push(match);
+    model.receiveRoom({ ...model.room, match });
+    return true;
+  };
+  await model.createRoom();
+  const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
+  const match = {
+    hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+    phase: "results",
+    activeRoundId: "completed-match",
+    rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" } } },
+  };
+  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
+  return { model, writes, seats };
+}
+
+test("a double rematch request opens one ballot in the same room and mode with the same seats", async function (t) {
+  const { model, writes, seats } = await hostAfterMatch(t);
+  const first = model.rematch(null);
+  assert.equal(model.rematch(null), false);
+  assert.equal(await first, true);
+  assert.equal(model.rematch(null), false);
+
+  assert.equal(writes.length, 1);
+  assert.equal(model.code, "K7M4");
+  assert.deepEqual({ ...model.room.seats }, seats);
+  assert.deepEqual(model.teams.a.map(player => player.id), ["ada", "max"]);
+  assert.deepEqual(model.teams.b.map(player => player.id), ["bo", "kim"]);
+  assert.equal(model.liveMatch.phase, "voting");
+  assert.notEqual(model.liveMatch.activeRoundId, "completed-match");
+  assert.equal(model.votedRound.rematchOf, "completed-match");
+  assert.deepEqual({ ...model.votedRound.choices }, { first: "orchard-sprint" });
+  assert.equal(model.votedRound.voteResult, undefined);
+});
+
+test("a missing seat pauses rematch and a replacement can restart the same completed match", async function (t) {
+  const { model, writes } = await hostAfterMatch(t);
+  const fullRoom = model.room;
+  const { s4: departed, ...remainingSeats } = fullRoom.seats;
+  const shortRoom = { seats: remainingSeats, players: withoutPlayer(departed) };
+  model.receiveRoom({ ...fullRoom, ...shortRoom });
+  assert.equal(model.rematch(null), false);
+  assert.equal(model.startBlockedReason, "Waiting for 1 more player on Team B…");
+  assert.equal(model.phoneRematchStatus, model.startBlockedReason);
+  assert.equal(writes.length, 0);
+
+  model.receiveRoom(fullRoom);
+  assert.equal(await model.rematch(null), true);
+  const cancelledId = model.liveMatch.activeRoundId;
+  model.receiveRoom({ ...model.room, ...shortRoom });
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(model.liveMatch.phase, "results");
+  assert.equal(model.liveMatch.activeRoundId, "completed-match");
+  assert.equal(model.phoneRematchStatus, "Waiting for 1 more player on Team B…");
+
+  model.receiveRoom({
+    ...model.room,
+    seats: { ...remainingSeats, s4: "sam" },
+    players: { ...shortRoom.players, sam: player("Sam", "b", "s4") },
+  });
+  assert.equal(model.phoneRematchStatus, "Waiting for the host to start the next match…");
+  assert.equal(await model.rematch(null), true);
+  assert.notEqual(model.liveMatch.activeRoundId, cancelledId);
+  assert.equal(model.votedRound.eligible.s4.uid, "sam");
+  assert.equal(model.votedRound.choices.first, "orchard-sprint");
+});
+
+function firstRoundMatch(phase, countdownEndsAt) {
+  return {
+    hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+    phase,
+    activeRoundId: "first-round",
+    rounds: { "first-round": { number: 1, countdownEndsAt } },
+  };
+}
+
+async function countdownPhone(t, presses = [], offset = 0) {
+  const sync = fakeSync();
+  sync.offset = offset;
+  sync.joinRoom = async function joinRoomACB(code) { return code; };
+  sync.openInput = async function openInputACB() {};
+  sync.setStick = async function setStickACB(code, uid, direction, roundId) { presses.push([direction, roundId]); };
+  sync.sendButton = async function sendButtonACB(code, uid, button) { presses.push(button); };
+  const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  await model.joinRoom(COUNTDOWN_ROOM.code);
+  model.receiveRoom(COUNTDOWN_ROOM);
+  model.setInputReady();
+  return model;
+}
+
+test("the first countdown releases a held stick and ignores steering and actions before Go", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const presses = [];
+  const phone = await countdownPhone(t, presses);
+  phone.setStick("right");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("countdown", 13_000) });
+
+  assert.equal(phone.roundCountdown, "3");
+  assert.equal(phone.stick, "idle");
+  assert.deepEqual(phone.steering, [null, null, null, null]);
+  phone.setStick("up");
+  phone.pressButton("dash");
+  assert.deepEqual(presses, [["right", null], ["idle", null]]);
+
+  t.mock.timers.tick(3100);
+  phone.updateCountdownTime();
+  assert.equal(phone.roundCountdown, "1");
+  assert.equal(phone.countdownInputPaused, true);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
+  assert.equal(phone.roundCountdown, "Go!");
+  assert.equal(phone.countdownInputPaused, false);
+  assert.deepEqual(phone.steering, [null, null, null, null]);
+  phone.setStick("up");
+  assert.deepEqual(presses, [["right", null], ["idle", null], ["up", "first-round"]]);
+  phone.receiveRoom({
+    ...phone.room,
+    inputs: { ada: { stick: "up", hostInputEpoch: "host-epoch", stickRoundId: "first-round" } },
+  });
+  assert.deepEqual(phone.steering, ["up", null, null, null]);
+});
+
+test("a reconnecting phone uses the shared deadline and a late phone joins play without a countdown", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 12_500 });
+  const phone = await countdownPhone(t, [], 4000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("countdown", 17_000) });
+  assert.equal(phone.roundCountdown, "1");
+  phone.setConnected(false);
+  assert.equal(phone.roundCountdown, null);
+
+  t.mock.timers.tick(2000);
+  phone.setConnected(true);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 17_000) });
+  assert.equal(phone.roundCountdown, null);
+
+  const latePhone = await countdownPhone(t);
+  latePhone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
+  assert.equal(latePhone.roundCountdown, null);
+  assert.equal(latePhone.countdownInputPaused, false);
 });
