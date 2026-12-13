@@ -1,4 +1,5 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
+import { inSyncActions } from "./inSyncActions.js";
 import { combineInSyncSticks, createInSyncRound, IN_SYNC, stepInSyncRound } from "./inSyncRules.js";
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
@@ -41,10 +42,11 @@ const inSync = {
   weather: [],
   combineSticks: combineInSyncSticks,
   setup: createInSyncRound,
-  step(round, { inputs, random }) {
-    return stepInSyncRound(round, inputs, random);
+  step(round, { inputs, random, actions }) {
+    return stepInSyncRound(round, inputs, random, actions);
   },
   timeout: timeOutRound,
+  actions: inSyncActions,
   crate: "lucky",
 };
 
