@@ -16,6 +16,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       pendingTie={game.pendingTie}
       matchWinner={game.matchSeries?.winner}
       series={game.matchSeries}
+      summary={game.matchSummary}
       nextModeId={game.modeId}
       roundNumber={game.roundNumber}
       nextWeather={game.nextRoundWeather}
