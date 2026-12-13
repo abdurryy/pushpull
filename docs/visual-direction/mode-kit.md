@@ -4,6 +4,8 @@ One still per round mode, so players can tell the modes apart before they read a
 
 It builds on the artwork scale in [README.md](README.md) and the board rules in [design.md](../design.md). It changes no tokens.
 
+![The eight mode stills on /components, with their names as live text](images/mode-art.png)
+
 ## The frame
 
 - **Every still is the board itself:** 24 × 12 cells, the same shape as the game board (`COLUMNS` and `ROWS` in `src/model/doubleSnakeRules.js`). No border, no background outside the board and no crop: every still shows the whole board, so the eight tiles line up in a picker.
