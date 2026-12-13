@@ -16,7 +16,10 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
   const savedRound = room ? demoModel.savedRoundFor(room.code) : null;
   const interruptedRound = savedRound === demoModel.interruptedRoomRound ? savedRound : null;
 
-  function startRoundACB() { demoModel.startRound(modeId, readWeatherACB(), room, readWeatherACB); }
+  function startRoundACB() {
+    if (room) room.openRoundVote(readWeatherACB(), modeId);
+    else demoModel.startRound(modeId, readWeatherACB(), null, readWeatherACB);
+  }
 
   return (
     <DemoView
@@ -45,7 +48,8 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       roomError={room?.error}
       interrupted={Boolean(interruptedRound && demoModel.remoteRoom === room && !demoModel.round)}
       interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
-      canStart={room ? room.canStart : true}
+      canStart={room ? Boolean(room.canOpenVote) : true}
+      voteStatus={room?.voteStatus}
       columns={mode.columns}
       rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}

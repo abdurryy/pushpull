@@ -1,5 +1,4 @@
 // View: the TV scorecard between two rounds of a best-of match (#123).
-import { modeName } from "./modeCopy.js";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
@@ -53,21 +52,21 @@ function Tally({ score, winner, roundNumber }) {
   );
 }
 
-function Next({ seconds, waitingForPlayers, nextModeId, onReplay }) {
+function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay }) {
   return (
     <div className="between-next">
-      <p className="between-mode">Next up · <strong>{modeName(nextModeId)}</strong></p>
       {waitingForPlayers
         ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
-        : <p>Next round starts in <strong className="numbers" role="timer">{seconds}s</strong></p>}
-      <button className="button" type="button" onClick={onReplay} disabled={Boolean(waitingForPlayers)}>
+        : !roomError && <p>Voting opens in <strong className="numbers" role="timer">{seconds}s</strong></p>}
+      {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
+      <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
         Continue now
       </button>
     </div>
   );
 }
 
-export function BetweenRoundsView({ result, series, roundNumber, seconds, nextModeId, waitingForPlayers, onReplay, headingRef }) {
+export function BetweenRoundsView({ result, series, roundNumber, seconds, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
   const { winner } = result;
   const score = series.score;
   return (
@@ -79,7 +78,8 @@ export function BetweenRoundsView({ result, series, roundNumber, seconds, nextMo
       <Tally score={score} winner={winner} roundNumber={roundNumber} />
       <p>{lastRoundText(winner, score)}</p>
       <p className="between-path">{pathText(series, score)}</p>
-      <Next seconds={seconds} waitingForPlayers={waitingForPlayers} nextModeId={nextModeId} onReplay={onReplay} />
+      <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
+        onReplay={onReplay} />
     </section>
   );
 }

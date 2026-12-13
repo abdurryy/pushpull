@@ -89,7 +89,7 @@ function ScoreStrip({ score, roundNumber }) {
   );
 }
 
-function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, waitingForPlayers, headingRef }) {
+function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, waitingForPlayers, roomError, replayDisabled, headingRef }) {
   const title = matchWinner ? teamName(matchWinner) + " wins the match!"
     : result.winner ? teamName(result.winner) + " wins the round!" : "Round drawn";
   return (
@@ -104,7 +104,8 @@ function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, wai
           ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
           : !matchWinner && <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
         {!matchWinner && <p>Next round weather · {weatherLabel(nextWeather)}</p>}
-        <button className="button" type="button" onClick={onReplay} disabled={Boolean(waitingForPlayers)}>
+        {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
+        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
           {matchWinner ? "Start a new match" : "Play another round"}
         </button>
       </div>
@@ -213,10 +214,12 @@ export function ResultsView(props) {
       <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
       {!props.pendingTie && props.series && !props.matchWinner ? (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
-          nextModeId={props.nextModeId} waitingForPlayers={props.waitingForPlayers} onReplay={props.onReplay} headingRef={heading} />
+          waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
+          onReplay={props.onReplay} headingRef={heading} />
       ) : !props.pendingTie ? (
         <RoundOutcome result={props.result} matchWinner={props.matchWinner} seconds={props.seconds} nextWeather={props.nextWeather}
-          waitingForPlayers={props.waitingForPlayers} onReplay={props.onReplay} headingRef={heading} />
+          waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
+          onReplay={props.onReplay} headingRef={heading} />
       ) : (
         <section className="results-trivia" aria-labelledby="results-title">
           <h1 id="results-title" tabIndex={-1} ref={heading}>Trivia tie-break</h1>

@@ -72,7 +72,7 @@ function useControllerWakeLock(enabled) {
 }
 
 export function ControllerView({
-  onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error,
+  onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   leftHanded = false, vibration = true, ...heldActions
 }) {
   const screen = useRef(null);
@@ -283,7 +283,7 @@ export function ControllerView({
     );
   }
 
-  const roomStatus = error || (reconnecting ? "Reconnecting…" : null);
+  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode);
   const statusRole = error ? "alert" : "status";
   const teamAndRoom = team && <><TeamChip team={team} />{" · "}<span className="numbers">{roomCode}</span></>;
 

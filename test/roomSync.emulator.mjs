@@ -14,7 +14,7 @@ import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
 const apps = [];
 const models = [];
 
-function client(uid, name = uid || "unsigned") {
+function client(uid, name = uid || "unsigned", modeIds) {
   const projectId = "demo-pushpull";
   const app = initializeApp({
     projectId,
@@ -25,7 +25,7 @@ function client(uid, name = uid || "unsigned") {
   const options = uid ? { mockUserToken: { sub: uid } } : undefined;
   connectDatabaseEmulator(db, "127.0.0.1", 9000, options);
   const session = makeAutoObservable({ user: uid ? { uid, name } : null });
-  const room = makeRoomModel(makeRoomSync(db), session);
+  const room = makeRoomModel(makeRoomSync(db), session, modeIds);
   models.push(room);
   return { db, session, model: room.model };
 }
@@ -205,13 +205,39 @@ async function check() {
 }
 
 async function checkRoundActions() {
-  const host = client("round-tv");
+  const host = client("round-tv", "round-tv", () => [DOUBLE_SNAKE, fixture.id]);
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("round-" + uid));
   const doubleSnake = getRoundMode(DOUBLE_SNAKE);
   const fixedDoubleSnake = { ...doubleSnake, setup: score => doubleSnake.setup(score, () => 0) };
   const question = { question: "How many teams are playing?", answers: ["Two", "Four", "One", "Three"], correctAnswer: "Two" };
   const game = makeDemoModel(id => id === fixture.id ? fixture : fixedDoubleSnake, async () => question);
   const disconnectActions = connectRoundActionSync(game);
+
+  async function waitForVote(modeId) {
+    await eventually(() => host.model.liveMatch?.phase === "voting");
+    const id = host.model.liveMatch.activeRoundId;
+    assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);
+    await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === id));
+    const matchPath = "rooms/" + host.model.code + "/match";
+    await assert.rejects(set(ref(phones[0].db, matchPath + "/phase"), "playing"), /permission.denied/i);
+    await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
+    const result = modeId === DOUBLE_SNAKE
+      ? { modeId, votesFirst: 3, votesSecond: 1 }
+      : { modeId, votesFirst: 1, votesSecond: 3 };
+    assert.equal(await host.model.resolveRoundVote(id, result), true, host.model.error);
+    await eventually(() => host.model.liveMatch?.phase === "countdown");
+    assert.equal(await host.model.resolveRoundVote(id, { ...result, modeId: DOUBLE_SNAKE }), false);
+    await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
+    assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);
+    await eventually(() => host.model.liveMatch?.phase === "playing");
+    const otherMode = modeId === DOUBLE_SNAKE ? fixture.id : DOUBLE_SNAKE;
+    assert.equal(game.startRound(otherMode, null, host.model, null, id), undefined);
+    assert.equal(game.startRound(modeId, null, host.model, null, id), true);
+    assert.equal(game.roundActions.id, id);
+    assert.equal(host.model.claimVotedRound(id, modeId), false);
+    return id;
+  }
+
   try {
     await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
     await host.model.createRoom();
@@ -224,7 +250,9 @@ async function checkRoundActions() {
       await eventually(() => phone.model.side === side);
     }
     await eventually(() => host.model.canStart);
-    game.startRound(fixture.id, null, host.model);
+    assert.equal(game.startRound(fixture.id, null, host.model), undefined);
+    assert.equal(await host.model.openRoundVote(null), true, host.model.error);
+    const firstVoteId = await waitForVote(fixture.id);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.modeId === fixture.id));
     const controllers = phones.map(phone => makeControllerModel(phone.model));
     for (const controller of controllers) controller.setActionHeld(fixtureDuo.id, true);
@@ -254,12 +282,19 @@ async function checkRoundActions() {
     goOnline(first.db);
     await eventually(() => first.model.inputReady && first.model.liveRoundActions?.a[0]?.state === "spent");
     assert.deepEqual(first.model.actionFeedback, []);
+    assert.equal(first.model.liveMatch.activeRoundId, firstVoteId);
+    assert.equal(first.model.liveMatch.phase, "playing");
+    assert.equal(first.model.votedRound.voteResult.modeId, fixture.id);
     game.tick();
     assert.equal(game.events.filter(event => event.actionId === fixtureDuo.id).length, 2);
 
     game.interruptRound();
     await eventually(() => !host.model.room.roundActions);
-    game.startRound(DOUBLE_SNAKE, null, host.model);
+    await eventually(() => host.model.liveMatch?.phase === "results");
+    assert.equal(await host.model.openRoundVote(null), true, host.model.error);
+    const secondVoteId = await waitForVote(DOUBLE_SNAKE);
+    assert.notEqual(secondVoteId, firstVoteId);
+    assert.equal(host.model.liveMatch.rounds[firstVoteId].voteResult.modeId, fixture.id);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.modeId === DOUBLE_SNAKE));
     assert.equal(first.model.liveRoundActions.a[0].state, "ready");
     assert.deepEqual(first.model.actionFeedback, []);
@@ -311,7 +346,9 @@ async function checkRoundActions() {
     game.tick();
     assert.equal(game.playing, false);
     await eventually(() => host.model.room.roundActions?.active === false);
-    game.startRound(DOUBLE_SNAKE, null, host.model);
+    await eventually(() => host.model.liveMatch?.phase === "results");
+    game.playNextRound();
+    assert.notEqual(await waitForVote(DOUBLE_SNAKE), secondVoteId);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.id
       && phone.model.liveRoundActions.id !== newRoundId));
     for (const phone of phones) {
@@ -344,7 +381,7 @@ async function checkRoundActions() {
 
     game.leaveDemo();
     await host.model.departRoom();
-    console.log("Room gameplay passed: action sync, seats, reconnect, round resets and four-phone trivia.");
+    console.log("Room gameplay passed: voting, countdown, frozen mode, reconnect, action sync, round resets and four-phone trivia.");
   } finally {
     game.leaveDemo();
     disconnectActions();

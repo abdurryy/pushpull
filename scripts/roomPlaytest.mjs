@@ -488,6 +488,12 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await bestOf.getByRole("button", { name: "3" }).click();
     await host.getByText("First to 2 wins.", { exact: true }).waitFor();
     await host.getByRole("button", { name: "Start match" }).click();
+    await Promise.all([host, ...phones].map(function votingCB(page) {
+      return page.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    }));
+    await Promise.all([host, ...phones].map(function countdownCB(page) {
+      return page.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
+    }));
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
     // The weather word shares its element with the icon's text, so match the part that contains "Clear".
@@ -506,7 +512,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
     // Releasing Team A's right stick lets its partner steer left into the snake's neck.
     await phones[1].mouse.up();
-    await host.getByText("Team B wins the round!", { exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await expectScore(host, 0, 1);
   });
 
@@ -517,7 +523,11 @@ async function playRoom(browser, baseUrl, inputTiming) {
     // the round, the first stick could steer the snake into its own neck and give Team B a point.
     await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right")]);
     await waitForRoomSticks(host, ["left", "right", null, null]);
-    await host.getByRole("button", { name: "Play another round" }).click();
+    const firstVoteId = await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; });
+    await host.getByRole("button", { name: "Continue now" }).click();
+    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
+    await host.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
     await host.getByText("Round 2", { exact: true }).waitFor();
     // The Stockholm forecast arrived during Round 1, so Round 2 plays in its rain at night.
     const weather = host.locator(".score-bar-title .demo-weather-part");
@@ -529,7 +539,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
   await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
     // Both phones keep holding their opposite sticks through the reload.
     await host.reload();
-    await host.getByText(`Room ${code}`, { exact: true }).waitFor();
+    await host.getByText(new RegExp(`^Room ${code} ·`)).waitFor();
     await host.waitForFunction(function hostBackACB() {
       return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
     });
@@ -577,6 +587,18 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("button", { name: "Start a new match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
+
+  await step("Open Orchard Sprint and check that its vote launches the apple race", async function orchardVoteACB() {
+    await host.getByRole("link", { name: "Open game board" }).waitFor();
+    await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
+    await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
+    await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
+    await phones[0].getByText("Orchard Sprint", { exact: true }).waitFor();
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 

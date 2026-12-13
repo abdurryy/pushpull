@@ -144,6 +144,13 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       }, fail);
     },
 
+    serverOffset,
+
+    async updateMatch(code, change) {
+      const result = await runTransaction(roomRef(code, "/match"), change, { applyLocally: false });
+      return result.committed;
+    },
+
     async startTestRun(code, uid) {
       const tester = await get(ref(database, "roomTesters/" + uid));
       if (tester.val() !== true) throw new Error("This account does not have room test access.");

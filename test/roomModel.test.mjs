@@ -14,6 +14,8 @@ function fakeSync() {
     checkCalls: 0,
     watchConnection(receive) { receive(true); return function stopCB() {}; },
     async createRoom() { return "K7M4"; },
+    async serverOffset() { return 0; },
+    async updateMatch() { return false; },
     watchRoom() { return function stopCB() {}; },
     trackInputDisconnect() { return Promise.resolve(); },
     clearInput() { return Promise.resolve(); },
@@ -34,7 +36,10 @@ async function hostWithPlayers(players, hostOnline = true) {
   const session = makeAutoObservable({ user: { uid: "host", name: "Host" } });
   const { model } = makeRoomModel(fakeSync(), session);
   await model.createRoom();
-  model.receiveRoom({ code: "K7M4", meta: { hostUid: "host" }, hostOnline, players });
+  model.receiveRoom({
+    code: "K7M4", meta: { hostUid: "host", expiresAt: Date.now() + 60_000 },
+    hostOnline, hostInputEpoch: "host-epoch", players,
+  });
   return model;
 }
 
@@ -76,19 +81,20 @@ test("Start round explains what is missing", async function () {
 
 test("Start round works only with two full teams", async function () {
   const notReady = await hostWithPlayers({ ada: player("Ada", "a", "s1") });
-  notReady.startRound();
+  notReady.openRoundVote(null);
   assert.equal(notReady.roundStarting, false);
 
   const ready = await hostWithPlayers(FULL_TEAMS);
   assert.equal(ready.startBlockedReason, null);
-  ready.startRound();
+  const opening = ready.openRoundVote(null);
   assert.equal(ready.roundStarting, true);
+  await opening;
 });
 
 test("Start round waits for the host screen to be back in the room", async function () {
   const offline = await hostWithPlayers(FULL_TEAMS, false);
   assert.equal(offline.startBlockedReason, "Reconnecting this screen to the room… Start works again once it is back.");
-  offline.startRound();
+  offline.openRoundVote(null);
   assert.equal(offline.roundStarting, false);
 });
 
@@ -292,9 +298,11 @@ test("only the host can remove guests, and not once a round is starting", async 
   const sync = fakeRemoval(removed, function doneACB(resolve) { resolve(); });
   const { model } = makeRoomModel(sync, makeAutoObservable({ user: { uid: "host", name: "Host" } }));
   await model.createRoom();
-  model.receiveRoom({ code: "K7M4", hostOnline: true, players: FULL_TEAMS });
-  model.startRound();
+  model.receiveRoom({ code: "K7M4", meta: { expiresAt: Date.now() + 60_000 },
+    hostOnline: true, hostInputEpoch: "host-epoch", players: FULL_TEAMS });
+  const opening = model.openRoundVote(null);
   await model.removeGuest("ada");
+  await opening;
   assert.deepEqual(removed, []);
 
   const phone = await joinedPhone(fakeRemoval(removed, function doneACB(resolve) { resolve(); }));
@@ -337,7 +345,7 @@ test("Start round waits while a removal is on its way", async function () {
   assert.equal(model.canStart, true);
   const removing = model.removeGuest("bo");
   assert.equal(model.startBlockedReason, "Removing Bo…");
-  model.startRound();
+  model.openRoundVote(null);
   assert.equal(model.roundStarting, false);
   model.receiveRoom({ code: "K7M4", hostOnline: true, players: withoutPlayer("bo") });
   finish();
