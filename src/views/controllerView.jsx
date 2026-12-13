@@ -1,6 +1,7 @@
 // View: a landscape controller with a floating stick and four independent touch zones.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./controllerView.css";
@@ -73,6 +74,7 @@ function useControllerWakeLock(enabled) {
 
 export function ControllerView({
   onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  countdown, countdownPaused,
   leftHanded = false, vibration = true, ...heldActions
 }) {
   const screen = useRef(null);
@@ -83,10 +85,11 @@ export function ControllerView({
   const [mode, setMode] = useState("setup");
   const [stick, setStick] = useState(null);
   const active = mode === "active" || mode === "fullscreen";
-  const inputPaused = Boolean(unavailable || reconnecting || hostAway);
+  const connectionPaused = Boolean(unavailable || reconnecting || hostAway);
+  const inputPaused = connectionPaused || countdownPaused;
 
   // The live controller stays open between rounds, including while the TV starts one.
-  useControllerWakeLock(Boolean(active && team && !inputPaused));
+  useControllerWakeLock(Boolean(active && team && !connectionPaused));
 
   useEffect(function watchScreenACB() {
     function clearACB() {
@@ -344,6 +347,7 @@ export function ControllerView({
               );
             })}
           </div>
+          <Countdown value={countdown} compact />
         </div>
       )}
     </main>

@@ -234,7 +234,7 @@ async function checkInRoundReconnect(host, phone) {
 async function expectScore(host, scoreA, scoreB) {
   // The board's score bar and the results screen both show Team A's score first and Team B's last.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const scores = document.querySelectorAll(".score-bar-score, .results-score-number");
+    const scores = document.querySelectorAll(".score-bar-score, .results-score-number, .summary-score");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
     return shown.join(",") === expected;
   }, `${scoreA},${scoreB}`);
@@ -494,7 +494,33 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
     }));
+    const screens = [host, ...phones];
+    function countdownValue(page, value) {
+      return page.locator(".countdown").getByText(value, { exact: true });
+    }
+    await Promise.all(phones.map(function waitForLockCB(phone) {
+      return phone.getByRole("button", { name: "Dash" }).and(phone.locator(":disabled")).waitFor();
+    }));
+    await waitForRoomSticks(host, [null, null, null, null]);
+    await phones[0].evaluate(function simulateHiddenTabACB() {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    try {
+      await Promise.all(screens.map(function lastCountCB(page) { return countdownValue(page, "1").waitFor(); }));
+      await Promise.all(screens.map(function goCB(page) { return countdownValue(page, "Go!").waitFor(); }));
+    } finally {
+      await phones[0].evaluate(function showTabACB() { delete document.hidden; });
+    }
     await host.getByText("Round 1", { exact: true }).waitFor();
+    await phones[0].getByRole("button", { name: "Dash" }).and(phones[0].locator(":enabled")).waitFor();
+    // The original contacts are still down. Moving one after Go must not resume steering.
+    await phones[0].mouse.move(20, 200);
+    await phones[0].getByRole("group", { name: "Joystick: idle" }).waitFor();
+    await waitForRoomSticks(host, [null, null, null, null]);
+    await Promise.all(phones.map(function releaseCB(phone) { return phone.mouse.up(); }));
+    await holdStick(phones[1], "right");
+    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[2], "up"), holdStick(phones[3], "down")]);
     await expectScore(host, 0, 0);
     // The weather word shares its element with the icon's text, so match the part that contains "Clear".
     const clearWeather = host.locator(".score-bar-title .demo-weather-part").filter({ hasText: "Clear" });
@@ -579,12 +605,12 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
     await holdStick(phones[0], "left");
-    await host.getByRole("heading", { name: "Team B wins the match!" }).waitFor();
+    await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
     await phones[0].mouse.up();
     await waitForRoomSticks(host, [null, null, null, null]);
-    await host.getByRole("button", { name: "Start a new match" }).click();
+    await host.getByRole("button", { name: "Rematch" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
     await host.getByRole("link", { name: "Back to room" }).click();
@@ -820,7 +846,8 @@ async function playOperatorRoom(browser, baseUrl, { code, hosted, headed }, sign
 }
 
 async function checkEmulators() {
-  const response = await fetch("http://127.0.0.1:4400/emulators", { signal: AbortSignal.timeout(3000) });
+  const hub = process.env.FIREBASE_EMULATOR_HUB || "127.0.0.1:4400";
+  const response = await fetch(`http://${hub}/emulators`, { signal: AbortSignal.timeout(3000) });
   assert.equal(response.ok, true);
   const { auth, database } = await response.json();
   assert.equal(auth?.port, 9099, "Start the Firebase Auth emulator on port 9099");
