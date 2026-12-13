@@ -18,4 +18,12 @@ export const modeArt = {
     src: "/modes/in-sync.svg",
     alt: "The orange snake moves on because both its arrows point the same way. The blue snake's arrows point opposite ways, so it waits, paused, next to an apple.",
   },
+  "checkpoint-chase": {
+    src: "/modes/checkpoint-chase.svg",
+    alt: "A dashed route links checkpoints one, two and three to a chequered finish. Both snakes follow the route.",
+  },
+  "hot-apple": {
+    src: "/modes/hot-apple.svg",
+    alt: "The orange snake carries a hot apple with a timer ring almost full. The blue snake chases right behind.",
+  },
 };

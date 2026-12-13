@@ -215,6 +215,55 @@ function inSync() {
     + badge(17, 5, pause);
 }
 
+// A checkpoint ring with one to three dots inside for its place in the order.
+function checkpoint(x, y, order) {
+  const point = centre({ x, y });
+  const dots = Array.from({ length: order }, function dotCB(_, index) {
+    const offset = (index - (order - 1) / 2) * 2.4;
+    return `<circle cx="${point.x + offset}" cy="${point.y}" r="1" fill="${C.ink}"/>`;
+  }).join("");
+  return `<rect x="${x * CELL + 0.5}" y="${y * CELL + 0.5}" width="9" height="9" rx="2.5" fill="${C.surface}" stroke="${C.ink}" stroke-width="1.6"/>` + dots;
+}
+
+// The finish: a chequered 2 × 2 cell flag.
+function finish(x, y) {
+  let squares = `<rect x="${x * CELL}" y="${y * CELL}" width="20" height="20" rx="2.5" fill="${C.surface}" stroke="${C.ink}" stroke-width="1.2"/>`;
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = row % 2; column < 4; column += 2) {
+      squares += `<rect x="${x * CELL + column * 5}" y="${y * CELL + row * 5}" width="5" height="5" fill="${C.ink}"/>`;
+    }
+  }
+  return squares;
+}
+
+// Checkpoint Chase: a dashed route links the checkpoints in order to the finish. Team A heads for
+// the third checkpoint, Team B is still on its way to the second.
+function checkpointChase() {
+  const route = [{ x: 4, y: 3 }, { x: 10, y: 8 }, { x: 15, y: 3 }, { x: 20.5, y: 7.5 }].map(centre)
+    .map(function pointCB(point, index) { return `${index ? "L" : "M"}${point.x} ${point.y}`; }).join("");
+  return `<path d="${route}" fill="none" stroke="${C.muted}" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round"/>`
+    + checkpoint(4, 3, 1) + checkpoint(10, 8, 2) + checkpoint(15, 3, 3) + finish(20, 7)
+    + snake("a", { x: 8, y: 10 }, "RRRRUUUUU")
+    + snake("b", { x: 1, y: 6 }, "RRRRDDRR");
+}
+
+// Hot Apple: Team A carries the apple at its snout, a ring around it fills as the hold timer runs,
+// and Team B's snake is right behind.
+function hotApple() {
+  const point = centre({ x: 12, y: 5 });
+  const radius = 10;
+  const end = { x: point.x + radius * Math.sin(Math.PI * 1.5), y: point.y - radius * Math.cos(Math.PI * 1.5) };
+  const timer = `<circle cx="${point.x}" cy="${point.y}" r="${radius}" fill="${C.surface}" stroke="${C.soft.a}" stroke-width="3"/>`
+    + `<path d="M${point.x} ${point.y - radius}A${radius} ${radius} 0 1 1 ${end.x} ${end.y}" fill="none" stroke="${C.team.a}" stroke-width="3" stroke-linecap="round"/>`;
+  const heat = [-4, 0, 4].map(function heatCB(offset) {
+    const x = point.x + offset;
+    return `<path d="M${x} ${point.y - 13}q1.5 -2 0 -4q-1.5 -2 0 -4" fill="none" stroke="${C.muted}" stroke-width="1.2" stroke-linecap="round"/>`;
+  }).join("");
+  return snake("a", { x: 3, y: 9 }, "RRRRUUURRRR")
+    + timer + apple(12, 5, 1.4) + heat
+    + snake("b", { x: 21, y: 10 }, "UUULLLLLLL");
+}
+
 // --- Writing the files ---
 
 const STILLS = {
@@ -222,6 +271,8 @@ const STILLS = {
   "orchard-sprint": orchardSprint,
   wraparound,
   "in-sync": inSync,
+  "checkpoint-chase": checkpointChase,
+  "hot-apple": hotApple,
 };
 
 function svg(content) {
