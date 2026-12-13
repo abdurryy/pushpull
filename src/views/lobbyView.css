@@ -311,6 +311,9 @@
 /* A laptop window is too short for the join strip, both teams and the match settings at full spacing
    (design.md, Laptop hosts), so the gaps between them tighten there and never on a 1080p TV. */
 @media (max-height: 48rem) {
-  .lobby { gap: var(--space-4); }
+  .lobby { gap: var(--space-3); }
   .lobby-stage { gap: var(--space-3); }
+  /* The host sits about 50 cm from a laptop, so a smaller QR code still scans. This leaves room for a weather
+     message that wraps the rail onto two rows. */
+  .lobby-qr { width: min(10em, 18svh); }
 }
