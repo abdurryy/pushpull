@@ -1,0 +1,96 @@
+/* View styles: the TV mode picker (#136). Same TV frame as the lobby: rail, then the tiles and the picked mode. */
+.mode-picker {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-5);
+  box-sizing: border-box;
+  height: 100svh;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  overflow: hidden;
+  font-size: var(--tv-text);
+}
+
+.mode-picker-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.mode-picker-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-min);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mode-picker-brand .push-mark {
+  width: 2em;
+  height: 1em;
+}
+
+.mode-picker-stage {
+  display: grid;
+  align-content: center;
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.mode-picker-heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mode-picker-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tv-title);
+  font-weight: var(--weight-display);
+  line-height: 1.15;
+}
+
+.mode-picker-muted {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+/* Four tiles a row, each a quarter of the stage (docs/visual-direction, Artwork scale). Two modes leave the row
+   half empty rather than stretching their stills. */
+.mode-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The picked mode: its name is the loudest thing, its rule must be read from the sofa. */
+.mode-picker-detail {
+  display: grid;
+  gap: var(--space-2);
+  min-height: calc(var(--tv-score) * 3);
+}
+
+.mode-picker-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tv-score);
+  font-weight: var(--weight-display);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.mode-picker-rule {
+  max-width: 42ch;
+  margin: 0;
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.25;
+  text-wrap: balance;
+}
