@@ -120,3 +120,9 @@ test("Orchard Sprint is registered with its setup, step and timeout, and Double 
   assert.equal(mode.timeout(next).outcome, "a");
   assert.equal(getRoundMode(DOUBLE_SNAKE).setup(undefined, random).pickups, undefined);
 });
+
+test("the timeout tick clears the last tick's events so they don't play twice", () => {
+  const ate = stepOrchardRound(setup({ apple: { x: TEAM_A_START_X + 1, y: 6 } }), right, random);
+  assert.equal(ate.stepEvents.length, 1);
+  assert.deepEqual(timeOutOrchardRound(ate).stepEvents, []);
+});

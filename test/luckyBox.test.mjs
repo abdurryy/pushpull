@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createRound, stepRound, TEAM_B_START_X, timeOutRound } from "../src/model/doubleSnakeRules.js";
 import { weatherStep } from "../src/model/demoWeather.js";
 import { snakeLength } from "../src/model/luckyBoxRules.js";
-import { CRATE_TICK, createOrchardRound, stepOrchardRound } from "../src/model/orchardSprintRules.js";
+import { CRATE_REFILL, CRATE_TICK, createOrchardRound, stepOrchardRound } from "../src/model/orchardSprintRules.js";
 import { ORCHARD_SPRINT_CRATES, getRoundMode } from "../src/model/roundModes.js";
 import { grantRoundActions, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 
@@ -201,7 +201,7 @@ test("a crate refills the first spent slot only, never scores and names the retu
   assert.deepEqual(next.pickups, { a: 0, b: 0 });
   assert.deepEqual(next.actionGrants, [{ team: "a", slot: 0 }]);
   assert.deepEqual(next.spent.a, ["orchard-reel"]);
-  const refill = next.stepEvents.find(({ kind }) => kind === "crateRefill");
+  const refill = next.stepEvents.find(({ kind }) => kind === CRATE_REFILL);
   assert.deepEqual([refill.team, refill.actionId, refill.label], ["a", "orchard-sprint", "Sprint"]);
 
   // The shared action state gives the slot one charge back and leaves the other slot spent.
