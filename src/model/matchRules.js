@@ -14,7 +14,8 @@ export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH) {
   };
 }
 
-export function recordMatchRound(series, roundId, outcome) {
+// modeId is optional: it names the mode the round was played in, for the match summary (#99).
+export function recordMatchRound(series, roundId, outcome, modeId = null) {
   if (!series || series.winner || typeof roundId !== "string" || !roundId) return series;
   if (!["a", "b", "tie", "interrupted"].includes(outcome)) return series;
   if (series.results.some(function alreadyRecordedCB(result) { return result.id === roundId; })) return series;
@@ -25,8 +26,23 @@ export function recordMatchRound(series, roundId, outcome) {
   return {
     ...series,
     score,
-    results: [...series.results, { id: roundId, index: series.nextRoundIndex, outcome }],
+    results: [...series.results, { id: roundId, index: series.nextRoundIndex, outcome, modeId }],
     nextRoundIndex: series.nextRoundIndex + Number(outcome !== "interrupted"),
     winner: win && score[outcome] === series.winsNeeded ? outcome : null,
+  };
+}
+
+// The finished match in a form the summary screen can show: the winner, the wins and every round that was
+// played to the end, in order. Interrupted rounds were replayed under the same number, so they are left out.
+export function summarizeMatch(series) {
+  if (!series?.winner) return null;
+  const rounds = series.results.filter(function playedCB(result) { return result.outcome !== "interrupted"; });
+  return {
+    winner: series.winner,
+    score: series.score,
+    bestOf: series.bestOf,
+    rounds: rounds.map(function roundCB({ index, outcome, modeId }) {
+      return { index, winner: outcome === "tie" ? null : outcome, modeId };
+    }),
   };
 }
