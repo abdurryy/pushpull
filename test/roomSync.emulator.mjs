@@ -26,7 +26,7 @@ function client(uid, name = uid || "unsigned", modeIds) {
   const options = uid ? { mockUserToken: { sub: uid } } : undefined;
   connectDatabaseEmulator(db, "127.0.0.1", 9000, options);
   const session = makeAutoObservable({ user: uid ? { uid, name } : null });
-  const room = makeRoomModel(makeRoomSync(db), session, modeIds);
+  const room = makeRoomModel(makeRoomSync(db), session, modeIds, id => id === fixture.id ? fixture : getRoundMode(id));
   models.push(room);
   return { db, session, model: room.model };
 }

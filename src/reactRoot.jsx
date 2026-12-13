@@ -111,8 +111,9 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       if (!round) return;
       const [id, phase] = round;
       const path = router.state.location.pathname;
-      const code = roomModel.code;
+      const requestId = roomModel.requestId;
       const modeId = roomModel.votedRound.voteResult.modeId;
+      if (phase === "playing" && !roomModel.canClaimVotedRound(id, modeId)) return;
       if (!["/room", "/tv", "/room/game"].includes(path) || !getRoundMode(modeId)) {
         if (phase === "playing") roomModel.finishVotedRound(id);
         return;
@@ -121,7 +122,8 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       const weather = saved?.id === id ? saved.forecast : readHostWeatherACB();
       const url = "/room/game?mode=" + encodeURIComponent(modeId);
       if (path + router.state.location.search !== url) await router.navigate(url);
-      if (phase === "countdown" || roomModel.code !== code) return;
+      // Another notification can launch the round while navigation is still in flight.
+      if (phase === "countdown" || roomModel.requestId !== requestId || !roomModel.canClaimVotedRound(id, modeId)) return;
       if (router.state.location.pathname === "/room/game"
         && demoModel.startRound(modeId, weather, roomModel, readHostWeatherACB, id)) return;
       roomModel.finishVotedRound(id);
