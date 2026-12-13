@@ -317,6 +317,20 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return null;
     },
 
+    // The match format the lobby shows for a room. A match that has started keeps its format until a team wins,
+    // even after the host leaves the board, so the choice is locked until then.
+    matchSettingsFor(code) {
+      const series = this.matchSeries ?? this.savedRoundFor(code)?.series ?? null;
+      const running = series && !series.winner ? series : null;
+      const bestOf = running?.bestOf ?? this.matchLength ?? series?.bestOf ?? DEFAULT_MATCH_LENGTH;
+      return {
+        options: MATCH_LENGTHS,
+        bestOf,
+        winsNeeded: (bestOf + 1) / 2,
+        locked: Boolean(running) || this.playing || this.pendingTie,
+      };
+    },
+
     // After a reload, continue the hosted match from the progress the room saved. It is kept per room code and used
     // only when that room starts a round, so a keyboard round that happens to be running can't lose it.
     restoreRoomProgress(progress) {

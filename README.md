@@ -118,7 +118,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── homePresenter.jsx     # start screen
 │   │   ├── loginPresenter.jsx    # phone login; only talks to the auth service
 │   │   ├── profilePresenter.jsx  # account profile, through the shared login presenter
-│   │   ├── lobbyPresenter.jsx    # TV lobby: room, teams, weather and Start round
+│   │   ├── lobbyPresenter.jsx    # TV lobby: room, teams, weather, match settings and Start match
 │   │   ├── roomPresenter.jsx     # host room screens: room code, rosters, game board or practice
 │   │   ├── joinPresenter.jsx     # phone join: room code and team choice
 │   │   ├── controllerPresenter.jsx  # phone controller: stick and buttons, as a preview or in a room
@@ -131,6 +131,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── loginView.jsx/.css    # Continue with Google, with checking, signing-in and error states
 │   │   ├── profileView.jsx       # profile editor, controller preferences and account actions
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
+│   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
 │   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
 │   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
 │   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
@@ -242,7 +243,8 @@ _Required in the mid-project review._
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
-- TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start round stays disabled (and says why) until each team has two players
+- TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start match stays disabled (and says why) until each team has two players
+- Match settings in the TV lobby: the host picks Best of 1, 3, 5 or 7 and sees "First to N wins". The format locks once the match starts and stays locked until a team wins
 - Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 

@@ -456,7 +456,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
       return route.fulfill({ json: { current: { wind_speed_10m: 0, wind_direction_10m: 0, precipitation: 1, is_day: 0 } } });
     });
     await host.goto(new URL("/tv", baseUrl).href);
-    const start = host.getByRole("button", { name: "Start round" });
+    const start = host.getByRole("button", { name: "Start match" });
     await start.and(host.locator(":enabled")).waitFor();
     for (const [city, message] of [
       ["Missing", /No city with that name/],
@@ -478,7 +478,11 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await holdStick(phones[2], "up");
     await holdStick(phones[3], "down");
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
-    await host.getByRole("button", { name: "Start round" }).click();
+    // A new room offers the default best-of-three before the first round (#121).
+    const bestOf = host.getByRole("group", { name: "Best of" });
+    assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");
+    await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    await host.getByRole("button", { name: "Start match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
     // The weather word shares its element with the icon's text, so match the part that contains "Clear".
@@ -543,6 +547,10 @@ async function playRoom(browser, baseUrl, inputTiming) {
     for (const player of PLAYERS) {
       await (player.team === "A" ? rosterA : rosterB).getByText(player.name, { exact: true }).waitFor();
     }
+    // The match is under way, so its format is locked and the lobby continues it (#121).
+    await host.getByText("First to 2 wins. Locked until this match ends.", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("group", { name: "Best of" }).getByRole("button", { name: "5" }).isDisabled(), true);
+    await host.getByRole("button", { name: "Continue match" }).waitFor();
     await host.goto(new URL("/room", baseUrl).href);
     await host.getByRole("link", { name: "Open phone invite" }).waitFor();
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
