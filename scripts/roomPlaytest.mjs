@@ -482,6 +482,11 @@ async function playRoom(browser, baseUrl, inputTiming) {
     const bestOf = host.getByRole("group", { name: "Best of" });
     assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");
     await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    // Pressing another length changes the wins needed. Back to three, so the rest of the run is a best-of-three.
+    await bestOf.getByRole("button", { name: "5" }).click();
+    await host.getByText("First to 3 wins.", { exact: true }).waitFor();
+    await bestOf.getByRole("button", { name: "3" }).click();
+    await host.getByText("First to 2 wins.", { exact: true }).waitFor();
     await host.getByRole("button", { name: "Start match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
