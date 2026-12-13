@@ -4,7 +4,7 @@ import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, summarizeRound } from "./roundResults.js";
-import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound } from "./matchRules.js";
+import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
@@ -93,6 +93,11 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get roundResult() {
       return this.testId ? null : summarizeRound(this.round, this.appleCounts);
+    },
+
+    // The finished match for the summary screen, or null while the match is still running (#99).
+    get matchSummary() {
+      return this.pendingTie ? null : summarizeMatch(this.matchSeries);
     },
 
     get pendingTie() {
@@ -298,7 +303,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
           roundNumber: this.roundNumber - 1,
         };
         if (!this.testId && this.matchSeries) {
-          this.matchSeries = recordMatchRound(this.matchSeries, this.roundActions.id, "interrupted");
+          this.matchSeries = recordMatchRound(this.matchSeries, this.roundActions.id, "interrupted", this.modeId);
           this.interruptedRoomRound.series = this.matchSeries;
         }
       }
@@ -339,7 +344,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
       if (Array.isArray(progress.series?.results) && MATCH_LENGTHS.includes(progress.series.bestOf)) {
         let series = createMatchSeries(progress.series.bestOf);
-        for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome);
+        for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome, result?.modeId);
         if (progress.interrupted) series = recordMatchRound(series, progress.activeRoundId, "interrupted");
         saved.series = series;
       }
@@ -435,7 +440,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     showResults(now) {
       if (this.matchSeries) {
-        this.matchSeries = recordMatchRound(this.matchSeries, this.roundActions.id, this.round.outcome);
+        this.matchSeries = recordMatchRound(this.matchSeries, this.roundActions.id, this.round.outcome, this.modeId);
         this.round = { ...this.round, score: this.matchSeries.score };
       }
       this.regularScore = this.round.score;
