@@ -113,3 +113,50 @@ test("failure keeps the score tied, disables early retry and ignores a response 
   assert.equal(game.roundResult, null);
   assert.equal(game.triviaPromiseState.data, null);
 });
+
+test("the host can accept a failed tie-break once and replay without changing the existing score", async () => {
+  const game = makeDemoModel(undefined, async () => { throw new Error("offline"); });
+  const room = { code: "T1ES", canStart: true, steering: ["left", null, null, null] };
+  game.startRound(DOUBLE_SNAKE, null, room);
+  game.tick();
+  game.playNextRound();
+  runInAction(() => { game.deadline = 0; });
+  game.tick(1000);
+  game.acceptTie(1100);
+  assert.equal(game.pendingTie, true);
+  await settleQuestion(game);
+
+  assert.equal(game.canAcceptTie, true);
+  game.acceptTie(1200);
+  game.acceptTie(1300);
+  game.retryTieBreak(7000);
+  assert.equal(game.pendingTie, false);
+  assert.equal(game.resultsUntil, 11200);
+  assert.equal(game.roomProgress.interrupted, false);
+  assert.deepEqual(game.matchSeries.results.map(({ outcome }) => outcome), ["b", "tie"]);
+  assert.deepEqual(game.round.score, { a: 0, b: 1 });
+  game.playNextRound();
+  assert.equal(game.roundNumber, 3);
+  assert.deepEqual(game.round.score, { a: 0, b: 1 });
+});
+
+test("a rate-limited request can be retried after its cooldown and a loaded question stays playable", async () => {
+  let requests = 0;
+  const game = makeDemoModel(undefined, async () => {
+    if (++requests === 1) throw Object.assign(new Error("busy"), { code: "rate-limit" });
+    return question;
+  });
+  tie(game);
+  await settleQuestion(game);
+  const deadline = game.triviaRetryAt;
+  game.retryTieBreak(deadline - 1);
+  assert.equal(requests, 1);
+  game.retryTieBreak(deadline);
+  game.acceptTie(deadline);
+  assert.equal(game.pendingTie, true);
+  await settleQuestion(game);
+  game.acceptTie(deadline + 1);
+  assert.equal(game.pendingTie, true);
+  assert.equal(game.canAcceptTie, false);
+  assert.deepEqual(game.triviaPromiseState.data, question);
+});
