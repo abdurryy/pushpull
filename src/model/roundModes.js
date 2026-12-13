@@ -8,6 +8,7 @@ import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
+import { wraparoundActions } from "./wraparoundActions.js";
 
 export const DOUBLE_SNAKE = "double-snake";
 export const ORCHARD_SPRINT = "orchard-sprint";
@@ -74,10 +75,11 @@ const wraparound = {
   weather: [],
   combineSticks,
   setup: createWraparoundRound,
-  step(round, { inputs, random }) {
-    return stepWraparoundRound(round, inputs, random);
+  step(round, { inputs, random, actions }) {
+    return stepWraparoundRound(round, inputs, random, actions);
   },
   timeout: timeOutRound,
+  actions: wraparoundActions,
   crate: null,
 };
 
