@@ -129,6 +129,23 @@ function snake(team, tail, moves) {
     + snout + eyes;
 }
 
+// A small chevron pointing one way: one player's stick, or an arrow on the board.
+function chevronAt(point, direction, fill, size = 1.4) {
+  const angle = { R: 0, D: 90, L: 180, U: -90 }[direction];
+  return `<path d="M-2.2 -3.4 1.8 0 -2.2 3.4" fill="none" stroke="${fill}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`
+    + ` transform="translate(${point.x} ${point.y}) rotate(${angle}) scale(${size})"/>`;
+}
+
+function chevron(x, y, direction, fill, size = 1.4) {
+  return chevronAt(centre({ x, y }), direction, fill, size);
+}
+
+// A white badge above a cell, holding an ink symbol: a state that changes the controls.
+function badge(x, y, symbol) {
+  const point = centre({ x, y });
+  return `<g transform="translate(${point.x} ${point.y}) scale(1.4)"><circle r="5.4" fill="${C.surface}" stroke="${C.ink}" stroke-width="1"/>${symbol}</g>`;
+}
+
 // --- The stills, one function per mode ---
 
 // Double Snake: the two snakes meet head to head, both going for the same apple.
@@ -163,11 +180,48 @@ function orchardSprint() {
     + snake("b", { x: 21, y: 5 }, "LLLLDDDD");
 }
 
+// A gate on the rim, in the team's colour, on both sides of the board: where the snake leaves and where it comes back.
+function rowGate(team, row) {
+  const y = row * CELL - CELL;
+  return `<rect x="0" y="${y}" width="2" height="${3 * CELL}" fill="${C.team[team]}"/>`
+    + `<rect x="${COLUMNS * CELL - 2}" y="${y}" width="2" height="${3 * CELL}" fill="${C.team[team]}"/>`;
+}
+
+function columnGate(team, column) {
+  const x = column * CELL - CELL;
+  return `<rect x="${x}" y="0" width="${3 * CELL}" height="2" fill="${C.team[team]}"/>`
+    + `<rect x="${x}" y="${ROWS * CELL - 2}" width="${3 * CELL}" height="2" fill="${C.team[team]}"/>`;
+}
+
+// Wraparound: each snake is cut by an edge. Team A leaves on the right and comes back on the left,
+// Team B leaves at the bottom and comes back at the top.
+function wraparound() {
+  return rowGate("a", 4) + columnGate("b", 14)
+    + apple(6, 4) + apple(18, 8)
+    + snake("a", { x: 13, y: 4 }, "RRRRRRRRRRRRR")
+    + snake("b", { x: 9, y: 7 }, "RRRRRDDDDDDD");
+}
+
+// In Sync: Team A's two sticks agree (two chevrons the same way), so its snake moves on.
+// Team B's sticks disagree, so its snake waits one cell from an apple, with a pause badge.
+function inSync() {
+  const pause = `<path d="M-1.4 -2.4V2.4M1.4 -2.4V2.4" stroke="${C.ink}" stroke-width="1.5" stroke-linecap="round"/>`;
+  return apple(15, 7) + apple(18, 3)
+    + snake("a", { x: 2, y: 8 }, "RRRUUUURRRR")
+    + `<g opacity=".9">${chevron(10, 3, "R", C.team.a)}${chevron(10, 5, "R", C.team.a)}</g>`
+    + chevron(11, 4, "R", C.ink, 1.4)
+    + snake("b", { x: 21, y: 10 }, "UUULLLLL")
+    + chevron(16, 6, "U", C.team.b) + chevron(16, 8, "D", C.team.b)
+    + badge(17, 5, pause);
+}
+
 // --- Writing the files ---
 
 const STILLS = {
   "double-snake": doubleSnake,
   "orchard-sprint": orchardSprint,
+  wraparound,
+  "in-sync": inSync,
 };
 
 function svg(content) {

@@ -8,7 +8,7 @@ It builds on the artwork scale in [README.md](README.md) and the board rules in 
 
 - **Every still is the board itself:** 24 × 12 cells, the same shape as the game board (`COLUMNS` and `ROWS` in `src/model/doubleSnakeRules.js`). No border, no background outside the board and no crop: every still shows the whole board, so the eight tiles line up in a picker.
 - **10 units per cell.** The SVG's `viewBox` is `0 0 240 120`, so a cell's top-left corner is at `x * 10, y * 10`.
-- **Safe area:** keep the mechanic inside the middle 22 × 10 cells. The picker rounds the corners with `--radius`, so nothing important sits in the corner cells.
+- **Safe area:** keep the mechanic inside the middle 22 × 10 cells, unless the edge is the mechanic (Wraparound's gates, Closing Walls' walls). The picker rounds the corners with `--radius`, so nothing important sits in the corner cells.
 - **The View owns the shape:** the image fills its slot with `aspect-ratio: 2 / 1` and `border-radius: var(--radius)`. The SVG has square corners.
 
 ## Palette

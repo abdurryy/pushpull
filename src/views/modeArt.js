@@ -10,4 +10,12 @@ export const modeArt = {
     src: "/modes/orchard-sprint.svg",
     alt: "Apples all over the board. Each team has a start area and a tally of five apples: orange has three, blue has two.",
   },
+  wraparound: {
+    src: "/modes/wraparound.svg",
+    alt: "The orange snake leaves on the right and comes back on the left. The blue snake leaves at the bottom and comes back at the top.",
+  },
+  "in-sync": {
+    src: "/modes/in-sync.svg",
+    alt: "The orange snake moves on because both its arrows point the same way. The blue snake's arrows point opposite ways, so it waits, paused, next to an apple.",
+  },
 };
