@@ -264,6 +264,32 @@ function hotApple() {
     + snake("b", { x: 21, y: 10 }, "UUULLLLLLL");
 }
 
+// Closing Walls: striped walls fill the outer ring, and a dashed line shows where the wall closes next,
+// with arrows pointing in.
+function closingWalls() {
+  const stripes = `<pattern id="wall" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">`
+    + `<rect width="4" height="4" fill="${C.sunken}"/><path d="M0 0V4" stroke="${C.muted}" stroke-width="1.2"/></pattern>`;
+  const wall = `<path d="M0 0H240V120H0ZM20 20V100H220V20Z" fill="url(#wall)" fill-rule="evenodd"/>`
+    + `<rect x="20" y="20" width="200" height="80" fill="none" stroke="${C.ink}" stroke-width="1"/>`;
+  const next = `<rect x="35" y="35" width="170" height="50" rx="2" fill="none" stroke="${C.ink}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`;
+  const arrows = chevron(11, 2, "D", C.ink) + chevron(12, 9, "U", C.ink) + chevron(2, 6, "R", C.ink) + chevron(21, 5, "L", C.ink);
+  return `<defs>${stripes}</defs>` + wall + next + arrows
+    + apple(12, 6)
+    + snake("a", { x: 4, y: 8 }, "RRRRUUU")
+    + snake("b", { x: 19, y: 3 }, "LLLLDDDD");
+}
+
+// Switcheroo: a swap badge over Team A's snake, its two sticks pointing opposite ways,
+// and the zigzag a swapped turn left behind. Team B steers normally.
+function switcheroo() {
+  const swap = `<path d="M-2.6 -1.3H2.4M1 -2.7 2.4 -1.3 1 .1M2.6 1.3H-2.4M-1 -.1-2.4 1.3-1 2.7" fill="none" stroke="${C.ink}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return apple(16, 6) + apple(5, 5)
+    + snake("a", { x: 2, y: 9 }, "RRUURRDDRRUUUU")
+    + chevron(7, 4, "L", C.team.a) + chevron(9, 4, "R", C.team.a)
+    + badge(8, 2, swap)
+    + snake("b", { x: 21, y: 2 }, "DDDLLLLDD");
+}
+
 // --- Writing the files ---
 
 const STILLS = {
@@ -273,6 +299,8 @@ const STILLS = {
   "in-sync": inSync,
   "checkpoint-chase": checkpointChase,
   "hot-apple": hotApple,
+  "closing-walls": closingWalls,
+  switcheroo,
 };
 
 function svg(content) {

@@ -26,4 +26,12 @@ export const modeArt = {
     src: "/modes/hot-apple.svg",
     alt: "The orange snake carries a hot apple with a timer ring almost full. The blue snake chases right behind.",
   },
+  "closing-walls": {
+    src: "/modes/closing-walls.svg",
+    alt: "Striped walls fill the edge of the board, and a dashed line with arrows shows where the walls close in next.",
+  },
+  switcheroo: {
+    src: "/modes/switcheroo.svg",
+    alt: "A swap sign over the orange snake, whose two arrows point opposite ways after a zigzag. The blue snake steers normally.",
+  },
 };
