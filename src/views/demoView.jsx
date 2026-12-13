@@ -1,9 +1,10 @@
-// View: shows the local Double Snake board, keyboard controls, and round results.
+// View: shows the local or room game board for the current mode, keyboard controls, and round results.
 import { Fragment, useEffect, useRef } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { PushMark } from "./pushMark.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { LuckyBoxNotice } from "./luckyBoxNotice.jsx";
+import { modeName, modeRule } from "./modeCopy.js";
 import { SoundCues } from "./soundCues.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
@@ -157,10 +158,10 @@ export function DemoView(props) {
       <div className="demo-intro">
         <header className="demo-header">
           {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
-          <h1>Double Snake</h1>
+          <h1>{modeName(props.modeId)}</h1>
           {roomMode
-            ? <p>Room <strong className="numbers">{props.roomCode}</strong></p>
-            : <p>Eat apples to grow. Outlast the other team.</p>}
+            ? <p>Room <strong className="numbers">{props.roomCode}</strong> · {modeRule(props.modeId)}</p>
+            : <p>{modeRule(props.modeId)}</p>}
         </header>
         <div className="demo-actions">
           {playing ? (
@@ -186,9 +187,11 @@ export function DemoView(props) {
       <div className="demo-playfield">
         {roomMode ? (
           <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather)}
-            secondsLeft={props.interrupted ? null : seconds} />
-        ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} />}
-        {!props.interrupted && (roomMode || playing) && <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} />}
+            secondsLeft={props.interrupted ? null : seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />
+        ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
+        {props.crate && !props.interrupted && (roomMode || playing) && (
+          <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
+        )}
         {/* The space the board may fill: on a TV the board takes the largest size that fits it (demoView.css). */}
         <div className="demo-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
           <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}

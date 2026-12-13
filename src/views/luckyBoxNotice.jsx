@@ -32,18 +32,31 @@ export function LuckyBoxIcon({ outcome }) {
   );
 }
 
-export function LuckyBoxNotice({ event, box, playing }) {
+// Orchard Sprint's crate pilot (#83) gives a used action back instead of a mystery outcome.
+function refillText(event, box) {
+  if (event?.outcome === "refill") return { title: "Team " + event.team.toUpperCase() + " · " + event.label + " is back", detail: "Ready to use again" };
+  if (box) return { title: "Action crate", detail: "Grab it to get a used action back" };
+  return { title: "Action crate", detail: "One crate drops each round" };
+}
+
+export function LuckyBoxNotice({ event, box, playing, refill = false }) {
   const result = luckyResults[event?.outcome];
   const detail = typeof result?.detail === "function" ? result.detail(event.amount) : result?.detail;
   let prompt = "A mystery pickup";
   if (box) prompt = "Steer into the crate";
   else if (playing) prompt = "A new crate will appear";
+  const refillCopy = refill ? refillText(event, box) : null;
   return (
     <div className="lucky-box-notice" role="status" aria-live="polite" aria-atomic="true">
       <div className="lucky-box-notice-content" key={event?.id ?? "closed"}>
         <LuckyBoxIcon outcome={event?.outcome} />
         <div className="lucky-box-copy">
-          {result ? (
+          {refillCopy ? (
+            <>
+              <strong>{refillCopy.title}</strong>
+              <span>{refillCopy.detail}</span>
+            </>
+          ) : result ? (
             <>
               <strong>Team {event.team.toUpperCase()} · {result.label}</strong>
               <span>{detail}</span>

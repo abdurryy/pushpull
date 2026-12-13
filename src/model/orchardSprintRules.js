@@ -177,6 +177,7 @@ function firstSpentSlot(spent) {
 
 // A crate restores one charge to a spent slot and then disappears. A team with both actions ready
 // leaves it on the board for later. A crash on the crate never opens it.
+// The "refill" outcome lets the TV announce it with the same crate notice and opening burst as a Lucky Box.
 function openCrate(round, team) {
   const slot = firstSpentSlot(round.spent[team]);
   if (slot === -1) return {};
@@ -185,7 +186,7 @@ function openCrate(round, team) {
   return {
     box: null,
     spent: { ...round.spent, [team]: stillSpent },
-    stepEvents: [...round.stepEvents, { kind: "crateRefill", team, slot, actionId: id, label, ...round.box }],
+    stepEvents: [...round.stepEvents, { kind: "crateRefill", outcome: "refill", team, slot, actionId: id, label, ...round.box }],
   };
 }
 

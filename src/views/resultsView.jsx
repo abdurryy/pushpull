@@ -39,6 +39,15 @@ function lengthText(endCause) {
   return start + " and " + teamName(longer) + " was longer, " + lengths[longer] + " to " + lengths[otherTeam(longer)];
 }
 
+// How an Orchard Sprint round ended (#83): five apples first, or the apple count when time ran out.
+function pickupText(endCause, winner) {
+  const { kind, pickups } = endCause;
+  if (kind === "orchardFive") return teamName(winner) + " ate five apples first";
+  if (pickups.a === pickups.b) return "Time ran out with both teams on " + pickups.a + " apples";
+  const ahead = pickups.a > pickups.b ? "a" : "b";
+  return "Time ran out and " + teamName(ahead) + " had more apples, " + pickups[ahead] + " to " + pickups[otherTeam(ahead)];
+}
+
 // Why the round ended, in one sentence (#356). A tied round that trivia decided says so. No cause, no sentence.
 function endCauseText(endCause, winner) {
   if (!endCause) return null;
@@ -51,6 +60,9 @@ function endCauseText(endCause, winner) {
     const crashed = teams.filter(function crashedCB(team) { return endCause.teams[team]; });
     reason = crashed.map(function describeCB(team) { return crashText(team, endCause.teams[team]); }).join(" and ");
     tied = crashed.length === 2;
+  } else if (endCause.pickups) {
+    reason = pickupText(endCause, winner);
+    tied = endCause.pickups.a === endCause.pickups.b;
   } else {
     reason = lengthText(endCause);
     tied = endCause.lengths.a === endCause.lengths.b;

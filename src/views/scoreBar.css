@@ -54,3 +54,22 @@
   color: var(--color-warning);
   animation: pop var(--duration-effect) var(--ease-out);
 }
+
+/* The team name with its apple count underneath, in race modes like Orchard Sprint (#83). */
+.score-bar-name {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.score-bar-team-b .score-bar-name {
+  justify-items: end;
+}
+
+.score-bar-pickups {
+  display: inline-block;
+  color: var(--color-muted);
+  font-weight: var(--weight-bold);
+  animation: pop var(--duration-effect) var(--ease-out);
+}

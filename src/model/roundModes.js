@@ -5,7 +5,7 @@ import {
 import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
-import { createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
+import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 export const DOUBLE_SNAKE = "double-snake";
 export const ORCHARD_SPRINT = "orchard-sprint";
@@ -26,6 +26,7 @@ const doubleSnake = {
   },
   timeout: timeOutRound,
   actions: doubleSnakeActions,
+  crate: "lucky",
 };
 
 // A race to five apples on a calm board: no weather, so a crash is always the team's own doing.
@@ -43,12 +44,16 @@ const orchardSprint = {
   },
   timeout: timeOutOrchardRound,
   actions: orchardSprintActions,
+  // The score bar counts apples toward this goal. No crate in the default version.
+  pickupGoal: WINNING_PICKUPS,
+  crate: null,
 };
 
 // The same race with one neutral crate per round that refills a spent action.
 const orchardSprintCrates = {
   ...orchardSprint,
   id: ORCHARD_SPRINT_CRATES,
+  crate: "refill",
   step(round, { inputs, random, actions, tick }) {
     return stepOrchardRound(round, inputs, random, actions, { crates: true, tick });
   },

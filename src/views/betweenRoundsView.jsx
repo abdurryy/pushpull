@@ -1,10 +1,10 @@
 // View: the TV scorecard between two rounds of a best-of match (#123).
+import { modeName } from "./modeCopy.js";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
 
 const teams = ["a", "b"];
-const modeNames = { "double-snake": "Double Snake" };
 
 function teamName(team) { return "Team " + team.toUpperCase(); }
 
@@ -56,7 +56,7 @@ function Tally({ score, winner, roundNumber }) {
 function Next({ seconds, waitingForPlayers, nextModeId, onReplay }) {
   return (
     <div className="between-next">
-      <p className="between-mode">Next up · <strong>{modeNames[nextModeId] || "Double Snake"}</strong></p>
+      <p className="between-mode">Next up · <strong>{modeName(nextModeId)}</strong></p>
       {waitingForPlayers
         ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
         : <p>Next round starts in <strong className="numbers" role="timer">{seconds}s</strong></p>}
