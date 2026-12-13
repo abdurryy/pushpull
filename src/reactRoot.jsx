@@ -3,6 +3,7 @@ import { createBrowserRouter, RouterProvider, useSearchParams } from "react-rout
 import { reaction } from "mobx";
 import { HomePresenter } from "./presenters/homePresenter.jsx";
 import { LobbyPresenter } from "./presenters/lobbyPresenter.jsx";
+import { ModePickerPresenter } from "./presenters/modePickerPresenter.jsx";
 import { LoginPresenter } from "./presenters/loginPresenter.jsx";
 import { JoinPresenter } from "./presenters/joinPresenter.jsx";
 import { RoomPresenter } from "./presenters/roomPresenter.jsx";
@@ -87,6 +88,8 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/room/practice", element: <RoomPresenter key="practice" app={model} room={roomModel} practice={practiceModel} showPractice /> },
     // The shared screen: the lobby, where phones join a room and the host checks the weather. The game board comes later.
     { path: "/tv", loader: loadLobbyACB, element: lobby, hydrateFallbackElement: lobby },
+    // The TV mode picker: the host compares every mode's still and rule before the players vote (#136).
+    { path: "/tv/modes", element: <ModePickerPresenter model={model} /> },
     // The phone flow starts with logging in: Log in -> Join a room -> Controller.
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
