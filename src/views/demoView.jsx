@@ -65,12 +65,12 @@ function renderWeatherPartCB(part) {
 }
 
 // The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
-function roomScoreTitle(interrupted, roundNumber, playing, weather) {
+function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId) {
   if (interrupted) return "Round ended";
-  if (roundNumber === 0) return "Double Snake";
+  if (roundNumber === 0) return modeName(modeId);
   return (
     <>
-      Double Snake · Round {roundNumber}
+      {modeName(modeId)} · Round {roundNumber}
       {playing && weatherParts(weather).map(renderWeatherPartCB)}
     </>
   );
@@ -186,7 +186,7 @@ export function DemoView(props) {
       </div>
       <div className="demo-playfield">
         {roomMode ? (
-          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather)}
+          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId)}
             secondsLeft={props.interrupted ? null : seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />
         ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
         {props.crate && !props.interrupted && (roomMode || playing) && (
