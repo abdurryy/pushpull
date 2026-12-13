@@ -23,10 +23,11 @@ function matchesRound(state, press, seats) {
 export function advanceRoundActions(state, { presses, seats, inputs, round, tick }) {
   const next = { ...state, seen: { ...state.seen } };
   const accepted = [];
+  const usedSlots = {};
   for (const team of TEAMS) {
     const teamInputs = team === "a" ? inputs.slice(0, 2) : inputs.slice(2, 4);
     let usedSlot = false;
-    next[team] = state[team].map(function resolveSlotCB(slot) {
+    next[team] = state[team].map(function resolveSlotCB(slot, index) {
       const { action } = slot;
       let pending = slot.pending.filter(function stillOpenCB(press) {
         return press.until >= tick && seats[team].includes(press.seatKey);
@@ -49,11 +50,32 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       if (!effect) return { ...slot, pending };
 
       usedSlot = true;
+      usedSlots[team] = index;
       accepted.push({ ...effect, kind: action.id, actionId: action.id, team });
       return { ...slot, charges: slot.charges - 1, nextTick: tick + (action.cooldown ?? 0), pending: [] };
     });
   }
+  if (contested(state, usedSlots, accepted)) return { state: cancelContest(state, next, usedSlots), accepted: [] };
   return { state: next, accepted };
+}
+
+// True when both teams used the same action this tick and the action says the two calls clash,
+// like two teams reeling the same apple (#83). Actions without a contests check never clash.
+function contested(state, usedSlots, accepted) {
+  if (accepted.length !== 2 || accepted[0].actionId !== accepted[1].actionId) return false;
+  const { action } = state.a[usedSlots.a];
+  return Boolean(action.contests?.(accepted[0], accepted[1]));
+}
+
+// Neither clashing call goes through: both slots get their charge back and the requests close.
+function cancelContest(state, next, usedSlots) {
+  const cancelled = { ...next };
+  for (const team of TEAMS) {
+    const slots = next[team].slice();
+    slots[usedSlots[team]] = { ...state[team][usedSlots[team]], pending: [] };
+    cancelled[team] = slots;
+  }
+  return cancelled;
 }
 
 export function grantRoundActions(state, grants = []) {

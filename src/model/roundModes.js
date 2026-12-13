@@ -4,6 +4,7 @@ import {
 } from "./doubleSnakeRules.js";
 import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
+import { orchardSprintActions } from "./orchardSprintActions.js";
 import { createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 export const DOUBLE_SNAKE = "double-snake";
@@ -35,11 +36,11 @@ const orchardSprint = {
   weather: [],
   combineSticks,
   setup: createOrchardRound,
-  step(round, { inputs, random }) {
-    return stepOrchardRound(round, inputs, random);
+  step(round, { inputs, random, actions }) {
+    return stepOrchardRound(round, inputs, random, actions);
   },
   timeout: timeOutOrchardRound,
-  actions: [],
+  actions: orchardSprintActions,
 };
 
 const modes = new Map([[doubleSnake.id, doubleSnake], [orchardSprint.id, orchardSprint]]);

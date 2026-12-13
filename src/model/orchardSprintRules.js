@@ -166,9 +166,27 @@ function thaw(snake) {
   return { ...snake, frozenTicks: snake.frozenTicks - 1 };
 }
 
-export function stepOrchardRound(round, inputs, random = Math.random) {
+// Reel apple moves the apple one cell toward the caller before anyone moves, if it is still where the call saw it.
+function reelApple(round, actions) {
+  const reel = actions.find(function isReelCB(action) { return action.kind === "orchard-reel"; });
+  if (!reel || !round.apple || !sameCell(round.apple, reel.apple)) return round;
+  return { ...round, apple: reel.to };
+}
+
+function sprints(actions, team) {
+  return actions.some(function isSprintCB(action) { return action.kind === "orchard-sprint" && action.team === team; });
+}
+
+export function stepOrchardRound(round, inputs, random = Math.random, actions = []) {
   if (round.outcome) return round;
-  const next = moveRound(round, inputs, random, { a: true, b: true });
-  if (next.outcome) return next;
-  return { ...next, a: thaw(next.a), b: thaw(next.b) };
+  const steps = { a: 1 + Number(sprints(actions, "a")), b: 1 + Number(sprints(actions, "b")) };
+  let next = reelApple(round, actions);
+  const events = [];
+  // A Sprint takes a second substep. Each substep checks both snakes for apples and crashes.
+  for (let step = 0; step < Math.max(steps.a, steps.b) && !next.outcome; step += 1) {
+    next = moveRound(next, inputs, random, { a: step < steps.a, b: step < steps.b });
+    events.push(...next.stepEvents);
+  }
+  if (next.outcome) return { ...next, stepEvents: events };
+  return { ...next, a: thaw(next.a), b: thaw(next.b), stepEvents: events };
 }
