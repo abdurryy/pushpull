@@ -32,19 +32,23 @@ function spawnApple(round, random) {
   return pickCell(freeCells(round, COLUMNS, ROWS, [round.box]), random);
 }
 
-export function createRound(score = { a: 0, b: 0 }, random = Math.random) {
+export function createRound(score = { a: 0, b: 0 }, random = Math.random, { crates = true } = {}) {
   const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: 6 }, { x: TEAM_A_START_X - 1, y: 6 }, { x: TEAM_A_START_X - 2, y: 6 }] };
   const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: 6 }, { x: TEAM_B_START_X + 1, y: 6 }, { x: TEAM_B_START_X + 2, y: 6 }] };
   const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, endCause: null, stepEvents: [] };
-  return advanceLuckyBox(round, COLUMNS, ROWS, random);
+  return crates ? advanceLuckyBox(round, COLUMNS, ROWS, random) : round;
 }
 
-function moveSnake(snake, heading, apple) {
-  if (!heading || snake.frozenTicks) return { snake, ate: false, moved: false };
+export function nextSnakeMove(snake, heading) {
+  if (!heading || snake.frozenTicks) return null;
   const step = directions[heading];
   const current = snake.body[0];
-  // Reversing into the neck is a collision, just like entering any other occupied cell.
-  const head = { x: current.x + step.x, y: current.y + step.y };
+  return { head: { x: current.x + step.x, y: current.y + step.y }, heading };
+}
+
+function moveSnake(snake, move, apple) {
+  if (!move) return { snake, ate: false, moved: false };
+  const { head, heading } = move;
   const ate = Boolean(apple && sameCell(head, apple));
   const body = [head, ...snake.body];
   let growth = snake.growth ?? 0;
@@ -111,11 +115,10 @@ export function timeOutRound(round, kind = "timeout") {
   return finishRound(round, "tie", endCause);
 }
 
-function moveRound(round, inputs, random, moveA, moveB) {
-  const aDirection = moveA ? combineSticks(inputs[0], inputs[1], round.a.heading) : null;
-  const bDirection = moveB ? combineSticks(inputs[2], inputs[3], round.b.heading) : null;
-  const a = moveSnake(round.a, aDirection, round.apple);
-  const b = moveSnake(round.b, bDirection, round.apple);
+// Both modes resolve a pair of planned moves together, after they have chosen the landing cells.
+export function stepSnakeMovement(round, [moveA, moveB], random) {
+  const a = moveSnake(round.a, moveA, round.apple);
+  const b = moveSnake(round.b, moveB, round.apple);
 
   // Check both proposed positions before either team can collect a pickup.
   const sameHead = sameCell(a.snake.body[0], b.snake.body[0]);
@@ -175,7 +178,9 @@ export function stepRound(round, inputs, random = Math.random, { slide = false, 
   const events = [];
   // Each substep checks both snakes together, including when a Dash overtakes a stationary rival.
   for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {
-    next = moveRound(next, inputs, random, step < aMoves, step < bMoves);
+    const headingA = step < aMoves ? combineSticks(inputs[0], inputs[1], next.a.heading) : null;
+    const headingB = step < bMoves ? combineSticks(inputs[2], inputs[3], next.b.heading) : null;
+    next = stepSnakeMovement(next, [nextSnakeMove(next.a, headingA), nextSnakeMove(next.b, headingB)], random);
     events.push(...next.stepEvents);
   }
   next = advanceLuckyBox({ ...next, stepEvents: events }, COLUMNS, ROWS, random);
