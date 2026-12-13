@@ -1,7 +1,7 @@
 // Model tests: voting and countdown use a single active round ID and freeze its result.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { acceptVote, activeVote, currentMatch, openVote, startVotedPlay, updateVote } from "../src/model/roomVoting.js";
+import { acceptVote, activeVote, currentMatch, freezeVote, openVote, startVotedCountdown, startVotedPlay, updateVote } from "../src/model/roomVoting.js";
 
 const eligible = {
   s1: { uid: "ada", team: "a" }, s2: { uid: "max", team: "a" },
@@ -15,9 +15,10 @@ function open(match, id, hostInputEpoch = epoch) {
   return openVote(match, { epoch: hostInputEpoch, id, eligible, modeIds, now: 1_000, expiresAt, tieBreakChoice: "second" });
 }
 
-function resolve(match, id, modeId = "fixture") {
+function resolve(match, id) {
+  const votes = { ada: { choice: "first" }, max: { choice: "second" }, bo: { choice: "second" }, kim: { choice: "second" } };
   return acceptVote(match, {
-    epoch, id, result: { modeId, votesFirst: 1, votesSecond: 3 }, modeIds, now: 10_000, expiresAt,
+    epoch, id, votes, now: 10_000, expiresAt,
   });
 }
 
@@ -29,8 +30,10 @@ test("Start and Continue only open a ballot, with a different ID for each round"
   assert.equal(open(vote, "second"), undefined);
   assert.equal(startVotedPlay(vote, epoch, "first", 60_000), undefined);
 
-  const countdown = resolve(vote, "first");
-  const playing = startVotedPlay(countdown, epoch, "first", 13_000);
+  const resolving = freezeVote(vote, epoch, "first", {}, 9000);
+  const intro = resolve(resolving, "first");
+  const countdown = startVotedCountdown(intro, epoch, "first", 11_500);
+  const playing = startVotedPlay(countdown, epoch, "first", 14_500);
   assert.equal(open(playing, "second"), undefined);
   const results = updateVote(playing, epoch, "first", "playing", "results");
   assert.equal(open(results, "first"), undefined);
@@ -45,14 +48,18 @@ test("Start and Continue only open a ballot, with a different ID for each round"
 
 test("the accepted mode remains the same through countdown, play, and a fresh room snapshot", function () {
   const vote = open(null, "first");
-  assert.equal(resolve(vote, "first", "unavailable"), undefined);
-  const countdown = resolve(vote, "first");
+  assert.equal(freezeVote(vote, epoch, "first", {}, 8999), undefined);
+  assert.equal(resolve(vote, "first"), undefined);
+  const intro = resolve(freezeVote(vote, epoch, "first", {}, 9000), "first");
+  assert.equal(intro.phase, "modeIntro");
+  assert.equal(startVotedCountdown(intro, epoch, "first", 11_499), undefined);
+  const countdown = startVotedCountdown(intro, epoch, "first", 11_500);
   assert.equal(countdown.phase, "countdown");
-  assert.equal(resolve(countdown, "first", "double-snake"), undefined);
-  assert.equal(startVotedPlay(countdown, epoch, "first", 12_999), undefined);
-  const playing = startVotedPlay(countdown, epoch, "first", 13_000);
+  assert.equal(resolve(countdown, "first"), undefined);
+  assert.equal(startVotedPlay(countdown, epoch, "first", 14_499), undefined);
+  const playing = startVotedPlay(countdown, epoch, "first", 14_500);
   assert.equal(playing.phase, "playing");
-  assert.equal(startVotedPlay(playing, epoch, "first", 13_000), undefined);
+  assert.equal(startVotedPlay(playing, epoch, "first", 14_500), undefined);
   const reconnect = currentMatch(JSON.parse(JSON.stringify({ hostInputEpoch: epoch, match: playing })));
   assert.equal(activeVote(reconnect).voteResult.modeId, "fixture");
   assert.equal(currentMatch({ hostInputEpoch: "new-connection", match: playing }), null);

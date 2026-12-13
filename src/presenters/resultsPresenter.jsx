@@ -6,6 +6,7 @@ import { ResultsView } from "../views/resultsView.jsx";
 
 export const ResultsPresenter = observer(function ResultsPresenter({ game, room, keyGroups }) {
   const trivia = game.triviaPromiseState;
+  const summary = game.matchSummary;
 
   function retryACB() { game.retryTieBreak(); }
   function acceptTieACB() { game.acceptTie(); }
@@ -16,14 +17,15 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       pendingTie={game.pendingTie}
       matchWinner={game.matchSeries?.winner}
       series={game.matchSeries}
-      summary={game.matchSummary}
+      summary={summary}
       roundNumber={game.roundNumber}
       nextWeather={game.nextRoundWeather}
       seconds={game.resultSeconds}
       roomCode={room?.code}
       waitingForPlayers={room?.voteStatus || room?.startBlockedReason}
       roomError={room?.error}
-      replayDisabled={Boolean(room && !room.canOpenVote)}
+      replayDisabled={Boolean(room && !(summary ? room.canRematch : room.canOpenVote))}
+      countdown={summary ? room?.roundCountdown : null}
       soundOn={game.soundOn}
       triviaStatus={promiseStatus(trivia)}
       triviaQuestion={trivia.data}
@@ -37,7 +39,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       onClearKeys={game.clearKeys}
       onRetry={retryACB}
       onAcceptTie={game.canAcceptTie ? acceptTieACB : undefined}
-      onReplay={game.playNextRound}
+      onReplay={summary ? game.rematch : game.playNextRound}
       onToggleSound={game.toggleSound}
     />
   );
