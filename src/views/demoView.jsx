@@ -65,13 +65,13 @@ function renderWeatherPartCB(part) {
 }
 
 // The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
-function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId) {
+function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId, walls) {
   if (interrupted) return modeName(modeId) + " · Round ended";
   if (roundNumber === 0) return modeName(modeId);
   return (
     <>
       {modeName(modeId)} · Round {roundNumber}
-      {playing && weatherParts(weather).map(renderWeatherPartCB)}
+      {playing && (walls ?? weatherParts(weather).map(renderWeatherPartCB))}
     </>
   );
 }
@@ -98,6 +98,17 @@ function renderStopMarker(team, stopped, players, directions) {
 function musicFor(playing, round) {
   if (playing) return "round";
   return round?.outcome ? "results" : null;
+}
+
+function wallTimer(round, tickMs) {
+  const warning = round?.wallWarning;
+  if (!warning) return null;
+  const seconds = (warning.ticksLeft * tickMs / 1000).toFixed(1);
+  return (
+    <span className="demo-weather-part" role="timer">
+      {round.wallDelayed ? "Wall held · closes in " : "Walls close in "}{seconds}s
+    </span>
+  );
 }
 
 export function DemoView(props) {
@@ -149,6 +160,7 @@ export function DemoView(props) {
   }
 
   const { round, roundNumber, seconds, weather } = props;
+  const walls = wallTimer(round, props.tickMs);
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
@@ -187,9 +199,9 @@ export function DemoView(props) {
       </div>
       <div className="demo-playfield">
         {roomMode ? (
-          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId)}
+          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId, walls)}
             secondsLeft={props.interrupted ? null : seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />
-        ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
+        ) : <ScoreBar scoreA={score.a} scoreB={score.b} title={walls} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
         {props.crate && !props.interrupted && (roomMode || playing) && (
           <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
         )}
@@ -209,6 +221,8 @@ export function DemoView(props) {
               pings={playing ? round?.pings : undefined}
               inputs={playing ? props.inputs : {}}
               weather={playing ? weather : null}
+              safeArea={round?.safeArea}
+              nextSafeArea={round?.wallWarning?.area}
               tickMs={props.tickMs}
               label={boardLabel(props.snakes, props.box)}
             />

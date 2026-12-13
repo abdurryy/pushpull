@@ -21,6 +21,7 @@ export function readPalette(element) {
     board: token("--color-board"),
     dot: token("--color-board-dot"),
     ink: token("--color-ink"),
+    warning: token("--color-warning"),
     surface: token("--color-surface"),
     pickup: Object.fromEntries(Object.entries(pickupColors).map(function readColorCB([name, property]) {
       return [name, token(property)];
@@ -396,6 +397,40 @@ function paintAction(frame, effect, snakes) {
 }
 
 // --- The board, apples and snakes ---
+
+function wallRectangle(area, cell) {
+  return [
+    area.left * cell, area.top * cell,
+    (area.right - area.left + 1) * cell, (area.bottom - area.top + 1) * cell,
+  ];
+}
+
+function paintWalls(frame, board) {
+  const { safeArea, nextSafeArea } = board;
+  if (!safeArea) return;
+  const { context, cell, palette, boardWidth, boardHeight } = frame;
+  const [x, y, width, height] = wallRectangle(safeArea, cell);
+  context.save();
+  if (x || y || width < boardWidth || height < boardHeight) {
+    context.fillStyle = palette.ink;
+    context.globalAlpha = 0.16;
+    context.fillRect(0, 0, boardWidth, y);
+    context.fillRect(0, y + height, boardWidth, boardHeight - y - height);
+    context.fillRect(0, y, x, height);
+    context.fillRect(x + width, y, boardWidth - x - width, height);
+    context.globalAlpha = 1;
+    context.lineWidth = cell * 0.06;
+    context.strokeStyle = palette.ink;
+    context.strokeRect(x, y, width, height);
+  }
+  if (nextSafeArea) {
+    context.setLineDash([cell * 0.36, cell * 0.22]);
+    context.lineWidth = cell * 0.08;
+    context.strokeStyle = palette.warning;
+    context.strokeRect(...wallRectangle(nextSafeArea, cell));
+  }
+  context.restore();
+}
 
 function paintFloor(frame, board) {
   const { context, cell, palette } = frame;
@@ -779,6 +814,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   const weatherInk = board.weather?.night ? palette.surface : palette.ink;
   if (board.weather?.wet) paintRain(frame, board.weather.wind, weatherInk);
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
+  paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
   board.apples.forEach(function paintAppleCB(apple) {
