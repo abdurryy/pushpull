@@ -16,6 +16,7 @@ import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundCues } from "./soundCues.jsx";
+import { modeArt } from "./modeArt.js";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -90,6 +91,30 @@ const ACTION_IDS = MODE_ACTIONS.flatMap(function actionIdsCB(group) {
 
 // The plain effect buttons skip the action cues, which have their own buttons with readable names.
 function isEventSoundCB(name) { return !ACTION_IDS.includes(name); }
+
+// The still for each mode (#146), with its name as live text under the picture.
+const MODE_STILLS = [
+  { id: "double-snake", name: "Double Snake" },
+  { id: "orchard-sprint", name: "Orchard Sprint" },
+  { id: "wraparound", name: "Wraparound" },
+  { id: "in-sync", name: "In Sync" },
+  { id: "checkpoint-chase", name: "Checkpoint Chase" },
+  { id: "hot-apple", name: "Hot Apple" },
+  { id: "closing-walls", name: "Closing Walls" },
+  { id: "switcheroo", name: "Switcheroo" },
+];
+
+function renderModeStillCB(mode) {
+  const art = modeArt[mode.id];
+  return (
+    <li key={mode.id}>
+      <figure className="gallery-mode">
+        <img className="gallery-mode-art" src={art.src} alt={art.alt} width="240" height="120" />
+        <figcaption>{mode.name}</figcaption>
+      </figure>
+    </li>
+  );
+}
 
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 const COUNTDOWN_SECOND_MS = 1000;
@@ -397,6 +422,12 @@ export function GalleryView(props) {
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
         </div>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-mode-art">
+        <h2 id="gallery-mode-art">Mode art</h2>
+        <p className="gallery-note">One still per mode for the mode picker and intro. Cover the names: each picture should show its mode's rule.</p>
+        <ul className="gallery-modes">{MODE_STILLS.map(renderModeStillCB)}</ul>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-sound">
