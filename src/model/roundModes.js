@@ -83,6 +83,28 @@ export function allRoundModes() {
   return [...modes.values()];
 }
 
+// The approved modes that have no rules yet (#81). Their one-line rules come from each mode's issue (#84–#89).
+const plannedModes = [
+  { id: "wraparound", label: "Wraparound", rule: "Cross an edge to come back on the opposite side." },
+  { id: "in-sync", label: "In Sync", rule: "Your snake moves only when both sticks agree." },
+  { id: "checkpoint-chase", label: "Checkpoint Chase", rule: "Race through the checkpoints in order to the finish." },
+  { id: "hot-apple", label: "Hot Apple", rule: "Grab the apple and hold on to it long enough to score." },
+  { id: "closing-walls", label: "Closing Walls", rule: "The board shrinks. Escape before the wall closes in." },
+  { id: "switcheroo", label: "Switcheroo", rule: "Now and then one teammate's left and right swap." },
+];
+
+// The mode picker's catalogue (#136): every approved mode, with playable set only for modes that have rules.
+// The Lucky Box pilot stays out, like it does from the vote.
+export function modeCatalogue() {
+  const built = [doubleSnake, orchardSprint].map(function builtModeCB(mode) {
+    return { id: mode.id, label: mode.label, rule: mode.rule, playable: true };
+  });
+  const planned = plannedModes.map(function plannedModeCB(mode) {
+    return { ...mode, playable: modes.has(mode.id) };
+  });
+  return [...built, ...planned];
+}
+
 export function roundVoteChoices(modeId) {
   const available = [...modes.keys()].filter(function defaultModeCB(id) { return id !== ORCHARD_SPRINT_CRATES; });
   const choices = chooseBallotModes(available);
