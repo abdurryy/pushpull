@@ -221,7 +221,10 @@ export function DemoView(props) {
               label={boardLabel(props.snakes, props.box)}
             />
             {!playing && !round?.outcome && !props.interrupted && (
-              <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions} />
+              <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
+                {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+                {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
+              </ModeIntro>
             )}
             {props.interrupted && (
               <div className="demo-overlay">
@@ -231,8 +234,6 @@ export function DemoView(props) {
               </div>
             )}
             {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
-            {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
-            {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
             <Countdown value={props.countdown} />
           </div>
         </div>

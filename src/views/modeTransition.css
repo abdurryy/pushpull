@@ -1,23 +1,20 @@
-/* View styles: the next-mode reveal sits in the middle of the board, where the countdown appears next.
-   Its parent needs position: relative. */
+/* View styles: the next-mode reveal, one compact row (arrows, then words) centred in the rules card's middle row,
+   where the countdown appears next. */
 .mode-transition {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-surface);
   pointer-events: none;
 }
 
-.mode-transition-card {
+.mode-transition-words {
   display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding: var(--space-4) var(--space-6);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  text-align: center;
+  min-width: 0;
 }
 
 /* Team colours on the two arrows, as in the round intro: Team A pushes from the left, Team B from the right. */
@@ -32,11 +29,12 @@
   color: var(--color-muted);
   font-size: var(--tv-text);
   font-weight: var(--weight-bold);
+  line-height: 1.2;
 }
 
 .mode-transition-name {
   font-family: var(--font-display);
-  font-size: var(--tv-score);
+  font-size: var(--tv-title);
   font-weight: var(--weight-display);
   line-height: 1.1;
   text-wrap: balance;
@@ -46,15 +44,15 @@
 /* Motion: the card settles in while the arrows glide together (PushMark "entry"), then the name rises into place.
    All of it ends by --duration + --duration-effect, well inside the mode intro. Reduced motion sets both to 0,
    so the card shows at once in its final state: the same words in the same order. */
-.mode-transition-card {
-  animation: mode-transition-card var(--duration) var(--ease-out) both;
+.mode-transition {
+  animation: mode-transition-in var(--duration) var(--ease-out) both;
 }
 
 .mode-transition-name {
   animation: mode-transition-name var(--duration-effect) var(--ease-out) var(--duration) both;
 }
 
-@keyframes mode-transition-card {
+@keyframes mode-transition-in {
   from {
     opacity: 0;
     transform: scale(var(--press-scale));
@@ -65,5 +63,12 @@
   from {
     opacity: 0;
     transform: translateY(var(--space-5));
+  }
+}
+
+/* A short laptop window leaves little room between the goal and the actions, so the reveal tightens there. */
+@media (max-height: 48rem) {
+  .mode-transition {
+    padding-block: var(--space-1);
   }
 }

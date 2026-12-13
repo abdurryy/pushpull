@@ -16,6 +16,7 @@ import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundCues } from "./soundCues.jsx";
+import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { modeArt } from "./modeArt.js";
 import { SOUND_NAMES } from "../sound/effects.js";
@@ -118,6 +119,10 @@ function renderModeStillCB(mode) {
 }
 
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
+// One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
+const SAMPLE_INTRO_ACTIONS = [
+  { id: "sprint", icon: "sprint", label: "Sprint", call: "Sprint down this lane", when: "when the way to the apple is clear." },
+];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];
 
@@ -404,7 +409,12 @@ export function GalleryView(props) {
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
               label={snakes.map(describeSnakeCB).join(", ")} />
-            {revealRun > 0 && !COUNTDOWN_STEPS[countdownStep] && <ModeTransition key={revealRun} modeId="orchard-sprint" />}
+            {revealRun > 0 && (
+              <ModeIntro goal="Reach five apples first, or lead when time runs out." rule="Race for the apples."
+                actions={SAMPLE_INTRO_ACTIONS}>
+                {!COUNTDOWN_STEPS[countdownStep] && <ModeTransition key={revealRun} modeId="orchard-sprint" />}
+              </ModeIntro>
+            )}
             <Countdown value={COUNTDOWN_STEPS[countdownStep]} introKey={introRun || null} />
           </div>
         </div>
