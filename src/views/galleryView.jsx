@@ -259,6 +259,8 @@ export function GalleryView(props) {
     prepareSound();
     setIntroRun(0);
     const next = (countdownStep + 1) % COUNTDOWN_STEPS.length;
+    // At "Go!" the round starts and the reveal is gone, as on the TV board, so it can't replay when the steps wrap.
+    if (COUNTDOWN_STEPS[next] === "Go!") setRevealRun(0);
     showCountdownStep(next);
   }
 
