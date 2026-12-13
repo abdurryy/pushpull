@@ -1,9 +1,10 @@
 // Model tests: the lobby's team grouping and Start round rules, with a fake room service instead of Firebase.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeAutoObservable, runInAction } from "mobx";
+import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
-import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
+import { makeDemoModel } from "../src/model/DemoModel.js";
+import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
 // `saved` plays the browser tab's sessionStorage, and checkHostRoom answers with `roomStatus`.
@@ -652,3 +653,64 @@ test("an unavailable winner keeps its recorded result and opens a fresh ballot",
 function ballotsFor(choice) {
   return Object.fromEntries(Object.keys(FULL_TEAMS).map(uid => [uid, { choice }]));
 }
+
+test("three rounds keep their distinct vote winners and launch once with the same seats", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const winners = [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES];
+  // Use three catalogue modes, including the opt-in pilot only in this test.
+  let choices = [DOUBLE_SNAKE, ORCHARD_SPRINT];
+  const { model, writes, seats } = await hostWithMatch(t, null, () => choices);
+  const phone = await countdownPhone(t);
+  const game = makeDemoModel();
+  game.setMatchLength(5);
+  t.after(() => game.leaveDemo());
+  const ids = [];
+  for (const [index, winner] of winners.entries()) {
+    if (index === 0) {
+      assert.equal(await model.openRoundVote(null), true);
+    } else {
+      choices = [DOUBLE_SNAKE, winner];
+      game.playNextRound();
+      game.playNextRound();
+      await when(() => model.liveMatch.phase === "voting", { timeout: 1000 });
+    }
+    const id = model.liveMatch.activeRoundId;
+    assert.equal(model.liveMatch.phase, "voting");
+    const slot = model.votedRound.choices.first === winner ? "first" : "second";
+    assert.equal(model.votedRound.choices[slot], winner);
+    model.receiveRoom({ ...model.room, ballots: { [id]: ballotsFor(slot) } });
+    assert.equal(await model.advanceRoundVote(), true);
+    assert.equal(await model.advanceRoundVote(), true);
+    t.mock.timers.tick(1500);
+    assert.equal(await model.advanceRoundVote(), true);
+    if (index === 1) {
+      phone.setConnected(false);
+      phone.setConnected(true);
+      phone.receiveRoom(model.room);
+      phone.setInputReady();
+    }
+    t.mock.timers.tick(3000);
+    assert.equal(await model.advanceRoundVote(), true);
+    assert.equal(game.startRound(winner, null, model, null, id), true);
+    assert.deepEqual({ ...game.round.score }, { a: 0, b: index });
+    assert.equal(model.canClaimVotedRound(id, winner), false);
+    if (index > 0) assert.equal(await model.finishVotedRound(ids[index - 1]), false);
+    phone.receiveRoom(model.room);
+    assert.equal(phone.steeringRoundId, id);
+    assert.deepEqual(phone.steering, [null, null, null, null]);
+    assert.deepEqual({ ...model.room.seats }, seats);
+    assert.equal(game.roundActions.id, id);
+    ids.push(id);
+    runInAction(function teamBLeadsAtTimeoutACB() {
+      const { b } = game.round;
+      game.round = { ...game.round, b: { ...b, growth: 1 }, pickups: { a: 0, b: 2 } };
+      game.deadline = 0;
+    });
+    game.tick();
+    assert.equal(model.liveMatch.phase, "results");
+  }
+  assert.equal(new Set(ids).size, 3);
+  assert.equal(writes.filter(match => match.phase === "voting").length, 3);
+  assert.deepEqual(ids.map(id => model.liveMatch.rounds[id].voteResult.modeId), winners);
+  assert.equal(writes.filter(match => match.phase === "playing").length, 3);
+});
