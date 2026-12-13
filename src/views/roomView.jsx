@@ -23,6 +23,7 @@ export function RoomView(props) {
           <TeamRoster team="a" players={props.teams.a} youId={props.userId} />
           <TeamRoster team="b" players={props.teams.b} youId={props.userId} />
         </div>
+        {props.voteStatus && <StatusMessage kind="waiting">{props.voteStatus}</StatusMessage>}
         <div className="room-actions">
           {!props.loading && (props.ready
             ? <Link className="button" to="/room/game?mode=double-snake">Open game board</Link>

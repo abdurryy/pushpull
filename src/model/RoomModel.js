@@ -256,9 +256,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     get voteStatus() {
       if (this.liveMatch?.phase === "voting") return "Voting for a game mode…";
       if (this.liveMatch?.phase === "resolving") return "Counting votes…";
-      if (this.liveMatch?.phase === "modeIntro") return "Vote complete.";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
+      if (this.liveMatch?.phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
       if (this.liveMatch?.phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
       return null;
     },
