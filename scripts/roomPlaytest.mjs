@@ -232,9 +232,9 @@ async function checkInRoundReconnect(host, phone) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  // The board's score bar and the results screen both show Team A's score first and Team B's last.
+  // Each score screen shows Team A's score first and Team B's last.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const scores = document.querySelectorAll(".score-bar-score, .results-score-number");
+    const scores = document.querySelectorAll(".score-bar-score, .results-score-number, .summary-score");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
     return shown.join(",") === expected;
   }, `${scoreA},${scoreB}`);
@@ -579,12 +579,12 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
     await holdStick(phones[0], "left");
-    await host.getByRole("heading", { name: "Team B wins the match!" }).waitFor();
+    await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
     await phones[0].mouse.up();
     await waitForRoomSticks(host, [null, null, null, null]);
-    await host.getByRole("button", { name: "Start a new match" }).click();
+    await host.getByRole("button", { name: "Rematch", exact: true }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
     await host.getByRole("link", { name: "Back to room" }).click();
