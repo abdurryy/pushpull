@@ -7,7 +7,9 @@ import { model } from "../src/model/PushPullModel.js";
 test("the catalogue has the eight approved modes, each with a name and a one-line rule", function () {
   const catalogue = modeCatalogue();
   const ids = catalogue.map(function modeIdCB(mode) { return mode.id; });
-  assert.equal(catalogue.length, 8);
+  assert.deepEqual(ids.slice().sort(), [
+    "checkpoint-chase", "closing-walls", "double-snake", "hot-apple", "in-sync", "orchard-sprint", "switcheroo", "wraparound",
+  ]);
   assert.equal(new Set(ids).size, 8, "no mode is listed twice");
   assert.ok(!ids.includes(ORCHARD_SPRINT_CRATES), "the Lucky Box pilot stays out");
   for (const mode of catalogue) {
