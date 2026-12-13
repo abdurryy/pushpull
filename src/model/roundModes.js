@@ -9,6 +9,8 @@ import { createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orc
 
 export const DOUBLE_SNAKE = "double-snake";
 export const ORCHARD_SPRINT = "orchard-sprint";
+// The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
+export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
 
 const doubleSnake = {
   id: DOUBLE_SNAKE,
@@ -43,7 +45,20 @@ const orchardSprint = {
   actions: orchardSprintActions,
 };
 
-const modes = new Map([[doubleSnake.id, doubleSnake], [orchardSprint.id, orchardSprint]]);
+// The same race with one neutral crate per round that refills a spent action.
+const orchardSprintCrates = {
+  ...orchardSprint,
+  id: ORCHARD_SPRINT_CRATES,
+  step(round, { inputs, random, actions, tick }) {
+    return stepOrchardRound(round, inputs, random, actions, { crates: true, tick });
+  },
+};
+
+const modes = new Map([
+  [doubleSnake.id, doubleSnake],
+  [orchardSprint.id, orchardSprint],
+  [orchardSprintCrates.id, orchardSprintCrates],
+]);
 
 export function getRoundMode(id) {
   return modes.get(id);

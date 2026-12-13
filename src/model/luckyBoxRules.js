@@ -32,7 +32,8 @@ export function pickCell(cells, random) {
   return cells[Math.floor(random() * cells.length)];
 }
 
-function spawnBox(round, columns, rows, random) {
+// Places a box on a free cell near the middle, away from both snakes and the apple. Orchard Sprint's crate reuses it (#83).
+export function spawnBox(round, columns, rows, random) {
   const open = freeCells(round, columns, rows, [round.apple]);
   const middle = open.filter(function inMiddleCB({ x, y }) {
     return Math.abs(x + 0.5 - columns / 2) < 2 && Math.abs(y + 0.5 - rows / 2) < 3;
