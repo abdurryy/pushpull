@@ -548,8 +548,24 @@ async function playRoom(browser, baseUrl, inputTiming) {
     assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
   });
 
+  await step("Finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
+    await host.getByRole("link", { name: "Open game board" }).click();
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Round 2", { exact: true }).waitFor();
+    await holdStick(phones[0], "left");
+    await host.getByRole("heading", { name: "Team B wins the match!" }).waitFor();
+    await expectScore(host, 0, 2);
+    assert.equal(await host.getByRole("timer").count(), 0);
+    await phones[0].mouse.up();
+    await waitForRoomSticks(host, [null, null, null, null]);
+    await host.getByRole("button", { name: "Start a new match" }).click();
+    await host.getByText("Round 1", { exact: true }).waitFor();
+    await expectScore(host, 0, 0);
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
+
   await closeRoom(host);
-  console.log(`Room ${code} passed. Team B won 0–1, the score carried into Round 2, and both TV reloads kept the room.`);
+  console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
 }
 
 async function closeRoom(host) {

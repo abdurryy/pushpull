@@ -76,21 +76,22 @@ function ScoreStrip({ score, roundNumber }) {
   );
 }
 
-function Winner({ result, seconds, nextWeather, onReplay, waitingForPlayers, headingRef }) {
+function Winner({ result, matchWinner, seconds, nextWeather, onReplay, waitingForPlayers, headingRef }) {
+  const title = matchWinner ? teamName(matchWinner) + " wins the match!" : teamName(result.winner) + " wins the round!";
   return (
     <div className="results-winner">
       <div>
-        <h1 id="results-title" tabIndex={-1} ref={headingRef}>{teamName(result.winner)} wins the round!</h1>
+        <h1 id="results-title" tabIndex={-1} ref={headingRef}>{title}</h1>
         {result.endCause && <p className="results-cause">{endCauseText(result.endCause, result.winner)}</p>}
         <p>{appleStat(result.apples)}</p>
       </div>
       <div className="results-next">
         {waitingForPlayers
           ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
-          : <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
-        <p>Next round weather · {weatherLabel(nextWeather)}</p>
+          : !matchWinner && <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
+        {!matchWinner && <p>Next round weather · {weatherLabel(nextWeather)}</p>}
         <button className="button" type="button" onClick={onReplay} disabled={Boolean(waitingForPlayers)}>
-          Play another round
+          {matchWinner ? "Start a new match" : "Play another round"}
         </button>
       </div>
     </div>
@@ -190,7 +191,7 @@ export function ResultsView(props) {
       </div>
       <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
       {won ? (
-        <Winner result={props.result} seconds={props.seconds} nextWeather={props.nextWeather}
+        <Winner result={props.result} matchWinner={props.matchWinner} seconds={props.seconds} nextWeather={props.nextWeather}
           waitingForPlayers={props.waitingForPlayers} onReplay={props.onReplay} headingRef={heading} />
       ) : (
         <section className="results-trivia" aria-labelledby="results-title">
