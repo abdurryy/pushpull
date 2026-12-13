@@ -22,6 +22,13 @@ function lastRoundText(winner, score) {
   return teamName(winner) + " now has " + plural(score[winner], "win") + ".";
 }
 
+function highlightText({ kind, teams }) {
+  const name = teams.length === 2 ? "Both teams" : teamName(teams[0]);
+  return kind === "lateTug"
+    ? name + " pulled apart in the last three seconds."
+    : name + " found a rhythm. Both sticks kept pointing the same way.";
+}
+
 // The path to winning, in words: match point first, since it is the loudest news.
 function pathText(series, score) {
   const left = teams.map(function leftCB(team) { return winsLeft(series, score, team); });
@@ -78,6 +85,7 @@ export function BetweenRoundsView({ result, series, roundNumber, seconds, waitin
       <Tally score={score} winner={winner} roundNumber={roundNumber} />
       <p>{lastRoundText(winner, score)}</p>
       <p className="between-path">{pathText(series, score)}</p>
+      {result.highlight && <p className="between-highlight">{highlightText(result.highlight)}</p>}
       <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
         onReplay={onReplay} />
     </section>
