@@ -2,6 +2,16 @@
 
 The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID.
 
+## Best-of matches
+
+The room host currently starts a best-of-three. The model accepts best-of 1, 3, 5 and 7, with targets of 1, 2, 3 and 4 wins respectively. The host settings in #121 can choose the format through `setMatchLength(bestOf)` before starting a fresh match.
+
+- A decisive round awards one win to that team. The round ID is recorded once, so another delivery of the same result cannot award a second point. The series stops as soon as a team reaches its target. The host can then start a fresh match at 0–0.
+- A completed draw, including one accepted after the fallback in #97, gives neither team a win. The round counts in the results and the next round gets a new number. Extra rounds can be needed to reach the wins target.
+- An interruption gives neither team a win. It leaves the round number available for replay, with a new round ID. The host's existing room recovery saves the series and rebuilds it from the stored results after a reload. Rooms saved before the series format was added can continue from their old score.
+
+The keyboard playground keeps its open-ended replay. Run `node --test test/matchRules.test.mjs test/demoModel.test.mjs` to check the match rules and host recovery.
+
 ## Add a mode
 
 Add the definition to the list in [roundModes.js](../src/model/roundModes.js). Double Snake is the example.

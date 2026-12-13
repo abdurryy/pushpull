@@ -181,3 +181,46 @@ test("a round calls out a team pulling apart once, and a team pushing together a
   assert.deepEqual({ x: moments[1].x, y: moments[1].y }, { x: model.round.b.body[2].x, y: model.round.b.body[2].y });
   model.leaveDemo();
 });
+
+test("a hosted best-of-five stops at three wins and a deliberate replay starts a fresh match", function () {
+  const game = makeDemoModel();
+  const room = { code: "M5CH", canStart: true, steering: ["left", null, null, null] };
+  game.setMatchLength(5);
+  game.startRound(DOUBLE_SNAKE, null, room);
+  for (let win = 1; win <= 3; win += 1) {
+    game.tick();
+    assert.deepEqual(game.round.score, { a: 0, b: win });
+    if (win < 3) game.playNextRound();
+  }
+  assert.equal(game.matchSeries.winner, "b");
+  assert.equal(game.roundNumber, 3);
+  game.tick(game.deadline + 20000);
+  assert.equal(game.playing, false);
+  assert.equal(game.matchSeries.results.length, 3);
+
+  game.playNextRound();
+  assert.equal(game.roundNumber, 1);
+  assert.deepEqual(game.round.score, { a: 0, b: 0 });
+  assert.deepEqual(game.matchSeries.results, []);
+});
+
+test("the saved room restores the series and replays the interrupted round with a new ID", function () {
+  const room = { code: "S4VE", canStart: true, steering: ["left", null, null, null] };
+  const original = makeDemoModel();
+  original.setMatchLength(7);
+  original.startRound(DOUBLE_SNAKE, null, room);
+  original.tick();
+  original.playNextRound();
+  const saved = JSON.parse(JSON.stringify(original.roomProgress));
+  const reloaded = makeDemoModel();
+  reloaded.restoreRoomProgress(saved);
+  reloaded.startRound(DOUBLE_SNAKE, null, room);
+  assert.equal(reloaded.matchSeries.bestOf, 7);
+  assert.equal(reloaded.roundNumber, 2);
+  assert.notEqual(reloaded.roundActions.id, saved.activeRoundId);
+  assert.deepEqual(reloaded.matchSeries.results.map(({ outcome }) => outcome), ["b", "interrupted"]);
+  assert.deepEqual(reloaded.round.score, { a: 0, b: 1 });
+  reloaded.tick();
+  assert.deepEqual(reloaded.round.score, { a: 0, b: 2 });
+  assert.deepEqual(reloaded.matchSeries.results.map(({ index }) => index), [1, 2, 2]);
+});

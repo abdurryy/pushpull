@@ -4,6 +4,7 @@ import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, summarizeRound } from "./roundResults.js";
+import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
@@ -61,6 +62,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     remoteRoom: null,
     interruptedRoomRound: null,
     restoredRoomRound: null,
+    matchLength: null,
+    matchSeries: null,
     testId: null,
     regularScore: undefined,
     ticks: 0,
@@ -93,7 +96,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     get pendingTie() {
-      return this.roundResult?.winner === null;
+      return this.roundResult?.winner === null && !this.resultsUntil;
     },
 
     get nextForecast() {
@@ -111,10 +114,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (!code || this.testId) return null;
       if (this.interruptedRoomRound?.code === code) return { ...this.interruptedRoomRound, interrupted: true };
       if (!this.round) return null;
-      if (this.round.outcome && !this.pendingTie) {
-        return { code, score: this.round.score, roundNumber: this.roundNumber, interrupted: false };
+      const finished = Boolean(this.round.outcome && !this.pendingTie);
+      const progress = { code, score: this.round.score, roundNumber: this.roundNumber - Number(!finished), interrupted: !finished };
+      if (this.matchSeries) {
+        progress.series = this.matchSeries;
+        if (!finished) progress.activeRoundId = this.roundActions.id;
       }
-      return { code, score: this.round.score, roundNumber: this.roundNumber - 1, interrupted: true };
+      return progress;
     },
 
     get inputs() {
@@ -167,6 +173,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
+    setMatchLength(bestOf) {
+      if (!MATCH_LENGTHS.includes(bestOf) || this.playing || this.pendingTie) return;
+      if (this.matchSeries && !this.matchSeries.winner) return;
+      this.matchLength = bestOf;
+    },
+
     startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null) {
       const mode = findMode(modeId);
       if (!mode || this.playing || this.pendingTie) return;
@@ -174,9 +186,19 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
       const savedRound = remoteRoom ? this.savedRoundFor(remoteRoom.code) : null;
+      const sameRoom = Boolean(remoteRoom && remoteRoom.code === this.remoteRoom?.code);
       if (remoteRoom && !test) {
+        if (savedRound) this.matchSeries = savedRound.series ?? null;
+        const completed = this.matchSeries?.winner;
+        if ((!savedRound && !sameRoom) || completed) {
+          const bestOf = this.matchLength ?? (completed ? this.matchSeries.bestOf : DEFAULT_MATCH_LENGTH);
+          this.matchSeries = createMatchSeries(bestOf);
+          this.matchLength = null;
+        }
         this.interruptedRoomRound = null;
         this.restoredRoomRound = null;
+      } else if (!test) {
+        this.matchSeries = null;
       }
       this.remoteRoom = remoteRoom;
       this.testId = test?.id ?? null;
@@ -191,8 +213,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.weather = test ? null : roundWeather(weatherResult, mode.weather);
       this.roundForecast = weatherResult;
       this.nextWeatherSource = nextWeatherSource;
-      this.round = test ? mode.setup(undefined, () => 0) : mode.setup(savedRound?.score ?? this.regularScore);
-      this.roundNumber = (savedRound?.roundNumber ?? this.roundNumber) + 1;
+      const previousScore = savedRound?.score ?? (sameRoom || !remoteRoom ? this.regularScore : undefined);
+      this.round = test ? mode.setup(undefined, () => 0) : mode.setup(this.matchSeries?.score ?? previousScore);
+      const previousIndex = savedRound?.roundNumber ?? (sameRoom || !remoteRoom ? this.roundNumber : 0);
+      this.roundNumber = !test && this.matchSeries ? this.matchSeries.nextRoundIndex : previousIndex + 1;
       this.crashed = [];
       this.teamwork = startTeamwork();
       this.luckyResult = null;
@@ -269,6 +293,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
           score: this.testId ? this.regularScore ?? { a: 0, b: 0 } : this.round.score,
           roundNumber: this.roundNumber - 1,
         };
+        if (!this.testId && this.matchSeries) {
+          this.matchSeries = recordMatchRound(this.matchSeries, this.roundActions.id, "interrupted");
+          this.interruptedRoomRound.series = this.matchSeries;
+        }
       }
       this.round = null;
       this.resetResults();
@@ -291,16 +319,25 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (!Number.isInteger(progress.roundNumber) || typeof progress.score?.a !== "number"
         || typeof progress.score?.b !== "number") return;
       const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
+      if (Array.isArray(progress.series?.results) && MATCH_LENGTHS.includes(progress.series.bestOf)) {
+        let series = createMatchSeries(progress.series.bestOf);
+        for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome);
+        if (progress.interrupted) series = recordMatchRound(series, progress.activeRoundId, "interrupted");
+        saved.series = series;
+      }
       if (progress.interrupted) this.interruptedRoomRound = saved;
       else this.restoredRoomRound = saved;
     },
 
     leaveDemo() {
+      const progress = this.roomProgress;
+      if (progress?.series) this.restoreRoomProgress(progress);
       this.clearKeys();
       this.resetResults();
       this.remoteRoom = null;
       this.testId = null;
       this.regularScore = undefined;
+      this.matchSeries = null;
       this.modeId = null;
       this.roundActions = null;
       this.round = null;
@@ -379,13 +416,18 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     showResults(now) {
+      if (this.matchSeries) {
+        this.matchSeries = recordMatchRound(this.matchSeries, this.roundActions.id, this.round.outcome);
+        this.round = { ...this.round, score: this.matchSeries.score };
+      }
       this.regularScore = this.round.score;
+      if (this.matchSeries?.winner) return;
       this.resultSeconds = RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
     },
 
     playNextRound() {
-      if (!this.roundResult?.winner) return;
+      if (!this.roundResult || this.pendingTie) return;
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
     },
 
@@ -431,6 +473,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     finishTieBreak(winner, now) {
+      if (!this.pendingTie) return;
       const score = { ...this.round.score, [winner]: this.round.score[winner] + 1 };
       this.round = { ...this.round, score, outcome: winner };
       this.showResults(now);
@@ -462,6 +505,7 @@ export const demoModel = makeDemoModel();
 function sameProgress(first, second) {
   return first?.code === second?.code && first?.roundNumber === second?.roundNumber
     && first?.interrupted === second?.interrupted
+    && first?.series === second?.series && first?.activeRoundId === second?.activeRoundId
     && first?.score.a === second?.score.a && first?.score.b === second?.score.b;
 }
 
