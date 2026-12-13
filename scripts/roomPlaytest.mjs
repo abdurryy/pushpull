@@ -602,6 +602,29 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 
+  await step("Play a Wraparound crossing from a phone in the same room", async function wraparoundACB() {
+    await host.goto(new URL("/room/game?mode=wraparound", baseUrl).href);
+    await host.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Wraparound starts in a moment…", { exact: true }).waitFor();
+    await host.getByRole("img", { name: /Team A has/ }).waitFor();
+    await phones[0].getByText("Wraparound", { exact: true }).waitFor();
+    await host.evaluate(async function observeSeamACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      window.wraparoundCrossed = function wrappedACB() {
+        const [head, neck] = demoModel.round.a.body;
+        return head.y === demoModel.mode.rows - 1 && neck.y === 0;
+      };
+    });
+    await holdStick(phones[0], "up");
+    try {
+      await host.waitForFunction(function wrappedACB() { return window.wraparoundCrossed(); });
+    } finally {
+      await phones[0].mouse.up();
+    }
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
+
   await closeRoom(host);
   console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
 }

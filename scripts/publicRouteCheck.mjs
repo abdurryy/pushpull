@@ -9,6 +9,36 @@ async function openFromHome(page, baseUrl, path, linkName) {
   await page.waitForURL(new URL(path, baseUrl).href);
 }
 
+async function checkKeyboardWraparound(page, baseUrl) {
+  console.log("Checking /demo?mode=wraparound and replay");
+  await page.goto(new URL("/demo?mode=wraparound", baseUrl).href);
+  await page.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Start round", exact: true }).click();
+  await page.getByText("Round 1", { exact: true }).waitFor();
+  await page.evaluate(async function observeSeamACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    window.wraparoundCrossed = function wrappedACB() {
+      const [head, neck] = demoModel.round.a.body;
+      return head.y === demoModel.mode.rows - 1 && neck.y === 0;
+    };
+  });
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(function wrappedACB() { return window.wraparoundCrossed(); });
+  } finally {
+    await page.keyboard.up("w");
+  }
+  // Reverse into the neck across the same seam. The result should still offer a quick replay.
+  await page.keyboard.down("s");
+  try {
+    await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
+  } finally {
+    await page.keyboard.up("s");
+  }
+  await page.getByRole("button", { name: "Play another round", exact: true }).click();
+  await page.getByText("Round 2", { exact: true }).waitFor();
+}
+
 async function checkRoutes(page, baseUrl) {
   console.log("Checking /");
   await page.goto(baseUrl);
@@ -18,6 +48,8 @@ async function checkRoutes(page, baseUrl) {
   await page.getByRole("img", { name: "Empty game board" }).waitFor();
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByRole("status").getByText("Round 1", { exact: true }).waitFor();
+
+  await checkKeyboardWraparound(page, baseUrl);
 
   await openFromHome(page, baseUrl, "/components", /^Component gallery$/);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();

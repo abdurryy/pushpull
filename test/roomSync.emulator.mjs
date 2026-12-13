@@ -7,8 +7,9 @@ import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
-import { TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
-import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
+import { DOUBLE_SNAKE, getRoundMode, WRAPAROUND } from "../src/model/roundModes.js";
+import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
 
 const apps = [];
@@ -388,6 +389,83 @@ async function checkRoundActions() {
   }
 }
 
+// #84: four authenticated clients use the actual mode's action IDs through the shared room contract.
+async function checkWraparoundActions() {
+  const host = client("wrap-tv");
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("wrap-" + uid));
+  const controllers = phones.map(phone => makeControllerModel(phone.model));
+  const game = makeDemoModel();
+  const disconnectActions = connectRoundActionSync(game);
+
+  async function startWraparound() {
+    assert.equal(await host.model.openRoundVote(null, WRAPAROUND), true, host.model.error);
+    await eventually(() => host.model.liveMatch?.phase === "playing");
+    const id = host.model.liveMatch.activeRoundId;
+    assert.equal(game.startRound(WRAPAROUND, null, host.model, null, id), true);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.id === id));
+    for (const phone of phones) {
+      assert.equal(phone.model.liveRoundActions.modeId, WRAPAROUND);
+      assert.deepEqual(phone.model.liveRoundActions[phone.model.side].map(({ label, state, charges }) => [label, state, charges]),
+        [["Edge hook", "ready", 1], ["Slipstream", "ready", 1]]);
+    }
+    return id;
+  }
+
+  async function steer(...sticks) {
+    for (const [index, stick] of sticks.entries()) controllers[index].setStick(stick ?? "idle");
+    await eventually(() => host.model.steering.every((stick, index) => stick === sticks[index]));
+  }
+
+  try {
+    await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+    await host.model.createRoom();
+    await eventually(() => host.model.room?.hostOnline === true);
+    for (const [index, phone] of phones.entries()) {
+      await phone.model.joinRoom(host.model.code);
+      await eventually(() => phone.model.inputReady);
+      const side = index < 2 ? "a" : "b";
+      await phone.model.pickSide(side);
+      await eventually(() => phone.model.side === side);
+    }
+    await eventually(() => host.model.canStart);
+    const firstId = await startWraparound();
+
+    // Move Team B off Team A's starting row, then steer each caller to its seam.
+    await steer(null, null, "up", null);
+    for (let tick = 0; tick < 6; tick += 1) game.tick();
+    await steer("right", null, null, null);
+    for (let tick = TEAM_A_START_X; tick < COLUMNS - 1; tick += 1) game.tick();
+    await steer("right", "left", null, null);
+    controllers[0].setActionHeld(EDGE_HOOK, true);
+    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === EDGE_HOOK));
+    game.tick();
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "pending"));
+    assert.deepEqual(game.actionSnapshot.a[0].charges, 1);
+
+    await steer("right", "up", "up", "up");
+    controllers[2].setActionHeld(SLIPSTREAM, true);
+    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === SLIPSTREAM));
+    game.tick();
+    assert.deepEqual(game.round.a.body[0], { x: 0, y: 5 });
+    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X, y: ROWS - 2 });
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"
+      && phone.model.liveRoundActions?.b[1]?.state === "spent" && phone.model.actionFeedback.length === 1));
+    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), [EDGE_HOOK, EDGE_HOOK, SLIPSTREAM, SLIPSTREAM]);
+    await steer(null, null, null, null);
+    game.tick();
+    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), [EDGE_HOOK, SLIPSTREAM]);
+
+    game.interruptRound();
+    await eventually(() => host.model.liveMatch?.phase === "results");
+    assert.notEqual(await startWraparound(), firstId);
+    await host.model.departRoom();
+    console.log("Wraparound passed: four room clients, pending calls, both actions, single feedback and fresh replay.");
+  } finally {
+    game.leaveDemo();
+    disconnectActions();
+  }
+}
+
 // #225: the host removes one guest. Guests can't remove each other, and the removed phone leaves cleanly.
 async function checkHostRemoval() {
   const host = client("remover", "remover");
@@ -442,6 +520,7 @@ async function checkHostRemoval() {
 try {
   await check();
   await checkRoundActions();
+  await checkWraparoundActions();
   await checkHostRemoval();
 } finally {
   for (const room of models) room.dispose();
