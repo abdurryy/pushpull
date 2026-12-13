@@ -24,10 +24,30 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
 | `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a two-tick request window. Where applicable, set `charges`, `cooldown` or `windowTicks`. |
+| `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
+| `pickupGoal` | Optional. In a race mode, the apple count that wins. The score bar then shows each team's apples toward it. |
 
 Return a board with `a` and `b` snakes, `score`, `outcome` and `stepEvents`. The round can also have an `apple` and a `box`. Set `outcome` to `a`, `b` or `tie` to finish.
 
-An action's `confirm({ team, round, inputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
+An action's `confirm({ team, round, inputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. An action can also have `contests(first, second)`. When both teams use that action on the same tick and it returns true, neither call goes through and both teams keep the charge. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
+
+## Orchard Sprint
+
+Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
+
+- Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
+- A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The apple and both counts stay.
+- **Sprint** (`orchard-sprint`): both sticks in the same lane take one extra step that tick. Both steps check for apples and crashes.
+- **Reel apple** (`orchard-reel`): both sticks aimed at an apple two or three cells ahead pull it one cell closer, then the snake moves. A blocked pull keeps waiting and spends nothing. When both teams reel the same apple on one tick, it stays put and both keep the charge.
+
+**Crate pilot.** `orchard-sprint-crates` is the same race with one neutral crate per round. It drops 40 ticks in, at the Lucky Box spot. A team with a spent action that steers into it gets the first spent slot back, in button order, and the TV and phone name the action. A team with both actions ready leaves it on the board. A crash on the crate grants nothing. No default mode list picks the pilot until #106 records the decision. The Quick turn replacement fixture from the issue is not built yet.
+
+**Try it.** Open `/demo?mode=orchard-sprint` (or `?mode=orchard-sprint-crates`) for the keyboard board. In a room, the host opens `/room/game?mode=orchard-sprint` and starts the round there. Run `node --test test/orchardSprintRules.test.mjs test/orchardSprintActions.test.mjs test/luckyBox.test.mjs` for the pickups, crashes, timeouts, both actions and the crate. By hand:
+
+1. Eat an apple, crash one snake into a wall, crash both head-on and let the clock run out on equal counts. A respawned snake never lands on the other snake.
+2. Start Double Snake afterwards and check that its board and scoring are unchanged.
+3. Call Sprint once down a clear lane and once just before a wall. Reel an apple, try a pull into a snake, and have both teams reel the same apple.
+4. In the crate pilot, cross the crate with both actions ready, then again after using one.
 
 ## From phone to TV
 
