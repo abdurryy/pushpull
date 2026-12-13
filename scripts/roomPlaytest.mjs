@@ -479,6 +479,12 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await holdStick(phones[3], "down");
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
     await host.getByRole("button", { name: "Start round" }).click();
+    await Promise.all([host, ...phones].map(function votingCB(page) {
+      return page.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    }));
+    await Promise.all([host, ...phones].map(function countdownCB(page) {
+      return page.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
+    }));
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
     // The weather word shares its element with the icon's text, so match the part that contains "Clear".
