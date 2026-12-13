@@ -4,8 +4,10 @@ import {
 } from "./doubleSnakeRules.js";
 import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
+import { createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 export const DOUBLE_SNAKE = "double-snake";
+export const ORCHARD_SPRINT = "orchard-sprint";
 
 const doubleSnake = {
   id: DOUBLE_SNAKE,
@@ -23,7 +25,24 @@ const doubleSnake = {
   actions: doubleSnakeActions,
 };
 
-const modes = new Map([[doubleSnake.id, doubleSnake]]);
+// A race to five apples on a calm board: no weather, so a crash is always the team's own doing.
+const orchardSprint = {
+  id: ORCHARD_SPRINT,
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createOrchardRound,
+  step(round, { inputs, random }) {
+    return stepOrchardRound(round, inputs, random);
+  },
+  timeout: timeOutOrchardRound,
+  actions: [],
+};
+
+const modes = new Map([[doubleSnake.id, doubleSnake], [orchardSprint.id, orchardSprint]]);
 
 export function getRoundMode(id) {
   return modes.get(id);

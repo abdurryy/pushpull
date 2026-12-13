@@ -6,6 +6,7 @@ import { hasCell } from "../src/model/luckyBoxRules.js";
 import {
   RESPAWN_TICKS, WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound,
 } from "../src/model/orchardSprintRules.js";
+import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 
 const random = () => 0;
 const right = ["right", "right", null, null];
@@ -106,4 +107,16 @@ test("an idle tick leaves both snakes and the apple in place", () => {
   const next = stepOrchardRound(round, idle, random);
   assert.deepEqual(next.a.body, round.a.body);
   assert.deepEqual(next.apple, round.apple);
+});
+
+test("Orchard Sprint is registered with its setup, step and timeout, and Double Snake is unchanged", () => {
+  const mode = getRoundMode(ORCHARD_SPRINT);
+  assert.equal(mode.id, ORCHARD_SPRINT);
+  assert.deepEqual(mode.weather, []);
+  const round = mode.setup(undefined, random);
+  assert.deepEqual(round.pickups, { a: 0, b: 0 });
+  const next = mode.step({ ...round, apple: { x: TEAM_A_START_X + 1, y: 6 } }, { inputs: right, tick: 1, random, actions: [] });
+  assert.deepEqual(next.pickups, { a: 1, b: 0 });
+  assert.equal(mode.timeout(next).outcome, "a");
+  assert.equal(getRoundMode(DOUBLE_SNAKE).setup(undefined, random).pickups, undefined);
 });
