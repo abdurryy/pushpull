@@ -17,12 +17,14 @@ export function ModeTile(props) {
     <button className="mode-tile" type="button" aria-pressed={props.picked} data-playable={mode.playable}
       onClick={pickACB}>
       <ImageSkeleton className="mode-tile-art" src={art?.src} alt={art ? art.alt : ""} fallback={fallback} />
-      <span className="mode-tile-name">
-        {props.picked && <span className="icon" aria-hidden="true">check_circle</span>}
-        {mode.label}
+      <span className="mode-tile-label">
+        <span className="mode-tile-name">
+          {props.picked && <span className="icon" aria-hidden="true">check_circle</span>}
+          {mode.label}
+        </span>
+        {/* Said in words, not only by the faded still, so the host never mistakes it for a mode in the vote. */}
+        {!mode.playable && <span className="mode-tile-soon">Coming soon</span>}
       </span>
-      {/* Said in words, not only by the faded still, so the host never mistakes it for a mode in the vote. */}
-      {!mode.playable && <span className="mode-tile-soon">Coming soon</span>}
     </button>
   );
 }

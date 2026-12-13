@@ -51,7 +51,7 @@ export function ModePickerView(props) {
       <div className="mode-picker-stage">
         <div className="mode-picker-heading">
           <h1 className="mode-picker-title">Modes</h1>
-          <p className="mode-picker-muted">Before each round, players vote between two of the playable modes.</p>
+          <p className="mode-picker-muted">Players vote between two playable modes before each round.</p>
         </div>
         {renderModes()}
       </div>

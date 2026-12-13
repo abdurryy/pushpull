@@ -38,13 +38,23 @@
 }
 
 /* A mode that isn't in the vote yet looks quieter, and its tile says so in words. */
-.mode-tile[data-playable="false"] .mode-tile-art {
+/* Only the picture fades, over the board colour, so a picked tile's ink fill never shows through it. */
+.mode-tile[data-playable="false"] .image-skeleton-image {
   opacity: 0.5;
 }
 
 .mode-tile-fallback {
   color: var(--color-muted);
   font-size: var(--tv-score);
+}
+
+/* The name on the left and "Coming soon" on the right, on one row so two rows of tiles fit a laptop screen. */
+.mode-tile-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
 }
 
 .mode-tile-name {
@@ -54,10 +64,6 @@
   min-width: 0;
   font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
-}
-
-.mode-tile-soon {
-  font-size: var(--tv-text);
 }
 
 .mode-tile[aria-pressed="false"] .mode-tile-soon {
