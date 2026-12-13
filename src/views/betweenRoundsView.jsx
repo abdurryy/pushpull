@@ -1,0 +1,85 @@
+// View: the TV scorecard between two rounds of a best-of match (#123).
+import { StatusMessage } from "./statusMessage.jsx";
+import { TeamChip } from "./teamChip.jsx";
+import "./betweenRoundsView.css";
+
+const teams = ["a", "b"];
+const modeNames = { "double-snake": "Double Snake" };
+
+function teamName(team) { return "Team " + team.toUpperCase(); }
+
+function winsLeft(series, score, team) { return series.winsNeeded - score[team]; }
+
+function plural(count, word) { return count + " " + word + (count === 1 ? "" : "s"); }
+
+function headline(winner, roundNumber) {
+  if (winner) return teamName(winner) + " wins round " + roundNumber;
+  return "Round " + roundNumber + " is a draw";
+}
+
+// One line on what the last round changed. A draw gets its own copy because nobody scored.
+function lastRoundText(winner, score) {
+  if (!winner) return "A draw gives no point, so the score stays " + score.a + "–" + score.b + ".";
+  return teamName(winner) + " now has " + plural(score[winner], "win") + ".";
+}
+
+// The path to winning, in words: match point first, since it is the loudest news.
+function pathText(series, score) {
+  const left = teams.map(function leftCB(team) { return winsLeft(series, score, team); });
+  if (left[0] === 1 && left[1] === 1) return "Match point for both teams. The next round decides the match.";
+  const onMatchPoint = teams.filter(function pointCB(team) { return winsLeft(series, score, team) === 1; });
+  if (onMatchPoint.length) {
+    return "Match point for " + teamName(onMatchPoint[0]) + ". One more win takes the match.";
+  }
+  return teamName("a") + " needs " + plural(left[0], "more win") + ". " + teamName("b") + " needs " + plural(left[1], "more win") + ".";
+}
+
+function Tally({ score, winner, roundNumber }) {
+  return (
+    <div className="between-tally">
+      {teams.map(function teamCB(team) {
+        // A new key restarts the pop, and only the team that just scored gets one.
+        const changed = team === winner;
+        return (
+          <div key={team} className={"between-team between-team-" + team}>
+            <TeamChip team={team} />
+            <span key={changed ? roundNumber : "still"} className={"between-score numbers" + (changed ? " between-score-changed" : "")}>
+              {score[team]}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Next({ seconds, waitingForPlayers, nextModeId, onReplay }) {
+  return (
+    <div className="between-next">
+      <p className="between-mode">Next up · <strong>{modeNames[nextModeId] || "Double Snake"}</strong></p>
+      {waitingForPlayers
+        ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
+        : <p>Next round starts in <strong className="numbers" role="timer">{seconds}s</strong></p>}
+      <button className="button" type="button" onClick={onReplay} disabled={Boolean(waitingForPlayers)}>
+        Continue now
+      </button>
+    </div>
+  );
+}
+
+export function BetweenRoundsView({ result, series, roundNumber, seconds, nextModeId, waitingForPlayers, onReplay, headingRef }) {
+  const { winner } = result;
+  const score = series.score;
+  return (
+    <section className="between" aria-labelledby="results-title">
+      <h1 id="results-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</h1>
+      <p className="between-played">
+        Round {roundNumber} played · first to {series.winsNeeded} wins (best of {series.bestOf})
+      </p>
+      <Tally score={score} winner={winner} roundNumber={roundNumber} />
+      <p>{lastRoundText(winner, score)}</p>
+      <p className="between-path">{pathText(series, score)}</p>
+      <Next seconds={seconds} waitingForPlayers={waitingForPlayers} nextModeId={nextModeId} onReplay={onReplay} />
+    </section>
+  );
+}
