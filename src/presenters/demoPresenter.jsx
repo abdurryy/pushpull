@@ -17,7 +17,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
   const interruptedRound = savedRound === demoModel.interruptedRoomRound ? savedRound : null;
 
   function startRoundACB() {
-    if (room) room.openRoundVote(readWeatherACB());
+    if (room) room.openRoundVote(readWeatherACB(), modeId);
     else demoModel.startRound(modeId, readWeatherACB(), null, readWeatherACB);
   }
 
@@ -28,6 +28,10 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       snakes={demoModel.boardSnakes}
       apples={demoModel.boardApples}
       box={demoModel.round?.box}
+      modeId={mode.id}
+      crate={mode.crate}
+      pickups={demoModel.round?.pickups}
+      pickupGoal={mode.pickupGoal}
       luckyResult={demoModel.luckyResult}
       inputs={demoModel.teamInputs}
       events={demoModel.events}
@@ -46,7 +50,6 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
-      modeLabel={mode.label}
       columns={mode.columns}
       rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}

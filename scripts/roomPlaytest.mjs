@@ -539,7 +539,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
   await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
     // Both phones keep holding their opposite sticks through the reload.
     await host.reload();
-    await host.getByText(`Room ${code}`, { exact: true }).waitFor();
+    await host.getByText(new RegExp(`^Room ${code} ·`)).waitFor();
     await host.waitForFunction(function hostBackACB() {
       return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
     });
@@ -587,6 +587,18 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("button", { name: "Start a new match" }).click();
     await host.getByText("Round 1", { exact: true }).waitFor();
     await expectScore(host, 0, 0);
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
+
+  await step("Open Orchard Sprint and check that its vote launches the apple race", async function orchardVoteACB() {
+    await host.getByRole("link", { name: "Open game board" }).waitFor();
+    await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
+    await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
+    await host.getByRole("button", { name: "Start round" }).click();
+    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
+    await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
+    await phones[0].getByText("Orchard Sprint", { exact: true }).waitFor();
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 

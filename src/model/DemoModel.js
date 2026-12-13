@@ -454,7 +454,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     playNextRound() {
       if (!this.roundResult || this.pendingTie) return;
       if (this.remoteRoom?.openRoundVote) {
-        this.remoteRoom.openRoundVote(this.nextForecast);
+        this.remoteRoom.openRoundVote(this.nextForecast, this.modeId);
         return;
       }
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);

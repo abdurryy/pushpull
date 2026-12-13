@@ -2,7 +2,7 @@
 import { makeAutoObservable, reaction, runInAction } from "mobx";
 import { activeRoomTest, normalizeRoomCode, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
-import { enabledRoundModeIds, getRoundMode } from "./roundModes.js";
+import { roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { acceptVote, activeVote, currentMatch, openVote, startVotedPlay, updateVote } from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
@@ -42,7 +42,7 @@ function lostRoomMessage(code, status) {
   return "Your last room, " + code + ", has closed. Create a new room to play again.";
 }
 
-export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
+export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
   const model = makeAutoObservable({
     available: sync.available,
     codeInput: "",
@@ -178,7 +178,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
         && (phase === "lobby" || phase === "results");
     },
 
-    async openRoundVote(forecast) {
+    async openRoundVote(forecast, preferredModeId) {
       if (!this.canOpenVote) return false;
       const { actionHostEpoch: epoch, requestId, code } = this;
       const id = crypto.randomUUID();
@@ -191,7 +191,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
         runInAction(function setVoteClockACB() { model.voteClockOffset = offset; });
         const eligible = this.voteEligibleSeats;
         const expiresAt = this.room.meta.expiresAt;
-        const modes = modeIds();
+        const modes = modeIds(preferredModeId);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
         const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice };
         const written = await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
@@ -213,7 +213,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
       const expiresAt = this.room?.meta.expiresAt;
       if (!this.voteRosterReady) return;
       return changeMatch(function resolveVoteACB(match, epoch, now) {
-        return acceptVote(match, { epoch, id, result, modeIds: modeIds(), now, expiresAt });
+        return acceptVote(match, { epoch, id, result, modeIds: modeIds(result.modeId), now, expiresAt });
       });
     },
 
