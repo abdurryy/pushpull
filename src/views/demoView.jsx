@@ -101,8 +101,13 @@ function musicFor(playing, round) {
 }
 
 function wallTimer(round, tickMs) {
-  const warning = round?.wallWarning;
-  if (!warning) return null;
+  if (!round?.safeArea) return null;
+  const { safeArea, wallWarning: warning } = round;
+  if (!warning) {
+    const columns = safeArea.right - safeArea.left + 1;
+    const rows = safeArea.bottom - safeArea.top + 1;
+    return <span className="demo-weather-part">{columns} × {rows} safe area</span>;
+  }
   const seconds = (warning.ticksLeft * tickMs / 1000).toFixed(1);
   return (
     <span className="demo-weather-part" role="timer">
