@@ -50,6 +50,38 @@
 
 .controller-room-status[role="alert"] { color: var(--color-error); }
 
+.controller-ballot {
+  display: grid;
+  align-content: safe center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: 100%;
+  max-inline-size: var(--phone-max-width);
+  margin-inline: auto;
+  overflow-y: auto;
+  padding: max(var(--space-4), var(--controller-safe-top))
+    max(var(--space-4), var(--controller-safe-right))
+    max(var(--space-4), var(--controller-safe-bottom))
+    max(var(--space-4), var(--controller-safe-left));
+}
+
+.controller-ballot h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  text-wrap: balance;
+}
+
+.controller-ballot-choices {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.controller-ballot-choices .button {
+  min-block-size: var(--controller-button);
+  overflow-wrap: anywhere;
+}
+
 .controller-portrait,
 .controller-setup {
   box-sizing: border-box;
@@ -76,6 +108,8 @@
 
 @media (orientation: landscape) {
   .controller-portrait { display: none; }
+
+  .controller-ballot-choices { grid-template-columns: repeat(auto-fit, minmax(var(--controller-button), 1fr)); }
 
   .controller-setup {
     display: grid;

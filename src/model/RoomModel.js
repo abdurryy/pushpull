@@ -191,6 +191,23 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
       return null;
     },
 
+    get playerBallot() {
+      const phase = this.liveMatch?.phase;
+      if (!this.joined || !this.votedRound || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      const choices = Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
+        return { id, label: getRoundMode(id)?.label ?? id };
+      });
+      return {
+        choices,
+        savedMode: choices.find(option => option.id === this.playerVote)?.label,
+        winner: phase === "modeIntro" ? this.winningModeLabel : null,
+        counting: phase === "resolving",
+        pending: this.ballotPending,
+        error: this.playerVote ? null : this.ballotError,
+        canVote: this.canCastVote,
+      };
+    },
+
     get canCastVote() {
       if (!this.joined || this.reconnectingHost || this.liveMatch?.phase !== "voting" || this.playerVote || this.ballotPending) return false;
       const { uid } = this.user;
