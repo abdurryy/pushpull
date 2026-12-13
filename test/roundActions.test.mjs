@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "../src/model/roundActions.js";
+import { allRoundModes } from "../src/model/roundModes.js";
 import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
 
@@ -72,4 +73,21 @@ test("a crate grant can refill or replace a spent slot and leaves a ready slot a
   const refilled = grantRoundActions(state, [{ team: "a", slot: 0 }]);
   assert.equal(roundActionSnapshot(refilled, 1, []).a[0].id, fixtureDuo.id);
   assert.equal(roundActionSnapshot(refilled, 1, []).a[0].charges, 1);
+});
+
+// A line the TV can show: a string with more than spaces in it.
+function isText(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+// The TV rules card (#104) needs every mode to say how to win and when to use each action.
+test("every registered mode has a rule, a goal and a call with its moment for each action", function () {
+  for (const mode of allRoundModes()) {
+    assert.ok(isText(mode.rule), mode.id + " has a rule");
+    assert.ok(isText(mode.goal), mode.id + " has a goal");
+    assert.ok(mode.actions.length > 0, mode.id + " has actions");
+    for (const action of mode.actions) {
+      assert.ok([action.label, action.call, action.when].every(isText), mode.id + " explains " + action.id);
+    }
+  }
 });

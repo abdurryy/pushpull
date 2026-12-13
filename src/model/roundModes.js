@@ -16,6 +16,9 @@ export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
 const doubleSnake = {
   id: DOUBLE_SNAKE,
   label: "Double Snake",
+  // The pre-round TV card (#104): one-line rule, and the goal that stays on screen during the round.
+  rule: "Eat apples to grow. Outlast the other team.",
+  goal: "Don't crash, and be the longer snake when time runs out.",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
@@ -35,6 +38,8 @@ const doubleSnake = {
 const orchardSprint = {
   id: ORCHARD_SPRINT,
   label: "Orchard Sprint",
+  rule: "Race for the apples. A crash sends your snake back to the start.",
+  goal: "Reach five apples first, or lead when time runs out.",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
@@ -57,6 +62,7 @@ const orchardSprintCrates = {
   ...orchardSprint,
   id: ORCHARD_SPRINT_CRATES,
   crate: "refill",
+  rule: "Race for the apples. One crate per round gives a used action back.",
   step(round, { inputs, random, actions, tick }) {
     return stepOrchardRound(round, inputs, random, actions, { crates: true, tick });
   },
@@ -70,6 +76,11 @@ const modes = new Map([
 
 export function getRoundMode(id) {
   return modes.get(id);
+}
+
+// Every registered mode, so tests can check each one has its TV rules card (#104).
+export function allRoundModes() {
+  return [...modes.values()];
 }
 
 export function roundVoteChoices(modeId) {

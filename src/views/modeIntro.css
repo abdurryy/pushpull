@@ -1,0 +1,65 @@
+/* View styles: the pre-round rules card. On a phone it sits under the board; on a landscape screen it covers the
+   empty board, with the goal at the top and the actions along the bottom, so the countdown keeps the middle. */
+.mode-intro {
+  display: grid;
+  gap: var(--space-4);
+  padding-block-start: var(--space-3);
+}
+
+.mode-intro-rules {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mode-intro .mode-intro-goal {
+  font-size: var(--tv-title);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.mode-intro p,
+.mode-intro-action {
+  max-width: 42ch;
+  overflow-wrap: anywhere;
+}
+
+.mode-intro-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18ch), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mode-intro-action {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-sunken);
+}
+
+/* The icon is one line of text tall, so it lines up with the action's name. */
+.mode-intro-action .icon {
+  font-size: 1.45em;
+}
+
+@media (min-width: 45rem) and (orientation: landscape) {
+  .mode-intro {
+    position: absolute;
+    inset: 0;
+    grid-template-rows: auto auto;
+    align-content: space-between;
+    padding: var(--space-5);
+  }
+
+  .mode-intro-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mode-intro-action {
+    max-width: none;
+  }
+}
