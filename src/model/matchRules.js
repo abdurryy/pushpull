@@ -13,3 +13,18 @@ export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH) {
     winner: null,
   };
 }
+
+export function recordMatchRound(series, roundId, outcome) {
+  if (!series || series.winner || typeof roundId !== "string" || !roundId) return series;
+  if (outcome !== "a" && outcome !== "b") return series;
+  if (series.results.some(function alreadyRecordedCB(result) { return result.id === roundId; })) return series;
+
+  const score = { ...series.score, [outcome]: series.score[outcome] + 1 };
+  return {
+    ...series,
+    score,
+    results: [...series.results, { id: roundId, index: series.nextRoundIndex, outcome }],
+    nextRoundIndex: series.nextRoundIndex + 1,
+    winner: score[outcome] === series.winsNeeded ? outcome : null,
+  };
+}
