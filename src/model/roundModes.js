@@ -4,6 +4,7 @@ import {
 } from "./doubleSnakeRules.js";
 import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
+import { closingWallsActions } from "./closingWallsActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
@@ -23,10 +24,11 @@ const closingWalls = {
   weather: [],
   combineSticks,
   setup: createClosingWallsRound,
-  step(round, { inputs, tick, random }) {
-    return stepClosingWallsRound(round, inputs, tick, random);
+  step(round, { inputs, tick, random, actions }) {
+    return stepClosingWallsRound(round, inputs, tick, random, actions);
   },
   timeout: timeOutRound,
+  actions: closingWallsActions,
   crate: null,
 };
 
