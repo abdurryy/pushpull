@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
+import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
 // `saved` plays the browser tab's sessionStorage, and checkHostRoom answers with `roomStatus`.
@@ -435,11 +436,11 @@ const COUNTDOWN_ROOM = {
   inputs: { ada: { stick: "right", hostInputEpoch: "host-epoch" } },
 };
 
-async function hostAfterMatch(t) {
+async function hostWithMatch(t, match, modes, findMode) {
   const sync = fakeSync();
   const writes = [];
   const session = makeAutoObservable({ user: { uid: "host", name: "Host" } });
-  const { model, dispose } = makeRoomModel(sync, session);
+  const { model, dispose } = makeRoomModel(sync, session, modes, findMode);
   t.after(dispose);
   sync.updateMatch = async function updateMatchACB(code, change) {
     const match = change(model.room.match);
@@ -448,16 +449,20 @@ async function hostAfterMatch(t) {
     model.receiveRoom({ ...model.room, match });
     return true;
   };
+  sync.readBallots = async function readBallotsACB() { return model.currentBallots; };
   await model.createRoom();
   const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
-  const match = {
+  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
+  return { model, writes, seats };
+}
+
+function hostAfterMatch(t) {
+  return hostWithMatch(t, {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
     phase: "results",
     activeRoundId: "completed-match",
     rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" } } },
-  };
-  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
-  return { model, writes, seats };
+  });
 }
 
 test("a double rematch request opens one ballot in the same room and mode with the same seats", async function (t) {
@@ -614,3 +619,36 @@ test("later rounds reset held directions and ignore steering from the previous r
   });
   assert.deepEqual(phone.steering, ["up", null, null, null]);
 });
+
+test("an unavailable winner keeps its recorded result and opens a fresh ballot", async function (t) {
+  let available = true;
+  function findMode(id) {
+    return id === ORCHARD_SPRINT && !available ? undefined : getRoundMode(id);
+  }
+  const { model, writes, seats } = await hostWithMatch(t, null, () => [DOUBLE_SNAKE, ORCHARD_SPRINT], findMode);
+  const forecast = { temperature: 7 };
+  assert.equal(await model.openRoundVote(forecast), true);
+  const lostId = model.liveMatch.activeRoundId;
+  const ballots = ballotsFor("second");
+  model.receiveRoom({ ...model.room, ballots: { [lostId]: ballots } });
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
+
+  available = false;
+  await model.advanceRoundVote();
+  assert.equal(model.liveMatch.phase, "voting");
+  const freshId = model.liveMatch.activeRoundId;
+  assert.notEqual(freshId, lostId);
+  assert.equal(model.votedRound.number, 1);
+  assert.deepEqual({ ...model.votedRound.choices }, { first: DOUBLE_SNAKE });
+  assert.equal(model.liveMatch.rounds[lostId].voteResult.modeId, ORCHARD_SPRINT);
+  assert.equal(model.voteForecast.forecast.temperature, 7);
+  assert.match(model.voteStatus, /winning mode is unavailable/i);
+  assert.deepEqual({ ...model.room.seats }, seats);
+  assert.equal(writes.filter(match => match.phase === "voting").length, 2);
+});
+
+function ballotsFor(choice) {
+  return Object.fromEntries(Object.keys(FULL_TEAMS).map(uid => [uid, { choice }]));
+}
