@@ -102,6 +102,9 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   ]);
 
   const boardUrl = "/room/game?mode=" + DOUBLE_SNAKE;
+  // The host screens a round or room test may take over. The mode picker counts, so a vote that ends while the
+  // host browses modes still starts the board (#136).
+  const hostScreens = ["/room", "/tv", "/tv/modes", "/room/game"];
   function readHostWeatherACB() { return model.chosenWeatherState.data; }
 
   const stopRoundLaunch = reaction(
@@ -117,7 +120,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       const requestId = roomModel.requestId;
       const modeId = roomModel.votedRound.voteResult.modeId;
       if (phase === "playing" && !roomModel.canClaimVotedRound(id, modeId)) return;
-      if (!["/room", "/tv", "/room/game"].includes(path) || !getRoundMode(modeId)) {
+      if (!hostScreens.includes(path) || !getRoundMode(modeId)) {
         if (phase === "playing") roomModel.finishVotedRound(id);
         return;
       }
@@ -144,7 +147,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     },
     async function showTestBoardACB(id) {
       const path = router.state.location.pathname;
-      if (!id || !["/room", "/tv", "/room/game"].includes(path)) return;
+      if (!id || !hostScreens.includes(path)) return;
       if (path + router.state.location.search !== boardUrl) await router.navigate(boardUrl);
       if (router.state.location.pathname === "/room/game") demoModel.startRoomTest(roomModel, id);
     },
