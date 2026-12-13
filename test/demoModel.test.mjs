@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 test("host loss discards the round and the lobby can start it again", function () {
@@ -238,4 +238,45 @@ test("the saved room restores the series and replays the interrupted round with 
   reloaded.tick();
   assert.deepEqual(reloaded.round.score, { a: 0, b: 2 });
   assert.deepEqual(reloaded.matchSeries.results.map(({ index }) => index), [1, 2, 2]);
+});
+
+test("a match over two modes with a draw ends in one summary, and a rematch starts at 0-0 in the same room", async function () {
+  // Trivia is unavailable, so the host can keep the draw.
+  const game = makeDemoModel(getRoundMode, function noTriviaACB() { return Promise.reject(new Error("offline")); });
+  const room = { code: "SUM1", canStart: true, steering: ["left", null, "right", null] };
+  game.startRound(DOUBLE_SNAKE, null, room);
+  // Both snakes reverse into their own necks: a draw.
+  game.tick();
+  assert.equal(game.pendingTie, true);
+  await new Promise(function waitACB(resolve) { setTimeout(resolve, 0); });
+  game.acceptTie();
+  assert.equal(game.matchSummary, null);
+
+  room.steering = ["left", null, null, null];
+  game.startRound(ORCHARD_SPRINT, null, room);
+  runInAction(function bLeadsAtTimeoutACB() {
+    game.round = { ...game.round, pickups: { a: 0, b: 2 } };
+    game.deadline = 0;
+  });
+  game.tick();
+  game.startRound(DOUBLE_SNAKE, null, room);
+  game.tick();
+
+  assert.deepEqual(game.matchSummary, {
+    winner: "b",
+    score: { a: 0, b: 2 },
+    bestOf: 3,
+    rounds: [
+      { index: 1, winner: null, modeId: DOUBLE_SNAKE },
+      { index: 2, winner: "b", modeId: ORCHARD_SPRINT },
+      { index: 3, winner: "b", modeId: DOUBLE_SNAKE },
+    ],
+  });
+
+  game.playNextRound();
+  assert.equal(game.matchSummary, null);
+  assert.equal(game.remoteRoom.code, room.code);
+  assert.deepEqual(game.round.score, { a: 0, b: 0 });
+  assert.equal(game.roundNumber, 1);
+  game.leaveDemo();
 });
