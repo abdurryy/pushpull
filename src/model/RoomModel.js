@@ -153,7 +153,7 @@ export function makeRoomModel(sync, appModel, modeIds = enabledRoundModeIds) {
       if (this.liveMatch?.phase === "voting") return "Voting for a game mode…";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
-      if (label && this.liveMatch.phase === "countdown") return label + " starts in a moment…";
+      if (this.liveMatch?.phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
       return null;
     },
 

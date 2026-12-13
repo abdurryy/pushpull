@@ -77,6 +77,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     appleCounts: { a: 0, b: 0 },
     resultsUntil: 0,
     resultSeconds: 0,
+    autoVoteRequested: false,
     nextWeatherSource: null,
     roundForecast: null,
     triviaPromiseState: {},
@@ -418,6 +419,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     resetResults() {
       this.resultsUntil = 0;
       this.resultSeconds = 0;
+      this.autoVoteRequested = false;
       this.triviaQueued = false;
       this.triviaRematch = false;
       resolvePromise(null, this.triviaPromiseState);
@@ -504,7 +506,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
         this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-        if (!this.resultSeconds && (!this.remoteRoom?.openRoundVote || this.remoteRoom.canOpenVote)) this.playNextRound();
+        if (this.resultSeconds) return;
+        if (this.remoteRoom?.openRoundVote) {
+          if (!this.remoteRoom.canOpenVote || this.autoVoteRequested) return;
+          this.autoVoteRequested = true;
+        }
+        this.playNextRound();
       }
     },
 
