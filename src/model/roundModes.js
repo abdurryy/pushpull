@@ -3,6 +3,7 @@ import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
 import { doubleSnakeActions } from "./doubleSnakeActions.js";
+import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
@@ -11,6 +12,23 @@ export const DOUBLE_SNAKE = "double-snake";
 export const ORCHARD_SPRINT = "orchard-sprint";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
 export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
+
+const closingWalls = {
+  id: CLOSING_WALLS,
+  label: "Closing Walls",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createClosingWallsRound,
+  step(round, { inputs, tick, random }) {
+    return stepClosingWallsRound(round, inputs, tick, random);
+  },
+  timeout: timeOutRound,
+  crate: null,
+};
 
 const doubleSnake = {
   id: DOUBLE_SNAKE,
@@ -64,6 +82,7 @@ const orchardSprintCrates = {
 const modes = new Map([
   [doubleSnake.id, doubleSnake],
   [orchardSprint.id, orchardSprint],
+  [closingWalls.id, closingWalls],
   [orchardSprintCrates.id, orchardSprintCrates],
 ]);
 
