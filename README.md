@@ -249,7 +249,8 @@ _Required in the mid-project review._
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 
 **Planned**
-- Match flow between rounds: vote for the next mode, scoreboard, final podium and rematch (prototype tested with users this week)
+- The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
+- Match flow between rounds: scoreboard, final podium and rematch (prototype tested with users this week)
 - The TV and phones show the shared first-round countdown. Steering starts at Go and requires a fresh press.
 - More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
 - Profile: match history and stats

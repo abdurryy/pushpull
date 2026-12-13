@@ -22,6 +22,8 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       reconnecting={hasTeam && (!room.connected || !room.inputReady)}
       hostAway={hasTeam && room.room?.hostOnline !== true}
       error={hasTeam ? room.error : null}
+      ballot={hasTeam ? room.playerBallot : null}
+      onVote={hasTeam ? room.castVote : undefined}
       voteStatus={hasTeam ? room.voteStatus : null}
       countdown={hasTeam ? room.firstRoundCountdown : null}
       countdownPaused={hasTeam && room.firstRoundInputPaused}

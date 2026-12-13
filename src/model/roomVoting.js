@@ -1,6 +1,9 @@
 // Model: makes each hosted round pass through a fresh vote before play.
+import { ballotClosed, ballotResult, tallyBallot } from "./ballot.js";
+
 export const VOTE_MS = 8_000;
 export const SINGLE_CHOICE_VOTE_MS = 1_500;
+const MODE_INTRO_MS = 1_500;
 export const COUNTDOWN_MS = 3_000;
 
 export function currentMatch(room) {
@@ -17,7 +20,7 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   if (!modeIds.length || match?.rounds?.[id]) return;
   const [first, second] = modeIds;
   const voteClosesAt = now + (second ? VOTE_MS : SINGLE_CHOICE_VOTE_MS);
-  if (voteClosesAt + COUNTDOWN_MS >= expiresAt) return;
+  if (voteClosesAt + MODE_INTRO_MS + COUNTDOWN_MS >= expiresAt) return;
   const round = {
     number: (activeVote(match)?.number ?? 0) + 1,
     choices: second ? { first, second } : { first },
@@ -40,18 +43,28 @@ export function updateVote(match, epoch, id, phase, next, fields = {}) {
   return { ...match, phase: next, rounds: { ...match.rounds, [id]: { ...round, ...fields } } };
 }
 
-export function acceptVote(match, { epoch, id, result, modeIds, now, expiresAt }) {
+export function freezeVote(match, epoch, id, votes, now) {
   const round = activeVote(match);
-  if (!round || round.voteResult || now + COUNTDOWN_MS >= expiresAt) return;
-  const { modeId, votesFirst, votesSecond } = result;
-  const counts = [votesFirst, votesSecond];
-  if (!counts.every(Number.isInteger) || counts.some(function invalidCB(count) { return count < 0; })) return;
-  if (votesFirst + votesSecond > Object.keys(round.eligible).length || (!round.choices.second && votesSecond)) return;
-  if (!modeIds.includes(modeId) || !Object.values(round.choices).includes(modeId)) return;
-  return updateVote(match, epoch, id, "voting", "countdown", {
-    voteResult: { modeId, votesFirst, votesSecond },
-    countdownEndsAt: now + COUNTDOWN_MS,
+  if (!round || !ballotClosed(round, tallyBallot(round, votes), now)) return;
+  return updateVote(match, epoch, id, "voting", "resolving");
+}
+
+export function acceptVote(match, { epoch, id, votes, now, expiresAt }) {
+  const round = activeVote(match);
+  const modeIntroEndsAt = now + MODE_INTRO_MS;
+  const countdownEndsAt = modeIntroEndsAt + COUNTDOWN_MS;
+  if (!round || round.voteResult || countdownEndsAt >= expiresAt) return;
+  return updateVote(match, epoch, id, "resolving", "modeIntro", {
+    voteResult: ballotResult(round, votes),
+    modeIntroEndsAt,
+    countdownEndsAt,
   });
+}
+
+export function startVotedCountdown(match, epoch, id, now) {
+  const round = activeVote(match);
+  if (!round?.voteResult || now < round.modeIntroEndsAt) return;
+  return updateVote(match, epoch, id, "modeIntro", "countdown");
 }
 
 export function startVotedPlay(match, epoch, id, now) {
