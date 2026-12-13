@@ -71,6 +71,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     lobbyEvents: [],
     lobbyEventCount: 0,
     voteRequest: null,
+    voteSubmission: null,
     votedRoundStarted: null,
     voteClockOffset: 0,
     countdownTime: Date.now(),
@@ -168,6 +169,59 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices) {
     },
 
     updateCountdownTime() { this.countdownTime = Date.now(); },
+
+
+    get currentBallots() { return this.room?.ballots?.[this.liveMatch?.activeRoundId] ?? {}; },
+
+    get playerVote() {
+      const choice = this.currentBallots[this.user?.uid]?.choice;
+      return this.votedRound?.choices?.[choice] ?? null;
+    },
+
+    get ballotPending() {
+      return this.voteSubmission?.roundId === this.liveMatch?.activeRoundId && Boolean(this.voteSubmission?.pending);
+    },
+
+    get ballotError() {
+      if (this.voteSubmission?.roundId === this.liveMatch?.activeRoundId) return this.voteSubmission?.error;
+      return null;
+    },
+
+    get canCastVote() {
+      if (!this.joined || this.reconnectingHost || this.liveMatch?.phase !== "voting" || this.playerVote || this.ballotPending) return false;
+      const { uid } = this.user;
+      const { seat, side } = this.room.players[uid];
+      const voter = this.votedRound?.eligible[seat];
+      return voter?.uid === uid && voter.team === side && this.room.seats?.[seat] === uid;
+    },
+
+    async castVote(modeId) {
+      if (!this.canCastVote) return false;
+      const { first, second } = this.votedRound.choices;
+      const choice = modeId === first ? "first" : second && modeId === second ? "second" : null;
+      if (!choice) return false;
+
+      const { code, requestId } = this;
+      const { uid } = this.user;
+      const roundId = this.liveMatch.activeRoundId;
+      this.voteSubmission = { roundId, pending: true };
+      try {
+        return await sync.castVote(code, roundId, uid, choice);
+      } catch {
+        runInAction(function reportVoteErrorACB() {
+          if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId && !model.playerVote) {
+            model.voteSubmission = { roundId, error: "Couldn't save your vote. Try again if voting is still open." };
+          }
+        });
+        return false;
+      } finally {
+        runInAction(function clearVoteSubmissionACB() {
+          if (model.requestId === requestId && model.voteSubmission?.roundId === roundId && model.voteSubmission.pending) {
+            model.voteSubmission = null;
+          }
+        });
+      }
+    },
 
 
     get roundStarting() {
