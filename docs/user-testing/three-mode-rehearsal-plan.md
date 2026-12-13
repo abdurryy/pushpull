@@ -24,7 +24,7 @@ Allow about 30 minutes. Use the first 5 minutes for the introduction and joining
 | 2. Play the first round. When it ends, tell us who is ahead and work out how to play something different next. | The score changes once, players find the next vote, and the mode that wins the vote starts on the TV. |
 | 3. Between rounds, have one player reload their phone page and find their way back into the match. | The phone shows the current phase and returns to the same team and seat. The match advances once, with the score intact and no movement from a held direction. |
 | 4. Finish the match with three distinct modes played. Repeat one handoff with game sound off and reduced motion enabled on the display. | Players can still tell when voting ends, which mode won, and when they can steer. Track mode and score after each round. If the normal ballots or match length prevent three different modes, record the gap and repeat on the same hosted build. |
-| 5. Play again with the same teams. | The host finds Rematch. The room and seats carry over, the last mode starts again and the score resets to 0–0. |
+| 5. Play again with the same teams. | The host finds Rematch. The room and seats carry over, the last mode starts again and the score resets to 0-0. |
 
 ## Ask after the match
 
@@ -34,3 +34,29 @@ Allow about 30 minutes. Use the first 5 minutes for the introduction and joining
 4. What happened when the phone returned to the match?
 5. With sound and motion reduced, what told you it was time to steer?
 6. What did you expect to happen when you chose to play again?
+
+## Record the result
+
+- Date and actual duration:
+- Hosted URL and commit:
+- Host route, phone routes and device/browser details:
+- Facilitator, note-taker and number of participants:
+
+| Round | Mode that won the vote | Mode that started | Score after the round | What we observed |
+|---|---|---|---|---|
+| | | | | |
+
+| Time and task | What players did or said | Players affected | Severity | Follow-up issue |
+|---|---|---|---|---|
+| | | | | |
+
+Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. Record any help we gave. Link each release blocker to its issue.
+
+## Completion checklist
+
+- [ ] The host and players explained Best of 5 and identified voting, the mode reveal, live play and results.
+- [ ] Three distinct modes started and finished in a hosted match. Scores carried over between rounds.
+- [ ] The returning phone recovered its team and seat. The match advanced once.
+- [ ] One handoff was readable with game sound off and reduced motion enabled.
+- [ ] The same room and teams started a rematch at 0-0.
+- [ ] The write-up records the tested build, routes, actual outcomes and links to any blockers. The PR links to that write-up.
