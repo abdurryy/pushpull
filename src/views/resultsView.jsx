@@ -174,7 +174,9 @@ function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRema
 export function ResultsView(props) {
   const heading = useRef(null);
   const keyboardTrivia = !props.roomCode && props.pendingTie;
-  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie]);
+  // Retry disappears as soon as the request starts. Restore focus for shared keyboard input.
+  const questionReady = props.triviaStatus === "done";
+  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady]);
 
   function steerACB(event, down) {
     const gameKey = props.keyGroups.some(function matchesCB(group) { return group.codes.includes(event.code); });
