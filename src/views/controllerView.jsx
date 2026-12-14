@@ -123,9 +123,17 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
   );
 }
 
+function switcherooStatus(cue) {
+  if (!cue) return null;
+  const { activeSeat, warningSeat, seat } = cue;
+  const active = activeSeat == null ? "" : activeSeat === seat ? "Your left and right are swapped." : "Your teammate’s left and right are swapped.";
+  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "Your stick flips next." : "Your teammate’s stick flips next.";
+  return [active, upcoming].filter(Boolean).join(" ");
+}
+
 export function ControllerView({
   onClear, onClearActions, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
-  actionPanel, actionFeedback, actionDenial,
+  actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
   ballot, onVote, countdown, countdownPaused,
   leftHanded = false, vibration = true, heldActions = {}
@@ -374,7 +382,7 @@ export function ControllerView({
     );
   }
 
-  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode || rematchStatus);
+  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || switcherooStatus(switcherooCue) || playingMode || rematchStatus);
   const statusRole = error ? "alert" : "status";
   const teamAndRoom = team && <><TeamChip team={team} />{" · "}<span className="numbers">{roomCode}</span></>;
   const latestCue = shownFeedback.denial || shownFeedback.confirmations.at(-1);
