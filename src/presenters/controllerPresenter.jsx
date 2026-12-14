@@ -9,6 +9,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
     <ControllerView
       direction={controller.stick}
       heldActions={{ ...controller.heldActions }}
+      switcherooCue={hasTeam ? room.phoneSwitcherooCue : null}
       actionPanel={hasTeam ? room.phoneActions : null}
       actionFeedback={hasTeam ? room.actionFeedback : undefined}
       actionDenial={hasTeam ? room.actionDenial : null}
