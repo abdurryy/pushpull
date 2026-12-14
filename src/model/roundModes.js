@@ -1,5 +1,7 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
 import { chooseBallotModes } from "./ballot.js";
+import { checkpointChaseActions } from "./checkpointChaseActions.js";
+import { CHECKPOINT_COUNT, createCheckpointRound, stepCheckpointRound, timeOutCheckpointRound } from "./checkpointChaseRules.js";
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
@@ -15,6 +17,7 @@ import { switcherooActions } from "./switcherooActions.js";
 
 export const SWITCHEROO = "switcheroo";
 export const DOUBLE_SNAKE = "double-snake";
+export const CHECKPOINT_CHASE = "checkpoint-chase";
 export const ORCHARD_SPRINT = "orchard-sprint";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
 export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
@@ -113,12 +116,34 @@ const switcheroo = {
   crate: "lucky",
 };
 
+const checkpointChase = {
+  id: CHECKPOINT_CHASE,
+  label: "Checkpoint Chase",
+  rule: "Race through your checkpoints in order. A crash costs the round.",
+  goal: "Clear all three checkpoints first, or lead when time runs out.",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createCheckpointRound,
+  step(round, { inputs, actions }) {
+    return stepCheckpointRound(round, inputs, actions);
+  },
+  timeout: timeOutCheckpointRound,
+  actions: checkpointChaseActions,
+  checkpointGoal: CHECKPOINT_COUNT,
+  crate: null,
+};
+
 const modes = new Map([
   [doubleSnake.id, doubleSnake],
   [orchardSprint.id, orchardSprint],
   [closingWalls.id, closingWalls],
   [orchardSprintCrates.id, orchardSprintCrates],
   [switcheroo.id, switcheroo],
+  [checkpointChase.id, checkpointChase],
 ]);
 
 export function getRoundMode(id) {
@@ -134,7 +159,6 @@ export function allRoundModes() {
 const plannedModes = [
   { id: "wraparound", label: "Wraparound", rule: "Cross an edge to come back on the opposite side." },
   { id: "in-sync", label: "In Sync", rule: "Your snake moves only when both sticks agree." },
-  { id: "checkpoint-chase", label: "Checkpoint Chase", rule: "Race through the checkpoints in order to the finish." },
   { id: "hot-apple", label: "Hot Apple", rule: "Grab the apple and hold on to it long enough to score." },
   { id: "closing-walls", label: "Closing Walls", rule: "The board shrinks. Escape before the wall closes in." },
   { id: "switcheroo", label: "Switcheroo", rule: "Now and then one teammate's left and right swap." },
@@ -143,7 +167,7 @@ const plannedModes = [
 // The mode picker's catalogue (#136): every approved mode, with playable set only for modes that have rules.
 // The Lucky Box pilot stays out, like it does from the vote.
 export function modeCatalogue() {
-  const built = [doubleSnake, orchardSprint].map(function builtModeCB(mode) {
+  const built = [doubleSnake, orchardSprint, checkpointChase].map(function builtModeCB(mode) {
     return { id: mode.id, label: mode.label, rule: mode.rule, playable: true };
   });
   const planned = plannedModes.map(function plannedModeCB(mode) {
@@ -154,6 +178,15 @@ export function modeCatalogue() {
 
 export function roundVoteChoices(modeId) {
   const available = [...modes.keys()].filter(function defaultModeCB(id) { return id !== ORCHARD_SPRINT_CRATES; });
-  const choices = chooseBallotModes(available);
-  return modeId === ORCHARD_SPRINT_CRATES ? [modeId, ...choices.slice(0, 1)] : choices;
+  if (!modes.has(modeId)) return chooseBallotModes(available);
+  // Keep the mode picked by the host eligible, and draw its opponent from the other playable modes.
+  const alternatives = available.filter(function alternativeCB(id) { return id !== modeId; });
+  return [modeId, ...chooseBallotModes(alternatives).slice(0, 1)];
+}
+
+// QA can enumerate registered modes, including opt-in modes when requested.
+export function listRoundModes({ includePilots = false } = {}) {
+  return [...modes.values()].filter(function releasedCB(mode) {
+    return includePilots || mode.id !== ORCHARD_SPRINT_CRATES;
+  });
 }

@@ -23,6 +23,7 @@ export function readPalette(element) {
     ink: token("--color-ink"),
     warning: token("--color-warning"),
     surface: token("--color-surface"),
+    numbers: token("--font-numbers"),
     pickup: Object.fromEntries(Object.entries(pickupColors).map(function readColorCB([name, property]) {
       return [name, token(property)];
     })),
@@ -466,6 +467,22 @@ function paintFloor(frame, board) {
   context.fill();
 }
 
+function paintCheckpoint(frame, marker) {
+  const { context, cell, palette } = frame;
+  const { x, y } = toPixels(frame, marker);
+  context.save();
+  circle(context, x, y, cell * 0.41, palette.teamSoft[marker.team]);
+  context.strokeStyle = palette.team[marker.team];
+  context.lineWidth = cell * 0.08;
+  context.stroke();
+  context.fillStyle = palette.ink;
+  context.font = "700 " + cell * 0.38 + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(marker.team.toUpperCase() + marker.number, x, y);
+  context.restore();
+}
+
 function paintPickup(frame, position, bornAt, art, bob = 0) {
   const { context, cell, palette, now, calm } = frame;
   const size = calm || !palette.popMs ? 1 : Math.max(0, popIn((now - bornAt) / palette.popMs));
@@ -817,6 +834,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
+  board.checkpoints.forEach(function paintCheckpointCB(marker) { paintCheckpoint(frame, marker); });
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
