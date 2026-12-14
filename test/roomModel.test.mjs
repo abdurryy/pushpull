@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeDemoModel } from "../src/model/DemoModel.js";
+import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
@@ -453,7 +454,8 @@ async function hostWithMatch(t, match, modes, findMode) {
   sync.readBallots = async function readBallotsACB() { return model.currentBallots; };
   await model.createRoom();
   const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
-  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
+  // Ten minutes, so a three-round series with full mode intros and countdowns fits before the room expires.
+  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 10 * 60_000 }, seats, match });
   return { model, writes, seats };
 }
 
@@ -681,7 +683,7 @@ test("three rounds keep their distinct vote winners and launch once with the sam
     model.receiveRoom({ ...model.room, ballots: { [id]: ballotsFor(slot) } });
     assert.equal(await model.advanceRoundVote(), true);
     assert.equal(await model.advanceRoundVote(), true);
-    t.mock.timers.tick(1500);
+    t.mock.timers.tick(MODE_INTRO_MS);
     assert.equal(await model.advanceRoundVote(), true);
     if (index === 1) {
       phone.setConnected(false);
