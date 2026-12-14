@@ -680,7 +680,7 @@ async function playRoom(browser, baseUrl, options) {
   await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
     // Both phones keep holding their opposite sticks through the reload.
     await host.reload();
-    await host.getByText(new RegExp(`^Room ${code} ·`)).waitFor();
+    await host.getByText(new RegExp(`^Room ${code}\\b`)).waitFor();
     await host.waitForFunction(function hostBackACB() {
       return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
     });
