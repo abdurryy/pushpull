@@ -16,8 +16,8 @@ const lessons = {
     instruction: "Hold one stick up and the other down.",
   },
   solo: {
-    title: "Let one player steer",
-    instruction: "One player lets go. The other steers toward the apple.",
+    title: "Try one stick",
+    instruction: "One player lets go. See what happens when only the other stick moves.",
   },
 };
 
@@ -25,14 +25,13 @@ function feedback(props) {
   if (props.retry === "crash") return "Your snake crashed. Let go of both sticks to try again.";
   if (props.retry === "tryAgain") return props.lesson === "together"
     ? "Let go, then try reaching the apple with both sticks pointing the same way."
-    : "Let go, then try reaching the apple using only one stick.";
+    : "Let go, then try the directions above.";
   if (props.releaseSticks && props.step === 2) return "You reached the apple together. Let go of both sticks.";
-  if (props.releaseSticks && props.step === 3) return "Opposite directions cancel, so your snake stopped. Let go to continue.";
+  if (props.releaseSticks && props.step === 3) return "Different directions cancel, so your snake stopped. Let go to continue.";
   if (props.releaseSticks) return "Let go of both sticks to get ready.";
-  if (props.steering === "opposite") return "Opposite directions cancel, so your snake stopped.";
-  if (props.steering === "solo") return "One stick is idle. The other steers.";
+  if (props.steering === "opposite") return "Different directions cancel, so your snake stopped.";
+  if (props.steering === "solo") return "One stick is idle, so your snake stays still.";
   if (props.steering === "together") return "Both sticks point the same way. Your snake moves.";
-  if (props.steering === "different") return "Your sticks point in different directions. Try the directions above.";
   return "Waiting for you to steer…";
 }
 
@@ -67,7 +66,7 @@ export function PracticeView(props) {
           {team && !complete && <p className="numbers">Step {props.step} of 3</p>}
           <h1 id="practice-title" ref={heading} tabIndex={-1}>{title}</h1>
           {complete ? (
-            <StatusMessage kind="success">You steered together, stopped by pulling apart, and let one teammate steer.</StatusMessage>
+            <StatusMessage kind="success">You steered together, stopped by pulling apart, and saw why both sticks are needed.</StatusMessage>
           ) : team ? (
             <>
               <p className="practice-instruction">{lesson.instruction}</p>
