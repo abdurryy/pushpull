@@ -79,8 +79,13 @@ async function checkRoomController(browser, phone, url) {
   await phone.goto(new URL(invite, url).href);
   await phone.getByRole("button", { name: "Join room" }).tap();
   await phone.getByRole("button", { name: "Team A", exact: true }).tap();
-  await phone.getByRole("link", { name: "Open controller" }).tap();
-  await checkController(phone, true, false);
+  await phone.getByText("You're on Team A.", { exact: true }).waitFor();
+  await phone.setViewportSize(landscape);
+  await phone.getByRole("button", { name: "Practice steering" }).tap();
+  const stick = phone.getByRole("group", { name: "Joystick: idle" });
+  const actions = phone.getByRole("group", { name: "Actions" });
+  assert.equal((await stick.boundingBox()).x > (await actions.boundingBox()).x, true);
+  assert.equal(await phone.getByRole("button", { name: "Dash" }).count(), 0);
 }
 
 async function checkProfileRecovery(phone) {
