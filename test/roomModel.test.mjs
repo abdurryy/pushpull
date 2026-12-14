@@ -524,7 +524,7 @@ function firstRoundMatch(phase, countdownEndsAt) {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
     phase,
     activeRoundId: "first-round",
-    rounds: { "first-round": { number: 1, countdownEndsAt } },
+    rounds: { "first-round": { number: 1, countdownEndsAt, voteResult: { modeId: "double-snake" } } },
   };
 }
 
@@ -893,6 +893,25 @@ test("the phone waits for the TV to confirm, show cooldown progress and replace 
   phone.setInputReady();
   showAction(phone, "spent", { events });
   assert.deepEqual(phone.actionFeedback, []);
+});
+
+test("the phone hides actions outside play and waits for the current round's mode and slots", async function (t) {
+  const phone = await phoneWithActions(t, async function sendACB() {});
+  showAction(phone, "ready");
+  assert.equal(phone.phoneActions.slots[0].id, "ping");
+
+  const stale = phone.room.roundActions;
+  for (const phase of ["results", "voting", "modeIntro", "countdown"]) {
+    phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch(phase), roundActions: stale });
+    assert.equal(phone.phoneActions, null);
+    assert.equal(phone.teamSelectionOpen, false);
+  }
+  const match = laterRoundMatch("playing");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match, roundActions: stale });
+  assert.equal(phone.phoneActions.loading, true);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match, roundActions: { ...stale, id: match.activeRoundId, modeId: "hot-apple" } });
+  assert.equal(phone.phoneActions.loading, true);
+  assert.deepEqual(phone.phoneActions.slots, []);
 });
 
 test("only the requesting phone reports a missed window or a stale write", async function (t) {
