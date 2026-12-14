@@ -66,6 +66,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     removingUid: null,
     hostRecovery: null,
     stick: "idle",
+    readyRoundId: null,
     // Counts how often the server dropped this phone's input record, so the phone registers again.
     inputResets: 0,
     // A reconnect starts with current slots and an empty list of confirmations.
@@ -131,7 +132,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get steering() {
-      if (this.reconnectingHost || this.countdownInputPaused) return [null, null, null, null];
+      if (this.reconnectingHost || this.roundInputPaused) return [null, null, null, null];
       const { a, b } = this.teams;
       const inputs = this.room.inputs;
       const epoch = this.room.hostInputEpoch;
@@ -153,10 +154,37 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     get liveMatch() { return currentMatch(this.room); },
 
     get votedRound() { return activeVote(this.liveMatch); },
-    get syncedCountdownRound() { return this.votedRound?.number === 1 || Boolean(this.votedRound?.rematchOf); },
+    get roundInputPaused() {
+      const phase = this.liveMatch?.phase;
+      return phase === "results" || VOTE_PHASES.includes(phase);
+    },
 
-    get countdownInputPaused() {
-      return this.liveMatch?.phase === "countdown" && this.syncedCountdownRound;
+    get countdownInputPaused() { return this.liveMatch?.phase === "countdown"; },
+
+    get readyWindowRoundId() {
+      const match = this.liveMatch;
+      const round = this.votedRound;
+      if (!(round?.number > 1) || round.rematchOf || !round.voteResult) return null;
+      return ["modeIntro", "countdown"].includes(match.phase) ? match.activeRoundId : null;
+    },
+
+    get phoneBetweenRounds() {
+      if (!this.joined || !["a", "b"].includes(this.side)) return null;
+      if (this.liveMatch?.phase === "results" && !this.rematchResult) return { phase: "results" };
+      const roundId = this.readyWindowRoundId;
+      if (!roundId) return null;
+      return {
+        roundId,
+        phase: this.liveMatch.phase,
+        mode: this.winningModeLabel,
+        ready: this.readyRoundId === roundId && this.inputReady && !this.reconnectingHost,
+      };
+    },
+
+    setReady(ready) {
+      const seated = this.joined && ["a", "b"].includes(this.side);
+      const roundId = ready && seated && this.inputReady && !this.reconnectingHost ? this.readyWindowRoundId : null;
+      if (roundId !== this.readyRoundId) this.readyRoundId = roundId;
     },
 
     get steeringRoundId() {
@@ -592,13 +620,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const previousMatch = this.liveMatch;
       const previousCountdown = this.countdownInputPaused;
       const previousSteeringRoundId = this.steeringRoundId;
+      const previousReadyWindow = this.readyWindowRoundId;
+      const previousSide = this.side;
       this.room = room;
-      if (this.countdownInputPaused && !previousCountdown) {
-        this.goUntil = null;
-        if (this.role === "player") this.setStick("idle");
-      }
-      if (this.steeringRoundId && this.steeringRoundId !== previousSteeringRoundId && this.role === "player") {
-        this.setStick("idle");
+      if (this.countdownInputPaused && !previousCountdown) this.goUntil = null;
+      if (this.role === "player") {
+        if (previousReadyWindow !== this.readyWindowRoundId || previousSide !== this.side) this.setReady(false);
+        if (this.roundInputPaused || this.steeringRoundId !== previousSteeringRoundId) this.setStick("idle");
       }
       if (previousCountdown && this.liveMatch?.phase === "playing"
         && previousMatch.activeRoundId === this.liveMatch.activeRoundId) {
@@ -697,6 +725,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     clearSteering() {
       this.inputReady = false;
       this.stick = "idle";
+      this.readyRoundId = null;
       this.clearActionFeedback();
     },
 
@@ -735,13 +764,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     setStick(direction) {
       if (!this.inputReady || this.reconnectingHost || !STICKS.includes(direction) || this.stick === direction) return;
-      if (this.countdownInputPaused && direction !== "idle") return;
+      if (this.roundInputPaused && direction !== "idle") return;
       this.stick = direction;
       sync.setStick(this.code, this.user.uid, direction, this.steeringRoundId).catch(reportRoomError());
     },
 
     pressButton(button) {
-      if (!this.inputReady || this.reconnectingHost || this.roundStarting || this.liveMatch?.phase === "results") return false;
+      if (!this.inputReady || this.reconnectingHost || this.roundStarting || this.roundInputPaused) return false;
       const round = this.liveRoundActions;
       if (!round) {
         if (this.liveMatch?.phase === "playing" || !BUTTONS.includes(button)) return this.denyAction(button);
