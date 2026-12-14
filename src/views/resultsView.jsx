@@ -115,7 +115,7 @@ function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, wai
   );
 }
 
-function TriviaAnswers({ question, directions, cursors }) {
+function TriviaAnswers({ question, directions, cursors, cancelled }) {
   return (
     <>
       <h2 className="results-question">{question.question}</h2>
@@ -132,14 +132,14 @@ function TriviaAnswers({ question, directions, cursors }) {
               <div className="results-cursors">
                 {teams.map(function cursorCB(team) {
                   const cursor = cursors[team];
-                  if (cursor.wrong === index) {
-                    return <TeamChip key={team} team={team}>{teamName(team)} missed</TeamChip>;
-                  }
-                  if (cursor.index !== index) return null;
+                  const wrong = cursor.wrong === index;
+                  if (!wrong && (cancelled[team] || cursor.index !== index)) return null;
+                  const state = wrong ? "Wrong answer" : cursor.ticks ? "Locking in" : "Aiming";
                   return (
-                    <TeamChip key={team} team={team}>
-                      {teamName(team)} {cursor.ticks ? "holding" : "aiming"}
-                    </TeamChip>
+                    <span key={team} className="results-cursor" data-state={state}>
+                      <TeamChip team={team}>{teamName(team)}</TeamChip>
+                      <span> · {state}</span>
+                    </span>
                   );
                 })}
               </div>
@@ -147,16 +147,20 @@ function TriviaAnswers({ question, directions, cursors }) {
           );
         })}
       </ol>
-      {teams.some(function missedCB(team) { return cursors[team].wrong !== null; }) && (
-        <p role="status">Both teammates release their sticks before trying again.</p>
-      )}
+      <div className="results-trivia-cues" role="status">
+        {teams.map(function cueCB(team) {
+          if (cursors[team].wrong !== null) return <p key={team}>{teamName(team)}: Release both sticks to try again</p>;
+          if (cancelled[team]) return <p key={team}>{teamName(team)}: Sticks cancel</p>;
+          return null;
+        })}
+      </div>
     </>
   );
 }
 
-function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, onRetry, onAcceptTie }) {
+function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, cancelled, onRetry, onAcceptTie }) {
   if (triviaStatus === "done") {
-    return <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} />;
+    return <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} cancelled={cancelled} />;
   }
   if (triviaStatus === "error") {
     const empty = triviaError === "empty";
@@ -167,7 +171,7 @@ function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRema
     return (
       <div className="results-trivia-fallback">
         <StatusMessage kind={empty ? "empty" : "error"}>{message}</StatusMessage>
-        {retryIn > 0 && <p>Try again in {retryIn} {retryIn === 1 ? "second" : "seconds"}.</p>}
+        {retryIn > 0 && <p role="timer">Try again in {retryIn} {retryIn === 1 ? "second" : "seconds"}.</p>}
         <div className="results-trivia-actions">
           <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>Try again</button>
           {onAcceptTie && (
@@ -215,7 +219,7 @@ export function ResultsView(props) {
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
       {props.summary ? (
-        <MatchSummaryView summary={props.summary} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
+        <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
       ) : !props.pendingTie && props.series && !props.matchWinner ? (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}

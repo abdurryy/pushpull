@@ -16,6 +16,9 @@ import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundCues } from "./soundCues.jsx";
+import { ModeIntro } from "./modeIntro.jsx";
+import { ModeTransition } from "./modeTransition.jsx";
+import { modeArt } from "./modeArt.js";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -91,7 +94,35 @@ const ACTION_IDS = MODE_ACTIONS.flatMap(function actionIdsCB(group) {
 // The plain effect buttons skip the action cues, which have their own buttons with readable names.
 function isEventSoundCB(name) { return !ACTION_IDS.includes(name); }
 
+// The still for each mode (#146), with its name as live text under the picture.
+const MODE_STILLS = [
+  { id: "double-snake", name: "Double Snake" },
+  { id: "orchard-sprint", name: "Orchard Sprint" },
+  { id: "wraparound", name: "Wraparound" },
+  { id: "in-sync", name: "In Sync" },
+  { id: "checkpoint-chase", name: "Checkpoint Chase" },
+  { id: "hot-apple", name: "Hot Apple" },
+  { id: "closing-walls", name: "Closing Walls" },
+  { id: "switcheroo", name: "Switcheroo" },
+];
+
+function renderModeStillCB(mode) {
+  const art = modeArt[mode.id];
+  return (
+    <li key={mode.id}>
+      <figure className="gallery-mode">
+        <img className="gallery-mode-art" src={art.src} alt={art.alt} width="240" height="120" />
+        <figcaption>{mode.name}</figcaption>
+      </figure>
+    </li>
+  );
+}
+
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
+// One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
+const SAMPLE_INTRO_ACTIONS = [
+  { id: "sprint", icon: "sprint", label: "Sprint", call: "Sprint down this lane", when: "when the way to the apple is clear." },
+];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];
 
@@ -109,6 +140,7 @@ export function GalleryView(props) {
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [countdownStep, setCountdownStep] = useState(4);
   const [introRun, setIntroRun] = useState(0);
+  const [revealRun, setRevealRun] = useState(0);
   // One list of events feeds both GameBoard (pictures) and SoundCues (sounds), like the model's event list will.
   const [events, setEvents] = useState([]);
   const [luckyPreview, setLuckyPreview] = useState(null);
@@ -212,13 +244,23 @@ export function GalleryView(props) {
   function replayRoundIntroACB() {
     prepareSound();
     setCountdownStep(COUNTDOWN_STEPS.length - 1);
+    setRevealRun(0);
     setIntroRun(introRun + 1);
+  }
+
+  // Like the TV between two modes: the reveal holds the middle until "Next countdown step" shows "3".
+  function revealNextModeACB() {
+    setCountdownStep(COUNTDOWN_STEPS.length - 1);
+    setIntroRun(0);
+    setRevealRun(revealRun + 1);
   }
 
   function countdownACB() {
     prepareSound();
     setIntroRun(0);
     const next = (countdownStep + 1) % COUNTDOWN_STEPS.length;
+    // At "Go!" the round starts and the reveal is gone, as on the TV board, so it can't replay when the steps wrap.
+    if (COUNTDOWN_STEPS[next] === "Go!") setRevealRun(0);
     showCountdownStep(next);
   }
 
@@ -369,6 +411,12 @@ export function GalleryView(props) {
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
               label={snakes.map(describeSnakeCB).join(", ")} />
+            {revealRun > 0 && (
+              <ModeIntro goal="Reach five apples first, or lead when time runs out." rule="Race for the apples."
+                actions={SAMPLE_INTRO_ACTIONS}>
+                {!COUNTDOWN_STEPS[countdownStep] && <ModeTransition key={revealRun} modeId="orchard-sprint" />}
+              </ModeIntro>
+            )}
             <Countdown value={COUNTDOWN_STEPS[countdownStep]} introKey={introRun || null} />
           </div>
         </div>
@@ -388,6 +436,7 @@ export function GalleryView(props) {
           <button className="button button-secondary" type="button" onClick={nextSecondACB}>Next second</button>
           <button className="button button-secondary" type="button" onClick={lastTenACB}>Last 10 seconds</button>
           <button className="button button-secondary" type="button" onClick={replayRoundIntroACB}>Replay round intro</button>
+          <button className="button button-secondary" type="button" onClick={revealNextModeACB}>Reveal next mode</button>
           <button className="button button-secondary" type="button" onClick={countdownACB}>Next countdown step</button>
         </div>
         <div className="gallery-row">
@@ -397,6 +446,12 @@ export function GalleryView(props) {
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
         </div>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-mode-art">
+        <h2 id="gallery-mode-art">Mode art</h2>
+        <p className="gallery-note">One still per mode for the mode picker and intro. Cover the names: each picture should show its mode's rule.</p>
+        <ul className="gallery-modes">{MODE_STILLS.map(renderModeStillCB)}</ul>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-sound">
