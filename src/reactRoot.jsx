@@ -71,7 +71,7 @@ function RoomGameRoute({ app, room }) {
 function makeRouter({ model, roomModel, roomController, practiceModel, testSuiteModel }) {
   function loadJoinCodeACB({ request }) {
     const code = new URL(request.url).searchParams.get("code");
-    if (code !== null) roomModel.setCodeInput(code);
+    roomModel.openJoinForm(code);
     return null;
   }
 

@@ -558,6 +558,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.error = null;
     },
 
+    openJoinForm(inviteCode) {
+      if (this.joined && (inviteCode === null || normalizeRoomCode(inviteCode) === this.code)) return;
+      if (inviteCode !== null || this.seatRestoreRequested || this.seatRestore) sync.forgetPlayerRoom();
+      this.seatRestoreRequested = false;
+      if (this.role === "player" || this.seatRestore) this.leaveRoom();
+      if (inviteCode !== null) this.setCodeInput(inviteCode);
+    },
+
     async createRoom() {
       await openRoom("host");
     },
@@ -607,9 +615,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const request = this.beginRequest();
       this.seatRestore = "checking";
       try {
+        // A fresh tab starts disconnected while Firebase opens its first connection.
+        if (!this.connected) await when(() => this.connected || this.requestId !== request, { timeout: 5000 });
+        if (this.requestId !== request) return;
         const status = await sync.checkPlayerRoom(code, uid);
         if (this.requestId !== request || this.user?.uid !== uid) return;
-        if (status === "open") this.openRoom(code, "player");
+        if (!this.connected) this.failSeatRestore("retry");
+        else if (status === "open") this.openRoom(code, "player");
         else this.failSeatRestore(status);
       } catch {
         if (this.requestId === request) this.failSeatRestore("retry");
@@ -1115,7 +1127,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     function roomCodeACB() { return model.code; },
     function subscribeACB(code) {
       stopRoom?.();
-      stopRoom = code ? sync.watchRoom(code, model.receiveRoom, reportRoomError()) : null;
+      if (!code) {
+        stopRoom = null;
+        return;
+      }
+      const reportError = reportRoomError();
+      stopRoom = sync.watchRoom(code, model.receiveRoom, function roomReadFailedACB(error) {
+        if (model.code !== code) return;
+        if (model.seatRestore === "checking") model.failSeatRestore("retry");
+        else reportError(error);
+      });
     },
   );
   let voteTimer;

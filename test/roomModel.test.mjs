@@ -360,6 +360,43 @@ test("explicit leave forgets the restored room before a later retry", async func
   assert.equal(checks.length, 1);
 });
 
+test("a fresh invite takes precedence over an in-flight phone restore", async function (t) {
+  const { model, sync, signIn, watches, claimCount } = phoneRestoreFixture(t);
+  let finishCheck;
+  sync.checkPlayerRoom = function checkACB() {
+    return new Promise(function waitACB(resolve) { finishCheck = resolve; });
+  };
+  model.requestSeatRestore();
+  signIn();
+  assert.equal(model.seatRestore, "checking");
+
+  model.openJoinForm("D9X2");
+  finishCheck("open");
+  await new Promise(setImmediate);
+  assert.equal(model.codeInput, "D9X2");
+  assert.equal(model.code, null);
+  assert.equal(sync.savedPlayer, null);
+  assert.deepEqual(watches, []);
+  assert.equal(claimCount(), 0);
+});
+
+test("a temporary phone read failure keeps the seat remembered and retries the lookup", async function (t) {
+  const { model, sync, signIn, watches } = phoneRestoreFixture(t);
+  const checkPlayerRoom = sync.checkPlayerRoom;
+  sync.checkPlayerRoom = async function unavailableACB() { throw new Error("Offline"); };
+  model.requestSeatRestore();
+  signIn();
+  await when(() => model.seatRestore === "retry");
+  assert.deepEqual(sync.savedPlayer, { uid: "ada", code: "K7M4" });
+  assert.equal(model.loading, false);
+
+  sync.checkPlayerRoom = checkPlayerRoom;
+  await model.restoreSeat();
+  assert.equal(model.joined, true);
+  assert.equal(model.seatRestore, null);
+  assert.deepEqual(watches, ["K7M4"]);
+});
+
 test("closing the room forgets it, so a reload starts fresh", async function () {
   const sync = fakeSync();
   sync.closeRoom = async function closeRoomACB() {};
