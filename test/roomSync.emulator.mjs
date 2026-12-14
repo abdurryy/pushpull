@@ -420,6 +420,17 @@ async function checkRoundActions() {
     assert.deepEqual([host.model.votedRound.voteResult.votesFirst, host.model.votedRound.voteResult.votesSecond], expected);
     await assert.rejects(set(firstBallot, { choice: "first" }), /permission.denied/i);
     await eventually(() => host.model.liveMatch?.phase === "countdown");
+    if (host.model.votedRound.number > 1 && !host.model.votedRound.rematchOf) {
+      await eventually(() => first.model.readyWindowRoundId === id);
+      const roomPath = "rooms/" + host.model.code + "/inputs/";
+      const readyPath = roomPath + first.session.user.uid + "/readyRoundId";
+      const otherReadyPath = roomPath + secondUid + "/readyRoundId";
+      await assert.rejects(set(ref(first.db, otherReadyPath), id), /permission.denied/i);
+      await assert.rejects(set(ref(first.db, readyPath), crypto.randomUUID()), /permission.denied/i);
+      first.model.setReady(true);
+      await eventually(() => first.model.phoneBetweenRounds?.ready
+        && host.model.room.inputs[first.session.user.uid].readyRoundId === id);
+    }
     await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
     assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);
     await eventually(() => host.model.liveMatch?.phase === "playing");

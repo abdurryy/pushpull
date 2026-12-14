@@ -177,14 +177,22 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         roundId,
         phase: this.liveMatch.phase,
         mode: this.winningModeLabel,
-        ready: this.readyRoundId === roundId && this.inputReady && !this.reconnectingHost,
+        ready: this.readyRoundId === roundId && this.inputReady && !this.reconnectingHost
+          && this.room.inputs?.[this.user.uid]?.readyRoundId === roundId,
       };
     },
 
     setReady(ready) {
       const seated = this.joined && ["a", "b"].includes(this.side);
       const roundId = ready && seated && this.inputReady && !this.reconnectingHost ? this.readyWindowRoundId : null;
-      if (roundId !== this.readyRoundId) this.readyRoundId = roundId;
+      if (roundId === this.readyRoundId) return;
+      this.readyRoundId = roundId;
+      if (!this.joined || !this.inputReady || this.reconnectingHost) return;
+      const { requestId } = this;
+      sync.setReady(this.code, this.user.uid, roundId).catch(function readyFailedACB(error) {
+        if (roundId && model.requestId === requestId && model.readyRoundId === roundId
+          && model.room.inputs?.[model.user?.uid]?.readyRoundId !== roundId) model.setError(error);
+      });
     },
 
     get steeringRoundId() {

@@ -255,6 +255,11 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return update(roomRef(code, "/inputs/" + uid), { stick, stickRoundId });
     },
 
+    // Readiness lives with this connection, so the existing disconnect handler removes it with steering.
+    setReady(code, uid, readyRoundId) {
+      return update(roomRef(code, "/inputs/" + uid), { readyRoundId });
+    },
+
     sendButton(code, uid, button, stick) {
       return update(roomRef(code, "/inputs/" + uid), { button, stick, buttonAt: serverTimestamp() });
     },

@@ -537,13 +537,14 @@ function laterRoundMatch(phase, id = "second-round", number = 2) {
   };
 }
 
-async function countdownPhone(t, presses = [], offset = 0) {
+async function countdownPhone(t, presses = [], offset = 0, readyWrites = []) {
   const sync = fakeSync();
   sync.offset = offset;
   sync.joinRoom = async function joinRoomACB(code) { return code; };
   sync.openInput = async function openInputACB() {};
   sync.setStick = async function setStickACB(code, uid, direction, roundId) { presses.push([direction, roundId]); };
   sync.sendButton = async function sendButtonACB(code, uid, button) { presses.push(button); };
+  sync.setReady = async function setReadyACB(code, uid, roundId) { readyWrites.push({ code, uid, roundId }); };
   const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
   const { model, dispose } = makeRoomModel(sync, session);
   t.after(dispose);
@@ -615,19 +616,25 @@ test("between-round phases release the old stick and ignore new input until the 
 });
 
 test("readiness belongs to one round and disconnecting or leaving the round clears it", async function (t) {
-  const phone = await countdownPhone(t);
+  const writes = [];
+  const phone = await countdownPhone(t, [], 0, writes);
   phone.setReady(true);
   assert.equal(phone.readyRoundId, null);
 
   phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("modeIntro") });
   assert.equal(phone.phoneBetweenRounds.ready, false);
   phone.setReady(true);
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  const readyInputs = { ada: { ...COUNTDOWN_ROOM.inputs.ada, readyRoundId: "second-round" } };
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, inputs: readyInputs, match: laterRoundMatch("modeIntro") });
   assert.equal(phone.phoneBetweenRounds.ready, true);
+  assert.deepEqual(writes, [{ code: COUNTDOWN_ROOM.code, uid: "ada", roundId: "second-round" }]);
 
-  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("countdown") });
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, inputs: readyInputs, match: laterRoundMatch("countdown") });
   assert.equal(phone.phoneBetweenRounds.ready, true);
   phone.setReady(false);
   assert.equal(phone.phoneBetweenRounds.ready, false);
+  assert.equal(writes.at(-1).roundId, null);
   phone.setReady(true);
   phone.setConnected(false);
   assert.equal(phone.readyRoundId, null);
