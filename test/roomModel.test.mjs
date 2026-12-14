@@ -528,6 +528,15 @@ function firstRoundMatch(phase, countdownEndsAt) {
   };
 }
 
+function laterRoundMatch(phase, id = "second-round", number = 2) {
+  return {
+    hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+    phase,
+    activeRoundId: id,
+    rounds: { [id]: { number, countdownEndsAt: 13_000, voteResult: { modeId: ORCHARD_SPRINT } } },
+  };
+}
+
 async function countdownPhone(t, presses = [], offset = 0) {
   const sync = fakeSync();
   sync.offset = offset;
@@ -574,6 +583,67 @@ test("the first countdown releases a held stick and ignores steering and actions
     inputs: { ada: { stick: "up", hostInputEpoch: "host-epoch", stickRoundId: "first-round" } },
   });
   assert.deepEqual(phone.steering, ["up", null, null, null]);
+});
+
+test("between-round phases release the old stick and ignore new input until the shared Go", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const presses = [];
+  const phone = await countdownPhone(t, presses);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 9_000) });
+  phone.setStick("right");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("results", 9_000) });
+  assert.equal(phone.phoneBetweenRounds.phase, "results");
+  assert.equal(phone.stick, "idle");
+
+  for (const phase of ["voting", "resolving", "modeIntro", "countdown"]) {
+    phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch(phase) });
+    phone.setStick("up");
+    assert.equal(phone.pressButton("dash"), false);
+    assert.deepEqual(phone.steering, [null, null, null, null]);
+  }
+  assert.equal(phone.phoneBetweenRounds.mode, "Orchard Sprint");
+  assert.equal(phone.roundCountdown, "3");
+  assert.deepEqual(presses, [["right", "first-round"], ["idle", null]]);
+
+  t.mock.timers.tick(3000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("playing") });
+  assert.equal(phone.roundCountdown, "Go!");
+  assert.equal(phone.phoneBetweenRounds, null);
+  assert.equal(phone.stick, "idle");
+  phone.setStick("left");
+  assert.deepEqual(presses.at(-1), ["left", "second-round"]);
+});
+
+test("readiness belongs to one round and disconnecting or leaving the round clears it", async function (t) {
+  const phone = await countdownPhone(t);
+  phone.setReady(true);
+  assert.equal(phone.readyRoundId, null);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("modeIntro") });
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  phone.setReady(true);
+  assert.equal(phone.phoneBetweenRounds.ready, true);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("countdown") });
+  assert.equal(phone.phoneBetweenRounds.ready, true);
+  phone.setReady(false);
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  phone.setReady(true);
+  phone.setConnected(false);
+  assert.equal(phone.readyRoundId, null);
+  phone.setReady(true);
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+
+  phone.setConnected(true);
+  phone.setInputReady();
+  phone.setReady(true);
+  assert.equal(phone.readyRoundId, "second-round");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("playing") });
+  assert.equal(phone.readyRoundId, null);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("modeIntro", "third-round", 3) });
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  phone.setReady(true);
+  assert.equal(phone.readyRoundId, "third-round");
 });
 
 test("a reconnecting phone uses the shared deadline and a late phone joins play without a countdown", async function (t) {
