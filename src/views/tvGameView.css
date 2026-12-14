@@ -1,0 +1,231 @@
+/* View styles: the TV game screen, a one-row rail on top and the board filling the rest (#137).
+   The page is exactly one screen tall, so nothing scrolls. */
+.tv-game {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-5);
+  height: 100svh;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  font-size: var(--tv-text);
+}
+
+.tv-game h2,
+.tv-game p {
+  margin: 0;
+}
+
+/* The rules card's goal on the board is a heading, so it gets the display font (design.md, Typography). */
+.tv-game h2 {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+}
+
+/* The rail: Team A, the event feed, round and timer, what changes play, Team B and the sound button.
+   The feed gets two thirds of the free width. Fixed shares keep the clock in the same place all round. */
+.tv-game-rail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.tv-game-team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* Team B mirrors Team A, so both scores sit next to the clock side of their team. */
+.tv-game-team-b {
+  flex-direction: row-reverse;
+}
+
+.tv-game-team-name {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.tv-game-team-b .tv-game-team-name {
+  justify-items: end;
+}
+
+.tv-game-team-detail {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 1lh;
+  white-space: nowrap;
+}
+
+.tv-game-score {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: var(--tv-score);
+  font-weight: var(--weight-display);
+  line-height: 1;
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+.tv-game-progress {
+  display: inline-block;
+  color: var(--color-muted);
+  font-weight: var(--weight-bold);
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+/* Each action slot is its icon. A used one is crossed out, a cooling one is quieter until it is ready again. */
+.tv-game-charges {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-game-charge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--weight-bold);
+  transition: opacity var(--duration) var(--ease-out);
+}
+
+.tv-game-charge .icon {
+  font-size: 1.25em;
+}
+
+.tv-game-charge-waiting,
+.tv-game-charge-used {
+  opacity: 0.45;
+}
+
+.tv-game-charge-used::after {
+  content: "";
+  position: absolute;
+  inset-inline: calc(var(--space-1) * -1);
+  top: 50%;
+  height: var(--space-1);
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+/* The event feed: the newest chip first, older ones fade. A chip that doesn't fit wraps onto a hidden
+   second line, so the row never shows half a chip. */
+.tv-game-news {
+  min-width: 0;
+}
+
+.tv-game-feed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  height: calc(1lh + var(--space-1) * 2);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.tv-game-feed-item {
+  display: flex;
+  transition: opacity var(--duration) var(--ease-out);
+}
+
+.tv-game-feed-age-0 { animation: pop var(--duration-effect) var(--ease-out); }
+.tv-game-feed-age-1 { opacity: 0.75; }
+.tv-game-feed-age-2 { opacity: 0.5; }
+.tv-game-feed-age-3 { opacity: 0.3; }
+
+.tv-game-clock {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+}
+
+.tv-game-round {
+  color: var(--color-muted);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.tv-game-timer {
+  display: inline-block;
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.tv-game-warning {
+  color: var(--color-warning);
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+/* Up to two lines, like the team cells, so rain, wind and night all fit in the narrow column. */
+.tv-game-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0 var(--space-4);
+  min-width: 0;
+  color: var(--color-muted);
+  font-weight: var(--weight-bold);
+  text-align: end;
+}
+
+.tv-game-condition {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The board takes the largest size of its shape that fits the space under the rail, with plain background
+   around it on a screen of another shape (cqw and cqh are the width and height of .tv-game-board-space). */
+.tv-game-board-space {
+  display: grid;
+  align-content: center;
+  min-height: 0;
+  container-type: size;
+}
+
+.tv-game-arena {
+  position: relative;
+  width: min(100cqw, 100cqh * var(--board-columns) / var(--board-rows));
+  margin-inline: auto;
+  border-radius: var(--radius);
+}
+
+.tv-game-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  text-align: center;
+  font-weight: var(--weight-bold);
+}
+
+.tv-game-outcome {
+  inset: auto 0 0;
+  background: var(--color-sunken);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* A laptop window is short: tighter spacing leaves more height for the board. */
+@media (max-height: 48rem) {
+  .tv-game,
+  .tv-game-rail {
+    gap: var(--space-4);
+  }
+
+  .tv-game-rail {
+    padding-block: var(--space-2);
+  }
+}

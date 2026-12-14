@@ -33,7 +33,7 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 
 **TV (`/tv`)**, designed for 1920×1080 (16:9):
 - Keep everything 5% in from each edge (TV safe area): `--tv-safe`.
-- The score bar sits on top: Team A's chip and score on the left, mode, round and timer in the middle, Team B's score and chip on the right. The game board fills the rest.
+- **During a round the TV shows only two things** (`tvGameView.jsx`, #137): a one-row rail on top and the board under it. The rail holds Team A's chip, action charges and score, a feed of the last few events as team chips (newest first, older ones fade), the round ("Round 2 of 5") and timer, weather only when it changes play, Team B's score, charges and chip, and the sound button. The board fills everything under the rail and keeps its shape, with plain background around it. No room code, rosters, buttons or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
 - Flow: Lobby → Game board → Round results → next round.
 - **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV.
 

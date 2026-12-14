@@ -50,7 +50,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     await waitForRoomSticks(host, [null, null, null, null]);
     await host.getByRole("button", { name: "Continue now" }).click();
     await voteForMode(phones, "Double Snake");
-    await host.getByText("Round 2", { exact: true }).waitFor();
+    await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     await expectScore(host, 0, 1);
     await slot("ready");
     assert.notEqual(await host.evaluate(() => window.roomModel.liveMatch.activeRoundId), firstId);

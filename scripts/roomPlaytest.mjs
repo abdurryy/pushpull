@@ -232,7 +232,7 @@ async function checkInputTiming(host, phones) {
   try {
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await voteForMode(phones, "Double Snake");
-    await host.getByText("Round 1", { exact: true }).waitFor();
+    await roundLabel(host, 1).waitFor();
 
     for (const [seat, phone] of phones.entries()) {
       await phone.getByRole("group", { name: "Joystick: idle" }).evaluate(function watchMoveACB(stick) {
@@ -349,10 +349,15 @@ async function checkInRoundReconnect(host, phone) {
   await waitForRoomSticks(host, neutral);
 }
 
+// The TV rail names the round as "Round 2 of 3" in a match, or "Round 2" without one (#137).
+function roundLabel(host, round) {
+  return host.getByText(new RegExp("^Round " + round + "( of \\d+)?$"));
+}
+
 async function expectScore(host, scoreA, scoreB) {
   // Each score screen shows Team A's score first and Team B's last.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const scores = document.querySelectorAll(".score-bar-score, .results-score-number, .summary-score");
+    const scores = document.querySelectorAll(".score-bar-score, .tv-game-score, .results-score-number, .summary-score");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
     return shown.join(",") === expected;
   }, `${scoreA},${scoreB}`);
@@ -564,9 +569,9 @@ async function playRoom(browser, baseUrl, options) {
     await step("Confirm Double Snake feedback and cooldown on both teammates’ phones", async function doubleSnakeACB() {
       await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
       await voteForMode(phones, "Double Snake");
-      await host.getByText("Round 1", { exact: true }).waitFor();
+      await roundLabel(host, 1).waitFor();
       await checkDoubleSnakeFeedback(host, phones);
-      await host.getByRole("link", { name: "Back to room" }).click();
+      await host.goto(new URL("/room", baseUrl).href);
     });
     await checkOrchardRound(host, phones, baseUrl, checkOrchardFeedback);
     await closeRoom(host);
@@ -645,7 +650,7 @@ async function playRoom(browser, baseUrl, options) {
     } finally {
       await phones[0].evaluate(function showTabACB() { delete document.hidden; });
     }
-    await host.getByText("Round 1", { exact: true }).waitFor();
+    await roundLabel(host, 1).waitFor();
     await phones[0].getByRole("button", { name: "Dash" }).and(phones[0].locator(":enabled")).waitFor();
     // The original contacts are still down. Moving one after Go must not resume steering.
     await phones[0].mouse.move(20, 200);
@@ -655,17 +660,14 @@ async function playRoom(browser, baseUrl, options) {
     await holdStick(phones[1], "right");
     await Promise.all([holdStick(phones[0], "left"), holdStick(phones[2], "up"), holdStick(phones[3], "down")]);
     await expectScore(host, 0, 0);
-    // The weather word shares its element with the icon's text, so match the part that contains "Clear".
-    const clearWeather = host.locator(".score-bar-title .demo-weather-part").filter({ hasText: "Clear" });
-    await clearWeather.waitFor();
     finishForecast();
     await host.waitForFunction(function weatherReadyACB() {
       return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
     });
-    assert.equal(await clearWeather.isVisible(), true);
-    // Each team's marker names both teammates and the way they push.
-    await host.locator(".demo-stop-a").filter({ hasText: "Ada left" }).filter({ hasText: "Max right" }).waitFor();
-    await host.locator(".demo-stop-b").filter({ hasText: "Bo up" }).filter({ hasText: "Kim down" }).waitFor();
+    // Round 1 keeps its clear weather. Clear weather changes nothing, so the rail names no weather (#137).
+    assert.equal(await host.locator(".tv-game-condition").count(), 0);
+    // The board shows each teammate's push by the snake's head. The room model has the same four sticks.
+    await waitForRoomSticks(host, ["left", "right", "up", "down"]);
   });
 
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
@@ -688,9 +690,9 @@ async function playRoom(browser, baseUrl, options) {
     await voteForMode(phones, "Double Snake");
     await host.getByText("Double Snake won the vote.", { exact: true }).waitFor();
     await host.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
-    await host.getByText("Round 2", { exact: true }).waitFor();
+    await roundLabel(host, 2).waitFor();
     // The Stockholm forecast arrived during Round 1, so Round 2 plays in its rain at night.
-    const weather = host.locator(".score-bar-title .demo-weather-part");
+    const weather = host.locator(".tv-game-condition");
     await weather.filter({ hasText: "Rain" }).waitFor();
     await weather.filter({ hasText: "Night" }).waitFor();
     await expectScore(host, 0, 1);
@@ -703,7 +705,7 @@ async function playRoom(browser, baseUrl, options) {
   await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
     // Both phones keep holding their opposite sticks through the reload.
     await host.reload();
-    await host.getByText(new RegExp(`^Room ${code}\\b`)).waitFor();
+    await host.waitForFunction(function roomBackACB(expected) { return window.roomModel.code === expected; }, code);
     await host.waitForFunction(function hostBackACB() {
       return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
     });
@@ -717,7 +719,7 @@ async function playRoom(browser, baseUrl, options) {
     // The interrupted round gave no point, so the replay is Round 2 again at 0–1.
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await voteForMode(phones, "Double Snake");
-    await host.getByText("Round 2", { exact: true }).waitFor();
+    await roundLabel(host, 2).waitFor();
     await expectScore(host, 0, 1);
   });
 
@@ -742,7 +744,7 @@ async function playRoom(browser, baseUrl, options) {
     await openTestBallot(host, phones, host.getByRole("button", { name: "Continue match" }).and(host.locator(":enabled")));
     await voteForMode(phones, "Double Snake");
     await host.waitForURL(/\/room\/game/);
-    await host.getByText("Round 2", { exact: true }).waitFor();
+    await roundLabel(host, 2).waitFor();
     await expectScore(host, 0, 1);
     await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
     await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
@@ -772,7 +774,7 @@ async function playRoom(browser, baseUrl, options) {
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
     }));
-    await host.getByText("Round 1", { exact: true }).waitFor();
+    await roundLabel(host, 1).waitFor();
     await host.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
     await expectScore(host, 0, 0);
     const replay = await host.evaluate(function readRematchACB(id) {
@@ -782,7 +784,8 @@ async function playRoom(browser, baseUrl, options) {
       };
     }, completed.id);
     assert.deepEqual(replay, { seats: completed.seats, attempts: 1 });
-    await host.getByRole("link", { name: "Back to room" }).click();
+    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/room", host.url()).href);
   });
 
   await step("Play In Sync from the same room and compare a lone stick to agreement", async function playInSyncACB() {
@@ -811,7 +814,8 @@ async function playRoom(browser, baseUrl, options) {
     } finally {
       await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     }
-    await host.getByRole("link", { name: "Back to room" }).click();
+    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/room", host.url()).href);
   });
 
   await checkOrchardRound(host, phones, baseUrl);
@@ -836,7 +840,8 @@ async function playRoom(browser, baseUrl, options) {
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
-    await host.getByRole("link", { name: "Back to room" }).click();
+    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/room", host.url()).href);
   });
   await closeRoom(host);
   console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
@@ -855,7 +860,8 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
     await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
     await phones[0].getByText("Orchard Sprint", { exact: true }).waitFor();
     await checkFeedback?.(host, phones);
-    await host.getByRole("link", { name: "Back to room" }).click();
+    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/room", host.url()).href);
   });
 }
 
@@ -1126,11 +1132,11 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
       await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
       await host.getByRole("button", { name: "Start round", exact: true }).click();
       await voteForMode(phones, initial.label);
-      await host.getByText("Round 1", { exact: true }).waitFor();
+      await roundLabel(host, 1).waitFor();
     }
 
     await modeScenarios.get(mode.id)({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode });
-    await host.getByRole("link", { name: "Back to room" }).click();
+    await host.goto(new URL("/room", baseUrl).href);
     await closeRoom(host);
   } catch (error) {
     console.error(`Failed mode: ${mode.id} · seed: ${seed} · step: ${error.message}`);

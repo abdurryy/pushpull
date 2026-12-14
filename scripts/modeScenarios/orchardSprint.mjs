@@ -15,7 +15,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     }
     await host.getByRole("button", { name: "Continue now" }).click();
     await voteForMode(phones, "Orchard Sprint");
-    await host.getByText("Round 2", { exact: true }).waitFor();
+    await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     for (const phone of phones) {
       const panel = phone.getByRole("group", { name: "Actions", exact: true });
       for (const name of ["Sprint", "Reel apple"]) {
@@ -40,6 +40,6 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
     await expectScore(host, 0, 1);
-    await host.getByText("Round 2", { exact: true }).waitFor();
+    await host.getByText(/^Round 2( of \d+)?$/).waitFor();
   });
 }
