@@ -4,6 +4,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -72,6 +73,8 @@ jobs:
           for (let index = 0; index + 1 < entries.length; index += 2) {
             checkAttribution('Commit ' + entries[index], entries[index + 1]);
           }
+          checkAttribution('PR title', pull.title);
+          checkAttribution('PR body', pull.body ?? '');
           NODE
 
       - name: Install
