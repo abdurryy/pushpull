@@ -457,7 +457,7 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("button", { name: "Practice with Team A" }).click();
   await host.getByRole("heading", { name: "Steer together" }).waitFor();
 
-  await holdStick(first, "left");
+  await holdStick(first, "up");
   await host.getByText("Your snake crashed.", { exact: false }).waitFor();
   await first.mouse.up();
   await host.getByText("Waiting for you to steer…").waitFor();
@@ -667,10 +667,13 @@ async function playRoom(browser, baseUrl, options) {
   });
 
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
-    // Releasing Team A's right stick lets its partner steer left into the snake's neck.
-    await phones[1].mouse.up();
+    // Drive Team A into the top wall on an agreed turn.
+    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
+    await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
+
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await expectScore(host, 0, 1);
+    await phones[1].mouse.up();
   });
 
   await step("Replay and check that the 0–1 score carries into Round 2", async function replayACB() {
@@ -739,11 +742,11 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForURL(/\/room\/game/);
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
-    await holdStick(phones[0], "left");
+    await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
     await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
-    await phones[0].mouse.up();
+    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const rematch = host.getByRole("button", { name: "Rematch", exact: true });
     await phones[0].getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();

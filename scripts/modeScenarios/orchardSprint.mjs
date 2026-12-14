@@ -8,10 +8,10 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     await actions.getByRole("button", { name: "Dash", exact: true }).waitFor();
     assert.equal(await actions.getByRole("button").count(), 4);
     try {
-      await holdStick(phones[0], "left");
+      await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     } finally {
-      await phones[0].mouse.up();
+      await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
     await host.getByRole("button", { name: "Continue now" }).click();
     await voteForMode(phones, "Orchard Sprint");
@@ -34,10 +34,10 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
   });
   await step("Crash Team A without ending the race or awarding a point", async function crashACB() {
     try {
-      await holdStick(phones[0], "left");
+      await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
       await host.waitForFunction(() => window.orchardCrashed());
     } finally {
-      await phones[0].mouse.up();
+      await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
     await expectScore(host, 0, 1);
     await host.getByText("Round 2", { exact: true }).waitFor();
