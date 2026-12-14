@@ -1,6 +1,6 @@
 // Model: confirms Checkpoint Chase calls against the team's next marker and both sticks.
 import { nextCheckpoint } from "./checkpointChaseRules.js";
-import { directions } from "./doubleSnakeRules.js";
+import { combineSticks, directions } from "./doubleSnakeRules.js";
 import { sameCell } from "./luckyBoxRules.js";
 
 function aimsAtMarker(round, team, direction) {
@@ -20,7 +20,7 @@ function confirmTag({ round, team, inputs: [first, second] }) {
 function confirmCornerCut({ round, team, inputs: [first, second] }) {
   const entry = round[team].heading;
   if (!aimsAtMarker(round, team, entry)) return null;
-  const exit = first === entry ? second : second === entry ? first : null;
+  const exit = combineSticks(first, second);
   if (!Object.hasOwn(directions, exit)) return null;
   const forward = directions[entry];
   const turn = directions[exit];
@@ -35,6 +35,6 @@ export const checkpointChaseActions = [
   },
   {
     id: "checkpoint-corner-cut", label: "Corner cut", icon: "turn_right",
-    call: "Hold the entry and aim the turn", when: "when the next cell is your checkpoint.", confirm: confirmCornerCut,
+    call: "Both aim the same turn", when: "when the next cell is your checkpoint.", confirm: confirmCornerCut,
   },
 ];

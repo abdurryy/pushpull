@@ -39,7 +39,7 @@ test("only the selected seats' horizontal directions are flipped before the stic
   assert.deepEqual(secondFlip.a.body[0], firstFlip.a.body[0]);
   assert.deepEqual(secondFlip.b.body[0], firstFlip.b.body[0]);
 
-  const vertical = stepSwitcherooRound(round, { inputs: ["up", null, "down", null], tick: FLIP_INTERVAL_TICKS, random });
+  const vertical = stepSwitcherooRound(round, { inputs: ["up", "up", "down", "down"], tick: FLIP_INTERVAL_TICKS, random });
   assert.equal(vertical.a.body[0].y, round.a.body[0].y - 1);
   assert.equal(vertical.b.body[0].y, round.b.body[0].y + 1);
 });
@@ -58,12 +58,12 @@ test("matching raw sticks can cancel and Double Snake still treats them as agree
 test("steering into a neck still awards the other team a point, and simultaneous crashes tie", () => {
   const round = createSwitcherooRound({ a: 2, b: 3 }, random);
   const tick = FLIP_INTERVAL_TICKS;
-  const crash = stepSwitcherooRound(round, { inputs: ["right", null, null, null], tick, random });
+  const crash = stepSwitcherooRound(round, { inputs: ["right", "left", null, null], tick, random });
   assert.deepEqual(crash.endCause, { kind: "crash", teams: { a: "self", b: null } });
   assert.equal(crash.outcome, "b");
   assert.deepEqual(crash.score, { a: 2, b: 4 });
 
-  const tie = stepSwitcherooRound(round, { inputs: ["right", null, "left", null], tick, random });
+  const tie = stepSwitcherooRound(round, { inputs: ["right", "left", "left", "right"], tick, random });
   assert.equal(tie.outcome, "tie");
   assert.deepEqual(tie.score, round.score);
   assert.equal(timeOutRound(round).outcome, "tie");

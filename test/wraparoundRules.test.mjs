@@ -34,7 +34,7 @@ test("all four edges preserve heading and length", function () {
 test("eating at the wrapped landing grows once and respawns the apple off both snakes", function () {
   const round = makeRound(snake("left", [0, 5], [1, 5], [2, 5]));
   round.apple = { x: lastColumn, y: 5 };
-  const next = stepWraparoundRound(round, ["left", null, null, null], firstFree);
+  const next = stepWraparoundRound(round, ["left", "left", null, null], firstFree);
   assert.deepEqual(next.a.body, [round.apple, ...round.a.body]);
   assert.deepEqual(next.stepEvents, [{ kind: "eat", team: "a", ...round.apple }]);
   assert.deepEqual(next.score, round.score);
@@ -43,17 +43,17 @@ test("eating at the wrapped landing grows once and respawns the apple off both s
 
 test("the wrapped landing can hit its own neck or an idle rival, but a moving tail vacates its cell", function () {
   const ownBody = makeRound(snake("right", [lastColumn, 5], [0, 5], [1, 5]));
-  const self = stepWraparoundRound(ownBody, ["right", null, null, null], firstFree);
+  const self = stepWraparoundRound(ownBody, ["right", "right", null, null], firstFree);
   assert.equal(self.endCause.teams.a, "self");
 
   const rival = makeRound(
     snake("right", [lastColumn, 5], [lastColumn - 1, 5], [lastColumn - 2, 5]),
     snake("right", [2, 5], [1, 5], [0, 5]),
   );
-  const crash = stepWraparoundRound(rival, ["right", null, null, null], firstFree);
+  const crash = stepWraparoundRound(rival, ["right", "right", null, null], firstFree);
   assert.equal(crash.endCause.teams.a, "rival");
   assert.deepEqual(crash.score, { a: 2, b: 4 });
-  const safe = stepWraparoundRound(rival, ["right", null, "right", null], firstFree);
+  const safe = stepWraparoundRound(rival, ["right", "right", "right", "right"], firstFree);
   assert.equal(safe.outcome, null);
   assert.deepEqual(safe.a.body[0], { x: 0, y: 5 });
 });
@@ -64,7 +64,7 @@ test("two heads wrapping into the same cell tie before either can collect the ap
     snake("down", [0, lastRow], [0, lastRow - 1], [0, lastRow - 2]),
   );
   round.apple = { x: 0, y: 0 };
-  const next = stepWraparoundRound(round, ["right", null, "down", null], firstFree);
+  const next = stepWraparoundRound(round, ["right", "right", "down", "down"], firstFree);
   assert.equal(next.outcome, "tie");
   assert.deepEqual(next.endCause, { kind: "headOn" });
   assert.deepEqual(next.apple, round.apple);
@@ -77,12 +77,12 @@ test("swapping heads across the seam also ties", function () {
     snake("right", [lastColumn, 5], [lastColumn - 1, 5], [lastColumn - 2, 5]),
     snake("left", [0, 5], [1, 5], [2, 5]),
   );
-  assert.equal(stepWraparoundRound(round, ["right", null, "left", null], firstFree).outcome, "tie");
+  assert.equal(stepWraparoundRound(round, ["right", "right", "left", "left"], firstFree).outcome, "tie");
 });
 
 test("fresh boards use the shared grid and score, and only Double Snake crashes at the wall", function () {
   const sample = makeRound(snake("left", [0, 5], [1, 5], [2, 5]));
-  assert.equal(stepRound(sample, ["left", null, null, null], firstFree).endCause.teams.a, "wall");
+  assert.equal(stepRound(sample, ["left", "left", null, null], firstFree).endCause.teams.a, "wall");
 
   const wrap = createWraparoundRound(sample.score, firstFree);
   const original = createRound(sample.score, firstFree);

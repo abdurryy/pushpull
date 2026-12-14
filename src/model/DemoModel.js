@@ -3,6 +3,7 @@ import { action, makeAutoObservable, reaction } from "mobx";
 import { nextCheckpoint } from "./checkpointChaseRules.js";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
+import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, summarizeRound } from "./roundResults.js";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound, summarizeMatch } from "./matchRules.js";
@@ -36,7 +37,7 @@ const LUCKY_NOTICE_TICKS = 18;
 const RESULT_SECONDS = 10;
 const TRIVIA_COOLDOWN_MS = 5000;
 
-// True when two teammates push opposite ways, so their snake stops.
+// True when two teammates choose different directions, so their snake stops.
 function sticksCancel(combineSticks, first, second) {
   return Boolean(first && second && combineSticks && !combineSticks(first, second));
 }
@@ -535,7 +536,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (this.triviaQueued && this.triviaRetrySeconds === 0) this.requestTrivia(now);
       const question = this.triviaPromiseState.data;
       if (!question) return;
-      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, this.mode.combineSticks, question);
+      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, this.modeId === IN_SYNC, question);
       this.triviaCursors = cursors;
       if (correct.length === 2) this.startTieBreak(now, true);
       if (correct.length === 1) this.finishTieBreak(correct[0], now);

@@ -6,6 +6,15 @@ import { demoModel, makeDemoModel } from "../src/model/DemoModel.js";
 import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
+function finishAtWall(game) {
+  // Put Team A at the upper edge to force one loss without relying on reverse input.
+  runInAction(() => {
+    game.remoteRoom.steering = ["up", "up", null, null];
+    game.round = { ...game.round, a: { heading: "up", body: [{ x: 4, y: 0 }, { x: 4, y: 1 }] } };
+  });
+  game.tick();
+}
+
 test("host loss discards the round and the lobby can start it again", function () {
   const room = makeAutoObservable({
     code: "K7M4",
@@ -16,7 +25,7 @@ test("host loss discards the round and the lobby can start it again", function (
 
   try {
     demoModel.startRound("double-snake", null, room);
-    demoModel.tick();
+    finishAtWall(demoModel);
     assert.equal(demoModel.round.outcome, "b");
     assert.deepEqual(demoModel.round.score, { a: 0, b: 1 });
 
@@ -192,7 +201,7 @@ test("a hosted best-of-five stops at three wins and a deliberate replay starts a
   game.setMatchLength(5);
   game.startRound(DOUBLE_SNAKE, null, room);
   for (let win = 1; win <= 3; win += 1) {
-    game.tick();
+    finishAtWall(game);
     assert.deepEqual(game.round.score, { a: 0, b: win });
     if (win < 3) game.playNextRound();
   }
@@ -221,7 +230,7 @@ test("the hosted rematch keeps the result visible until a fresh round resets the
   };
   game.setMatchLength(1);
   game.startRound(DOUBLE_SNAKE, null, room, null, "previous-round");
-  game.tick();
+  finishAtWall(game);
   assert.deepEqual(finishes, [["previous-round", true]]);
   assert.equal(game.rematch(), true);
   assert.deepEqual(rematches, [null]);
@@ -246,7 +255,7 @@ test("the lobby's match settings follow the host's choice and lock once the matc
   assert.equal(game.matchSettingsFor(room.code).winsNeeded, 3);
 
   game.startRound(DOUBLE_SNAKE, null, room);
-  game.tick();
+  finishAtWall(game);
   game.leaveDemo();
   // Back in the lobby after one round, the saved series keeps Best of 5 locked. Another room starts fresh.
   assert.deepEqual(game.matchSettingsFor(room.code), { options: [1, 3, 5, 7], bestOf: 5, winsNeeded: 3, locked: true });
@@ -258,7 +267,7 @@ test("the saved room restores the series and replays the interrupted round with 
   const original = makeDemoModel();
   original.setMatchLength(7);
   original.startRound(DOUBLE_SNAKE, null, room);
-  original.tick();
+  finishAtWall(original);
   original.playNextRound();
   const saved = JSON.parse(JSON.stringify(original.roomProgress));
   const reloaded = makeDemoModel();
@@ -269,7 +278,7 @@ test("the saved room restores the series and replays the interrupted round with 
   assert.notEqual(reloaded.roundActions.id, saved.activeRoundId);
   assert.deepEqual(reloaded.matchSeries.results.map(({ outcome }) => outcome), ["b", "interrupted"]);
   assert.deepEqual(reloaded.round.score, { a: 0, b: 1 });
-  reloaded.tick();
+  finishAtWall(reloaded);
   assert.deepEqual(reloaded.round.score, { a: 0, b: 2 });
   assert.deepEqual(reloaded.matchSeries.results.map(({ index }) => index), [1, 2, 2]);
 });
@@ -279,8 +288,8 @@ test("a match over two modes with a draw ends in one summary, and a rematch star
   const game = makeDemoModel(getRoundMode, function noTriviaACB() { return Promise.reject(new Error("offline")); });
   const room = { code: "SUM1", canStart: true, steering: ["left", null, "right", null] };
   game.startRound(DOUBLE_SNAKE, null, room);
-  // Both snakes reverse into their own necks: a draw.
-  game.tick();
+  // Equal length when time runs out gives a draw.
+  game.tick(game.deadline);
   assert.equal(game.pendingTie, true);
   await new Promise(function waitACB(resolve) { setTimeout(resolve, 0); });
   game.acceptTie();
@@ -294,7 +303,7 @@ test("a match over two modes with a draw ends in one summary, and a rematch star
   });
   game.tick();
   game.startRound(DOUBLE_SNAKE, null, room);
-  game.tick();
+  finishAtWall(game);
 
   assert.deepEqual(game.matchSummary, {
     winner: "b",

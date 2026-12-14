@@ -18,14 +18,8 @@ export const directions = {
   right: { x: 1, y: 0 },
 };
 
-export function combineSticks(first, second, heading) {
-  if (!Object.hasOwn(directions, first)) return Object.hasOwn(directions, second) ? second : null;
-  if (!Object.hasOwn(directions, second) || first === second) return first;
-  const a = directions[first];
-  const b = directions[second];
-  if (a.x + b.x === 0 && a.y + b.y === 0) return null;
-  if (heading === second) return second;
-  return first;
+export function combineSticks(first, second) {
+  return first === second && Object.hasOwn(directions, first) ? first : null;
 }
 
 function spawnApple(round, random) {
