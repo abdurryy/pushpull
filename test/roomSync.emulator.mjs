@@ -352,14 +352,14 @@ async function checkRoundActions() {
     phones[2].model.pressButton("shed");
     await eventually(() => currentPresses().length === 4);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: 6, y: 6 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
     assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 1, y: 5 });
     assert.equal(game.round.b.body.length, 2);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[3]?.state === "spent"
       && phone.model.liveRoundActions.b[2]?.state === "spent"));
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: 7, y: 6 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: 6 });
     assert.equal(game.events.filter(event => event.actionId === "dash" || event.actionId === "ping").length, 2);
     runInAction(() => { game.deadline = 0; });
     game.tick();
