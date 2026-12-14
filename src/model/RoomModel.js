@@ -620,9 +620,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         if (this.requestId !== request) return;
         const status = await sync.checkPlayerRoom(code, uid);
         if (this.requestId !== request || this.user?.uid !== uid) return;
-        if (!this.connected) this.failSeatRestore("retry");
-        else if (status === "open") this.openRoom(code, "player");
-        else this.failSeatRestore(status);
+        if (!this.connected || status !== "open") {
+          this.failSeatRestore(this.connected ? status : "retry");
+          return;
+        }
+        await sync.openInput(code, uid);
+        if (this.requestId === request && this.user?.uid === uid) this.openRoom(code, "player");
       } catch {
         if (this.requestId === request) this.failSeatRestore("retry");
       }

@@ -360,6 +360,34 @@ test("explicit leave forgets the restored room before a later retry", async func
   assert.equal(checks.length, 1);
 });
 
+test("the reloaded phone registers neutral input before accepting a new direction", async function (t) {
+  const { model, sync, signIn, watches } = phoneRestoreFixture(t);
+  const writes = [];
+  let clearOldInput;
+  sync.openInput = function openInputACB(code, uid, epoch) {
+    writes.push({ kind: "idle", code, uid, epoch });
+    if (epoch) return Promise.resolve();
+    return new Promise(function waitForIdleACB(resolve) { clearOldInput = resolve; });
+  };
+  sync.setStick = async function setStickACB(code, uid, direction) {
+    writes.push({ kind: direction, code, uid });
+  };
+  model.requestSeatRestore();
+  signIn();
+  await new Promise(setImmediate);
+  model.setStick("left");
+  assert.deepEqual(writes, [{ kind: "idle", code: "K7M4", uid: "ada", epoch: undefined }]);
+  assert.deepEqual(watches, []);
+
+  clearOldInput();
+  await when(() => model.inputReady);
+  model.setStick("right");
+  assert.deepEqual(writes.slice(1), [
+    { kind: "idle", code: "K7M4", uid: "ada", epoch: "host-epoch" },
+    { kind: "right", code: "K7M4", uid: "ada" },
+  ]);
+});
+
 test("a fresh invite takes precedence over an in-flight phone restore", async function (t) {
   const { model, sync, signIn, watches, claimCount } = phoneRestoreFixture(t);
   let finishCheck;

@@ -318,9 +318,12 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return onDisconnect(roomRef(code, "/inputs/" + uid)).remove();
     },
 
-    // Runs after the disconnect cleanup is scheduled: a fresh idle record for the TV's current epoch.
+    // Reset all input, including action requests. A restoring phone first writes idle without an
+    // epoch so any queued input from the old page is ignored until the TV's connection is known.
     openInput(code, uid, hostInputEpoch) {
-      return set(roomRef(code, "/inputs/" + uid), { stick: "idle", hostInputEpoch: hostInputEpoch ?? null });
+      const input = { stick: "idle" };
+      if (hostInputEpoch) input.hostInputEpoch = hostInputEpoch;
+      return set(roomRef(code, "/inputs/" + uid), input);
     },
 
     clearInput(code, uid) {
