@@ -53,3 +53,7 @@
   margin: 0;
   accent-color: var(--color-ink);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .login:has(.profile-title) .button:active:not(:disabled) { transform: none; }
+}

@@ -20,6 +20,13 @@ We checked team and outcome text in grayscale with the game muted. We enabled Ch
 
 The TV countdown number remained visible with reduced motion. The controller displayed Unavailable for a declined action, but the held control still scaled to 92%. The denial selector also retained its animation name at zero duration because it overrode the reduced-motion rule for the animation name.
 
+## Fixes and recheck
+
+- The controller's focus ring is now outside its action feedback ring. We could see both outlines and read Unavailable when a keyboard action was declined.
+- The Display name field now has a border. It measures 4.72:1 against the field and 5.67:1 against the card. We checked the unfocused field and both settings at 360 px.
+- With reduced motion on, pressing a controller action, a controller setup button or a profile button keeps its size. We held Dash and Save name with the keyboard. Dash kept its pressed colours, and Unavailable stayed visible without an animation. With reduced motion off, Dash still shrank while pressed.
+- In the second muted room run, the TV scorecard focused the Team B wins round 1 heading. We read that result and both named scores in the grayscale quarter-size capture.
+
 ## Open finding
 
 The snakes use their fill to show which team controls them. The two fills measure 1.66:1 against each other. In the quarter-size night-board capture, we could see both snakes, but the board gave no letter or pattern to match either one to its team after it moved across the board. We filed [#444](https://github.com/abdurryy/pushpull/issues/444) for the shared board.

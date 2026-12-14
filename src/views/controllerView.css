@@ -481,10 +481,6 @@
   100% { opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .controller-action-feedback { animation: none; }
-}
-
 .controller-action[data-held="true"]:enabled { --action-face-bg: var(--color-sunken); }
 .controller-action[data-held="true"]:enabled .controller-action-face {
   transform: scale(var(--press-scale));
@@ -494,4 +490,11 @@
 .controller-action[data-held="true"]:enabled .icon {
   background: var(--color-ink);
   color: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controller-action-feedback[data-feedback] { animation: none; }
+
+  .controller .button:active:not(:disabled),
+  .controller-action[data-held="true"]:enabled .controller-action-face { transform: none; }
 }
