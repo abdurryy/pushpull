@@ -15,10 +15,12 @@ async function checkClosingWalls(page, baseUrl) {
   });
   await page.waitForFunction(function narrowedACB() { return window.testWallInset() === 1; });
   try {
-    await page.keyboard.down("a");
+    await page.keyboard.down("w");
+    await page.keyboard.down("t");
     await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
   } finally {
-    await page.keyboard.up("a");
+    await page.keyboard.up("w");
+    await page.keyboard.up("t");
   }
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();
@@ -46,18 +48,19 @@ async function checkKeyboardWraparound(page, baseUrl) {
     };
   });
   await page.keyboard.down("w");
+  await page.keyboard.down("t");
   try {
     await page.waitForFunction(function wrappedACB() { return window.wraparoundCrossed(); });
   } finally {
     await page.keyboard.up("w");
+    await page.keyboard.up("t");
+    await page.keyboard.up("t");
   }
-  // Reverse into the neck across the same seam. The result should still offer a quick replay.
-  await page.keyboard.down("s");
-  try {
-    await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
-  } finally {
-    await page.keyboard.up("s");
-  }
+  await page.evaluate(async function finishByTimeoutACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    demoModel.tick(demoModel.deadline);
+  });
+  await page.getByRole("button", { name: "Continue with a draw", exact: true }).click();
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();
 }
@@ -139,12 +142,12 @@ async function checkInSyncKeyboard(page, baseUrl) {
   await page.keyboard.up("d");
   await page.keyboard.up("h");
 
-  // Both reverse together into the neck, so Team B wins and can start the next round.
-  await page.keyboard.down("a");
-  await page.keyboard.down("f");
+  // Both turn toward the top wall to finish the round.
+  await page.keyboard.down("w");
+  await page.keyboard.down("t");
   await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
-  await page.keyboard.up("a");
-  await page.keyboard.up("f");
+  await page.keyboard.up("w");
+  await page.keyboard.up("t");
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();
 }

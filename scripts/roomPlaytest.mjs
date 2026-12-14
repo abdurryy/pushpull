@@ -17,6 +17,8 @@ import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
 import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 
+import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
+
 const modeScenarios = new Map([
   [DOUBLE_SNAKE, playDoubleSnake],
   [HOT_APPLE, playHotApple],
@@ -68,7 +70,7 @@ async function signInEmulator(page, baseUrl, route, name) {
 
 async function openPhone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  context.setDefaultTimeout(15_000);
+  context.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   return context.newPage();
 }
 
@@ -457,9 +459,9 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("button", { name: "Practice with Team A" }).click();
   await host.getByRole("heading", { name: "Steer together" }).waitFor();
 
-  await holdStick(first, "left");
+  await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
   await host.getByText("Your snake crashed.", { exact: false }).waitFor();
-  await first.mouse.up();
+  await Promise.all([first.mouse.up(), second.mouse.up()]);
   await host.getByText("Waiting for you to steer…").waitFor();
 
   await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
@@ -468,8 +470,8 @@ async function checkPractice(host, [first, second]) {
   await host.getByText("Waiting for you to steer…").waitFor();
 
   await Promise.all([holdStick(first, "up"), holdStick(second, "down")]);
-  await host.getByRole("heading", { name: "Let one player steer" }).waitFor();
-  await host.getByText("Opposite directions cancel, so your snake stopped.", { exact: false }).waitFor();
+  await host.getByRole("heading", { name: "Try one stick" }).waitFor();
+  await host.getByText("Different directions cancel, so your snake stopped.", { exact: false }).waitFor();
   await Promise.all([first.mouse.up(), second.mouse.up()]);
   await host.getByText("Waiting for you to steer…").waitFor();
 
@@ -481,7 +483,7 @@ async function checkPractice(host, [first, second]) {
 
 async function playRoom(browser, baseUrl, options) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  host.setDefaultTimeout(15_000);
+  host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   const rosterA = host.getByRole("region", { name: "Team A" });
   const rosterB = host.getByRole("region", { name: "Team B" });
   const boardLink = host.getByRole("link", { name: "Open game board" });
@@ -667,10 +669,13 @@ async function playRoom(browser, baseUrl, options) {
   });
 
   await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
-    // Releasing Team A's right stick lets its partner steer left into the snake's neck.
-    await phones[1].mouse.up();
+    // Drive Team A into the top wall on an agreed turn.
+    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
+    await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
+
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await expectScore(host, 0, 1);
+    await phones[1].mouse.up();
   });
 
   await step("Replay and check that the 0–1 score carries into Round 2", async function replayACB() {
@@ -739,11 +744,11 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForURL(/\/room\/game/);
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
-    await holdStick(phones[0], "left");
+    await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
     await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
-    await phones[0].mouse.up();
+    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const rematch = host.getByRole("button", { name: "Rematch", exact: true });
     await phones[0].getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
@@ -810,7 +815,7 @@ async function playRoom(browser, baseUrl, options) {
   });
 
   await checkOrchardRound(host, phones, baseUrl);
-  await step("Play a Wraparound crossing from a phone in the same room", async function wraparoundACB() {
+  await step("Play a Wraparound crossing with two phones in the same room", async function wraparoundACB() {
     await host.goto(new URL("/room/game?mode=wraparound", baseUrl).href);
     await host.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }), 0.99);
@@ -825,11 +830,11 @@ async function playRoom(browser, baseUrl, options) {
         return head.y === demoModel.mode.rows - 1 && neck.y === 0;
       };
     });
-    await holdStick(phones[0], "up");
+    await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
     try {
       await host.waitForFunction(function wrappedACB() { return window.wraparoundCrossed(); });
     } finally {
-      await phones[0].mouse.up();
+      await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
     await host.getByRole("link", { name: "Back to room" }).click();
   });
@@ -1076,7 +1081,7 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const sessions = [{ name: "TV", phone: host }];
   const phones = [];
-  host.setDefaultTimeout(15_000);
+  host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   console.log(`Mode: ${mode.label} (${mode.id}) · seed: ${seed}`);
 
   async function trace(session) {
