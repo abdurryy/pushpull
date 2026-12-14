@@ -57,7 +57,7 @@ function feedItems(events, actions) {
 
 function renderFeedItemCB(item, index) {
   return (
-    <li key={item.id} className={"tv-game-feed-item tv-game-feed-age-" + index}>
+    <li key={item.id} className={"tv-game-feed-item " + (index === 0 ? "tv-game-feed-new" : "tv-game-feed-old")}>
       <TeamChip team={item.team}>{item.team.toUpperCase()} · {item.verb}</TeamChip>
     </li>
   );
@@ -92,7 +92,7 @@ function TeamCell({ team, score, slots, progress, flipped, stopped }) {
         <div className="tv-game-team-detail">
           {slots?.length > 0 && <ul className="tv-game-charges" aria-label={"Team " + team.toUpperCase() + " actions"}>{slots.map(renderChargeCB)}</ul>}
           {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
-          {flipped && <span className="tv-game-progress">{flipped}</span>}
+          {flipped && <span className="tv-game-progress"><span className="tv-game-flipped-name">{flipped}</span> flipped</span>}
           {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
         </div>
       </div>
@@ -109,11 +109,11 @@ function raceProgress(props, team) {
   return counts[team] + " of " + goal + (props.checkpointProgress ? " checkpoints" : " apples");
 }
 
-// Switcheroo (#86): the name of the teammate whose stick is flipped right now.
+// Switcheroo (#86): the name of the teammate whose stick is flipped right now, or null.
 function flippedPlayer(cue, players, team) {
   const seat = cue?.[team]?.activeSeat;
   if (seat === null || seat === undefined) return null;
-  return (players?.[team]?.[seat]?.name || "Player " + (seat + 1)) + " flipped";
+  return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
 }
 
 function roundText(roundNumber, bestOf) {
