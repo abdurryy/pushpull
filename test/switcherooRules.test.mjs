@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stepRound, timeOutRound } from "../src/model/doubleSnakeRules.js";
+import { makeDemoModel } from "../src/model/DemoModel.js";
+import { DOUBLE_SNAKE, SWITCHEROO } from "../src/model/roundModes.js";
 import {
   createSwitcherooRound, FLIP_INTERVAL_TICKS, FLIP_WARNING_TICKS, stepSwitcherooRound, switcherooPhase,
 } from "../src/model/switcherooRules.js";
@@ -66,4 +68,20 @@ test("steering into a neck still awards the other team a point, and simultaneous
   assert.deepEqual(tie.score, round.score);
   assert.equal(timeOutRound(round).outcome, "tie");
   assert.equal(timeOutRound({ ...round, a: { ...round.a, growth: 1 } }).outcome, "a");
+});
+
+test("the host publishes the current and upcoming seats only for a live Switcheroo round", () => {
+  const game = makeDemoModel();
+  assert.equal(game.startRound(SWITCHEROO, null), true);
+  assert.equal(game.actionSnapshot.switcherooCue.a.activeSeat, null);
+  const warning = FLIP_INTERVAL_TICKS - FLIP_WARNING_TICKS;
+  for (let tick = 0; tick < warning; tick += 1) game.tick();
+  assert.equal(game.actionSnapshot.switcherooCue.a.warningSeat, 0);
+  assert.equal(game.actionSnapshot.switcherooCue.a.switchAtTick, FLIP_INTERVAL_TICKS);
+  for (let tick = warning; tick < FLIP_INTERVAL_TICKS; tick += 1) game.tick();
+  assert.equal(game.actionSnapshot.switcherooCue.b.activeSeat, 0);
+  assert.equal(game.actionSnapshot.switcherooCue.b.warningSeat, null);
+  game.leaveDemo();
+  assert.equal(game.startRound(DOUBLE_SNAKE, null), true);
+  assert.equal(game.actionSnapshot.switcherooCue, undefined);
 });
