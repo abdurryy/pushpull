@@ -1,0 +1,101 @@
+// Tests: Checkpoint Chase action confirmation, charges and movement through the shared action engine.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { nextCheckpoint } from "../src/model/checkpointChaseRules.js";
+import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
+import { CHECKPOINT_CHASE, getRoundMode } from "../src/model/roundModes.js";
+
+const mode = getRoundMode(CHECKPOINT_CHASE);
+const [tag, corner] = mode.actions.map(function actionIdCB(action) { return action.id; });
+const seats = keyboardTeamSeats();
+
+function snakeAt(x, y, heading = "right") {
+  return { heading, body: [{ x, y }] };
+}
+
+function request(team, actionId, id = team + "-press") {
+  return { id, roundId: "race", modeId: mode.id, team, seat: seats[team][0], actionId };
+}
+
+function tick(state, round, inputs, presses = [], tickNumber = 1) {
+  const { state: nextState, accepted } = advanceRoundActions(state, { presses, seats, inputs, round, tick: tickNumber });
+  return { state: nextState, accepted, round: mode.step(round, { inputs, actions: accepted }) };
+}
+
+test("Tag keeps the snake in place, advances only the current marker and spends the charge once", function () {
+  const start = { ...mode.setup(), a: snakeAt(6, 6) };
+  const state = startRoundActions("race", mode);
+  const press = request("a", tag);
+  const play = tick(state, start, ["right", "right", null, null], [press]);
+  assert.equal(play.accepted.length, 1);
+  assert.equal(play.accepted[0].actionId, tag);
+  assert.deepEqual(play.round.a, start.a);
+  assert.equal(play.round.progress.a, 1);
+  assert.notDeepEqual(nextCheckpoint(play.round, "a"), nextCheckpoint(start, "a"));
+  assert.equal(roundActionSnapshot(play.state, 1, []).a[0].state, "spent");
+  const duplicate = tick(play.state, play.round, [null, null, null, null], [press], 2);
+  assert.deepEqual(duplicate.accepted, []);
+  assert.equal(duplicate.state.a[0].charges, 0);
+  assert.equal(roundActionSnapshot(startRoundActions("replay", mode), 0, []).a[0].state, "ready");
+
+  const future = { ...mode.setup(), a: snakeAt(7, 4, "up") };
+  const early = tick(state, future, ["up", "up", null, null], [press]);
+  assert.deepEqual(early.accepted, []);
+  assert.equal(early.round.progress.a, 0);
+  assert.equal(early.state.a[0].charges, 1);
+});
+
+test("a request can be confirmed on the second tick and a mistimed request expires with its charge", function () {
+  const round = { ...mode.setup(), a: snakeAt(6, 6) };
+  const press = request("a", tag);
+  const idle = [null, null, null, null];
+  const waiting = tick(startRoundActions("race", mode), round, idle, [press]);
+  assert.equal(roundActionSnapshot(waiting.state, 1, []).a[0].state, "pending");
+  const confirmed = tick(waiting.state, waiting.round, ["right", "right", null, null], [], 2);
+  assert.equal(confirmed.round.progress.a, 1);
+  assert.equal(confirmed.state.a[0].charges, 0);
+
+  const stillWaiting = tick(waiting.state, waiting.round, idle, [press], 2);
+  const expired = tick(stillWaiting.state, stillWaiting.round, idle, [], 3);
+  assert.equal(expired.state.a[0].charges, 1);
+  assert.equal(expired.state.denied.a1[0], press.id);
+  assert.equal(roundActionSnapshot(expired.state, 3, []).a[0].state, "ready");
+});
+
+test("Corner cut collects on entry then turns, whichever teammate holds the entry", function () {
+  for (const [first, second] of [["right", "up"], ["up", "right"]]) {
+    const round = { ...mode.setup(), a: snakeAt(6, 6) };
+    const turned = tick(startRoundActions("race", mode), round, [first, second, null, null], [request("a", corner)]);
+    assert.equal(turned.accepted.length, 1);
+    assert.deepEqual(turned.round.a.body[0], { x: 7, y: 5 });
+    assert.equal(turned.round.a.heading, "up");
+    assert.equal(turned.round.progress.a, 1);
+    assert.equal(turned.state.a[1].charges, 0);
+  }
+});
+
+test("Corner cut checks entry and exit collisions, preserving only a checkpoint safely entered", function () {
+  for (const [rivalRow, expectedProgress] of [[6, 0], [5, 1]]) {
+    const round = { ...mode.setup(), a: snakeAt(6, 6), b: snakeAt(7, rivalRow) };
+    const crashed = tick(startRoundActions("race", mode), round, ["right", "up", null, null], [request("a", corner)]);
+    assert.equal(crashed.round.outcome, "b");
+    assert.equal(crashed.round.endCause.teams.a, "rival");
+    assert.equal(crashed.round.progress.a, expectedProgress);
+    assert.equal(crashed.state.a[1].charges, 0);
+  }
+});
+
+test("both teams' actions can finish on the same tick without awarding either team the round", function () {
+  const round = {
+    ...mode.setup(), a: snakeAt(9, 3), b: snakeAt(14, 3, "left"), progress: { a: 2, b: 2 },
+  };
+  const result = tick(startRoundActions("race", mode), round, ["right", "up", "left", "left"], [
+    request("a", corner), request("b", tag),
+  ]);
+  assert.equal(result.accepted.length, 2);
+  assert.deepEqual(result.round.progress, { a: 3, b: 3 });
+  assert.equal(result.round.outcome, "tie");
+  assert.deepEqual(result.round.score, { a: 0, b: 0 });
+  assert.deepEqual(result.round.a.body[0], { x: 10, y: 2 });
+  assert.deepEqual(result.round.b.body[0], { x: 14, y: 3 });
+});
