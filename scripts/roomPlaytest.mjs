@@ -17,6 +17,8 @@ import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
 import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 
+import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
+
 const modeScenarios = new Map([
   [DOUBLE_SNAKE, playDoubleSnake],
   [HOT_APPLE, playHotApple],
@@ -68,7 +70,7 @@ async function signInEmulator(page, baseUrl, route, name) {
 
 async function openPhone(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  context.setDefaultTimeout(15_000);
+  context.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   return context.newPage();
 }
 
@@ -481,7 +483,7 @@ async function checkPractice(host, [first, second]) {
 
 async function playRoom(browser, baseUrl, options) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  host.setDefaultTimeout(15_000);
+  host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   const rosterA = host.getByRole("region", { name: "Team A" });
   const rosterB = host.getByRole("region", { name: "Team B" });
   const boardLink = host.getByRole("link", { name: "Open game board" });
@@ -1079,7 +1081,7 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const sessions = [{ name: "TV", phone: host }];
   const phones = [];
-  host.setDefaultTimeout(15_000);
+  host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   console.log(`Mode: ${mode.label} (${mode.id}) · seed: ${seed}`);
 
   async function trace(session) {
