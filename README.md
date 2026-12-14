@@ -137,7 +137,9 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
 │   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
 │   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
-│   │   ├── demoView.jsx/.css     # Double Snake board, keyboard controls and round results
+│   │   ├── demoView.jsx/.css     # keyboard board (/demo): Double Snake board, keyboard controls and round results
+│   │   ├── tvGameView.jsx/.css   # room board on the TV: a one-row rail with scores, charges and events, then the board
+│   │   ├── roundCopy.js          # shared words about a running round (outcome, board label, weather, walls)
 │   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
 │   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
 │   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
@@ -241,6 +243,7 @@ _Required in the mid-project review._
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
+- TV game screen for sofa distance: during a round only a one-row rail (scores, action charges, event feed, round and timer, weather that changes play, sound) and a board that fills the rest of the screen
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
 - In Sync rules for keyboard and hosted boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)
