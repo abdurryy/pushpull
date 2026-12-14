@@ -93,7 +93,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     get roundResult() {
-      return this.testId ? null : summarizeRound(this.round, this.appleCounts);
+      return this.testId ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
     },
 
     // The finished match for the summary screen, or null while the match is still running (#99).
@@ -420,7 +420,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = round;
         this.appleCounts = countRoundApples(this.appleCounts, round.stepEvents);
         this.roundActions = grantRoundActions(state, actionGrants);
-        const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks);
+        const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks, this.seconds);
         this.teamwork = teamwork.state;
         moments = teamwork.events;
       }

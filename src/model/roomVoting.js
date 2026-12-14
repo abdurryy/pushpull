@@ -25,7 +25,8 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   const voteClosesAt = now + (second ? VOTE_MS : SINGLE_CHOICE_VOTE_MS);
   if (voteClosesAt + MODE_INTRO_MS + COUNTDOWN_MS >= expiresAt) return;
   const round = {
-    number: (previous?.number ?? 0) + 1,
+    // A vote that returned to the lobby never started its round.
+    number: previous && match.phase === "lobby" ? previous.number : (previous?.number ?? 0) + 1,
     choices: second ? { first, second } : { first },
     eligible,
     voteClosesAt,

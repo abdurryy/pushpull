@@ -38,7 +38,7 @@ In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one
 - **Echo step** (`sync-echo-step`). After an agreed move, call the action and let one stick go neutral while the other keeps the last direction. The snake takes exactly one straight step. Turning or agreeing after a stop requires both sticks again.
 - **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
 
-**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Mode-specific phone buttons are tracked in [#141](https://github.com/abdurryy/pushpull/issues/141).
+**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
 
 Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room` checks agreement through the phone joysticks.
 
@@ -53,7 +53,7 @@ Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board.
 
 **Crate pilot.** `orchard-sprint-crates` is the same race with one neutral crate per round. It drops 40 ticks in, at the Lucky Box spot. A team with a spent action that steers into it gets the first spent slot back, in button order, and the TV names the action. A team with both actions ready leaves it on the board. A crash on the crate grants nothing. No default mode list picks the pilot until #106 records the decision. The Quick turn replacement fixture from the issue is not built yet.
 
-**Try it.** Open `/demo?mode=orchard-sprint` (or `?mode=orchard-sprint-crates`) for the keyboard board. In a room, the host opens `/room/game?mode=orchard-sprint` and starts the round there. The phone controller still shows the four Double Snake buttons, so room players can steer but can't call Sprint or Reel apple until the controller renders each mode's slots (#141). Run `node --test test/orchardSprintRules.test.mjs test/orchardSprintActions.test.mjs test/luckyBox.test.mjs` for the pickups, crashes, timeouts, both actions and the crate. By hand:
+**Try it.** Open `/demo?mode=orchard-sprint` (or `?mode=orchard-sprint-crates`) for the keyboard board. In a room, the host opens `/room/game?mode=orchard-sprint` and starts the round there. Both teammates get two full touch zones for Sprint and Reel apple. Run `node --test test/orchardSprintRules.test.mjs test/orchardSprintActions.test.mjs test/luckyBox.test.mjs` for the pickups, crashes, timeouts, both actions and the crate. By hand:
 
 1. Eat an apple, crash one snake into a wall, crash both head-on and let the clock run out on equal counts. A respawned snake never lands on the other snake.
 2. Start Double Snake afterwards and check that its board and scoring are unchanged.
@@ -65,5 +65,11 @@ Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board.
 The phone writes a press to its own input record. A press carries an action ID, slot, round ID, mode ID, current host input epoch and unique press ID. The host checks both teammates' requests in the game tick and publishes the slots and the numbered action events. The board and sound use the same event list. The controller reads the current slot state and only receives new confirmations as feedback after reconnecting.
 
 The Firebase rules allow only the host to publish the round state. They check a new press against the player's seat, team, active round, epoch and action slot. The existing Double Snake button fields are kept for older room checks.
+
+The phone shows Ready, Pending, Spent or Cooling down from the latest TV snapshot. The cooldown ring advances with the TV's ticks. Both teammates see Counted when the TV executes the action. An expired request produces Unavailable on the phone that sent it. A refill or replacement keeps the same touch zone, and reconnecting restores the current slots without replaying old confirmations.
+
+With the Firebase emulators running, use `npm run test:room -- --action-feedback` for the Double Snake and Orchard Sprint controller checks.
+
+For the device check in #141, record the browser and OS on a physical iPhone and Android phone. Try steering with one thumb while calling an action with the other, rotate the phone and check the safe areas. Compare a confirmed action, a missed window and a spent slot. Check the visible feedback with vibration off, then check vibration on devices that support it. Record the observed results in the PR.
 
 For the keyboard playground, the first two action rows are keys `1 2 3 4` and `5 6 7 8`, in player order with Team A first. Slots three and four use `Z X C V` and `B N M ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).

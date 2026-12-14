@@ -12,13 +12,18 @@ export function makeControllerModel(room) {
     },
 
     setActionHeld(action, held) {
-      if (held && !this.heldActions[action]) room?.pressButton(action);
+      const accepted = held && !this.heldActions[action] && (!room || room.pressButton(action));
       this.heldActions[action] = held;
+      return Boolean(accepted);
+    },
+
+    clearActions() {
+      this.heldActions = {};
     },
 
     clearInput() {
       this.setStick("idle");
-      this.heldActions = {};
+      this.clearActions();
     },
   }, {}, { autoBind: true });
 }

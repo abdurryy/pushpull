@@ -26,6 +26,6 @@ function confirmUnison({ round, team, inputs, seats, presses }) {
 }
 
 export const inSyncActions = [
-  { id: ECHO_STEP, label: "Echo step", icon: "sync_alt", call: "One holds the last direction while the other lets go", confirm: confirmEchoStep },
-  { id: UNISON, label: "Unison", icon: "double_arrow", call: "Tap together and push the same way", confirm: confirmUnison },
+  { id: ECHO_STEP, label: "Echo step", icon: "sync_alt", call: "One holds the last direction while the other lets go", when: "right after you have moved together.", confirm: confirmEchoStep },
+  { id: UNISON, label: "Unison", icon: "double_arrow", call: "Tap together and push the same way", when: "when both players agree on a direction.", confirm: confirmUnison },
 ];
