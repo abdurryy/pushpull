@@ -6,6 +6,7 @@ import {
 } from "../src/model/hotAppleRules.js";
 import { COLUMNS, ROWS, startingSnakes } from "../src/model/doubleSnakeRules.js";
 import { hasCell } from "../src/model/luckyBoxRules.js";
+import { getRoundMode, HOT_APPLE } from "../src/model/roundModes.js";
 
 const idle = [null, null, null, null];
 
@@ -23,12 +24,14 @@ test("a fresh round puts one neutral apple on either mirrored centre cell", func
 });
 
 test("a clean pickup starts the clock at zero and a full hold adds one point", function () {
+  const { holdGoal } = getRoundMode(HOT_APPLE);
+  assert.equal(holdGoal, 16);
   const round = { ...createHotAppleRound({ a: 2, b: 1 }), a: snake(9, 6), apple: { x: 10, y: 6 } };
   let next = stepHotAppleRound(round, ["right", "right", null, null]);
   assert.equal(next.carrier, "a");
   assert.equal(next.holdTicks, 0);
   assert.equal(next.apple, null);
-  for (let ticks = 1; ticks < HOT_APPLE_HOLD_TICKS; ticks += 1) {
+  for (let ticks = 1; ticks < holdGoal; ticks += 1) {
     next = stepHotAppleRound(next, idle);
     assert.equal(next.holdTicks, ticks);
     assert.equal(next.outcome, null);
@@ -36,7 +39,7 @@ test("a clean pickup starts the clock at zero and a full hold adds one point", f
   next = stepHotAppleRound(next, idle);
   assert.equal(next.outcome, "a");
   assert.equal(next.endCause.kind, "hotAppleHeld");
-  assert.equal(next.holdTicks, HOT_APPLE_HOLD_TICKS);
+  assert.equal(next.holdTicks, holdGoal);
   assert.deepEqual(next.score, { a: 3, b: 1 });
   assert.equal(stepHotAppleRound(next, idle), next);
   assert.equal(timeOutHotAppleRound(next), next);

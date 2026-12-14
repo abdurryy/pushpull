@@ -45,6 +45,30 @@ test("Steady grip banks one extra tick, reports once and scores just one point",
   assert.equal(roundActionSnapshot(startRoundActions("replay", mode), 0, []).a[0].state, "ready");
 });
 
+test("the chaser can reach a normal pickup lead after the old grip deadline", function () {
+  let round = mode.setup(undefined, () => 0);
+  const stepsToApple = round.apple.x - round.a.body[0].x;
+  for (let step = 0; step < stepsToApple; step += 1) {
+    round = mode.step(round, { inputs: ["right", "right", null, null] });
+  }
+  assert.equal(round.carrier, "a");
+
+  let result = tick(startRoundActions("hold", mode), round,
+    ["right", "right", null, null], [request("a", grip)]);
+  assert.equal(result.round.holdTicks, 2);
+  result = tick(result.state, result.round, idle, [], 2);
+  for (let elapsed = 3; elapsed <= 7; elapsed += 1) {
+    result = tick(result.state, result.round, [null, null, "left", "left"], [], elapsed);
+  }
+  assert.equal(result.round.holdTicks, 8);
+  assert.equal(result.round.outcome, null);
+
+  result = tick(result.state, result.round, [null, null, "left", "left"], [request("b", rattle)], 8);
+  assert.equal(result.accepted[0]?.actionId, rattle);
+  assert.equal(result.round.holdTicks, 8);
+  assert.equal(result.round.outcome, null);
+});
+
 test("a risky grip spends its charge but drops the apple before any scoring", function () {
   const round = { ...board(HOT_APPLE_HOLD_TICKS - 1), a: { heading: "left", body: [{ x: 0, y: 0 }] } };
   const crash = tick(startRoundActions("hold", mode), round, ["left", "left", null, null], [request("a", grip)]);

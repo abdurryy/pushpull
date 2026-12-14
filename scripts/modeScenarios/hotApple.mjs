@@ -1,8 +1,8 @@
-// Browser regression: a Hot Apple vote, phone action states and a single hold point.
+// Browser regression: a Hot Apple vote, a contested hold and a single hold point.
 import assert from "node:assert/strict";
 
 export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound }) {
-  const [caller, partner, chaser] = phones;
+  const [caller, partner, chaser, chasePartner] = phones;
   const grip = caller.getByRole("button", { name: "Steady grip", exact: true });
   const teammateGrip = partner.getByRole("button", { name: "Steady grip", exact: true });
   const rattle = chaser.getByRole("button", { name: "Rattle", exact: true });
@@ -20,6 +20,8 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
         return {
           carrier: demoModel.round?.carrier,
           hold: demoModel.round?.holdTicks,
+          carrierX: demoModel.round?.a.body[0].x,
+          chaserX: demoModel.round?.b.body[0].x,
           grips: demoModel.events.filter(function gripCB(event) { return event.actionId === "hot-apple-steady-grip"; }).length,
         };
       };
@@ -40,7 +42,28 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
     const state = await host.evaluate(() => window.hotAppleState());
     assert.equal(state.grips, 1);
     assert.ok(state.hold >= 2);
+  });
+  await step("Use Rattle after the old grip deadline and verify the winning hold", async function contestHoldACB() {
+    try {
+      await Promise.all([holdStick(chaser, "left"), holdStick(chasePartner, "left")]);
+      await waitForRoomSticks(host, [null, null, "left", "left"]);
+      await host.waitForFunction(function nearCarrierACB() {
+        const { carrierX, chaserX } = window.hotAppleState();
+        return chaserX - carrierX === 2;
+      });
+    } finally {
+      await Promise.all([chaser.mouse.up(), chasePartner.mouse.up()]);
+    }
+    await host.getByText(/^Team A holds the apple \((8|9|10|11|12|13) of 16\)$/).waitFor();
+    try {
+      await rattle.press("Enter");
+      await Promise.all([holdStick(chaser, "left"), holdStick(chasePartner, "left")]);
+      await rattle.and(chaser.locator('[data-action-state="spent"]')).waitFor();
+    } finally {
+      await Promise.all([chaser.mouse.up(), chasePartner.mouse.up()]);
+    }
     await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
     await host.getByText("Team A now has 1 win.", { exact: true }).waitFor();
+    assert.equal(await host.evaluate(() => window.hotAppleState().hold), 16);
   });
 }
