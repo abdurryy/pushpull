@@ -86,6 +86,7 @@
 }
 
 .vote-option .button { overflow-wrap: anywhere; }
+.controller-ballot .vote-option .button { min-block-size: var(--controller-button); }
 
 @media (orientation: portrait) {
   .controller-ballot .vote-options { grid-template-columns: minmax(0, 1fr); }

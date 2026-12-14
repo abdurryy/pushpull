@@ -152,7 +152,7 @@ export function TvGameView(props) {
   const warning = seconds !== null && seconds <= WARNING_SECONDS && playing;
   const feed = playing ? feedItems(props.events, props.modeActions) : [];
 
-  if (props.ballot) {
+  if (props.ballot && !props.reconnecting) {
     return (
       <TvBallotView ballot={props.ballot} error={props.roomError}>
         <MusicTrack name={musicFor(playing, round)} muted={!props.soundOn} />

@@ -12,7 +12,7 @@ import { TvBallotView } from "./tvBallotView.jsx";
 import "./roomView.css";
 
 export function RoomView(props) {
-  if (props.ballot) {
+  if (props.ballot && props.connected && props.hostOnline) {
     return (
       <TvBallotView ballot={props.ballot} error={props.error}>
         <MusicTrack name="lobby" muted={!props.soundOn} />

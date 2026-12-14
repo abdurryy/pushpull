@@ -94,7 +94,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }
 
   return (
     <section className="controller-ballot" aria-labelledby="controller-ballot-title">
-      <h1 id="controller-ballot-title">{title}</h1>
+      <h1 id="controller-ballot-title" aria-live="polite">{title}</h1>
       {round && ballot.winner && <StatusMessage kind="success">{ballot.winner} won the vote.</StatusMessage>}
       {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}

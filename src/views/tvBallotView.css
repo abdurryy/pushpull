@@ -23,6 +23,4 @@
 }
 
 .tv-ballot .mode-intro p { margin: 0; }
-.tv-ballot .mode-intro-goal,
-.tv-ballot .mode-intro p { max-inline-size: none; }
 .tv-ballot .mode-intro .mode-intro-goal { margin: 0; font-size: inherit; }

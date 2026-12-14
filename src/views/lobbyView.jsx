@@ -32,7 +32,7 @@ function describeWeather(result, nearYou) {
 }
 
 export function LobbyView(props) {
-  if (props.ballot) {
+  if (props.ballot && props.connected) {
     return (
       <TvBallotView ballot={props.ballot} error={props.roomError}>
         <MusicTrack name="lobby" muted={!props.soundOn} />
