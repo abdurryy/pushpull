@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode }) {
+export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture }) {
   const [first, second] = phones;
   const dash = first.getByRole("button", { name: "Dash", exact: true });
   const slot = state => host.waitForFunction(function dashStateACB(expected) {
@@ -78,11 +78,13 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
         await screen.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true }).waitFor();
         await screen.getByRole("region", { name: "Double Snake votes" }).getByText("Kim", { exact: true }).waitFor();
       }
+      await capture(host, "tv-three-votes");
       await first.getByRole("button", { name: "Double Snake", exact: true }).press("Enter");
       for (const screen of [host, ...phones]) {
         await screen.getByText("Double Snake won the vote.", { exact: true }).waitFor();
         await screen.getByRole("region", { name: "Double Snake votes" }).getByText("Ada", { exact: true }).waitFor();
       }
+      await capture(host, "tv-vote-reveal");
       await portrait.getByText("Turn your phone sideways", { exact: true }).waitFor();
       await portrait.getByText("Double Snake", { exact: true }).waitFor();
       await portrait.getByRole("heading", { name: waiting }).waitFor();
