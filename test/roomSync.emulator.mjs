@@ -1,4 +1,5 @@
 // Integration check: run against the local Realtime Database emulator only.
+import { CLOSING_WALLS, HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL, WARNING_TICKS } from "../src/model/closingWallsRules.js";
 import assert from "node:assert/strict";
 import { deleteApp, initializeApp } from "firebase/app";
 import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, set } from "firebase/database";
@@ -15,6 +16,87 @@ import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
 
 const apps = [];
 const models = [];
+
+// #88: the selected mode and confirmed actions follow the same Firebase contract as Double Snake.
+async function checkClosingWalls() {
+  const host = client("walls-tv", "walls-tv", () => [CLOSING_WALLS, DOUBLE_SNAKE]);
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("walls-" + uid));
+  const game = makeDemoModel();
+  const disconnectActions = connectRoundActionSync(game);
+
+  async function startWalls() {
+    assert.equal(await host.model.openRoundVote(null, CLOSING_WALLS), true, host.model.error);
+    const voteId = host.model.liveMatch.activeRoundId;
+    await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === voteId));
+    await Promise.all(phones.map(async function voteWallsCB(phone) {
+      assert.equal(await phone.model.castVote(CLOSING_WALLS), true, phone.model.error);
+    }));
+    await eventually(() => host.model.liveMatch?.phase === "playing");
+    const id = host.model.liveMatch.activeRoundId;
+    assert.equal(game.startRound(CLOSING_WALLS, null, host.model, null, id), true);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.id === id));
+    for (const phone of phones) {
+      assert.equal(phone.model.liveRoundActions.modeId, CLOSING_WALLS);
+      assert.deepEqual(phone.model.liveRoundActions[phone.model.side].map(({ label, state }) => [label, state]),
+        [["Tuck tail", "ready"], ["Hold wall", "ready"]]);
+    }
+    return id;
+  }
+
+  try {
+    await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+    await host.model.createRoom();
+    await eventually(() => host.model.room?.hostOnline === true);
+    for (const [index, phone] of phones.entries()) {
+      await phone.model.joinRoom(host.model.code);
+      await eventually(() => phone.model.inputReady);
+      const side = index < 2 ? "a" : "b";
+      await phone.model.pickSide(side);
+      await eventually(() => phone.model.side === side);
+    }
+    await eventually(() => host.model.canStart);
+    const firstId = await startWalls();
+    while (game.ticks < SHRINK_INTERVAL - WARNING_TICKS) game.tick();
+    assert.equal(game.round.wallWarning.ticksLeft, WARNING_TICKS);
+
+    const caller = makeControllerModel(phones[0].model);
+    const partner = makeControllerModel(phones[1].model);
+    caller.setStick("right");
+    caller.setActionHeld(TUCK_TAIL, true);
+    await eventually(() => host.model.steering[0] === "right" && host.model.roundActionPresses.some(press => press.actionId === TUCK_TAIL));
+    game.tick();
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "pending"));
+    partner.setStick("right");
+    await eventually(() => host.model.steering[1] === "right");
+    game.tick();
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"));
+    caller.setStick("idle");
+    partner.setStick("idle");
+    await eventually(() => host.model.steering.every(stick => !stick));
+
+    while (game.ticks < SHRINK_INTERVAL - 1) game.tick();
+    for (const phone of phones) phone.model.pressButton(HOLD_WALL);
+    await eventually(() => host.model.roundActionPresses.filter(press => press.actionId === HOLD_WALL).length === 4);
+    game.tick();
+    assert.equal(game.round.safeArea.left, 0);
+    assert.equal(game.round.wallDelayed, true);
+    await eventually(() => phones.every(phone => phone.model.actionFeedback[0]?.actionId === HOLD_WALL
+      && phone.model.liveRoundActions?.a[1]?.state === "spent" && phone.model.liveRoundActions?.b[1]?.state === "spent"));
+    game.tick();
+    assert.equal(game.round.safeArea.left, 1);
+    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), [TUCK_TAIL, HOLD_WALL, HOLD_WALL]);
+
+    game.interruptRound();
+    await eventually(() => host.model.liveMatch?.phase === "results");
+    assert.notEqual(await startWalls(), firstId);
+    assert.equal(game.round.safeArea.left, 0);
+    await host.model.departRoom();
+    console.log("Closing Walls passed: four room clients, pending tail tuck, both teams holding one boundary, and fresh replay.");
+  } finally {
+    game.leaveDemo();
+    disconnectActions();
+  }
+}
 
 function client(uid, name = uid || "unsigned", modeIds) {
   const projectId = "demo-pushpull";
@@ -665,6 +747,7 @@ try {
   await checkBallotDeadline();
   await checkHostedRematch();
   await checkHostRemoval();
+  await checkClosingWalls();
 } finally {
   for (const room of models) room.dispose();
   await Promise.all(apps.map(app => deleteApp(app)));
