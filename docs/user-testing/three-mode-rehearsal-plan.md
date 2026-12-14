@@ -1,0 +1,62 @@
+# Three-mode match rehearsal plan
+
+[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Target 22 December 2026 · Session pending
+
+## Goal
+
+Can a new host and four first-time players follow a Best of 5 match through three different modes, recover a phone that returns between rounds, and start a rematch? This is the live release rehearsal. The separate formative evaluation is tracked in [#107](https://github.com/abdurryy/pushpull/issues/107).
+
+## Set up the session
+
+- Invite four first-time players from the target group, such as students or friends who play party games together. Use a first-time host if available. A facilitator reads the tasks and a note-taker records what happens. Use labels such as Player A1 in the notes.
+- Use a 1080p TV and four physical phones, including an iPhone and an Android. Use a laptop for the host screen if available and record which display the players watched.
+- Choose one hosted build with three released modes that can win the normal room ballot. Record the URL, commit, browsers, and device models before starting. If the build offers fewer than three, record the missing mode as a blocker and book the full run once a suitable build is ready.
+- Start at `/tv`. Follow the invite on each phone and let the match open `/room/game` through the usual flow. Before the session, identify how to turn off game sound and enable the device's reduced motion setting for the display showing the board.
+- Ask if taking anonymous notes is OK. Explain that we are testing the game. Ask players to think aloud and record when they need help.
+
+## Run the match
+
+Allow about 30 minutes. Use the first 5 minutes for the introduction and joining, about 20 minutes for the match and rematch, and the final 5 minutes for questions. Record the actual time.
+
+| Task to give the group | What to watch for |
+|---|---|
+| 1. Get everyone into two teams and start a match where the first team to win three rounds wins. | The host selects Best of 5. Players explain the win condition in their own words. |
+| 2. Play the first round. When it ends, tell us who is ahead and work out how to play something different next. | The score changes once, players find the next vote, and the mode that wins the vote starts on the TV. |
+| 3. Between rounds, have one player reload their phone page and find their way back into the match. | The phone shows the current phase and returns to the same team and seat. The match advances once, with the score intact and no movement from a held direction. |
+| 4. Finish the match with three distinct modes played. Repeat one handoff with game sound off and reduced motion enabled on the display. | Players can still tell when voting ends, which mode won, and when they can steer. Track mode and score after each round. If the normal ballots or match length prevent three different modes, record the gap and repeat on the same hosted build. |
+| 5. Play again with the same teams. | The host finds Rematch. The room and seats carry over, the last mode starts again and the score resets to 0-0. |
+
+## Ask after the match
+
+1. How did you know how many rounds your team needed to win?
+2. What told you a round was over and what to do next?
+3. How did you know which mode had won the vote?
+4. What happened when the phone returned to the match?
+5. With sound and motion reduced, what told you it was time to steer?
+6. What did you expect to happen when you chose to play again?
+
+## Record the result
+
+- Date and actual duration:
+- Hosted URL and commit:
+- Host route, phone routes and device/browser details:
+- Facilitator, note-taker and number of participants:
+
+| Round | Mode that won the vote | Mode that started | Score after the round | What we observed |
+|---|---|---|---|---|
+| | | | | |
+
+| Time and task | What players did or said | Players affected | Severity | Follow-up issue |
+|---|---|---|---|---|
+| | | | | |
+
+Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. Record any help we gave. Link each release blocker to its issue.
+
+## Completion checklist
+
+- [ ] The host and players explained Best of 5 and identified voting, the mode reveal, live play and results.
+- [ ] Three distinct modes started and finished in a hosted match. Scores carried over between rounds.
+- [ ] The returning phone recovered its team and seat. The match advanced once.
+- [ ] One handoff was readable with game sound off and reduced motion enabled.
+- [ ] The same room and teams started a rematch at 0-0.
+- [ ] The write-up records the tested build, routes, actual outcomes and links to any blockers. The PR links to that write-up.

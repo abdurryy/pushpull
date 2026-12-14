@@ -1,4 +1,4 @@
-// View: a landscape controller with a floating stick and four independent touch zones.
+// View: a landscape controller with a floating stick and independent action touch zones.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Countdown } from "./countdown.jsx";
@@ -7,15 +7,22 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./controllerView.css";
 
-const buttons = [
-  { id: "dash", label: "Dash", icon: "bolt", heldProp: "dashHeld" },
-  { id: "ping", label: "Ping", icon: "radar", heldProp: "pingHeld" },
-  { id: "shed", label: "Shed", icon: "content_cut", heldProp: "shedHeld" },
-  { id: "hold", label: "Hold up", icon: "front_hand", heldProp: "holdHeld" },
+const previewButtons = [
+  { id: "dash", label: "Dash", icon: "bolt" },
+  { id: "ping", label: "Ping", icon: "radar" },
+  { id: "shed", label: "Shed", icon: "content_cut" },
+  { id: "hold", label: "Hold up", icon: "front_hand" },
 ];
+const actionStateText = { ready: "Ready", pending: "Pending", spent: "Spent", cooldown: "Cooling down" };
+const emptyFeedback = { confirmations: [], denial: null };
 
 function readToken(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+}
+
+function vibrateAction(denied = false) {
+  const pulse = readToken("--press-vibration-ms");
+  navigator.vibrate?.(denied ? [pulse, pulse, pulse] : pulse);
 }
 
 function isInstalled() {
@@ -117,10 +124,11 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
 }
 
 export function ControllerView({
-  onClear, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  onClear, onClearActions, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  actionPanel, actionFeedback, actionDenial,
   rematchStatus,
   ballot, onVote, countdown, countdownPaused,
-  leftHanded = false, vibration = true, ...heldActions
+  leftHanded = false, vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
   const stickPad = useRef(null);
@@ -129,10 +137,14 @@ export function ControllerView({
   const buttonKeys = useRef(new Map());
   const [mode, setMode] = useState("setup");
   const [stick, setStick] = useState(null);
+  const [shownFeedback, setShownFeedback] = useState(emptyFeedback);
+  const previousFeedback = useRef({ confirmations: actionFeedback, denial: actionDenial });
   const active = mode === "active" || mode === "fullscreen";
   const connectionPaused = Boolean(unavailable || reconnecting || hostAway);
   const inputPaused = connectionPaused || countdownPaused || Boolean(ballot);
   const waitingForNextMatch = Boolean(rematchStatus);
+  const buttons = actionPanel?.slots ?? previewButtons;
+  const actionContext = [actionPanel?.id, ...buttons.map(function idCB(button) { return button.id; })].join("|");
 
   // The live controller stays open between rounds, including while the TV starts one.
   useControllerWakeLock(Boolean(active && team && !connectionPaused));
@@ -143,6 +155,7 @@ export function ControllerView({
       buttonPointers.current.clear();
       buttonKeys.current.clear();
       setStick(null);
+      setShownFeedback(emptyFeedback);
       onClear();
     }
 
@@ -174,6 +187,25 @@ export function ControllerView({
       onClear();
     };
   }, [onClear, inputPaused, leftHanded, waitingForNextMatch]);
+
+  useEffect(function resetActionTouchesACB() {
+    // A replacement keeps its slot but must never inherit the old action's held pointer.
+    buttonPointers.current.clear();
+    buttonKeys.current.clear();
+    onClearActions();
+    setShownFeedback(emptyFeedback);
+  }, [actionContext, onClearActions]);
+
+  useEffect(function showActionFeedbackACB() {
+    const previous = previousFeedback.current;
+    previousFeedback.current = { confirmations: actionFeedback, denial: actionDenial };
+    if (!active || inputPaused || waitingForNextMatch || document.hidden) return;
+    const confirmations = previous.confirmations === actionFeedback ? [] : actionFeedback ?? [];
+    const denial = previous.denial === actionDenial ? null : actionDenial;
+    if (!confirmations.length && !denial) return;
+    setShownFeedback({ confirmations, denial });
+    if (vibration) vibrateAction(Boolean(denial));
+  }, [actionFeedback, actionDenial, active, inputPaused, waitingForNextMatch, vibration]);
 
   async function enterACB() {
     if (isInstalled()) {
@@ -240,8 +272,7 @@ export function ControllerView({
     if (buttonPointers.current.has(name) || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     buttonPointers.current.set(name, event.pointerId);
-    onAction(name, true);
-    if (vibration) navigator.vibrate?.(readToken("--press-vibration-ms"));
+    pressActionACB(name);
   }
 
   function actionReleaseACB(event) {
@@ -258,7 +289,7 @@ export function ControllerView({
     const keys = buttonKeys.current.get(name) || new Set();
     keys.add(event.key);
     buttonKeys.current.set(name, keys);
-    onAction(name, true);
+    pressActionACB(name);
   }
 
   function actionKeyUpACB(event) {
@@ -283,9 +314,12 @@ export function ControllerView({
     if (event.detail !== 0) return;
     const name = event.currentTarget.value;
     if (buttonPointers.current.has(name) || buttonKeys.current.get(name)?.size) return;
-    onAction(name, true);
+    pressActionACB(name);
     onAction(name, false);
-    if (vibration) navigator.vibrate?.(readToken("--press-vibration-ms"));
+  }
+
+  function pressActionACB(name) {
+    if (onAction(name, true) && vibration) vibrateAction();
   }
 
   function contextMenuACB(event) { event.preventDefault(); }
@@ -343,6 +377,8 @@ export function ControllerView({
   const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || playingMode || rematchStatus);
   const statusRole = error ? "alert" : "status";
   const teamAndRoom = team && <><TeamChip team={team} />{" · "}<span className="numbers">{roomCode}</span></>;
+  const latestCue = shownFeedback.denial || shownFeedback.confirmations.at(-1);
+  const latestAction = buttons.find(function cueButtonCB(button) { return button.id === latestCue?.actionId; });
 
   return (
     <main ref={screen} className="controller" aria-label={team ? "Push/Pull room controller" : "Push/Pull controller preview"}>
@@ -384,22 +420,45 @@ export function ControllerView({
               </span>
             </div>
           </div>
-          <div className="controller-actions" role="group" aria-label="Actions">
-            {buttons.map(function actionButtonCB(button) {
+          <div className="controller-actions" data-count={buttons.length} role="group" aria-label="Actions">
+            {!buttons.length && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
+              {actionPanel?.loading ? "Getting actions from the TV…" : "This mode has no actions."}
+            </StatusMessage>}
+            {buttons.map(function actionButtonCB(button, index) {
+              const status = actionStateText[button.state];
+              const statusId = "controller-action-state-" + index;
+              const confirmation = shownFeedback.confirmations.find(function matchesCB(event) { return event.actionId === button.id; });
+              const denial = shownFeedback.denial?.actionId === button.id ? shownFeedback.denial : null;
+              const cue = denial || confirmation;
+              const unavailableAction = button.state === "spent" || button.state === "cooldown";
               return (
-                <button key={button.id} type="button" value={button.id}
-                  className="controller-action" data-held={Boolean(heldActions[button.heldProp])}
+                <button key={button.slot ?? index} type="button" value={button.id} aria-label={button.label}
+                  aria-describedby={status ? statusId : undefined} aria-disabled={unavailableAction || undefined}
+                  className="controller-action" data-held={Boolean(heldActions[button.id])}
+                  data-action-state={button.state}
                   disabled={inputPaused || waitingForNextMatch} onClick={actionClickACB}
                   onPointerDown={actionDownACB} onPointerUp={actionReleaseACB}
                   onPointerCancel={actionReleaseACB} onLostPointerCapture={actionReleaseACB}
                   onKeyDown={actionKeyDownACB} onKeyUp={actionKeyUpACB} onBlur={actionBlurACB}>
                   <span className="controller-action-face">
-                    <span className="icon" aria-hidden="true">{button.icon}</span>
+                    <span className="controller-action-icon" aria-hidden="true">
+                      <span className="icon">{button.icon}</span>
+                      {button.state === "cooldown" && <span className="controller-action-meter"
+                        style={{ "--cooldown-progress": (button.cooldownProgress ?? 0) * 100 + "%" }} />}
+                    </span>
                     <span>{button.label}</span>
+                    {status && <span className="controller-action-state" id={statusId}>{status}</span>}
                   </span>
+                  {cue && <span key={cue.id} aria-hidden="true" className="controller-action-feedback"
+                    data-feedback={denial ? "denied" : "confirmed"}>{denial ? "Unavailable" : "Counted"}</span>}
                 </button>
               );
             })}
+          </div>
+          <div className="visually-hidden" role="status">
+            {latestAction && <span key={latestCue.id}>
+              {latestAction.label + (shownFeedback.denial ? " unavailable" : " counted")}
+            </span>}
           </div>
           <Countdown value={countdown} compact />
         </div>

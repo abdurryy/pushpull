@@ -29,6 +29,6 @@ function confirmSlipstream({ round, team, inputs }) {
 }
 
 export const wraparoundActions = [
-  { id: EDGE_HOOK, label: "Edge hook", icon: "turn_right", call: "Caller holds out, partner turns at the exit", confirm: confirmEdgeHook },
-  { id: SLIPSTREAM, label: "Slipstream", icon: "fast_forward", call: "Push out across the edge together", confirm: confirmSlipstream },
+  { id: EDGE_HOOK, label: "Edge hook", icon: "turn_right", call: "Caller holds out, partner turns at the exit", when: "when you reach the board edge.", confirm: confirmEdgeHook },
+  { id: SLIPSTREAM, label: "Slipstream", icon: "fast_forward", call: "Push out across the edge together", when: "when both sticks point across an edge.", confirm: confirmSlipstream },
 ];

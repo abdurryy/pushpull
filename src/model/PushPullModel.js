@@ -37,6 +37,8 @@ export const model = {
   weatherPromiseState: {},
   // The weather where the host is, found from the IP address when the TV lobby opens.
   localWeatherPromiseState: {},
+  // The mode the TV host is reading about in the mode picker (#136). Players still vote on the round's mode.
+  pickedModeId: "double-snake",
 
   // Called by the auth listener whenever someone's session changes.
   setUser(user) {
@@ -84,6 +86,11 @@ export const model = {
   // The model only tracks its progress; it doesn't know which service is behind it.
   trackAuthRequest(promise) {
     resolvePromise(promise, this.authPromiseState);
+  },
+
+  // The TV host picks a mode in the mode picker to see its rule.
+  pickMode(modeId) {
+    this.pickedModeId = modeId;
   },
 
   // The TV host types the city the group is playing in.

@@ -119,6 +119,7 @@ Commits:
 
 - **Commit your own code with your own git identity** (your KTH email). The course checks that everyone commits in reasonable proportion, and your individual reflection asks which code you wrote.
 - Commit messages are short and imperative: `Add search view`, `Fix crash when API returns empty list`.
+- Build checks the PR's commit messages, title and description for disallowed attribution. Use the Build log to find the offending line. Edit the PR text on GitHub, amend the last commit with `git commit --amend`, or use `git rebase --exec` to amend an earlier commit by subject. If you already pushed the commits, create a new branch before rewriting, then push it normally and open a replacement PR.
 - Never commit `node_modules/`, `dist/`, `.env*` or API keys. `.gitignore` already covers these.
 
 ## Writing issues and pull requests

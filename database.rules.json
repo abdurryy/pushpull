@@ -176,6 +176,9 @@
               "state": {
                 ".validate": "newData.val() == 'ready' || newData.val() == 'pending' || newData.val() == 'spent' || newData.val() == 'cooldown'"
               },
+              "cooldownProgress": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.parent().child('state').val() == 'cooldown'"
+              },
               "$other": {
                 ".validate": false
               }
@@ -205,8 +208,19 @@
               "state": {
                 ".validate": "newData.val() == 'ready' || newData.val() == 'pending' || newData.val() == 'spent' || newData.val() == 'cooldown'"
               },
+              "cooldownProgress": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.parent().child('state').val() == 'cooldown'"
+              },
               "$other": {
                 ".validate": false
+              }
+            }
+          },
+          "denied": {
+            "$seat": {
+              ".validate": "$seat.matches(/^s[1-4]$/)",
+              "$slot": {
+                ".validate": "$slot.matches(/^[0-3]$/) && newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
               }
             }
           },

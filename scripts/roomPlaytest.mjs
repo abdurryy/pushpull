@@ -26,6 +26,7 @@ const ACTIONS = { Dash: "dash", Ping: "ping", Shed: "shed", "Hold up": "hold" };
 const USAGE = `Usage:
   npm run test:room
   npm run test:room -- --input-timing
+  npm run test:room -- --action-feedback
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
 
@@ -131,6 +132,81 @@ async function openTestBallot(host, phones, button, draw = 0) {
     await original.evaluate(function restoreDrawACB(random) { Math.random = random; });
     await original.dispose();
   }
+}
+
+async function checkDoubleSnakeFeedback(host, phones) {
+  const [caller, partner] = phones;
+  const actions = caller.getByRole("group", { name: "Actions", exact: true });
+  const dash = actions.getByRole("button", { name: "Dash", exact: true });
+  await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
+  assert.equal(await actions.getByRole("button").count(), 4);
+  await caller.evaluate(function recordVibrationACB() {
+    window.actionVibrations = [];
+    Object.defineProperty(navigator, "vibrate", {
+      configurable: true,
+      value(pattern) { window.actionVibrations.push(pattern); return true; },
+    });
+  });
+  try {
+    await dash.click();
+    await dash.and(caller.locator('[data-action-state="pending"]')).waitFor();
+    await dash.locator('[data-feedback="denied"]').waitFor();
+    assert.equal(await dash.locator('[data-feedback="confirmed"]').count(), 0);
+    assert.equal(await partner.getByRole("button", { name: "Dash" }).locator('[data-feedback="denied"]').count(), 0);
+    await caller.waitForFunction(function refusedBuzzACB() {
+      return window.actionVibrations.some(function doubleBuzzCB(pattern) { return Array.isArray(pattern) && pattern.length === 3; });
+    });
+  } finally {
+    await caller.evaluate(function restoreVibrationACB() { delete navigator.vibrate; delete window.actionVibrations; });
+  }
+
+  const ping = actions.getByRole("button", { name: "Ping", exact: true });
+  await holdStick(caller, "right");
+  await holdStick(partner, "right");
+  try {
+    await waitForRoomSticks(host, ["right", "right", null, null]);
+    await ping.press("Enter");
+    await ping.and(caller.locator('[data-action-state="cooldown"]')).waitFor();
+    await ping.locator(".controller-action-meter").waitFor();
+    await ping.locator('[data-feedback="confirmed"]').waitFor();
+    await partner.getByRole("button", { name: "Ping", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+  } finally {
+    await Promise.all([caller.mouse.up(), partner.mouse.up()]);
+  }
+  await ping.and(caller.locator('[data-action-state="ready"]')).waitFor();
+  await waitForRoomSticks(host, [null, null, null, null]);
+}
+
+async function checkOrchardFeedback(host, phones) {
+  const [caller, partner] = phones;
+  const actions = caller.getByRole("group", { name: "Actions", exact: true });
+  const sprint = actions.getByRole("button", { name: "Sprint", exact: true });
+  await sprint.and(caller.locator('[data-action-state="ready"]')).waitFor();
+  assert.equal(await actions.getByRole("button").count(), 2);
+  await actions.getByRole("button", { name: "Reel apple", exact: true }).waitFor();
+
+  const session = await caller.context().newCDPSession(caller);
+  const stick = await caller.getByRole("group", { name: "Joystick: idle" }).boundingBox();
+  const button = await sprint.boundingBox();
+  const center = { id: 1, x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 };
+  const right = { ...center, x: center.x + STICK_OFFSETS.right[0] };
+  const action = { id: 2, x: button.x + button.width / 2, y: button.y + button.height / 2 };
+  try {
+    await holdStick(partner, "right");
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [right] });
+    await waitForRoomSticks(host, ["right", "right", null, null]);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [right, action] });
+    await sprint.locator('[data-feedback="confirmed"]').waitFor();
+    await sprint.and(caller.locator('[data-action-state="spent"]')).waitFor();
+    await partner.getByRole("button", { name: "Sprint", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+    await caller.getByRole("group", { name: "Joystick: right" }).waitFor();
+  } finally {
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await session.detach();
+    await partner.mouse.up();
+  }
+  await waitForRoomSticks(host, [null, null, null, null]);
 }
 
 async function checkInputTiming(host, phones) {
@@ -390,7 +466,7 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("link", { name: "Return to room" }).click();
 }
 
-async function playRoom(browser, baseUrl, inputTiming) {
+async function playRoom(browser, baseUrl, options) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(15_000);
   const rosterA = host.getByRole("region", { name: "Team A" });
@@ -460,11 +536,24 @@ async function playRoom(browser, baseUrl, inputTiming) {
   });
 
   let finishForecast;
-  if (inputTiming) {
+  if (options["input-timing"]) {
     await step("Measure steering from four phones to the TV and from the TV to the game tick", function measureACB() {
       return checkInputTiming(host, phones);
     });
     await host.goto(new URL("/room", baseUrl).href);
+    await closeRoom(host);
+    return;
+  }
+
+  if (options["action-feedback"]) {
+    await step("Confirm Double Snake feedback and cooldown on both teammates’ phones", async function doubleSnakeACB() {
+      await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
+      await voteForMode(phones, "Double Snake");
+      await host.getByText("Round 1", { exact: true }).waitFor();
+      await checkDoubleSnakeFeedback(host, phones);
+      await host.getByRole("link", { name: "Back to room" }).click();
+    });
+    await checkOrchardRound(host, phones, baseUrl, checkOrchardFeedback);
     await closeRoom(host);
     return;
   }
@@ -678,20 +767,7 @@ async function playRoom(browser, baseUrl, inputTiming) {
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 
-  await step("Open Orchard Sprint and check that its vote launches the apple race", async function orchardVoteACB() {
-    await host.getByRole("link", { name: "Open game board" }).waitFor();
-    await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
-    await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
-    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
-    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
-    await voteForMode(phones, "Orchard Sprint");
-    await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();
-    await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
-    await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
-    await phones[0].getByText("Orchard Sprint", { exact: true }).waitFor();
-    await host.getByRole("link", { name: "Back to room" }).click();
-  });
-
+  await checkOrchardRound(host, phones, baseUrl);
   await step("Play a Wraparound crossing from a phone in the same room", async function wraparoundACB() {
     await host.goto(new URL("/room/game?mode=wraparound", baseUrl).href);
     await host.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
@@ -715,9 +791,25 @@ async function playRoom(browser, baseUrl, inputTiming) {
     }
     await host.getByRole("link", { name: "Back to room" }).click();
   });
-
   await closeRoom(host);
   console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
+}
+
+async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
+  await step("Open Orchard Sprint and check that its vote launches the apple race", async function orchardVoteACB() {
+    await host.getByRole("link", { name: "Open game board" }).waitFor();
+    await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
+    await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
+    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    await voteForMode(phones, "Orchard Sprint");
+    await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();
+    await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
+    await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
+    await phones[0].getByText("Orchard Sprint", { exact: true }).waitFor();
+    await checkFeedback?.(host, phones);
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
 }
 
 async function closeRoom(host) {
@@ -976,6 +1068,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     room: { type: "string" },
     "input-timing": { type: "boolean" },
+    "action-feedback": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -988,6 +1081,8 @@ async function main() {
   if (code !== null && !validRoomCode(code)) throw new Error("Enter a valid four-character room code with --room.");
   const hosted = values["preview-url"] !== undefined;
   assert.ok(!values["input-timing"] || (!code && !hosted), "--input-timing starts its own emulator room.");
+  assert.ok(!values["action-feedback"] || (!code && !hosted && !values["input-timing"]),
+    "--action-feedback starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");
@@ -1003,7 +1098,7 @@ async function main() {
     if (!code) {
       const browser = await chromium.launch({ headless: !headed });
       try {
-        await playRoom(browser, baseUrl, values["input-timing"]);
+        await playRoom(browser, baseUrl, values);
       } finally {
         await browser.close();
       }
