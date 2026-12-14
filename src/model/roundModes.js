@@ -106,8 +106,8 @@ const checkpointChase = {
   weather: [],
   combineSticks,
   setup: createCheckpointRound,
-  step(round, { inputs }) {
-    return stepCheckpointRound(round, inputs);
+  step(round, { inputs, actions }) {
+    return stepCheckpointRound(round, inputs, actions);
   },
   timeout: timeOutCheckpointRound,
   actions: checkpointChaseActions,

@@ -67,14 +67,25 @@ function finishByProgress(round, kind) {
   return finishCheckpointRound(round, outcome, { kind, progress });
 }
 
-export function stepCheckpointRound(round, inputs) {
-  if (round.outcome) return round;
-  const next = moveBoth(round, {
-    a: combineSticks(inputs[0], inputs[1], round.a.heading),
-    b: combineSticks(inputs[2], inputs[3], round.b.heading),
-  });
+function firstHeading(action, first, second, heading) {
+  if (action?.tag) return null;
+  return action?.entry ?? combineSticks(first, second, heading);
+}
 
-  // Score only after both teams had the same opportunity to move this tick.
+export function stepCheckpointRound(round, inputs, actions = []) {
+  if (round.outcome) return round;
+  const a = actions.find(function teamACB(action) { return action.team === "a"; });
+  const b = actions.find(function teamBCB(action) { return action.team === "b"; });
+  let next = moveBoth(round, {
+    a: firstHeading(a, inputs[0], inputs[1], round.a.heading),
+    b: firstHeading(b, inputs[2], inputs[3], round.b.heading),
+  });
+  if (next.outcome) return next;
+  if (a?.tag) collectCheckpoint(next, "a", a.tag);
+  if (b?.tag) collectCheckpoint(next, "b", b.tag);
+  if (a?.exit || b?.exit) next = moveBoth(next, { a: a?.exit, b: b?.exit });
+
+  // Score after both substeps, so a safe finish on the same tick ties.
   if (!next.outcome && Math.max(next.progress.a, next.progress.b) === CHECKPOINT_COUNT) {
     return finishByProgress(next, "checkpointFinish");
   }
