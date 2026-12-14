@@ -213,10 +213,16 @@ export function DemoView(props) {
         )}
       </div>
       <div className="demo-playfield">
-        {roomMode ? (
-          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId)}
-            secondsLeft={props.interrupted ? null : seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />
-        ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
+        <ScoreBar
+          scoreA={score.a}
+          scoreB={score.b}
+          title={roomMode ? roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId) : undefined}
+          secondsLeft={props.interrupted ? null : seconds}
+          pickups={props.pickups}
+          pickupGoal={props.pickupGoal}
+          checkpointProgress={props.checkpointProgress}
+          checkpointGoal={props.checkpointGoal}
+        />
         {props.crate && !props.interrupted && (roomMode || playing) && (
           <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
         )}
@@ -231,6 +237,7 @@ export function DemoView(props) {
               rows={props.rows}
               snakes={props.snakes}
               apples={props.apples}
+              checkpoints={props.checkpoints}
               box={props.box}
               effects={props.events}
               pings={playing ? round?.pings : undefined}
@@ -280,6 +287,14 @@ export function DemoView(props) {
         ) : <section className="demo-keys" aria-labelledby="demo-keys-title">
           <h2 id="demo-keys-title">Keyboard controls</h2>
           <p>Opposite directions cancel. Key order: ↑ ← ↓ →.</p>
+          {props.checkpointGoal && (
+            <p>Action keys for A1, A2, B1 and B2: {props.modeActions.map(function actionKeysCB(action, slot) {
+              const players = props.keyGroups.length;
+              const keys = props.actionKeys.slice(slot * players, (slot + 1) * players)
+                .map(function keyLabelCB(code) { return code.replace(/^(Digit|Key)/, ""); });
+              return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {keys.join(", ")}</Fragment>;
+            })}.</p>
+          )}
           <ul>
             {props.keyGroups.map(function renderKeysCB(group) {
               return (

@@ -155,6 +155,8 @@ export function modeCatalogue() {
 
 export function roundVoteChoices(modeId) {
   const available = [...modes.keys()].filter(function defaultModeCB(id) { return id !== ORCHARD_SPRINT_CRATES; });
-  const choices = chooseBallotModes(available);
-  return modeId === ORCHARD_SPRINT_CRATES ? [modeId, ...choices.slice(0, 1)] : choices;
+  if (!modes.has(modeId)) return chooseBallotModes(available);
+  // Keep the mode picked by the host eligible, and draw its opponent from the other playable modes.
+  const alternatives = available.filter(function alternativeCB(id) { return id !== modeId; });
+  return [modeId, ...chooseBallotModes(alternatives).slice(0, 1)];
 }

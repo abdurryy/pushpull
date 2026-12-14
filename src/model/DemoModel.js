@@ -1,5 +1,6 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { action, makeAutoObservable, reaction } from "mobx";
+import { nextCheckpoint } from "./checkpointChaseRules.js";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
@@ -178,6 +179,15 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get boardApples() {
       return this.round?.apple ? [this.round.apple] : [];
+    },
+
+    get boardCheckpoints() {
+      const round = this.round;
+      if (!round?.progress || !this.mode?.checkpointGoal) return [];
+      return ["a", "b"].flatMap(function checkpointCB(team) {
+        const marker = nextCheckpoint(round, team);
+        return marker ? [{ ...marker, team, number: round.progress[team] + 1 }] : [];
+      });
     },
 
     // Each team's two sticks, so the board can show both teammates' directions.
