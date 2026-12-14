@@ -537,14 +537,17 @@ function laterRoundMatch(phase, id = "second-round", number = 2) {
   };
 }
 
-async function countdownPhone(t, presses = [], offset = 0, readyWrites = []) {
+async function countdownPhone(t, presses = [], offset = 0, readyWrites = [], afterReadyWrite) {
   const sync = fakeSync();
   sync.offset = offset;
   sync.joinRoom = async function joinRoomACB(code) { return code; };
   sync.openInput = async function openInputACB() {};
   sync.setStick = async function setStickACB(code, uid, direction, roundId) { presses.push([direction, roundId]); };
   sync.sendButton = async function sendButtonACB(code, uid, button) { presses.push(button); };
-  sync.setReady = async function setReadyACB(code, uid, roundId) { readyWrites.push({ code, uid, roundId }); };
+  sync.setReady = async function setReadyACB(code, uid, roundId) {
+    readyWrites.push({ code, uid, roundId });
+    afterReadyWrite?.();
+  };
   const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
   const { model, dispose } = makeRoomModel(sync, session);
   t.after(dispose);
@@ -632,6 +635,22 @@ test("the scorecard uses each player's synced readiness and the next ballot clea
   assert.equal(phone.readyRoundId, null);
   assert.equal(writes.at(-1).roundId, null);
   assert.deepEqual([...phone.readyPlayerIds], []);
+});
+
+test("a rejected readiness write can be retried on the same scorecard", async function (t) {
+  const writes = [];
+  const phone = await countdownPhone(t, [], 0, writes, function rejectFirstACB() {
+    if (writes.length === 1) throw new Error("Could not save readiness");
+  });
+  const match = firstRoundMatch("results", 9_000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match });
+  phone.setReady(true);
+  await when(() => phone.error === "Could not save readiness", { timeout: 1000 });
+  assert.equal(phone.readyRoundId, null);
+
+  phone.setReady(true);
+  assert.deepEqual(writes.map(function idCB(write) { return write.roundId; }), [match.activeRoundId, match.activeRoundId]);
+  assert.equal(phone.error, null);
 });
 
 test("readiness belongs to one round and disconnecting or leaving the round clears it", async function (t) {

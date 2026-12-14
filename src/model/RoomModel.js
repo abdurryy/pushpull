@@ -199,9 +199,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.readyRoundId = roundId;
       if (!this.joined || !this.inputReady || this.reconnectingHost) return;
       const { requestId } = this;
+      if (roundId) this.error = null;
       sync.setReady(this.code, this.user.uid, roundId).catch(function readyFailedACB(error) {
-        if (roundId && model.requestId === requestId && model.readyRoundId === roundId
-          && model.room.inputs?.[model.user?.uid]?.readyRoundId !== roundId) model.setError(error);
+        if (!roundId || model.requestId !== requestId || model.readyRoundId !== roundId
+          || model.room.inputs?.[model.user?.uid]?.readyRoundId === roundId) return;
+        runInAction(function resetReadyACB() {
+          model.readyRoundId = null;
+          model.setError(error);
+        });
       });
     },
 
