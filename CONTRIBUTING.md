@@ -123,7 +123,7 @@ Commits:
 
 ## Writing issues and pull requests
 
-The linked issue is the spec for the pull request. Fill in every section of `.github/ISSUE_TEMPLATE/task.md`:
+The linked issue is the spec for the pull request. Fill in every required section of `.github/ISSUE_TEMPLATE/task.md`:
 
 - **Priority:** `P0` (blocks other work), `P1` (needed for the next milestone) or `P2` (if there's time).
 - **Target date:** `YYYY-MM-DD`, or empty to use the milestone's due date.
@@ -136,6 +136,7 @@ The linked issue is the spec for the pull request. Fill in every section of `.gi
 - **Acceptance criteria:** checkable statements (`- [ ]`), including the states a View must handle and accessibility where it applies (labels, `alt`, real buttons).
 - **How to test:** numbered steps someone can follow, covering the loading, empty and error cases.
 - **Out of scope:** what this issue won't do, so the PR stays small.
+- **Steps** (optional). List the planned commits as a numbered checklist. When those layers apply, order them model, test, presenter, view, CSS, then docs. Each step is one commit that builds and passes `npm test`. Follow the checklist in order and tick each step after you verify it.
 
 When opening a new issue on someone's behalf, ask whether they want it assigned to them unless they already gave an assignment preference. Leave the issue unassigned if they decline or have yet to reply.
 
