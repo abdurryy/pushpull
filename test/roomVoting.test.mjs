@@ -15,13 +15,13 @@ const expiresAt = 60_000;
 // acceptVote runs at 10 s, so the intro and the countdown end at these times.
 const introEndsAt = 10_000 + MODE_INTRO_MS;
 const playStartsAt = introEndsAt + COUNTDOWN_MS;
+const votes = { ada: { choice: "first" }, max: { choice: "second" }, bo: { choice: "second" }, kim: { choice: "second" } };
 
 function open(match, id, hostInputEpoch = epoch) {
   return openVote(match, { epoch: hostInputEpoch, id, eligible, modeIds, now: 1_000, expiresAt, tieBreakChoice: "second" });
 }
 
 function resolve(match, id) {
-  const votes = { ada: { choice: "first" }, max: { choice: "second" }, bo: { choice: "second" }, kim: { choice: "second" } };
   return acceptVote(match, {
     epoch, id, votes, now: 10_000, expiresAt,
   });
@@ -35,7 +35,7 @@ test("Start and Continue only open a ballot, with a different ID for each round"
   assert.equal(open(vote, "second"), undefined);
   assert.equal(startVotedPlay(vote, epoch, "first", 60_000), undefined);
 
-  const resolving = freezeVote(vote, epoch, "first", {}, 9000);
+  const resolving = freezeVote(vote, epoch, "first", votes, 9000);
   const intro = resolve(resolving, "first");
   const countdown = startVotedCountdown(intro, epoch, "first", introEndsAt);
   const playing = startVotedPlay(countdown, epoch, "first", playStartsAt);
@@ -55,7 +55,8 @@ test("the accepted mode remains the same through countdown, play, and a fresh ro
   const vote = open(null, "first");
   assert.equal(freezeVote(vote, epoch, "first", {}, 8999), undefined);
   assert.equal(resolve(vote, "first"), undefined);
-  const intro = resolve(freezeVote(vote, epoch, "first", {}, 9000), "first");
+  assert.equal(freezeVote(vote, epoch, "first", {}, 9000), undefined);
+  const intro = resolve(freezeVote(vote, epoch, "first", votes, 9000), "first");
   assert.equal(intro.phase, "modeIntro");
   assert.equal(startVotedCountdown(intro, epoch, "first", introEndsAt - 1), undefined);
   const countdown = startVotedCountdown(intro, epoch, "first", introEndsAt);
@@ -69,4 +70,14 @@ test("the accepted mode remains the same through countdown, play, and a fresh ro
   assert.equal(activeVote(reconnect).voteResult.modeId, "fixture");
   assert.equal(currentMatch({ hostInputEpoch: "new-connection", match: playing }), null);
   assert.equal(open(playing, "fresh", "new-connection").activeRoundId, "fresh");
+});
+
+test("three votes can wait past eight seconds, but a room nearing expiry cancels the incomplete vote", function () {
+  const vote = open(null, "first");
+  const partial = { ada: votes.ada, max: votes.max, bo: votes.bo };
+  assert.equal(freezeVote(vote, epoch, "first", partial, 10_000), undefined);
+  const expired = freezeVote(vote, epoch, "first", partial, activeVote(vote).voteClosesAt);
+  assert.equal(expired.phase, "lobby");
+  assert.equal(activeVote(expired).voteResult, undefined);
+  assert.equal(activeVote(open(expired, "retried")).number, 1);
 });
