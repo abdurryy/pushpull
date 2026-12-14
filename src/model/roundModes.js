@@ -3,6 +3,8 @@ import { chooseBallotModes } from "./ballot.js";
 import { inSyncActions } from "./inSyncActions.js";
 import { combineInSyncSticks, createInSyncRound, IN_SYNC, inSyncStopReason, stepInSyncRound } from "./inSyncRules.js";
 import { checkpointChaseActions } from "./checkpointChaseActions.js";
+import { hotAppleActions } from "./hotAppleActions.js";
+import { createHotAppleRound, HOT_APPLE_HOLD_TICKS, stepHotAppleRound, timeOutHotAppleRound } from "./hotAppleRules.js";
 import { CHECKPOINT_COUNT, createCheckpointRound, stepCheckpointRound, timeOutCheckpointRound } from "./checkpointChaseRules.js";
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
@@ -21,6 +23,7 @@ import { wraparoundActions } from "./wraparoundActions.js";
 export const SWITCHEROO = "switcheroo";
 export const DOUBLE_SNAKE = "double-snake";
 export const CHECKPOINT_CHASE = "checkpoint-chase";
+export const HOT_APPLE = "hot-apple";
 export const ORCHARD_SPRINT = "orchard-sprint";
 export const WRAPAROUND = "wraparound";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
@@ -142,6 +145,27 @@ const checkpointChase = {
   crate: null,
 };
 
+const hotApple = {
+  id: HOT_APPLE,
+  label: "Hot Apple",
+  rule: "Grab the apple and hold it. A crash drops it for either team.",
+  goal: "Keep possession until the hold meter fills to win the round.",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createHotAppleRound,
+  step(round, { inputs, random, actions }) {
+    return stepHotAppleRound(round, inputs, random, actions);
+  },
+  timeout: timeOutHotAppleRound,
+  actions: hotAppleActions,
+  holdGoal: HOT_APPLE_HOLD_TICKS,
+  crate: null,
+};
+
 const wraparound = {
   id: WRAPAROUND,
   label: "Wraparound",
@@ -169,6 +193,7 @@ const modes = new Map([
   [switcheroo.id, switcheroo],
   [inSync.id, inSync],
   [checkpointChase.id, checkpointChase],
+  [hotApple.id, hotApple],
   [wraparound.id, wraparound],
 ]);
 
@@ -185,7 +210,6 @@ export function allRoundModes() {
 const plannedModes = [
   { id: "wraparound", label: "Wraparound", rule: "Cross an edge to come back on the opposite side." },
   { id: "in-sync", label: "In Sync", rule: "Your snake moves only when both sticks agree." },
-  { id: "hot-apple", label: "Hot Apple", rule: "Grab the apple and hold on to it long enough to score." },
   { id: "closing-walls", label: "Closing Walls", rule: "The board shrinks. Escape before the wall closes in." },
   { id: "switcheroo", label: "Switcheroo", rule: "Now and then one teammate's left and right swap." },
 ];
@@ -193,7 +217,7 @@ const plannedModes = [
 // The mode picker's catalogue (#136): every approved mode, with playable set only for modes that have rules.
 // The Lucky Box pilot stays out, like it does from the vote.
 export function modeCatalogue() {
-  const built = [doubleSnake, orchardSprint, checkpointChase].map(function builtModeCB(mode) {
+  const built = [doubleSnake, orchardSprint, checkpointChase, hotApple].map(function builtModeCB(mode) {
     return { id: mode.id, label: mode.label, rule: mode.rule, playable: true };
   });
   const planned = plannedModes.map(function plannedModeCB(mode) {

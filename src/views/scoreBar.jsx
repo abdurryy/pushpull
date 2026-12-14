@@ -36,6 +36,7 @@ export function ScoreBar(props) {
       </div>
       <div className="score-bar-middle">
         <span className="score-bar-title">{props.title}</span>
+        {props.status && <span className="score-bar-title">{props.status}</span>}
         {hasTimer && (
           <span
             key={warning ? props.secondsLeft : "calm"}
