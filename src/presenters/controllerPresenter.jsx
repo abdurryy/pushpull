@@ -33,6 +33,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       onPickSide={room?.pickSide}
       onLeave={room?.departRoom}
       ballot={hasTeam ? room.playerBallot : null}
+      voterId={hasTeam ? room.user?.uid : null}
       onVote={hasTeam ? room.castVote : undefined}
       voteStatus={hasTeam ? room.voteStatus : null}
       rematchStatus={hasTeam ? room.phoneRematchStatus : null}

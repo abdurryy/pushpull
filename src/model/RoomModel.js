@@ -289,13 +289,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
         counting: phase === "resolving",
         pending: this.ballotPending,
-        error: this.playerVote ? null : this.ballotError,
+        error: this.ballotError,
         canVote: this.canCastVote,
       };
     },
 
     get canCastVote() {
-      if (!this.joined || this.reconnectingHost || this.liveMatch?.phase !== "voting" || this.playerVote || this.ballotPending) return false;
+      if (!this.joined || this.reconnectingHost || this.liveMatch?.phase !== "voting" || this.ballotPending) return false;
       const { uid } = this.user;
       const { seat, side } = this.room.players[uid];
       const voter = this.votedRound?.eligible[seat];
@@ -303,7 +303,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     async castVote(modeId) {
-      if (!this.canCastVote) return false;
+      if (!this.canCastVote || this.playerVote === modeId) return false;
       const { first, second } = this.votedRound.choices;
       const choice = modeId === first ? "first" : second && modeId === second ? "second" : null;
       if (!choice) return false;
@@ -316,7 +316,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         return await sync.castVote(code, roundId, uid, choice);
       } catch {
         runInAction(function reportVoteErrorACB() {
-          if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId && !model.playerVote) {
+          if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId && model.liveMatch.phase === "voting") {
             model.voteSubmission = { roundId, error: "Couldn't save your vote. Try again if voting is still open." };
           }
         });
