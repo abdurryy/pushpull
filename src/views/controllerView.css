@@ -437,7 +437,8 @@
 
 .controller-action:focus-visible::before {
   outline: var(--focus-ring);
-  outline-offset: calc(-1 * var(--focus-offset));
+  /* Keep focus outside the feedback ring drawn inside the same button face. */
+  outline-offset: var(--focus-offset);
 }
 
 .controller-action:is(:disabled, [aria-disabled="true"]) {
@@ -480,10 +481,6 @@
   100% { opacity: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .controller-action-feedback { animation: none; }
-}
-
 .controller-action[data-held="true"]:enabled { --action-face-bg: var(--color-sunken); }
 .controller-action[data-held="true"]:enabled .controller-action-face {
   transform: scale(var(--press-scale));
@@ -493,4 +490,11 @@
 .controller-action[data-held="true"]:enabled .icon {
   background: var(--color-ink);
   color: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controller-action-feedback[data-feedback] { animation: none; }
+
+  .controller .button:active:not(:disabled),
+  .controller-action[data-held="true"]:enabled .controller-action-face { transform: none; }
 }

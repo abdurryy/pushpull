@@ -11,7 +11,7 @@
   padding-inline: var(--space-3);
   background: var(--color-sunken);
   color: var(--color-ink);
-  border: 0;
+  border: var(--focus-offset) solid var(--color-muted);
   border-radius: var(--radius);
   font: inherit;
 }
@@ -52,4 +52,8 @@
   block-size: var(--space-5);
   margin: 0;
   accent-color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login:has(.profile-title) .button:active:not(:disabled) { transform: none; }
 }
