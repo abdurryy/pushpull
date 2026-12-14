@@ -87,7 +87,7 @@ One apple starts in the middle. Steer onto its cell to pick it up, then hold it 
 
 Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle and restores both charges.
 
-**Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases:
+**Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
 1. Pick up the apple, crash and let the other team recover it. Meet head-on at a neutral apple and check that neither team takes it.
 2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds a tick and the crash drops the apple.
