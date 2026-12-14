@@ -7,7 +7,7 @@ import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
-import { TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
+import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
 import { openVote } from "../src/model/roomVoting.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
@@ -26,7 +26,7 @@ function client(uid, name = uid || "unsigned", modeIds) {
   const options = uid ? { mockUserToken: { sub: uid } } : undefined;
   connectDatabaseEmulator(db, "127.0.0.1", 9000, options);
   const session = makeAutoObservable({ user: uid ? { uid, name } : null });
-  const room = makeRoomModel(makeRoomSync(db), session, modeIds);
+  const room = makeRoomModel(makeRoomSync(db), session, modeIds, id => id === fixture.id ? fixture : getRoundMode(id));
   models.push(room);
   return { db, session, model: room.model };
 }
@@ -333,7 +333,7 @@ async function checkRoundActions() {
     await eventually(() => currentPresses().length === 2);
     assert.equal(host.model.room.inputs[first.session.user.uid].button, "dash");
     game.tick();
-    assert.equal(game.round.a.body[0].x, 6);
+    assert.equal(game.round.a.body[0].x, TEAM_A_START_X + 2);
     // Team B has taken one step left from its start.
     assert.equal(game.round.b.body[0].x, TEAM_B_START_X - 1);
     const confirmed = game.events.filter(event => event.actionId === "dash" || event.actionId === "ping");
@@ -352,14 +352,14 @@ async function checkRoundActions() {
     phones[2].model.pressButton("shed");
     await eventually(() => currentPresses().length === 4);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: 6, y: 6 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
     assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 1, y: 5 });
     assert.equal(game.round.b.body.length, 2);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[3]?.state === "spent"
       && phone.model.liveRoundActions.b[2]?.state === "spent"));
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: 7, y: 6 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: 6 });
     assert.equal(game.events.filter(event => event.actionId === "dash" || event.actionId === "ping").length, 2);
     runInAction(() => { game.deadline = 0; });
     game.tick();

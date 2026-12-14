@@ -46,7 +46,8 @@ function sameApple(first, second) {
   return sameCell(first.apple, second.apple);
 }
 
+// "when" finishes the call's sentence on the TV rules card (#104).
 export const orchardSprintActions = [
-  { id: "orchard-sprint", label: "Sprint", icon: "sprint", call: "Sprint down this lane", confirm: confirmSprint },
-  { id: "orchard-reel", label: "Reel apple", icon: "phishing", call: "Aim at the apple together", confirm: confirmReel, contests: sameApple },
+  { id: "orchard-sprint", label: "Sprint", icon: "sprint", call: "Sprint down this lane", when: "when the way to the apple is clear.", confirm: confirmSprint },
+  { id: "orchard-reel", label: "Reel apple", icon: "phishing", call: "Aim at the apple together", when: "when it is two or three cells ahead.", confirm: confirmReel, contests: sameApple },
 ];

@@ -6,8 +6,17 @@ import { promiseStatus } from "../model/resolvePromise.js";
 import { DemoView } from "../views/demoView.jsx";
 import { ResultsPresenter } from "./resultsPresenter.jsx";
 
+// The vote's phases after the phones pick a mode, before the round starts.
+const INTRO_PHASES = ["modeIntro", "countdown"];
+
 export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null }) {
-  const mode = demoModel.mode ?? getRoundMode(modeId);
+  // Once the vote picks a mode, the TV shows that mode's empty board and rules card until the round starts (#104),
+  // also after a round, so the results make way for the next mode's card.
+  const nextMode = INTRO_PHASES.includes(room?.liveMatch?.phase) ? getRoundMode(room.votedRound?.voteResult?.modeId) : null;
+  const mode = nextMode ?? demoModel.mode ?? getRoundMode(modeId);
+  // The round ID keys the next-mode reveal (#124), so a repeated phase update never replays it.
+  const revealKey = nextMode ? room.liveMatch.activeRoundId : null;
+  const round = nextMode ? null : demoModel.round;
   const weather = model.weatherPromiseState;
   function readWeatherACB() {
     return room ? model.chosenWeatherState.data : model.cityQuery.trim() ? model.weatherPromiseState.data : null;
@@ -23,14 +32,17 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
 
   return (
     <DemoView
-      round={demoModel.round}
-      results={demoModel.roundResult && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
-      snakes={demoModel.boardSnakes}
-      apples={demoModel.boardApples}
-      box={demoModel.round?.box}
+      round={round}
+      results={demoModel.roundResult && !nextMode && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
+      snakes={nextMode ? [] : demoModel.boardSnakes}
+      apples={nextMode ? [] : demoModel.boardApples}
+      box={round?.box}
       modeId={mode.id}
+      rule={mode.rule}
+      goal={mode.goal}
+      modeActions={mode.actions}
       crate={mode.crate}
-      pickups={demoModel.round?.pickups}
+      pickups={round?.pickups}
       pickupGoal={mode.pickupGoal}
       luckyResult={demoModel.luckyResult}
       inputs={demoModel.teamInputs}
@@ -51,6 +63,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
       countdown={room?.roundCountdown}
+      revealKey={revealKey}
       columns={mode.columns}
       rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}

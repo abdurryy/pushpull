@@ -17,6 +17,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     await dash.tap();
     await slot("pending");
     await slot("ready");
+    await dash.locator('[data-feedback="denied"]').waitFor();
     assert.equal(await eventCount(), 0);
   });
 
@@ -24,22 +25,15 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     try {
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
       await waitForRoomSticks(host, ["right", "right", null, null]);
-      await dash.focus();
-      await first.keyboard.press("Space");
+      await dash.press("Enter");
       await slot("spent");
       assert.equal(await eventCount(), 1);
     } finally {
       await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
     await waitForRoomSticks(host, [null, null, null, null]);
-    const tick = await host.evaluate(async function readTickACB() {
-      const { demoModel } = await import("/src/model/DemoModel.js");
-      window.regressionTick = () => demoModel.ticks;
-      return window.regressionTick();
-    });
-    await dash.focus();
-    await first.keyboard.press("Space");
-    await host.waitForFunction(function handledACB(before) { return window.regressionTick() >= before + 2; }, tick);
+    await dash.press("Enter");
+    await dash.locator('[data-feedback="denied"]').waitFor();
     assert.equal(await eventCount(), 1);
   });
 

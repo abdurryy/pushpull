@@ -14,7 +14,8 @@
     "shots:controller": "node .agents/skills/ui-design/scripts/screenshot.mjs \"/play/controller\" --click=\"Enter controller\" --name=controller --sizes=phone-sideways",
     "frames": "node .agents/skills/game-feel/scripts/capture-frames.mjs",
     "frames:crash": "node .agents/skills/game-feel/scripts/capture-frames.mjs \"/components\" --click=Crash --selector=.gallery-board --name=crash",
-    "sounds": "node .agents/skills/game-audio/scripts/render-audio.mjs"
+    "sounds": "node .agents/skills/game-audio/scripts/render-audio.mjs",
+    "art": "node scripts/drawModeArt.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
