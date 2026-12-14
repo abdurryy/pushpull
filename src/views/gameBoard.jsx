@@ -50,6 +50,8 @@ export function GameBoard(props) {
       effects: props.effects || [],
       pings: props.pings || [],
       weather: props.weather || null,
+      safeArea: props.safeArea,
+      nextSafeArea: props.nextSafeArea,
       inputs: props.inputs || {},
       tickMs: props.tickMs || DEFAULT_TICK_MS,
     };

@@ -74,13 +74,13 @@ function renderWeatherPartCB(part) {
 }
 
 // The middle of the TV score bar: which round this is, or that the round ended early, and the weather while playing.
-function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId) {
+function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId, walls) {
   if (interrupted) return modeName(modeId) + " · Round ended";
   if (roundNumber === 0) return modeName(modeId);
   return (
     <>
       {modeName(modeId)} · Round {roundNumber}
-      {playing && weatherParts(weather).map(renderWeatherPartCB)}
+      {playing && (walls ?? weatherParts(weather).map(renderWeatherPartCB))}
     </>
   );
 }
@@ -131,6 +131,22 @@ function SwitcherooStatus({ cue, players }) {
 function musicFor(playing, round) {
   if (playing) return "round";
   return round?.outcome ? "results" : null;
+}
+
+function wallTimer(round, tickMs) {
+  if (!round?.safeArea) return null;
+  const { safeArea, wallWarning: warning } = round;
+  if (!warning) {
+    const columns = safeArea.right - safeArea.left + 1;
+    const rows = safeArea.bottom - safeArea.top + 1;
+    return <span className="demo-weather-part">{columns} × {rows} safe area</span>;
+  }
+  const seconds = (warning.ticksLeft * tickMs / 1000).toFixed(1);
+  return (
+    <span className="demo-weather-part" role="timer">
+      {round.wallDelayed ? "Wall held · closes in " : "Walls close in "}{seconds}s
+    </span>
+  );
 }
 
 export function DemoView(props) {
@@ -185,6 +201,7 @@ export function DemoView(props) {
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   const holdLabel = appleHoldLabel(props.appleHold);
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
+  const walls = wallTimer(round, props.tickMs);
 
   const gameBoard = (
     <main className={roomMode ? "demo demo-room" : "demo demo-local"}>
@@ -228,7 +245,7 @@ export function DemoView(props) {
         <ScoreBar
           scoreA={score.a}
           scoreB={score.b}
-          title={roomMode ? roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId) : undefined}
+          title={roomMode ? roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId, walls) : walls}
           secondsLeft={props.interrupted ? null : seconds}
           pickups={props.pickups}
           pickupGoal={props.pickupGoal}
@@ -257,6 +274,8 @@ export function DemoView(props) {
               pings={playing ? round?.pings : undefined}
               inputs={playing ? props.inputs : {}}
               weather={playing ? weather : null}
+              safeArea={round?.safeArea}
+              nextSafeArea={round?.wallWarning?.area}
               tickMs={props.tickMs}
               label={[boardLabel(props.snakes, props.box), holdLabel].filter(Boolean).join(". ")}
             />

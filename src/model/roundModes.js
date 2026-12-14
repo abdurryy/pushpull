@@ -10,6 +10,8 @@ import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
 import { doubleSnakeActions } from "./doubleSnakeActions.js";
+import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
+import { closingWallsActions } from "./closingWallsActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
@@ -28,6 +30,26 @@ export const ORCHARD_SPRINT = "orchard-sprint";
 export const WRAPAROUND = "wraparound";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
 export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
+
+const closingWalls = {
+  id: CLOSING_WALLS,
+  label: "Closing Walls",
+  rule: "Stay inside the dashed boundary before the walls close.",
+  goal: "Keep every part of your snake inside the safe area.",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createClosingWallsRound,
+  step(round, { inputs, tick, random, actions }) {
+    return stepClosingWallsRound(round, inputs, tick, random, actions);
+  },
+  timeout: timeOutRound,
+  actions: closingWallsActions,
+  crate: null,
+};
 
 const doubleSnake = {
   id: DOUBLE_SNAKE,
@@ -189,6 +211,7 @@ const wraparound = {
 const modes = new Map([
   [doubleSnake.id, doubleSnake],
   [orchardSprint.id, orchardSprint],
+  [closingWalls.id, closingWalls],
   [orchardSprintCrates.id, orchardSprintCrates],
   [switcheroo.id, switcheroo],
   [inSync.id, inSync],
