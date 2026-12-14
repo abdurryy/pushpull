@@ -43,6 +43,8 @@ Screen owners maintain both the Presenter and the View. Aryan coordinates the ga
 
 Needs Node.js 22.12 or newer (Vite 8 requires it).
 
+For the issue, branch and pull request workflow, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Copy `.env.example` to `.env.local` and fill in the Firebase web config (Firebase console > Project settings > Your apps, or ask the team). `.env.local` is git-ignored; never commit the real values.
 
 Without Firebase config, the home screen and the TV weather search still work and sign-in shows a setup message. Rooms also need `VITE_FIREBASE_DATABASE_URL`. Sign in from the home page and choose **View profile** to see your account at `/profile`.
@@ -249,15 +251,16 @@ _Required in the mid-project review._
 - Match settings in the TV lobby: the host picks Best of 1, 3, 5 or 7 and sees "First to N wins". The format locks once the match starts and stays locked until a team wins
 - Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
-
-**Planned**
 - The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
-- Match flow between rounds: scoreboard, final podium and rematch (prototype tested with users this week)
 - The TV and phones show a shared countdown for the first round and for rematches. Steering starts at Go and requires a fresh press.
 - A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
-- More game modes: In Sync, Switcheroo, Orchard Sprint, Wraparound, Closing Walls, Checkpoint Chase, Hot Apple
-- Profile: match history and stats
-- Formative user test of the deployed app, and fixes based on it
+- Orchard Sprint is playable in the hosted game.
+
+**Planned**
+- Add [waiting and ready screens on phones](https://github.com/abdurryy/pushpull/issues/125) and run the [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) with scoring, a mode change and a rematch.
+- Finish Wraparound, In Sync, Closing Walls, Switcheroo, Checkpoint Chase and Hot Apple. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Orchard Sprint.
+- Add [match history and stats to the phone profile](https://github.com/abdurryy/pushpull/issues/30).
+- Run the [formative user test](https://github.com/abdurryy/pushpull/issues/107) on the deployed app and [retest the fixes](https://github.com/abdurryy/pushpull/issues/108).
 
 ## Third-party components
 
