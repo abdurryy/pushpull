@@ -8,6 +8,10 @@ import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
+import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase } from "./switcherooRules.js";
+import { switcherooActions } from "./switcherooActions.js";
+
+export const SWITCHEROO = "switcheroo";
 export const DOUBLE_SNAKE = "double-snake";
 export const ORCHARD_SPRINT = "orchard-sprint";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
@@ -68,10 +72,30 @@ const orchardSprintCrates = {
   },
 };
 
+const switcheroo = {
+  id: SWITCHEROO,
+  label: "Switcheroo",
+  rule: "One teammate's left and right swap when the warning ends.",
+  goal: "Keep guiding the snake together and outlast the other team.",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createSwitcherooRound,
+  step: stepSwitcherooRound,
+  timeout: timeOutRound,
+  actions: switcherooActions,
+  switcherooPhase,
+  crate: "lucky",
+};
+
 const modes = new Map([
   [doubleSnake.id, doubleSnake],
   [orchardSprint.id, orchardSprint],
   [orchardSprintCrates.id, orchardSprintCrates],
+  [switcheroo.id, switcheroo],
 ]);
 
 export function getRoundMode(id) {

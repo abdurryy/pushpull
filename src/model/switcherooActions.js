@@ -31,11 +31,11 @@ export const switcherooActions = [
   {
     id: STEADY_STICK, label: "Steady stick", icon: "sync_alt",
     call: "Both push the same horizontal direction while steering is flipped",
-    windowTicks: WINDOW_TICKS, confirm: confirmSteadyStick,
+    when: "while one player is flipped.", windowTicks: WINDOW_TICKS, confirm: confirmSteadyStick,
   },
   {
     id: PASS_THE_FLIP, label: "Pass the flip", icon: "swap_horiz",
     call: "Both tap during the warning to swap who gets flipped next",
-    windowTicks: WINDOW_TICKS, confirm: confirmPassTheFlip,
+    when: "before the warned flip takes effect.", windowTicks: WINDOW_TICKS, confirm: confirmPassTheFlip,
   },
 ];
