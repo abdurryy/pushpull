@@ -88,6 +88,8 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
     return (
       <section className="controller-ballot" aria-labelledby="controller-ballot-title">
         <div role="status"><h1 id="controller-ballot-title">{ballot.winner} won the vote.</h1></div>
+        <StatusMessage kind="waiting">{reconnecting ? "Reconnecting to the TV…" : "Get ready to steer at Go."}</StatusMessage>
+        <ControllerStickPreview />
       </section>
     );
   }
@@ -100,7 +102,7 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
     );
   }
 
-  let status = "Choose one mode or wait for the vote to end.";
+  let status = "Choose one mode.";
   if (ballot.savedMode) status = "You voted for " + ballot.savedMode + ".";
   if (ballot.pending) status = "Saving your vote…";
   if (reconnecting) status = "Reconnecting…";
@@ -121,6 +123,14 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
         })}
       </div>
     </section>
+  );
+}
+
+function ControllerStickPreview() {
+  return (
+    <div className="controller-landscape controller-stick-preview" role="group" aria-label="Joystick: idle" aria-disabled="true">
+      <span className="controller-stick-ring" aria-hidden="true"><span className="controller-stick-thumb" /></span>
+    </div>
   );
 }
 
@@ -214,6 +224,7 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
+      {round.mode && <ControllerStickPreview />}
       <p className="controller-round-turn">
         <span className="icon" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -581,6 +592,8 @@ export function ControllerView({
       <p className="controller-portrait">
         <span className="icon" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
+        {roomStatus && <span className="controller-portrait-status" role={statusRole}>{roomStatus}</span>}
+        {roundPaused && countdown && <span className="controller-portrait-status numbers">Starts in {countdown}</span>}
       </p>
       {!active ? (
         <div className="controller-landscape controller-setup">

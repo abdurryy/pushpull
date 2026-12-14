@@ -206,6 +206,10 @@
 
 .controller-portrait .icon { font-size: var(--space-7); }
 
+.controller-portrait-status {
+  font: var(--weight-regular) var(--text-body) / 1.45 var(--font-text);
+}
+
 .controller-landscape { display: none; }
 
 @media (orientation: landscape) {
@@ -223,6 +227,17 @@
     gap: var(--space-2);
     justify-items: center;
   }
+
+  .controller-stick-preview {
+    display: block;
+    position: relative;
+    block-size: var(--controller-button);
+    inline-size: var(--controller-button);
+    justify-self: center;
+  }
+
+  .controller-stick-preview .controller-stick-ring { border-color: var(--color-muted); }
+  .controller-stick-preview .controller-stick-thumb { background: var(--color-muted); }
 
   .controller-ballot-choices { grid-template-columns: repeat(auto-fit, minmax(var(--controller-button), 1fr)); }
 
