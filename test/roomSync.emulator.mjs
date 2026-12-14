@@ -110,10 +110,13 @@ function client(uid, name = uid || "unsigned", modeIds) {
   const options = uid ? { mockUserToken: { sub: uid } } : undefined;
   connectDatabaseEmulator(db, "127.0.0.1", 9000, options);
   const session = makeAutoObservable({ user: uid ? { uid, name } : null });
-  const room = makeRoomModel(makeRoomSync(db), session, modeIds, id => id === fixture.id ? fixture : getRoundMode(id));
+  // The old 1.5 s intro, so each voted round fits the waits below without a full 25 s intro.
+  const room = makeRoomModel(makeRoomSync(db), session, modeIds, id => id === fixture.id ? fixture : getRoundMode(id), TEST_INTRO_MS);
   models.push(room);
   return { db, session, model: room.model };
 }
+
+const TEST_INTRO_MS = 1_500;
 
 function eventually(predicate) {
   return when(predicate, { timeout: 6000 });
