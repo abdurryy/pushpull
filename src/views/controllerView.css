@@ -209,6 +209,8 @@
     padding-block-start: var(--space-4);
   }
 
+  .controller-vote { max-inline-size: calc(2 * var(--phone-max-width)); }
+
   .controller-portrait,
   .controller-round-turn { display: none; }
 

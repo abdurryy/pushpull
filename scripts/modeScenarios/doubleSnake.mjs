@@ -92,6 +92,8 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       const playerCard = second.getByRole("region", { name: "Double Snake votes" });
       await playerCard.getByText("You", { exact: true }).waitFor();
       assert.equal(await playerCard.getAttribute("data-picked-team"), "a");
+      const lastVoter = second.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true });
+      assert.equal(await lastVoter.evaluate(name => name.getBoundingClientRect().bottom <= window.innerHeight), true);
       await capture(second, "team-a-vote");
       const blueCard = phones[2].getByRole("region", { name: "Double Snake votes" });
       await blueCard.getByText("You", { exact: true }).waitFor();
