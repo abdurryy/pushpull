@@ -50,6 +50,16 @@ function pickupText(endCause, winner) {
   return "Time ran out and " + teamName(ahead) + " had more apples, " + pickups[ahead] + " to " + pickups[otherTeam(ahead)];
 }
 
+function checkpointText({ kind, progress }) {
+  if (kind === "checkpointFinish") {
+    if (progress.a === progress.b) return "Both teams finished on the same tick";
+    return teamName(progress.a > progress.b ? "a" : "b") + " cleared the course first";
+  }
+  if (progress.a === progress.b) return "Time ran out with both teams on " + progress.a + " checkpoints";
+  const ahead = progress.a > progress.b ? "a" : "b";
+  return "Time ran out and " + teamName(ahead) + " led " + progress[ahead] + " to " + progress[otherTeam(ahead)] + " on checkpoints";
+}
+
 // Why the round ended, in one sentence (#356). A tied round that trivia decided says so. No cause, no sentence.
 function endCauseText(endCause, winner) {
   if (!endCause) return null;
@@ -62,6 +72,9 @@ function endCauseText(endCause, winner) {
     const crashed = teams.filter(function crashedCB(team) { return endCause.teams[team]; });
     reason = crashed.map(function describeCB(team) { return crashText(team, endCause.teams[team]); }).join(" and ");
     tied = crashed.length === 2;
+  } else if (endCause.progress) {
+    reason = checkpointText(endCause);
+    tied = endCause.progress.a === endCause.progress.b;
   } else if (endCause.pickups) {
     reason = pickupText(endCause, winner);
     tied = endCause.pickups.a === endCause.pickups.b;

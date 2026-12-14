@@ -32,14 +32,19 @@ function spawnApple(round, random) {
   return pickCell(freeCells(round, COLUMNS, ROWS, [round.box]), random);
 }
 
-export function createRound(score = { a: 0, b: 0 }, random = Math.random) {
+export function startingSnakes() {
   const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: 6 }, { x: TEAM_A_START_X - 1, y: 6 }, { x: TEAM_A_START_X - 2, y: 6 }] };
   const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: 6 }, { x: TEAM_B_START_X + 1, y: 6 }, { x: TEAM_B_START_X + 2, y: 6 }] };
+  return { a, b };
+}
+
+export function createRound(score = { a: 0, b: 0 }, random = Math.random) {
+  const { a, b } = startingSnakes();
   const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, endCause: null, stepEvents: [] };
   return advanceLuckyBox(round, COLUMNS, ROWS, random);
 }
 
-function moveSnake(snake, heading, apple) {
+export function moveSnake(snake, heading, apple) {
   if (!heading || snake.frozenTicks) return { snake, ate: false, moved: false };
   const step = directions[heading];
   const current = snake.body[0];
@@ -67,7 +72,7 @@ function outside({ x, y }) {
 }
 
 // What a snake's head hit on this move: "wall", "self" or "rival", or null when the move is safe.
-function crashCause(move, opponent) {
+export function crashCause(move, opponent) {
   if (!move.moved) return null;
   const [head, ...body] = move.snake.body;
   if (outside(head)) return "wall";
@@ -77,7 +82,7 @@ function crashCause(move, opponent) {
 }
 
 // endCause records why the round ended, so the results screen can explain it (#356).
-function finishRound(round, outcome, endCause) {
+export function finishRound(round, outcome, endCause) {
   return {
     ...round,
     outcome,
@@ -111,6 +116,14 @@ export function timeOutRound(round, kind = "timeout") {
   return finishRound(round, "tie", endCause);
 }
 
+export function headsCollide(round, a, b) {
+  if (!a.moved || !b.moved) return false;
+  const sameHead = sameCell(a.snake.body[0], b.snake.body[0]);
+  const swappedHeads = sameCell(a.snake.body[0], round.b.body[0])
+    && sameCell(b.snake.body[0], round.a.body[0]);
+  return sameHead || swappedHeads;
+}
+
 function moveRound(round, inputs, random, moveA, moveB) {
   const aDirection = moveA ? combineSticks(inputs[0], inputs[1], round.a.heading) : null;
   const bDirection = moveB ? combineSticks(inputs[2], inputs[3], round.b.heading) : null;
@@ -118,10 +131,7 @@ function moveRound(round, inputs, random, moveA, moveB) {
   const b = moveSnake(round.b, bDirection, round.apple);
 
   // Check both proposed positions before either team can collect a pickup.
-  const sameHead = sameCell(a.snake.body[0], b.snake.body[0]);
-  const swappedHeads = sameCell(a.snake.body[0], round.b.body[0])
-    && sameCell(b.snake.body[0], round.a.body[0]);
-  if (a.moved && b.moved && (sameHead || swappedHeads)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
+  if (headsCollide(round, a, b)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
   const causes = { a: crashCause(a, b), b: crashCause(b, a) };
   const crashed = ["a", "b"].filter(function crashedCB(team) { return causes[team]; });
   if (crashed.length) return finishCrash(round, crashed, { kind: "crash", teams: causes });
