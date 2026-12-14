@@ -69,6 +69,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     inputResets: 0,
     // A reconnect starts with current slots and an empty list of confirmations.
     actionFeedback: [],
+    actionRequests: {},
+    actionDenial: null,
     requestId: 0,
     testTime: Date.now(),
     // TV: players joining and leaving the lobby, as { id, kind, team } events for the join and leave sounds (#98).
@@ -398,6 +400,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return !this.reconnectingHost && current?.hostInputEpoch === this.room?.hostInputEpoch ? current : null;
     },
 
+    get phoneActions() {
+      const round = this.liveRoundActions;
+      const match = this.liveMatch;
+      if (match?.phase === "playing" && (!round?.active || round.id !== match.activeRoundId)) {
+        return { id: match.activeRoundId, slots: [], loading: true };
+      }
+      if (!round || round.id !== match?.activeRoundId) return null;
+      return { id: round.id, slots: Object.values(round[this.side] ?? {}) };
+    },
+
     get roundActionSeats() {
       return {
         a: this.teams.a.map(function seatCB(player) { return player.seat + ":" + player.id; }),
@@ -617,17 +629,37 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     updateActionFeedback(room) {
       const previous = this.liveRoundActions;
       const next = room.roundActions;
+      const player = room.players?.[this.user?.uid];
       if (this.role !== "player" || !this.inputReady || !previous || previous.id !== next?.id
         || previous.hostInputEpoch !== next.hostInputEpoch || next.hostInputEpoch !== room.hostInputEpoch
-        || room.hostOnline !== true) {
-        this.actionFeedback = [];
+        || room.hostOnline !== true || player?.side !== this.side) {
+        this.clearActionFeedback();
         return;
       }
-      const team = room.players?.[this.user?.uid]?.side;
       const events = Object.values(next.events ?? {}).filter(function newEventCB(event) {
-        return !Object.hasOwn(previous.events ?? {}, event.id) && event.team === team;
+        return !Object.hasOwn(previous.events ?? {}, event.id) && event.team === player?.side;
       });
       if (events.length) this.actionFeedback = events;
+      for (const [actionId, request] of Object.entries(this.actionRequests)) {
+        const denied = next.denied?.[player?.seat]?.[request.slot] === request.id;
+        if (denied) this.denyAction(actionId);
+        const slot = next[player?.side]?.[request.slot];
+        if (denied || !next.active || slot?.id !== actionId || slot.state === "spent" || slot.state === "cooldown"
+          || events.some(function executedCB(event) { return event.actionId === actionId; })) {
+          delete this.actionRequests[actionId];
+        }
+      }
+    },
+
+    clearActionFeedback() {
+      this.actionFeedback = [];
+      this.actionRequests = {};
+      this.actionDenial = null;
+    },
+
+    denyAction(actionId) {
+      this.actionDenial = { id: crypto.randomUUID(), actionId };
+      return false;
     },
 
     updateTestTime() { this.testTime = Date.now(); },
@@ -654,7 +686,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     clearSteering() {
       this.inputReady = false;
       this.stick = "idle";
-      this.actionFeedback = [];
+      this.clearActionFeedback();
     },
 
     hostPresenceRestored() {
@@ -698,21 +730,32 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     pressButton(button) {
-      if (!this.inputReady || this.reconnectingHost) return;
-      if (this.roundStarting || this.liveMatch?.phase === "results") return;
+      if (!this.inputReady || this.reconnectingHost || this.roundStarting || this.liveMatch?.phase === "results") return false;
       const round = this.liveRoundActions;
       if (!round) {
-        if (BUTTONS.includes(button)) sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
-        return;
+        if (this.liveMatch?.phase === "playing" || !BUTTONS.includes(button)) return this.denyAction(button);
+        sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
+        return true;
       }
-      if (!round.active) return;
-      const slots = round[this.side] ?? [];
+      if (!round.active || (this.liveMatch && round.id !== this.liveMatch.activeRoundId)) return this.denyAction(button);
+      const slots = Object.values(round[this.side] ?? {});
       const slot = slots.find(function matchesCB(candidate) { return candidate.id === button; });
-      if (!slot || slot.state === "spent" || slot.state === "cooldown") return;
-      sync.sendRoundAction(this.code, this.user.uid, {
+      if (!slot || slot.state === "spent" || slot.state === "cooldown" || this.actionRequests[button]) return this.denyAction(button);
+      const request = {
         id: crypto.randomUUID(), actionId: slot.id, slot: String(slot.slot),
         roundId: round.id, modeId: round.modeId, hostInputEpoch: round.hostInputEpoch,
-      }).catch(reportRoomError());
+      };
+      this.actionRequests[button] = request;
+      sync.sendRoundAction(this.code, this.user.uid, request).catch(actionRefusedACB);
+      return true;
+
+      function actionRefusedACB() {
+        runInAction(function denyCurrentRequestACB() {
+          if (model.actionRequests[button]?.id !== request.id) return;
+          delete model.actionRequests[button];
+          model.denyAction(button);
+        });
+      }
     },
 
     publishRoundActions(snapshot, epoch) {

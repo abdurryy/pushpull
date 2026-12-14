@@ -8,7 +8,7 @@ function newSlot(action) {
 
 export function startRoundActions(id, mode) {
   const { actions = [] } = mode;
-  return { id, modeId: mode.id, a: actions.map(newSlot), b: actions.map(newSlot), seen: {} };
+  return { id, modeId: mode.id, a: actions.map(newSlot), b: actions.map(newSlot), seen: {}, denied: {} };
 }
 
 export function keyboardTeamSeats() {
@@ -20,8 +20,12 @@ function matchesRound(state, press, seats) {
     && TEAMS.includes(press.team) && seats[press.team].includes(press.seatKey ?? press.seat);
 }
 
+function denyPress(state, slot, press) {
+  state.denied[press.seat] = { ...state.denied[press.seat], [slot]: press.id };
+}
+
 export function advanceRoundActions(state, { presses, seats, inputs, round, tick }) {
-  const next = { ...state, seen: { ...state.seen } };
+  const next = { ...state, seen: { ...state.seen }, denied: { ...state.denied } };
   const accepted = [];
   const usedSlots = {};
   for (const team of TEAMS) {
@@ -29,8 +33,10 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
     let usedSlot = false;
     next[team] = state[team].map(function resolveSlotCB(slot, index) {
       const { action } = slot;
-      let pending = slot.pending.filter(function stillOpenCB(press) {
-        return press.until >= tick && seats[team].includes(press.seatKey);
+      const pending = slot.pending.filter(function stillOpenCB(press) {
+        const open = press.until >= tick && seats[team].includes(press.seatKey);
+        if (!open) denyPress(next, index, press);
+        return open;
       });
       for (const press of presses) {
         if (press.team !== team || press.actionId !== action.id || !matchesRound(state, press, seats)) continue;
@@ -38,10 +44,12 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
         const key = seatKey + ":" + press.id;
         if (Object.hasOwn(next.seen, key)) continue;
         next.seen[key] = true;
-        if (!slot.charges || slot.nextTick > tick) continue;
         // A second tap from the same seat can't replace or extend its original request.
-        if (pending.some(function sameSeatCB(other) { return other.seatKey === seatKey; })) continue;
-        pending.push({ seat: press.seat, seatKey, until: tick + (action.windowTicks ?? 2) - 1 });
+        if (!slot.charges || slot.nextTick > tick || pending.some(function sameSeatCB(other) { return other.seatKey === seatKey; })) {
+          denyPress(next, index, press);
+          continue;
+        }
+        pending.push({ id: press.id, seat: press.seat, seatKey, until: tick + (action.windowTicks ?? 2) - 1 });
       }
 
       const effect = !usedSlot && pending.length
@@ -50,7 +58,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       if (!effect) return { ...slot, pending };
 
       usedSlot = true;
-      usedSlots[team] = index;
+      usedSlots[team] = { index, pending };
       accepted.push({ ...effect, kind: action.id, actionId: action.id, team });
       return { ...slot, charges: slot.charges - 1, nextTick: tick + (action.cooldown ?? 0), pending: [] };
     });
@@ -63,7 +71,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
 // like two teams reeling the same apple (#83). Actions without a contests check never clash.
 function contested(state, usedSlots, accepted) {
   if (accepted.length !== 2 || accepted[0].actionId !== accepted[1].actionId) return false;
-  const { action } = state.a[usedSlots.a];
+  const { action } = state.a[usedSlots.a.index];
   return Boolean(action.contests?.(accepted[0], accepted[1]));
 }
 
@@ -71,8 +79,10 @@ function contested(state, usedSlots, accepted) {
 function cancelContest(state, next, usedSlots) {
   const cancelled = { ...next };
   for (const team of TEAMS) {
+    const { index, pending } = usedSlots[team];
     const slots = next[team].slice();
-    slots[usedSlots[team]] = { ...state[team][usedSlots[team]], pending: [] };
+    for (const press of pending) denyPress(cancelled, index, press);
+    slots[index] = { ...state[team][index], pending: [] };
     cancelled[team] = slots;
   }
   return cancelled;
@@ -91,11 +101,13 @@ export function grantRoundActions(state, grants = []) {
 }
 
 function publicSlot(slot, tick, index) {
-  const { id, label, icon, call } = slot.action;
+  const { id, label, icon, call, cooldown } = slot.action;
+  const cooling = Boolean(slot.charges && slot.nextTick > tick);
   return {
     id, slot: index, label, icon, call,
     charges: slot.charges,
-    state: !slot.charges ? "spent" : slot.nextTick > tick ? "cooldown" : slot.pending.length ? "pending" : "ready",
+    state: !slot.charges ? "spent" : cooling ? "cooldown" : slot.pending.length ? "pending" : "ready",
+    ...(cooling && { cooldownProgress: 1 - (slot.nextTick - tick) / cooldown }),
   };
 }
 
@@ -110,5 +122,6 @@ export function roundActionSnapshot(state, tick, events) {
     a: state.a.map(function slotACB(slot, index) { return publicSlot(slot, tick, index); }),
     b: state.b.map(function slotBCB(slot, index) { return publicSlot(slot, tick, index); }),
     events: recent,
+    denied: state.denied,
   };
 }

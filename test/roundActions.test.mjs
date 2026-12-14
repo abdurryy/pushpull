@@ -24,9 +24,11 @@ test("two distinct seats are required and a duplicate cannot extend the window",
   let next = step(startRoundActions("round", fixture), 1, [firstTap]);
   next = step(next.state, 2, [firstTap, press("same-seat", "a1")]);
   assert.deepEqual(next.accepted, []);
+  assert.equal(roundActionSnapshot(next.state, 2, []).denied.a1[0], "same-seat");
 
   next = step(next.state, 3, [firstTap, press("two", "a2")]);
   assert.deepEqual(next.accepted, []);
+  assert.equal(roundActionSnapshot(next.state, 3, []).denied.a1[0], "one");
   next = step(next.state, 4, [press("fresh", "a1")]);
   assert.deepEqual(next.accepted.map(function teamCB(event) { return event.team; }), ["a"]);
 });
@@ -57,8 +59,11 @@ test("each team can act on the same tick and visible slot order preserves the ot
   assert.equal(roundActionSnapshot(next.state, 2, []).a[1].state, "cooldown");
   next = step(next.state, 3, [press("during cooldown", "a1", fixtureSolo.id)]);
   assert.deepEqual(next.accepted, []);
+  assert.equal(roundActionSnapshot(next.state, 3, []).a[1].cooldownProgress, 0.25);
+  assert.equal(roundActionSnapshot(next.state, 3, []).denied.a1[1], "during cooldown");
   next = step(next.state, 6, [press("during cooldown", "a1", fixtureSolo.id)]);
   assert.deepEqual(next.accepted, []);
+  assert.equal(roundActionSnapshot(next.state, 6, []).a[1].state, "ready");
   next = step(next.state, 7, [press("after cooldown", "a1", fixtureSolo.id)]);
   assert.equal(next.accepted.length, 1);
 });
