@@ -4,9 +4,12 @@ import { Link } from "react-router-dom";
 import { ModeTile } from "./modeTile.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
+import { TvBallotView } from "./tvBallotView.jsx";
 import "./modePickerView.css";
 
 export function ModePickerView(props) {
+  if (props.ballot) return <TvBallotView ballot={props.ballot} />;
+
   function renderTileCB(mode) {
     return (
       <li key={mode.id}>

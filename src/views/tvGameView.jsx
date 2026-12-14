@@ -10,6 +10,7 @@ import { SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
+import { TvBallotView } from "./tvBallotView.jsx";
 import { formatTime } from "./scoreBar.jsx";
 import { modeName } from "./modeCopy.js";
 import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
@@ -150,6 +151,14 @@ export function TvGameView(props) {
   const seconds = props.interrupted ? null : props.seconds;
   const warning = seconds !== null && seconds <= WARNING_SECONDS && playing;
   const feed = playing ? feedItems(props.events, props.modeActions) : [];
+
+  if (props.ballot && !props.reconnecting) {
+    return (
+      <TvBallotView ballot={props.ballot} error={props.roomError}>
+        <MusicTrack name={musicFor(playing, round)} muted={!props.soundOn} />
+      </TvBallotView>
+    );
+  }
 
   // What the room needs to read now, in the feed's place: a problem, the vote, or how to start.
   function renderMessage() {

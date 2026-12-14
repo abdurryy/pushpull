@@ -1,0 +1,26 @@
+/* View styles: readable mode cards and results on the shared display. */
+.tv-ballot {
+  box-sizing: border-box;
+  display: grid;
+  align-content: safe center;
+  gap: var(--space-4);
+  min-block-size: 100dvh;
+  padding: var(--space-5) var(--tv-safe);
+  font-size: var(--tv-text);
+}
+
+.tv-ballot h1 {
+  margin: 0;
+  font: var(--weight-display) var(--tv-title) / 1.15 var(--font-display);
+  text-wrap: balance;
+}
+
+.tv-ballot .mode-intro {
+  position: static;
+  align-content: start;
+  grid-template-rows: auto;
+  padding: 0;
+}
+
+.tv-ballot .mode-intro p { margin: 0; }
+.tv-ballot .mode-intro .mode-intro-goal { margin: 0; font-size: inherit; }

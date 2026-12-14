@@ -1,7 +1,6 @@
 // Model: makes each hosted round pass through a fresh vote before play.
 import { ballotClosed, ballotResult, tallyBallot } from "./ballot.js";
 
-export const VOTE_MS = 8_000;
 export const SINGLE_CHOICE_VOTE_MS = 1_500;
 // Long enough to read the longest intro (Double Snake, 67 words) aloud at about 160 words a minute (#426).
 // TV and phones both wait for the same modeIntroEndsAt, so the countdown still starts once for everyone.
@@ -24,8 +23,11 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
     || !previous?.matchComplete || !previous.voteResult?.modeId)) return;
   const [first, second] = rematchOf ? [previous.voteResult.modeId] : modeIds;
   if (!first || match?.rounds?.[id]) return;
-  const voteClosesAt = now + (second ? VOTE_MS : SINGLE_CHOICE_VOTE_MS);
-  if (voteClosesAt + MODE_INTRO_MS + COUNTDOWN_MS >= expiresAt) return;
+  // A map choice can wait for every player as long as there is time to start the round.
+  // A same-mode rematch already has a mode and still starts after its short confirmation window.
+  const latestVote = expiresAt - MODE_INTRO_MS - COUNTDOWN_MS - 1_000;
+  const voteClosesAt = rematchOf ? now + SINGLE_CHOICE_VOTE_MS : latestVote;
+  if (voteClosesAt <= now || voteClosesAt > latestVote) return;
   const round = {
     // A vote that returned to the lobby never started its round.
     number: previous && match.phase === "lobby" ? previous.number : (previous?.number ?? 0) + 1,
@@ -59,8 +61,9 @@ export function updateVote(match, epoch, id, phase, next, fields = {}) {
 
 export function freezeVote(match, epoch, id, votes, now) {
   const round = activeVote(match);
-  if (!round || !ballotClosed(round, tallyBallot(round, votes), now)) return;
-  return updateVote(match, epoch, id, "voting", "resolving");
+  if (!round) return;
+  if (ballotClosed(round, tallyBallot(round, votes), now)) return updateVote(match, epoch, id, "voting", "resolving");
+  if (now >= round.voteClosesAt) return updateVote(match, epoch, id, "voting", "lobby");
 }
 
 // introMs is only shorter in the emulator tests, so they don't wait out a full intro every round.
@@ -68,7 +71,11 @@ export function acceptVote(match, { epoch, id, votes, now, expiresAt, introMs = 
   const round = activeVote(match);
   const modeIntroEndsAt = now + introMs;
   const countdownEndsAt = modeIntroEndsAt + COUNTDOWN_MS;
-  if (!round || round.voteResult || countdownEndsAt >= expiresAt) return;
+  if (!round || round.voteResult) return;
+  if ((!round.rematchOf && !tallyBallot(round, votes).allVoted) || countdownEndsAt >= expiresAt) {
+    if (round.rematchOf) return cancelRematch(match, epoch, id, "resolving");
+    return updateVote(match, epoch, id, "resolving", "lobby");
+  }
   return updateVote(match, epoch, id, "resolving", "modeIntro", {
     voteResult: ballotResult(round, votes),
     modeIntroEndsAt,

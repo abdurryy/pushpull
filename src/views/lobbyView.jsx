@@ -13,6 +13,7 @@ import { SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
+import { TvBallotView } from "./tvBallotView.jsx";
 import "./lobbyView.css";
 
 // The address a phone opens after scanning: this same site, on the join screen with the code filled in.
@@ -31,6 +32,14 @@ function describeWeather(result, nearYou) {
 }
 
 export function LobbyView(props) {
+  if (props.ballot && props.connected) {
+    return (
+      <TvBallotView ballot={props.ballot} error={props.roomError}>
+        <MusicTrack name="lobby" muted={!props.soundOn} />
+      </TvBallotView>
+    );
+  }
+
   function createRoomACB() {
     props.onCreateRoom();
   }

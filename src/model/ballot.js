@@ -19,12 +19,12 @@ export function tallyBallot(round, votes = {}) {
 }
 
 export function ballotClosed(round, tally, now) {
-  return tally.allVoted || now >= round.voteClosesAt;
+  return tally.allVoted || Boolean(round.rematchOf && now >= round.voteClosesAt);
 }
 
 export function ballotResult(round, votes) {
   const { votesFirst, votesSecond } = tallyBallot(round, votes);
-  // The host draws the tie-break slot before opening the ballot. An empty ballot is a 0–0 tie.
+  // The host draws the tie-break slot before opening the ballot.
   let winner = round.choices.second ? round.tieBreakChoice : "first";
   if (votesFirst > votesSecond) winner = "first";
   if (votesSecond > votesFirst) winner = "second";

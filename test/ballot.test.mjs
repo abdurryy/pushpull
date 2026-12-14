@@ -20,7 +20,7 @@ test("the ballot offers up to two distinct available modes without a reserved ch
   assert.deepEqual(chooseBallotModes([]), []);
 });
 
-test("unseated votes and abstentions are excluded and a complete ballot closes early", function () {
+test("unseated votes and abstentions never close a map ballot", function () {
   const votes = {
     ada: { choice: "first" }, max: { choice: "second" },
     bo: { choice: "third" }, guest: { choice: "second" },
@@ -28,7 +28,8 @@ test("unseated votes and abstentions are excluded and a complete ballot closes e
   const partial = tallyBallot(ballot, votes);
   assert.deepEqual(partial, { votesFirst: 1, votesSecond: 1, allVoted: false });
   assert.equal(ballotClosed(ballot, partial, 7999), false);
-  assert.equal(ballotClosed(ballot, partial, 8000), true);
+  assert.equal(ballotClosed(ballot, partial, 8000), false);
+  assert.equal(ballotClosed({ ...ballot, rematchOf: "previous-round" }, partial, 8000), true);
 
   const complete = tallyBallot(ballot, { ...votes, bo: { choice: "first" }, kim: { choice: "first" } });
   assert.deepEqual(complete, { votesFirst: 3, votesSecond: 1, allVoted: true });

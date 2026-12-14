@@ -1,0 +1,45 @@
+/* View styles: vote cards and the players still voting on TV and phones. */
+.vote-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.vote-option,
+.vote-waiting {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.vote-option {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.vote-option[data-winner="true"] { background: var(--color-sunken); }
+
+.vote-option h2,
+.vote-waiting h2 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.vote-voters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vote-voters li { overflow-wrap: anywhere; }
+.vote-option .button { overflow-wrap: anywhere; }
+.controller-ballot .vote-option .button { min-block-size: var(--controller-button); }
+
+@media (orientation: portrait) {
+  .controller-ballot .vote-options { grid-template-columns: minmax(0, 1fr); }
+}
