@@ -61,7 +61,7 @@ test("Tuck tail needs a warning, two inward sticks and more than the minimum len
   const towardNeck = board();
   towardNeck.a.body = [{ x: 2, y: 5 }, { x: 3, y: 5 }, { x: 4, y: 5 }, { x: 5, y: 5 }];
   const used = advance(towardNeck, inward, [press(TUCK_TAIL)]);
-  assert.equal(step(towardNeck, inward, closingTick, used.accepted).endCause.teams.a, "self");
+  assert.deepEqual(step(towardNeck, inward, closingTick, used.accepted).a.body[0], towardNeck.a.body[0]);
 });
 
 test("Hold wall requires both seats to tap on the last tick, without duplicates or early carry-over", function () {

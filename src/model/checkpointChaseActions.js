@@ -1,14 +1,12 @@
 // Model: confirms Checkpoint Chase calls against the team's next marker and both sticks.
 import { nextCheckpoint } from "./checkpointChaseRules.js";
-import { directions } from "./doubleSnakeRules.js";
+import { directions, nextSnakeMove } from "./doubleSnakeRules.js";
 import { sameCell } from "./luckyBoxRules.js";
 
 function aimsAtMarker(round, team, direction) {
   const marker = nextCheckpoint(round, team);
-  if (!marker || !Object.hasOwn(directions, direction)) return false;
-  const head = round[team].body[0];
-  const step = directions[direction];
-  return sameCell({ x: head.x + step.x, y: head.y + step.y }, marker);
+  const move = nextSnakeMove(round[team], direction);
+  return Boolean(marker && move && sameCell(move.head, marker));
 }
 
 function confirmTag({ round, team, inputs: [first, second] }) {
