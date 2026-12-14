@@ -102,6 +102,25 @@ function renderStopMarker(team, stopped, players, directions, reason) {
   );
 }
 
+function SwitcherooStatus({ cue, players }) {
+  function describeSeat(team, seat) {
+    return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
+  }
+  return (
+    <div className="demo-stops" role="status">
+      {Object.entries(cue).map(function teamCueCB([team, { activeSeat, warningSeat }]) {
+        return (
+          <p key={team} className={"demo-stop demo-stop-" + team}>
+            <TeamChip team={team} />
+            <span>{activeSeat === null ? "Normal steering." : describeSeat(team, activeSeat) + " is flipped."}</span>
+            {warningSeat !== null && <span>{describeSeat(team, warningSeat)} flips next.</span>}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 // Round music while playing, the results track after a round, nothing before the first one.
 function musicFor(playing, round) {
   if (playing) return "round";
@@ -242,7 +261,8 @@ export function DemoView(props) {
             <Countdown value={props.countdown} />
           </div>
         </div>
-        {(roomMode || teamStopReasons) && (
+        {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
+        {!props.switcherooCue && (roomMode || teamStopReasons) && (
           <div className="demo-stops" role={teamStopReasons ? "status" : undefined}>
             {renderStopMarker("a", playing && (teamStopReasons ? teamStopReasons.a : props.teamACancelled),
               props.teams?.a ?? [], props.inputs.a, teamStopReasons?.a)}

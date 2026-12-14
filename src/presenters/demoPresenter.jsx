@@ -41,6 +41,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       rule={mode.rule}
       goal={mode.goal}
       modeActions={mode.actions}
+      switcherooCue={nextMode ? null : demoModel.switcherooCue}
       crate={mode.crate}
       pickups={round?.pickups}
       pickupGoal={mode.pickupGoal}

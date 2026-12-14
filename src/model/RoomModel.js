@@ -400,6 +400,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return !this.reconnectingHost && current?.hostInputEpoch === this.room?.hostInputEpoch ? current : null;
     },
 
+    get phoneSwitcherooCue() {
+      const round = this.liveRoundActions;
+      if (this.liveMatch?.phase !== "playing" || round?.id !== this.liveMatch.activeRoundId
+        || round.modeId !== "switcheroo" || !round.active) return null;
+      const phase = round.switcherooCue?.[this.side];
+      const seat = this.teams[this.side]?.findIndex(player => player.id === this.user?.uid);
+      if (!phase || seat == null || seat < 0) return null;
+      return { ...phase, seat };
+    },
+
     get phoneActions() {
       const round = this.liveRoundActions;
       const match = this.liveMatch;

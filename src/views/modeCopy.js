@@ -1,5 +1,6 @@
 // View text: each round mode's name, shared by the board and the scorecard. The rules live in the mode model (#104).
 export const modeCopy = {
+  switcheroo: { name: "Switcheroo" },
   "double-snake": { name: "Double Snake" },
   "orchard-sprint": { name: "Orchard Sprint" },
   "orchard-sprint-crates": { name: "Orchard Sprint" },

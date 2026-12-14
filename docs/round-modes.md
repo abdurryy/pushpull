@@ -73,3 +73,12 @@ With the Firebase emulators running, use `npm run test:room -- --action-feedback
 For the device check in #141, record the browser and OS on a physical iPhone and Android phone. Try steering with one thumb while calling an action with the other, rotate the phone and check the safe areas. Compare a confirmed action, a missed window and a spent slot. Check the visible feedback with vibration off, then check vibration on devices that support it. Record the observed results in the PR.
 
 For the keyboard playground, the first two action rows are keys `1 2 3 4` and `5 6 7 8`, in player order with Team A first. Slots three and four use `Z X C V` and `B N M ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
+
+## Switcheroo
+
+Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. Left and right swap for one teammate every 24 ticks and the warning appears four ticks beforehand. The TV names the affected player and each phone says whose stick flips next. The result uses the usual Double Snake collision and timeout rules.
+
+- **Steady stick** restores normal steering for one tick when the teammates push the same horizontal direction while one stick is flipped.
+- **Pass the flip** hands the next flip to the other teammate for one phase if both tap within the warning. A new round resets the order and both charges.
+
+Run `node --test test/switcherooRules.test.mjs test/switcherooActions.test.mjs` to check the timing, ties and action windows. For a room check, reload a controller during a warning and check that the affected seat is still shown.

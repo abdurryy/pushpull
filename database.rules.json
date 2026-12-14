@@ -224,6 +224,16 @@
               }
             }
           },
+          "switcherooCue": {
+            ".validate": "newData.parent().child('modeId').val() == 'switcheroo' && newData.parent().child('active').val() == true",
+            "$team": {
+              ".validate": "$team == 'a' || $team == 'b'",
+              "activeSeat": { ".validate": "newData.val() == 0 || newData.val() == 1" },
+              "warningSeat": { ".validate": "newData.val() == 0 || newData.val() == 1" },
+              "switchAtTick": { ".validate": "newData.isNumber() && newData.val() > 0" },
+              "$other": { ".validate": false }
+            }
+          },
           "events": {
             "$id": {
               ".validate": "$id.matches(/^[0-9]+$/) && newData.hasChildren(['id', 'actionId', 'kind', 'team'])"

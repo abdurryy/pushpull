@@ -51,9 +51,17 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get mode() { return findMode(this.modeId); },
 
+    get switcherooCue() {
+      const phase = this.mode?.switcherooPhase;
+      if (!phase || !this.playing) return null;
+      return { a: phase(this.round, "a", this.ticks), b: phase(this.round, "b", this.ticks) };
+    },
+
     get actionSnapshot() {
       if (!this.roundActions || this.testId) return null;
-      return { ...roundActionSnapshot(this.roundActions, this.ticks, this.events), active: this.playing };
+      const snapshot = roundActionSnapshot(this.roundActions, this.ticks, this.events);
+      const switcherooCue = this.switcherooCue;
+      return { ...snapshot, active: this.playing, ...(switcherooCue && { switcherooCue }) };
     },
     pressed: [],
     seconds: ROUND_SECONDS,
