@@ -1,0 +1,17 @@
+/* View styles: vote avatars with readable team colors and initials. */
+.vote-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: var(--space-6);
+  min-block-size: var(--space-6);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-round);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+.vote-avatar[data-team="a"] { background: var(--color-team-a); color: var(--color-team-a-ink); }
+.vote-avatar[data-team="b"] { background: var(--color-team-b); color: var(--color-team-b-ink); }
+.vote-avatar[data-you="true"] { background: var(--color-ink); color: var(--color-surface); }
