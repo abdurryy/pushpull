@@ -106,6 +106,7 @@ Nothing on GitHub may show that an AI agent was involved:
 The course requires that all members commit "in reasonable proportion" and grades the balance of work. Until the final submission on 2026-12-23 the team aims for 40/20/20/20 commits: Abdurrahman 40 %, Casper, Aryan and Faraz 20 % each. Abdurrahman is far ahead, so:
 
 - **Commit your own work in small, real steps.** One logical step per commit (a model method, a presenter, a view, a test, a doc), each one building and passing tests. Never empty, whitespace-only or split-for-count commits: teachers read the history.
+- When an issue has a `## Steps` checklist, follow it in order. Make one commit per step, run `npm test` and `npm run build`, then tick the verified step in the issue and push the commit. See [the contribution checkpoints](https://github.com/abdurryy/pushpull/issues/118#contribution-checkpoints).
 - **Never take over a teammate's issue**, even when it's faster. Help with review comments, a written plan in the issue or pairing. They push to their own branch.
 - **Abdurrahman doesn't write app code until the submission.** In his sessions, plan, split issues into steps, review PRs, run tests and write on issues, PRs and the board. Commit only what has nowhere else to go.
 - **Check the numbers** with `git shortlog -sn --no-merges origin/main`. `.mailmap` merges each person's git identities.
