@@ -52,3 +52,7 @@ easy
 ## Out of scope
 <!-- What this issue deliberately does NOT do, so the PR stays small. -->
 - 
+
+## Steps
+<!-- Optional. List one numbered checkbox per planned commit. Each step should build and pass npm test.
+     Follow the steps in order and tick each one after verifying it. Remove this section if you don't need it. -->
