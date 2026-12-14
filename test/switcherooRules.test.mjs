@@ -83,10 +83,16 @@ test("the host publishes the current and upcoming seats only for a live Switcher
   const warning = FLIP_INTERVAL_TICKS - FLIP_WARNING_TICKS;
   for (let tick = 0; tick < warning; tick += 1) game.tick();
   assert.equal(game.actionSnapshot.switcherooCue.a.warningSeat, 0);
+  assert.equal(game.switcherooDisplay.a.warningSeconds, 2);
+  assert.equal(game.actionSnapshot.switcherooCue.a.warningSeconds, undefined);
+  game.tick();
+  game.tick();
+  assert.equal(game.switcherooDisplay.a.warningSeconds, 1);
   assert.equal(game.actionSnapshot.switcherooCue.a.switchAtTick, FLIP_INTERVAL_TICKS);
-  for (let tick = warning; tick < FLIP_INTERVAL_TICKS; tick += 1) game.tick();
+  for (let tick = warning + 2; tick < FLIP_INTERVAL_TICKS; tick += 1) game.tick();
   assert.equal(game.actionSnapshot.switcherooCue.b.activeSeat, 0);
   assert.equal(game.actionSnapshot.switcherooCue.b.warningSeat, null);
+  assert.equal(game.switcherooDisplay.b.warningSeconds, null);
   game.leaveDemo();
   assert.equal(game.startRound(DOUBLE_SNAKE, null), true);
   assert.equal(game.actionSnapshot.switcherooCue, undefined);
