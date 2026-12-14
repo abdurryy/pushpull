@@ -252,13 +252,36 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return null;
     },
 
+    get voteDisplay() {
+      const phase = this.liveMatch?.phase;
+      const round = this.votedRound;
+      if (!round || round.rematchOf || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      const voters = Object.entries(round.eligible).map(([seat, { uid, team }]) => ({
+        id: uid,
+        team,
+        name: this.room.players?.[uid]?.name ?? "Player " + seat.slice(1),
+        mode: round.choices[this.currentBallots[uid]?.choice],
+      }));
+      return {
+        choices: Object.values(round.choices).map(id => ({
+          id, label: getRoundMode(id)?.label ?? id, voters: voters.filter(player => player.mode === id),
+        })),
+        waiting: voters.filter(player => !player.mode),
+        winner: phase === "modeIntro" ? this.winningModeLabel : null,
+        winnerId: round.voteResult?.modeId,
+        counting: phase === "resolving",
+      };
+    },
+
     get playerBallot() {
       const phase = this.liveMatch?.phase;
       if (!this.joined || !this.votedRound || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
-      const choices = Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
+      const display = this.voteDisplay;
+      const choices = display?.choices ?? Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
         return { id, label: getRoundMode(id)?.label ?? id };
       });
       return {
+        ...display,
         choices,
         savedMode: choices.find(option => option.id === this.playerVote)?.label,
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
