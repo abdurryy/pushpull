@@ -9,20 +9,13 @@ export const JoinPresenter = observer(function JoinPresenter({ app, room }) {
       user={app.user}
       available={room.available}
       connected={room.connected}
-      hostOnline={room.room?.hostOnline === true}
-      code={room.joined ? room.code : null}
       codeInput={room.codeInput}
       closedRoomCode={room.closedRoomCode}
       removedRoomCode={room.removedRoomCode}
-      side={room.side}
-      openSeats={room.openTeamSeats}
-      changingSide={room.pendingSide}
       loading={room.loading}
       error={room.error}
       onCodeChange={room.setCodeInput}
       onJoin={room.joinRoom}
-      onPickSide={room.pickSide}
-      onLeave={room.departRoom}
     />
   );
 });

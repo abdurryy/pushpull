@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,6 +34,7 @@ const PLAYERS = [
   { name: "Kim", team: "B" },
 ];
 const STICK_OFFSETS = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 40] };
+const joinCaptures = process.env.PUSHPULL_JOIN_CAPTURES;
 const ACTIONS = { Dash: "dash", Ping: "ping", Shed: "shed", "Hold up": "hold" };
 const USAGE = `Usage:
   npm run test:room
@@ -80,10 +81,19 @@ async function expectRoomResult(phone, success) {
   if (await error.isVisible()) throw new Error(await error.innerText());
 }
 
-async function joinTeam(phone, baseUrl, invite, player) {
-  await phone.goto(new URL(invite, baseUrl).href);
+async function joinTeam(phone, baseUrl, invite, player, manual = false) {
+  const inviteUrl = new URL(invite, baseUrl);
+  if (manual) {
+    await phone.goto(new URL(inviteUrl.pathname, baseUrl).href);
+    for (const [index, character] of [...inviteUrl.searchParams.get("code")].entries()) {
+      await phone.getByRole("textbox", { name: "Character " + (index + 1) + " of 4" }).fill(character);
+    }
+  } else {
+    await phone.goto(inviteUrl.href);
+  }
   await phone.getByRole("button", { name: "Join room" }).tap();
   await expectRoomResult(phone, phone.getByRole("heading", { name: "Pick a side" }));
+  assert.equal(new URL(phone.url()).pathname, "/play/room-controller");
   const team = phone.getByRole("button", { name: `Team ${player.team}`, exact: true });
   // The last seat can fill between reading the roster and tapping the button.
   const fullTeam = team.and(phone.locator('[data-full="true"]'));
@@ -99,16 +109,22 @@ async function joinTeam(phone, baseUrl, invite, player) {
   await expectRoomResult(phone, phone.getByText(`You're on Team ${player.team}.`, { exact: true }));
 }
 
-async function openController(phone, player, code, readyText = `Team ${player.team} · ${code}`) {
-  await phone.getByRole("link", { name: "Open controller" }).tap();
+async function rotateController(phone, player) {
   await phone.setViewportSize({ width: 844, height: 390 });
-  await phone.getByRole("button", { name: "Enter controller" }).tap();
-  const fallback = phone.getByRole("button", { name: "Continue in browser" });
-  const stick = phone.getByRole("group", { name: "Joystick: idle" });
-  await stick.or(fallback).first().waitFor();
-  if (await fallback.isVisible()) await fallback.tap();
-  await stick.waitFor();
-  await phone.getByRole("status").getByText(readyText, { exact: true }).waitFor();
+  await phone.locator(".controller-room-identity").getByText(`Team ${player.team}`, { exact: true }).waitFor();
+  assert.equal(await phone.getByRole("button", { name: "Enter controller" }).count(), 0);
+}
+
+async function captureJoinScreen(phone, name) {
+  if (!joinCaptures) return;
+  await mkdir(joinCaptures, { recursive: true });
+  await phone.screenshot({ path: join(joinCaptures, name + ".png") });
+}
+
+async function openPractice(phone, player) {
+  await rotateController(phone, player);
+  await phone.getByRole("button", { name: "Practice steering", exact: true }).tap();
+  await phone.getByRole("group", { name: "Joystick: idle" }).waitFor();
 }
 
 async function holdStick(phone, direction) {
@@ -521,7 +537,7 @@ async function playRoom(browser, baseUrl, options) {
         });
       }
       await signInEmulator(phone, baseUrl, "/play/login", player.name);
-      await joinTeam(phone, baseUrl, invite, player);
+      await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
       phones.push(phone);
       const roster = player.team === "A" ? rosterA : rosterB;
       await roster.getByText(player.name, { exact: true }).waitFor();
@@ -531,8 +547,8 @@ async function playRoom(browser, baseUrl, options) {
     });
     if (phones.length === 2) {
       await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
-        await openController(phones[0], PLAYERS[0], code);
-        await openController(phones[1], PLAYERS[1], code);
+        await openPractice(phones[0], PLAYERS[0]);
+        await openPractice(phones[1], PLAYERS[1]);
         await checkPractice(host, phones);
       });
     }
@@ -547,12 +563,8 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByRole("link", { name: "Skip practice" }).click();
     await host.getByRole("img", { name: "Empty game board" }).waitFor();
     for (const index of [2, 3]) {
-      await openController(phones[index], PLAYERS[index], code);
+      await openPractice(phones[index], PLAYERS[index]);
     }
-  });
-
-  await step("Check touch release, cancellation, rotation, backgrounding and reconnect", function recoverInputACB() {
-    return checkInterruptedInput(host, phones[0]);
   });
 
   let finishForecast;
@@ -637,8 +649,9 @@ async function playRoom(browser, baseUrl, options) {
       return page.locator(".countdown").getByText(value, { exact: true });
     }
     await Promise.all(phones.map(function waitForLockCB(phone) {
-      return phone.getByRole("button", { name: "Dash" }).and(phone.locator(":disabled")).waitFor();
+      return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="true"]')).waitFor();
     }));
+    for (const phone of phones) assert.equal(await phone.getByRole("button", { name: "Dash" }).count(), 0);
     await waitForRoomSticks(host, [null, null, null, null]);
     await phones[0].evaluate(function simulateHiddenTabACB() {
       Object.defineProperty(document, "hidden", { configurable: true, value: true });
@@ -657,6 +670,9 @@ async function playRoom(browser, baseUrl, options) {
     await phones[0].getByRole("group", { name: "Joystick: idle" }).waitFor();
     await waitForRoomSticks(host, [null, null, null, null]);
     await Promise.all(phones.map(function releaseCB(phone) { return phone.mouse.up(); }));
+    await step("Check touch release, cancellation, rotation, backgrounding and reconnect", function recoverInputACB() {
+      return checkInterruptedInput(host, phones[0]);
+    });
     await holdStick(phones[1], "right");
     await Promise.all([holdStick(phones[0], "left"), holdStick(phones[2], "up"), holdStick(phones[3], "down")]);
     await expectScore(host, 0, 0);
@@ -765,9 +781,10 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText(missingPlayer, { exact: true }).waitFor();
     await phones[0].getByText(missingPlayer, { exact: true }).waitFor();
     assert.equal(await rematch.isDisabled(), true);
-    assert.equal(await phones[0].getByRole("button", { name: "Dash" }).isDisabled(), true);
+    assert.equal(await phones[0].getByRole("button", { name: "Dash" }).count(), 0);
     await joinTeam(departingPhone, baseUrl, invite, PLAYERS[3]);
-    await openController(departingPhone, PLAYERS[3], code, "Waiting for the host to start the next match…");
+    await rotateController(departingPhone, PLAYERS[3]);
+    await departingPhone.getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
 
     await rematch.and(host.locator(":enabled")).waitFor();
     await rematch.evaluate(function pressTwiceACB(button) { button.click(); button.click(); });
@@ -960,17 +977,10 @@ async function confirmPhoneAccount(phone, uid) {
 
 async function leavePlayer({ phone, uid }, inviteUrl, code) {
   await phone.mouse.up();
-  // The controller link added a history entry. Going back keeps the joined room in memory.
-  if (new URL(phone.url()).pathname === "/play/room-controller") await phone.goBack();
   const leave = phone.getByRole("button", { name: "Leave room" });
-  const joinForm = phone.getByRole("button", { name: /^(Join room|Try again)$/ });
-  const onJoin = new URL(phone.url()).pathname === "/play/join";
-  if (onJoin) {
-    await confirmPhoneAccount(phone, uid);
-    await leave.or(joinForm).first().waitFor();
-  }
-  if (!onJoin || !(await leave.isVisible())) {
-    // A reload or a failed input registration can hide the join state while Firebase still holds the seat.
+  await confirmPhoneAccount(phone, uid);
+  if (!(await leave.isVisible())) {
+    // A reload can hide the controller while Firebase still holds the seat.
     await phone.goto(inviteUrl);
     await confirmPhoneAccount(phone, uid);
     await phone.getByRole("button", { name: "Join room", exact: true }).tap();
@@ -985,7 +995,7 @@ async function leavePlayer({ phone, uid }, inviteUrl, code) {
     }
   }
   await leave.tap();
-  await expectRoomResult(phone, joinForm.and(phone.locator(":enabled")));
+  await expectRoomResult(phone, phone.getByRole("link", { name: "Join a room", exact: true }));
 }
 
 async function saveFailure(players) {
@@ -1052,7 +1062,7 @@ async function playOperatorRoom(browser, baseUrl, { code, hosted, headed }, sign
           const session = await player.phone.context().newCDPSession(player.phone);
           await session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
         }
-        await openController(player.phone, player, code);
+        await rotateController(player.phone, player);
       });
     }
     const phones = players.map(function phoneCB(player) { return player.phone; });
@@ -1113,7 +1123,6 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
       await host.getByRole("link", { name: "Open phone invite" }).waitFor();
     });
     const invite = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
-    const code = new URL(invite, baseUrl).searchParams.get("code");
     for (const player of PLAYERS) {
       await step(`Seat ${player.name} on Team ${player.team}`, async function seatACB() {
         const phone = await openPhone(browser);
@@ -1122,8 +1131,23 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
         phones.push(phone);
         await trace(session);
         await signInEmulator(phone, baseUrl, "/play/login", player.name);
-        await joinTeam(phone, baseUrl, invite, player);
-        await openController(phone, player, code);
+        await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
+        if (phones.length === 2) {
+          await captureJoinScreen(phone, "full-team-portrait");
+          const other = phone.getByRole("button", { name: "Team B", exact: true });
+          await other.tap();
+          await phone.getByText("You're on Team B.", { exact: true }).waitFor();
+          await phone.getByRole("button", { name: "Team A", exact: true }).tap();
+          await phone.getByText("You're on Team A.", { exact: true }).waitFor();
+          await phone.context().setOffline(true);
+          try {
+            await phone.getByText("Reconnecting… Your seat is saved.", { exact: true }).waitFor();
+          } finally {
+            await phone.context().setOffline(false);
+          }
+          await phone.waitForFunction(() => window.roomModel.inputReady && window.roomModel.side === "a");
+        }
+        await rotateController(phone, player);
       });
     }
 
@@ -1131,8 +1155,16 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
       await host.goto(new URL("/room/game?mode=" + initial.id, baseUrl).href);
       await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
       await host.getByRole("button", { name: "Start round", exact: true }).click();
+      await phones[0].getByRole("heading", { name: "Vote for a game mode" }).waitFor();
+      await captureJoinScreen(phones[0], "vote-landscape");
       await voteForMode(phones, initial.label);
+      const paused = phones[0].getByRole("group", { name: "Joystick: idle" }).and(phones[0].locator('[aria-disabled="true"]'));
+      await paused.waitFor();
+      assert.equal(await phones[0].locator(".controller-action").count(), 0);
+      await captureJoinScreen(phones[0], "intro-landscape");
       await roundLabel(host, 1).waitFor();
+      await phones[0].locator(".controller-action:enabled").first().waitFor();
+      await captureJoinScreen(phones[0], "playing-landscape");
     }
 
     await modeScenarios.get(mode.id)({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode });

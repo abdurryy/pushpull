@@ -127,6 +127,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       };
     },
 
+    get teamSelectionOpen() {
+      const phase = this.liveMatch?.phase;
+      return this.joined && (!phase || phase === "lobby" || (phase === "results" && this.votedRound?.matchComplete === true));
+    },
+
     get canStart() {
       return this.role === "host" && !this.startBlockedReason;
     },
@@ -463,12 +468,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get phoneActions() {
-      const round = this.liveRoundActions;
       const match = this.liveMatch;
-      if (match?.phase === "playing" && (!round?.active || round.id !== match.activeRoundId)) {
+      if (match?.phase !== "playing") return null;
+      const round = this.liveRoundActions;
+      if (!round?.active || round.id !== match.activeRoundId || round.modeId !== this.votedRound?.voteResult?.modeId) {
         return { id: match.activeRoundId, slots: [], loading: true };
       }
-      if (!round || round.id !== match?.activeRoundId) return null;
       return { id: round.id, slots: Object.values(round[this.side] ?? {}) };
     },
 
@@ -769,7 +774,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     async pickSide(side) {
-      if (!this.connected || !this.joined || this.loading || this.pendingSide || !SIDES.includes(side)) return;
+      if (!this.connected || !this.teamSelectionOpen || this.loading || this.pendingSide || !SIDES.includes(side)) return;
       if (side === this.side || this.openTeamSeats[side] === 0) return;
       this.error = null;
       this.pendingSide = side;

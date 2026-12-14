@@ -19,10 +19,19 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       closedRoomCode={room?.closedRoomCode}
       removedRoomCode={room?.removedRoomCode}
       team={hasTeam ? room.side : null}
-      unavailable={Boolean(room && !hasTeam)}
-      reconnecting={hasTeam && (!room.connected || !room.inputReady)}
-      hostAway={hasTeam && room.room?.hostOnline !== true}
-      error={hasTeam ? room.error : null}
+      live={Boolean(room)}
+      unavailable={Boolean(room && !room.joined)}
+      reconnecting={room?.joined && (!room.connected || !room.inputReady)}
+      hostAway={room?.joined && room.room?.hostOnline !== true}
+      error={room?.joined ? room.error : null}
+      seatingOpen={room?.teamSelectionOpen}
+      openSeats={room?.openTeamSeats}
+      roster={room?.teams}
+      practiceAvailable={hasTeam && room.teamSelectionOpen && room.liveMatch?.phase !== "results"}
+      changingSide={room?.pendingSide}
+      leaving={room?.loading}
+      onPickSide={room?.pickSide}
+      onLeave={room?.departRoom}
       ballot={hasTeam ? room.playerBallot : null}
       onVote={hasTeam ? room.castVote : undefined}
       voteStatus={hasTeam ? room.voteStatus : null}
