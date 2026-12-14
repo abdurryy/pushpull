@@ -71,6 +71,15 @@
   animation: pop var(--duration-effect) var(--ease-out);
 }
 
+/* A long name gives way first, so "flipped" after it always shows and the rail keeps its width. */
+.tv-game-flipped-name {
+  display: inline-block;
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
 .tv-game-progress {
   display: inline-block;
   color: var(--color-muted);
@@ -93,16 +102,17 @@
   align-items: center;
   gap: var(--space-1);
   font-weight: var(--weight-bold);
-  transition: opacity var(--duration) var(--ease-out);
+  transition: color var(--duration) var(--ease-out);
 }
 
 .tv-game-charge .icon {
   font-size: 1.25em;
 }
 
+/* Muted, not see-through, so the icon keeps a contrast pair from design.md (muted on surface, 5.7:1). */
 .tv-game-charge-waiting,
 .tv-game-charge-used {
-  opacity: 0.45;
+  color: var(--color-muted);
 }
 
 .tv-game-charge-used::after {
@@ -135,13 +145,19 @@
 
 .tv-game-feed-item {
   display: flex;
-  transition: opacity var(--duration) var(--ease-out);
 }
 
-.tv-game-feed-age-0 { animation: pop var(--duration-effect) var(--ease-out); }
-.tv-game-feed-age-1 { opacity: 0.75; }
-.tv-game-feed-age-2 { opacity: 0.5; }
-.tv-game-feed-age-3 { opacity: 0.3; }
+/* The newest chip has the full team colour. Older chips fade back to the soft team fill with ink text,
+   so their words stay as readable as the rest (ink on the soft fills is 12.6:1 and 12.4:1). */
+.tv-game-feed-new { animation: pop var(--duration-effect) var(--ease-out); }
+
+.tv-game-feed-old .team-chip {
+  color: var(--color-ink);
+  transition: background-color var(--duration) var(--ease-out);
+}
+
+.tv-game-feed-old .team-chip-a { background: var(--color-team-a-soft); }
+.tv-game-feed-old .team-chip-b { background: var(--color-team-b-soft); }
 
 .tv-game-clock {
   display: grid;
