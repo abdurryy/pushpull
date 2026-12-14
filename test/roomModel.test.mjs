@@ -32,6 +32,9 @@ function fakeSync() {
     savedHostRoom() { return this.saved; },
     saveHostRoom(entry) { this.saved = entry; },
     forgetHostRoom() { this.saved = null; },
+    savedPlayerRoom() { return this.savedPlayer; },
+    savePlayerRoom(uid, code) { this.savedPlayer = { uid, code }; },
+    forgetPlayerRoom() { this.savedPlayer = null; },
   };
 }
 

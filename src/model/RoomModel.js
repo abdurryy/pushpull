@@ -645,6 +645,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         // Firebase echoes the host's removal locally before the server accepts it.
         if (this.role === "host" && this.loading && this.room) return;
         const closedCode = this.role === "player" ? this.code : null;
+        if (closedCode) sync.forgetPlayerRoom();
         this.leaveRoom();
         this.closedRoomCode = closedCode;
         if (closedCode) {
@@ -657,12 +658,17 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
       if (this.removedByHost(room)) {
         const removedCode = this.code;
+        sync.forgetPlayerRoom();
         this.leaveRoom();
         this.removedRoomCode = removedCode;
         if (this.codeInput === removedCode) this.codeInput = "";
         return;
       }
-      if (!this.room) this.loading = false;
+      if (!this.room) {
+        this.loading = false;
+        const uid = this.user?.uid;
+        if (this.role === "player" && uid && room.players?.[uid]) sync.savePlayerRoom(uid, this.code);
+      }
       this.restoringCode = null;
       if (this.role === "player" && (room.hostOnline !== true || this.room?.hostInputEpoch !== room.hostInputEpoch)) {
         this.clearSteering();
@@ -910,6 +916,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
       if (!this.connected || this.loading || this.pendingSide) return;
       const { role, code, user } = this;
+      if (role === "player") sync.forgetPlayerRoom();
       const request = this.beginRequest();
       try {
         if (role === "host") {
