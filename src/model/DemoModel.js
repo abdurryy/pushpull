@@ -61,6 +61,20 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return { a: phase(this.round, "a", this.ticks), b: phase(this.round, "b", this.ticks) };
     },
 
+    get switcherooDisplay() {
+      const cue = this.switcherooCue;
+      if (!cue) return null;
+      return Object.fromEntries(Object.entries(cue).map(([team, phase]) => [
+        team,
+        {
+          ...phase,
+          warningSeconds: phase.switchAtTick === null
+            ? null
+            : Math.ceil((phase.switchAtTick - this.ticks) * this.mode.tickMs / 1000),
+        },
+      ]));
+    },
+
     get actionSnapshot() {
       if (!this.roundActions || this.testId) return null;
       const snapshot = roundActionSnapshot(this.roundActions, this.ticks, this.events);
