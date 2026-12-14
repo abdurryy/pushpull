@@ -2,6 +2,9 @@
 .close-room-dialog {
   box-sizing: border-box;
   max-inline-size: min(var(--phone-max-width), calc(100% - var(--space-6)));
+  /* Never taller than the screen: if the text is ever too long, it scrolls instead of pushing the buttons off. */
+  max-block-size: calc(100% - var(--space-6));
+  overflow-y: auto;
   padding: var(--space-5);
   border: 0;
   border-radius: var(--radius);
@@ -28,6 +31,8 @@
   font-family: var(--font-display);
   font-size: inherit;
   text-wrap: balance;
+  /* A player's name can be one long word: let it break anywhere rather than run out of the dialog. */
+  overflow-wrap: anywhere;
 }
 
 .close-room-actions {
