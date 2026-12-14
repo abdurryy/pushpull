@@ -5,7 +5,9 @@ import { PushMark } from "./pushMark.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { Countdown } from "./countdown.jsx";
 import { LuckyBoxNotice } from "./luckyBoxNotice.jsx";
-import { modeName, modeRule } from "./modeCopy.js";
+import { ModeIntro } from "./modeIntro.jsx";
+import { ModeTransition } from "./modeTransition.jsx";
+import { modeName } from "./modeCopy.js";
 import { SoundCues } from "./soundCues.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
@@ -177,9 +179,14 @@ export function DemoView(props) {
         <header className="demo-header">
           {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
           <h1>{modeName(props.modeId)}</h1>
-          {roomMode
-            ? <p>Room <strong className="numbers">{props.roomCode}</strong> · {modeRule(props.modeId)}</p>
-            : <p>{modeRule(props.modeId)}</p>}
+          {/* The rules card explains the mode before play. During the round, the goal stays here (#104). */}
+          {(roomMode || playing) && (
+            <p>
+              {roomMode && <>Room <strong className="numbers">{props.roomCode}</strong></>}
+              {roomMode && playing && " · "}
+              {playing && props.goal}
+            </p>
+          )}
         </header>
         <div className="demo-actions">
           {playing ? (
@@ -232,8 +239,11 @@ export function DemoView(props) {
               tickMs={props.tickMs}
               label={boardLabel(props.snakes, props.box)}
             />
-            {!round && !props.interrupted && !props.countdown && (
-              <p className="demo-overlay">Start a round to place both snakes on the board.</p>
+            {!playing && !round?.outcome && !props.interrupted && (
+              <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
+                {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+                {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
+              </ModeIntro>
             )}
             {props.interrupted && (
               <div className="demo-overlay">

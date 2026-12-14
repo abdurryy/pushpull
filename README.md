@@ -233,6 +233,7 @@ _Required in the mid-project review._
 - Per-account profile persistence for display name, Google avatar, handedness and vibration in Firebase
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
+- TV mode picker (`/tv/modes`, linked from the lobby): every approved mode with its still and one-line rule, playable modes marked apart from the ones coming soon, and keyboard picking
 - Optional steering practice with two teammates using their phone controllers
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
@@ -243,6 +244,7 @@ _Required in the mid-project review._
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
+- Mode art: an original still board picture for each of the eight modes, drawn in the token colours by `npm run art` and shown on `/components` ([mode-kit.md](docs/visual-direction/mode-kit.md))
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start match stays disabled (and says why) until each team has two players
 - Match settings in the TV lobby: the host picks Best of 1, 3, 5 or 7 and sees "First to N wins". The format locks once the match starts and stays locked until a team wins
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)

@@ -8,10 +8,10 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
   return (
     <ControllerView
       direction={controller.stick}
-      dashHeld={controller.heldActions.dash}
-      pingHeld={controller.heldActions.ping}
-      shedHeld={controller.heldActions.shed}
-      holdHeld={controller.heldActions.hold}
+      heldActions={{ ...controller.heldActions }}
+      actionPanel={hasTeam ? room.phoneActions : null}
+      actionFeedback={hasTeam ? room.actionFeedback : undefined}
+      actionDenial={hasTeam ? room.actionDenial : null}
       leftHanded={app.profile?.leftHanded}
       vibration={app.profile?.vibration}
       roomCode={room?.code}
@@ -31,6 +31,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       playingMode={hasTeam && room.liveMatch?.phase === "playing" ? room.winningModeLabel : null}
       onStick={controller.setStick}
       onAction={controller.setActionHeld}
+      onClearActions={controller.clearActions}
       onClear={controller.clearInput}
     />
   );

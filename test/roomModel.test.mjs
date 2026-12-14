@@ -1,8 +1,10 @@
 // Model tests: the lobby's team grouping and Start round rules, with a fake room service instead of Firebase.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { makeAutoObservable, runInAction } from "mobx";
+import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
+import { makeDemoModel } from "../src/model/DemoModel.js";
+import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
 // `saved` plays the browser tab's sessionStorage, and checkHostRoom answers with `roomStatus`.
@@ -435,11 +437,11 @@ const COUNTDOWN_ROOM = {
   inputs: { ada: { stick: "right", hostInputEpoch: "host-epoch" } },
 };
 
-async function hostAfterMatch(t) {
+async function hostWithMatch(t, match, modes, findMode) {
   const sync = fakeSync();
   const writes = [];
   const session = makeAutoObservable({ user: { uid: "host", name: "Host" } });
-  const { model, dispose } = makeRoomModel(sync, session);
+  const { model, dispose } = makeRoomModel(sync, session, modes, findMode);
   t.after(dispose);
   sync.updateMatch = async function updateMatchACB(code, change) {
     const match = change(model.room.match);
@@ -448,16 +450,20 @@ async function hostAfterMatch(t) {
     model.receiveRoom({ ...model.room, match });
     return true;
   };
+  sync.readBallots = async function readBallotsACB() { return model.currentBallots; };
   await model.createRoom();
   const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
-  const match = {
+  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
+  return { model, writes, seats };
+}
+
+function hostAfterMatch(t) {
+  return hostWithMatch(t, {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
     phase: "results",
     activeRoundId: "completed-match",
     rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" } } },
-  };
-  model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 60_000 }, seats, match });
-  return { model, writes, seats };
+  });
 }
 
 test("a double rematch request opens one ballot in the same room and mode with the same seats", async function (t) {
@@ -585,4 +591,215 @@ test("a reconnecting phone uses the shared deadline and a late phone joins play 
   latePhone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 13_000) });
   assert.equal(latePhone.roundCountdown, null);
   assert.equal(latePhone.countdownInputPaused, false);
+});
+
+test("later rounds reset held directions and ignore steering from the previous round", async function (t) {
+  const presses = [];
+  const phone = await countdownPhone(t, presses);
+  const first = firstRoundMatch("playing", 0);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: first });
+  phone.setStick("up");
+  assert.deepEqual(presses, [["up", "first-round"]]);
+
+  const next = {
+    ...first,
+    phase: "playing",
+    activeRoundId: "second-round",
+    rounds: { ...first.rounds, "second-round": { number: 2 } },
+  };
+  const oldInput = { stick: "up", hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch, stickRoundId: "first-round" };
+  phone.receiveRoom({ ...phone.room, match: next, inputs: { ada: oldInput } });
+
+  assert.equal(phone.stick, "idle");
+  assert.deepEqual(phone.steering, [null, null, null, null]);
+  phone.setStick("up");
+  assert.deepEqual(presses, [["up", "first-round"], ["idle", "second-round"], ["up", "second-round"]]);
+  phone.receiveRoom({
+    ...phone.room,
+    inputs: { ada: { ...oldInput, stickRoundId: "second-round" } },
+  });
+  assert.deepEqual(phone.steering, ["up", null, null, null]);
+});
+
+test("an unavailable winner keeps its recorded result and opens a fresh ballot", async function (t) {
+  let available = true;
+  function findMode(id) {
+    return id === ORCHARD_SPRINT && !available ? undefined : getRoundMode(id);
+  }
+  const { model, writes, seats } = await hostWithMatch(t, null, () => [DOUBLE_SNAKE, ORCHARD_SPRINT], findMode);
+  const forecast = { temperature: 7 };
+  assert.equal(await model.openRoundVote(forecast), true);
+  const lostId = model.liveMatch.activeRoundId;
+  const ballots = ballotsFor("second");
+  model.receiveRoom({ ...model.room, ballots: { [lostId]: ballots } });
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
+
+  available = false;
+  await model.advanceRoundVote();
+  assert.equal(model.liveMatch.phase, "voting");
+  const freshId = model.liveMatch.activeRoundId;
+  assert.notEqual(freshId, lostId);
+  assert.equal(model.votedRound.number, 1);
+  assert.deepEqual({ ...model.votedRound.choices }, { first: DOUBLE_SNAKE });
+  assert.equal(model.liveMatch.rounds[lostId].voteResult.modeId, ORCHARD_SPRINT);
+  assert.equal(model.voteForecast.forecast.temperature, 7);
+  assert.match(model.voteStatus, /winning mode is unavailable/i);
+  assert.deepEqual({ ...model.room.seats }, seats);
+  assert.equal(writes.filter(match => match.phase === "voting").length, 2);
+});
+
+function ballotsFor(choice) {
+  return Object.fromEntries(Object.keys(FULL_TEAMS).map(uid => [uid, { choice }]));
+}
+
+test("three rounds keep their distinct vote winners and launch once with the same seats", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const winners = [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES];
+  // Use three catalogue modes, including the opt-in pilot only in this test.
+  let choices = [DOUBLE_SNAKE, ORCHARD_SPRINT];
+  const { model, writes, seats } = await hostWithMatch(t, null, () => choices);
+  const phone = await countdownPhone(t);
+  const game = makeDemoModel();
+  game.setMatchLength(5);
+  t.after(() => game.leaveDemo());
+  const ids = [];
+  for (const [index, winner] of winners.entries()) {
+    if (index === 0) {
+      assert.equal(await model.openRoundVote(null), true);
+    } else {
+      choices = [DOUBLE_SNAKE, winner];
+      game.playNextRound();
+      game.playNextRound();
+      await when(() => model.liveMatch.phase === "voting", { timeout: 1000 });
+    }
+    const id = model.liveMatch.activeRoundId;
+    assert.equal(model.liveMatch.phase, "voting");
+    const slot = model.votedRound.choices.first === winner ? "first" : "second";
+    assert.equal(model.votedRound.choices[slot], winner);
+    model.receiveRoom({ ...model.room, ballots: { [id]: ballotsFor(slot) } });
+    assert.equal(await model.advanceRoundVote(), true);
+    assert.equal(await model.advanceRoundVote(), true);
+    t.mock.timers.tick(1500);
+    assert.equal(await model.advanceRoundVote(), true);
+    if (index === 1) {
+      phone.setConnected(false);
+      phone.setConnected(true);
+      phone.receiveRoom(model.room);
+      phone.setInputReady();
+    }
+    t.mock.timers.tick(3000);
+    assert.equal(await model.advanceRoundVote(), true);
+    assert.equal(game.startRound(winner, null, model, null, id), true);
+    assert.deepEqual({ ...game.round.score }, { a: 0, b: index });
+    assert.equal(model.canClaimVotedRound(id, winner), false);
+    if (index > 0) assert.equal(await model.finishVotedRound(ids[index - 1]), false);
+    phone.receiveRoom(model.room);
+    assert.equal(phone.steeringRoundId, id);
+    assert.deepEqual(phone.steering, [null, null, null, null]);
+    assert.deepEqual({ ...model.room.seats }, seats);
+    assert.equal(game.roundActions.id, id);
+    ids.push(id);
+    runInAction(function teamBLeadsAtTimeoutACB() {
+      const { b } = game.round;
+      game.round = { ...game.round, b: { ...b, growth: 1 }, pickups: { a: 0, b: 2 } };
+      game.deadline = 0;
+    });
+    game.tick();
+    assert.equal(model.liveMatch.phase, "results");
+  }
+  assert.equal(new Set(ids).size, 3);
+  assert.equal(writes.filter(match => match.phase === "voting").length, 3);
+  assert.deepEqual(ids.map(id => model.liveMatch.rounds[id].voteResult.modeId), winners);
+  assert.equal(writes.filter(match => match.phase === "playing").length, 3);
+});
+
+async function phoneWithActions(t, send) {
+  const sync = fakeSync();
+  sync.joinRoom = async function joinRoomACB(code) { return code; };
+  sync.openInput = async function openInputACB() {};
+  sync.sendRoundAction = send;
+  const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  await model.joinRoom(COUNTDOWN_ROOM.code);
+  model.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 0) });
+  model.setInputReady();
+  return model;
+}
+
+function showAction(phone, state, { events, denied, id = "ping", cooldownProgress } = {}) {
+  const slot = { id, slot: 0, label: id === "ping" ? "Ping" : "Quick turn", state, cooldownProgress };
+  phone.receiveRoom({
+    ...phone.room,
+    roundActions: {
+      id: "first-round", active: true, modeId: "double-snake", hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+      a: [slot], events, denied,
+    },
+  });
+}
+
+test("the phone waits for the TV to confirm, show cooldown progress and replace a slot", async function (t) {
+  const sent = [];
+  const phone = await phoneWithActions(t, async function sendACB(code, uid, request) { sent.push(request); });
+  assert.equal(phone.phoneActions.loading, true);
+  showAction(phone, "ready");
+  assert.equal(phone.pressButton("ping"), true);
+  assert.equal(sent.length, 1);
+  assert.equal(phone.phoneActions.slots[0].state, "ready");
+  assert.deepEqual(phone.actionFeedback, []);
+
+  showAction(phone, "pending");
+  assert.equal(phone.phoneActions.slots[0].state, "pending");
+  const events = {
+    21: { id: 21, actionId: "ping", team: "a" },
+    22: { id: 22, actionId: "ping", team: "b" },
+  };
+  showAction(phone, "cooldown", { events, cooldownProgress: 0.25 });
+  assert.deepEqual(phone.actionFeedback, [events[21]]);
+  assert.equal(phone.phoneActions.slots[0].cooldownProgress, 0.25);
+  assert.equal(phone.pressButton("ping"), false);
+  assert.equal(sent.length, 1);
+  assert.equal(phone.actionDenial.actionId, "ping");
+
+  showAction(phone, "ready", { events });
+  assert.equal(phone.phoneActions.slots[0].state, "ready");
+  const confirmation = phone.actionFeedback;
+  showAction(phone, "spent", { events });
+  assert.equal(phone.actionFeedback, confirmation);
+  showAction(phone, "ready", { id: "quick-turn", events });
+  assert.deepEqual(phone.phoneActions.slots.map(({ id, slot, state }) => [id, slot, state]), [["quick-turn", 0, "ready"]]);
+
+  phone.setConnected(false);
+  phone.setConnected(true);
+  phone.setInputReady();
+  showAction(phone, "spent", { events });
+  assert.deepEqual(phone.actionFeedback, []);
+});
+
+test("only the requesting phone reports a missed window or a stale write", async function (t) {
+  let request;
+  let rejectNext = false;
+  const phone = await phoneWithActions(t, async function sendACB(code, uid, value) {
+    request = value;
+    if (rejectNext) throw new Error("Permission denied");
+  });
+  showAction(phone, "ready");
+  phone.pressButton("ping");
+  showAction(phone, "pending");
+  showAction(phone, "ready", { denied: { s2: { 0: request.id } } });
+  assert.equal(phone.actionDenial, null);
+  showAction(phone, "ready", { denied: { s1: { 0: request.id } } });
+  assert.equal(phone.actionDenial.actionId, "ping");
+  assert.deepEqual(phone.actionFeedback, []);
+  const denied = phone.actionDenial;
+  showAction(phone, "ready", { denied: { s1: { 0: request.id } } });
+  assert.equal(phone.actionDenial, denied);
+
+  rejectNext = true;
+  assert.equal(phone.pressButton("ping"), true);
+  await Promise.resolve();
+  assert.notEqual(phone.actionDenial.id, denied.id);
+  assert.deepEqual(phone.actionFeedback, []);
 });
