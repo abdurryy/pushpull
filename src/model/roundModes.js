@@ -16,7 +16,7 @@ import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
-import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase } from "./switcherooRules.js";
+import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase, switcherooSteering } from "./switcherooRules.js";
 import { switcherooActions } from "./switcherooActions.js";
 
 import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
@@ -143,6 +143,7 @@ const switcheroo = {
   timeout: timeOutRound,
   actions: switcherooActions,
   switcherooPhase,
+  steeringInputs: switcherooSteering,
   crate: "lucky",
 };
 

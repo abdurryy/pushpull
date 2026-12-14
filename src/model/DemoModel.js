@@ -9,7 +9,7 @@ import { countRoundApples, summarizeRound } from "./roundResults.js";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
-import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
+import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
 import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -157,7 +157,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     get teamACancelled() {
-      const [first, second] = this.inputs;
+      const [first, second] = this.teamInputs.a;
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
@@ -200,10 +200,21 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       });
     },
 
-    // Each team's two sticks, so the board can show both teammates' directions.
+    // Show effective board directions while playing. Trivia still reads the physical sticks.
     get teamInputs() {
-      const [a1, a2, b1, b2] = this.inputs;
+      const inputs = this.inputs;
+      const steering = this.playing ? this.mode?.steeringInputs?.(this.round, inputs, this.ticks) : null;
+      const [a1, a2, b1, b2] = steering ?? inputs;
       return { a: [a1, a2], b: [b1, b2] };
+    },
+
+    get triviaCancelled() {
+      const { a, b } = this.teamInputs;
+      const requireAgreement = this.modeId === IN_SYNC;
+      return {
+        a: Boolean(a[0] && a[1] && triviaAim(a, requireAgreement) === -1),
+        b: Boolean(b[0] && b[1] && triviaAim(b, requireAgreement) === -1),
+      };
     },
 
     get teamStopReasons() {
@@ -217,7 +228,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     get teamBCancelled() {
-      const [, , first, second] = this.inputs;
+      const [first, second] = this.teamInputs.b;
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 

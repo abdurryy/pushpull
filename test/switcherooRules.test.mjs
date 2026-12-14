@@ -65,6 +65,17 @@ test("Switcheroo blocks the reversed direction even after transforming the stick
   assert.deepEqual(stopped.score, round.score);
 });
 
+test("the board shows agreement after applying the announced flip", () => {
+  const game = makeDemoModel();
+  game.startRound(SWITCHEROO, null);
+  for (let tick = 0; tick < FLIP_INTERVAL_TICKS; tick += 1) game.tick();
+  game.changeKey("KeyA", true);
+  game.changeKey("KeyH", true);
+  assert.deepEqual(game.teamInputs.a, ["right", "right"]);
+  assert.equal(game.teamACancelled, false);
+  assert.equal(game.boardSnakes[0].looking, "right");
+});
+
 test("the host publishes the current and upcoming seats only for a live Switcheroo round", () => {
   const game = makeDemoModel();
   assert.equal(game.startRound(SWITCHEROO, null), true);
