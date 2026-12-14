@@ -59,7 +59,6 @@
 }
 
 .join h1,
-.join-context,
 .join-instructions {
   margin: 0;
 }
@@ -69,51 +68,10 @@
   text-wrap: balance;
 }
 
-.join-context,
 .join-instructions {
   color: var(--color-muted);
 }
 
-.join-context {
-  font-weight: var(--weight-bold);
-}
-
 .join-form .room-code-input-boxes {
   max-width: none;
-}
-
-.join-sides {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  touch-action: pan-y;
-  user-select: none;
-}
-
-.join-sides .join-side-button {
-  flex-direction: column;
-  min-height: var(--controller-button);
-  padding: var(--space-3);
-}
-
-.join-center-button {
-  grid-column: 1 / -1;
-}
-
-.join-sides .button[aria-pressed="true"] {
-  text-decoration: none;
-}
-
-.join-side-button[data-full="true"] .team-chip {
-  background: transparent;
-  color: inherit;
-}
-
-.join-actions {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.join-actions .button-text {
-  justify-self: start;
 }

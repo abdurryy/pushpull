@@ -1,6 +1,7 @@
 // Root component: navigation. Maps each route to its presenter. Plain paths (/tv) work because Firebase Hosting serves index.html for every route.
-import { createBrowserRouter, RouterProvider, useSearchParams } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider, useSearchParams } from "react-router-dom";
 import { reaction } from "mobx";
+import { observer } from "mobx-react-lite";
 import { HomePresenter } from "./presenters/homePresenter.jsx";
 import { LobbyPresenter } from "./presenters/lobbyPresenter.jsx";
 import { ModePickerPresenter } from "./presenters/modePickerPresenter.jsx";
@@ -47,6 +48,11 @@ function PhoneLoginRoute({ model }) {
   return <LoginPresenter model={model} joinSearch={joinSearch} />;
 }
 
+const JoinRoute = observer(function JoinRoute({ app, room }) {
+  if (room.joined) return <Navigate to="/play/room-controller" replace />;
+  return <JoinPresenter app={app} room={room} />;
+});
+
 // The keyboard board plays Double Snake, or another mode named in the URL: /demo?mode=orchard-sprint (#83).
 function DemoRoute({ model }) {
   const [searchParams] = useSearchParams();
@@ -75,7 +81,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     return null;
   }
 
-  const join = <JoinPresenter app={model} room={roomModel} />;
+  const join = <JoinRoute app={model} room={roomModel} />;
   const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
 
   const router = createBrowserRouter([

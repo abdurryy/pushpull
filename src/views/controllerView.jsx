@@ -15,6 +15,7 @@ const previewButtons = [
 ];
 const actionStateText = { ready: "Ready", pending: "Pending", spent: "Spent", cooldown: "Cooling down" };
 const emptyFeedback = { confirmations: [], denial: null };
+const teams = ["a", "b"];
 
 function readToken(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -123,12 +124,83 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
   );
 }
 
-function ControllerRoundBreak({ round, countdown, active, reconnecting, error, onReady, children }) {
+function ControllerSeats({ team, openSeats, roster, seatingOpen, busy, reconnecting, hostAway, error,
+  rematchStatus, practiceAvailable, onPractice, onPickSide }) {
+  const drag = useRef(null);
+  const skipClick = useRef(false);
+  const disconnected = reconnecting || hostAway;
+
+  function startSlideACB(event) {
+    skipClick.current = false;
+    const button = event.target.closest("button");
+    if (event.isPrimary && event.button === 0 && button) drag.current = { id: event.pointerId, button };
+  }
+
+  function finishSlideACB(event) {
+    if (drag.current?.id !== event.pointerId) return;
+    const start = drag.current.button;
+    drag.current = null;
+    const end = document.elementFromPoint(event.clientX, event.clientY)?.closest("button");
+    if (end === start) return;
+    skipClick.current = true;
+    if (end && event.currentTarget.contains(end) && !end.disabled) onPickSide(end.value);
+  }
+
+  function cancelSlideACB() { drag.current = null; }
+  function pickACB(event) {
+    if (event.detail === 0 || !skipClick.current) onPickSide(event.currentTarget.value);
+  }
+
+  return (
+    <section className="controller-ballot controller-seats" aria-labelledby="controller-seats-title">
+      <h1 id="controller-seats-title">{team ? "Waiting for the host" : "Pick a side"}</h1>
+      {team && <StatusMessage kind="success">{"You're on Team " + team.toUpperCase() + "."}</StatusMessage>}
+      {hostAway && <StatusMessage kind="waiting">TV disconnected. Stay here to reconnect.</StatusMessage>}
+      {!hostAway && reconnecting && <StatusMessage kind="waiting">Reconnecting… Your seat is saved.</StatusMessage>}
+      {busy && !disconnected && <StatusMessage>{busy === "leave" ? "Leaving room…" : "Picking side…"}</StatusMessage>}
+      {rematchStatus && <StatusMessage kind="waiting">{rematchStatus}</StatusMessage>}
+      {!seatingOpen && <StatusMessage kind="waiting">A round is underway. Pick a team when seating opens again.</StatusMessage>}
+      {seatingOpen && (
+        <div className="controller-seat-choices" role="group" aria-labelledby="controller-seats-title"
+          onPointerDown={startSlideACB} onPointerUp={finishSlideACB} onPointerCancel={cancelSlideACB}>
+          {teams.map(function sideCB(side) {
+            const selected = team === side;
+            const seats = openSeats[side];
+            const label = "Team " + side.toUpperCase();
+            const names = roster[side].map(function nameCB(player) { return player.name; }).join(", ");
+            return (
+              <button key={side} value={side} type="button" className="button button-secondary"
+                aria-label={label} aria-describedby={"controller-seats-" + side} aria-pressed={selected}
+                data-full={seats === 0 && !selected}
+                disabled={disconnected || Boolean(busy) || (seats === 0 && !selected)} onClick={pickACB}>
+                <TeamChip team={side} />
+                <span id={"controller-seats-" + side}>
+                  {names && <span>{names}</span>}
+                  <span>{seats ? seats + (seats === 1 ? " open seat" : " open seats") : "Team full"}</span>
+                </span>
+              </button>
+            );
+          })}
+          {team && (
+            <button type="button" value="center" className="button button-text controller-unseat"
+              disabled={disconnected || Boolean(busy)} onClick={pickACB}>Wait without a team</button>
+          )}
+        </div>
+      )}
+      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      {practiceAvailable && !disconnected && (
+        <button type="button" className="button button-text" onClick={onPractice}>Practice steering</button>
+      )}
+    </section>
+  );
+}
+
+function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
   else if (round.mode && round.ready) detail = "Steer at Go.";
-  else if (round.mode) detail = active ? "Getting your controller ready…" : "Open your controller to get ready.";
+  else if (round.mode) detail = "Getting your controller ready…";
   function readyACB() { onReady(true); }
 
   return (
@@ -147,12 +219,11 @@ function ControllerRoundBreak({ round, countdown, active, reconnecting, error, o
         <span>Turn your phone sideways</span>
       </p>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {active && round.phase === "results" && !round.ready && !reconnecting && (
+      {round.phase === "results" && !round.ready && !reconnecting && (
         <div className="controller-landscape controller-round-entry">
           <button className="button" type="button" onClick={readyACB}>Ready</button>
         </div>
       )}
-      {!active && children}
     </section>
   );
 }
@@ -202,6 +273,7 @@ function switcherooStatus(cue) {
 
 export function ControllerView({
   onClear, onClearActions, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  live, seatingOpen, openSeats, roster, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
   ballot, onVote, countdown, roundPaused, inputRoundId, betweenRounds, onReady,
@@ -213,19 +285,25 @@ export function ControllerView({
   const buttonPointers = useRef(new Map());
   const buttonKeys = useRef(new Map());
   const [mode, setMode] = useState("setup");
+  const [practice, setPractice] = useState(false);
   const [stick, setStick] = useState(null);
   const [shownFeedback, setShownFeedback] = useState(emptyFeedback);
   const previousFeedback = useRef({ confirmations: actionFeedback, denial: actionDenial });
-  const active = mode === "active" || mode === "fullscreen";
-  const connectionPaused = Boolean(unavailable || reconnecting || hostAway);
+  const active = live || mode === "active" || mode === "fullscreen";
+  const practicing = practice && practiceAvailable;
+  const connectionPaused = Boolean(unavailable || reconnecting || hostAway || leaving);
   const inputPaused = connectionPaused || roundPaused || Boolean(ballot);
   const waitingForNextMatch = Boolean(rematchStatus);
-  const buttons = actionPanel?.slots ?? previewButtons;
+  const buttons = live ? actionPanel?.slots ?? [] : previewButtons;
   const actionContext = [actionPanel?.id, ...buttons.map(function idCB(button) { return button.id; })].join("|");
 
   // The live controller stays open between rounds, including while the TV starts one.
   useControllerWakeLock(Boolean(active && team && !connectionPaused));
   useBetweenRoundReady(betweenRounds?.roundId, betweenRounds?.phase !== "results", active, connectionPaused, onReady);
+
+  useEffect(function leavePracticeACB() {
+    if (!practiceAvailable) setPractice(false);
+  }, [practiceAvailable]);
 
   useEffect(function watchScreenACB() {
     function clearACB() {
@@ -249,7 +327,7 @@ export function ControllerView({
         setMode(function leaveFullscreenCB(previous) {
           if (previous !== "fullscreen") return previous;
           // Rotation can exit fullscreen while a break is on screen. Resume in the browser at Go.
-          return roundPaused ? "active" : "setup";
+          return live || roundPaused ? "active" : "setup";
         });
       }
     }
@@ -268,7 +346,7 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused, roundPaused, inputRoundId, leftHanded, waitingForNextMatch]);
+  }, [onClear, inputPaused, roundPaused, inputRoundId, leftHanded, waitingForNextMatch, live, practicing]);
 
   useEffect(function resetActionTouchesACB() {
     // A replacement keeps its slot but must never inherit the old action's held pointer.
@@ -411,21 +489,37 @@ export function ControllerView({
     if (event.type === "click" && event.detail !== 0) return;
     setMode("active");
   }
-  if (unavailable || hostAway) {
+  function startPracticeACB() { setPractice(true); }
+  function stopPracticeACB() { setPractice(false); }
+
+  function roomController(content) {
+    return (
+      <main ref={screen} className="controller controller-live" data-team={team} aria-label="Push/Pull room controller">
+        <header className="controller-room-bar">
+          <div className="controller-room-identity">
+            {team && <TeamChip team={team} />}
+            <span className="numbers">Room {roomCode}</span>
+          </div>
+          {practicing && <button className="button button-text" type="button" onClick={stopPracticeACB}>Team seats</button>}
+          {team && mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
+            <button className="button button-text controller-fullscreen" type="button" onClick={enterACB}>Fullscreen</button>
+          )}
+          <button className="button button-text" type="button" disabled={reconnecting || leaving || Boolean(changingSide)}
+            onClick={onLeave}>Leave room</button>
+        </header>
+        <div className="controller-room-body">{content}</div>
+      </main>
+    );
+  }
+
+  if (unavailable) {
     let recovery = {
       title: "Controller unavailable",
       reason: "Join a room and pick a team first.",
       kind: "empty",
       action: "Join a room",
     };
-    if (hostAway) {
-      recovery = {
-        title: "TV disconnected",
-        reason: "You can keep playing when the host reconnects.",
-        kind: "waiting",
-        action: "Back to room",
-      };
-    } else if (removedRoomCode) {
+    if (removedRoomCode) {
       recovery = {
         title: "Removed from room",
         reason: "The host removed you from room " + removedRoomCode + ".",
@@ -449,6 +543,15 @@ export function ControllerView({
     );
   }
 
+  if (live && (!team || (seatingOpen && !practicing))) {
+    return roomController(
+      <ControllerSeats team={team} openSeats={openSeats} roster={roster} seatingOpen={seatingOpen}
+        busy={leaving ? "leave" : changingSide} reconnecting={reconnecting} hostAway={hostAway} error={error}
+        rematchStatus={rematchStatus} practiceAvailable={practiceAvailable && !leaving}
+        onPractice={startPracticeACB} onPickSide={onPickSide} />,
+    );
+  }
+
   const entry = mode === "fallback" ? (
     <>
       <p role="status">For fullscreen on iPhone, open this page in Safari and choose Share → Add to Home Screen.</p>
@@ -457,41 +560,33 @@ export function ControllerView({
   ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>;
 
   if (betweenRounds) {
-    return (
-      <main ref={screen} className="controller" aria-label="Push/Pull room controller">
-        <ControllerRoundBreak round={betweenRounds} countdown={countdown} active={active} reconnecting={reconnecting}
-          error={error} onReady={onReady}>
-          <div className="controller-landscape controller-round-entry">{entry}</div>
-        </ControllerRoundBreak>
-      </main>
+    return roomController(
+      <ControllerRoundBreak round={betweenRounds} countdown={countdown}
+        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
     );
   }
 
   if (ballot) {
-    return (
-      <main ref={screen} className="controller" aria-label="Push/Pull room controller">
-        <ControllerBallot ballot={ballot} reconnecting={reconnecting} onVote={onVote} />
-      </main>
-    );
+    return roomController(<ControllerBallot ballot={ballot} reconnecting={reconnecting || hostAway} onVote={onVote} />);
   }
 
-  const roomStatus = error || (reconnecting ? "Reconnecting…" : voteStatus || switcherooStatus(switcherooCue) || playingMode || rematchStatus);
+  const roomStatus = error || (hostAway ? "TV disconnected. Stay here to reconnect." : reconnecting ? "Reconnecting…"
+    : voteStatus || switcherooStatus(switcherooCue) || playingMode || (practicing ? "Practice steering" : null));
   const statusRole = error ? "alert" : "status";
-  const teamAndRoom = team && <><TeamChip team={team} />{" · "}<span className="numbers">{roomCode}</span></>;
   const latestCue = shownFeedback.denial || shownFeedback.confirmations.at(-1);
   const latestAction = buttons.find(function cueButtonCB(button) { return button.id === latestCue?.actionId; });
 
-  return (
-    <main ref={screen} className="controller" aria-label={team ? "Push/Pull room controller" : "Push/Pull controller preview"}>
+  const controls = (
+    <>
       <p className="controller-portrait">
         <span className="icon" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
       </p>
       {!active ? (
         <div className="controller-landscape controller-setup">
-          <Link className="button button-text" to={team ? "/play/join" : "/"}>{team ? "Back to room" : "Back to home"}</Link>
-          <h1>{team ? "Room controller" : "Controller preview"}</h1>
-          {team ? <p role={statusRole}>{roomStatus || teamAndRoom}</p> : <p>Try the stick and buttons on this phone.</p>}
+          <Link className="button button-text" to="/">Back to home</Link>
+          <h1>Controller preview</h1>
+          <p>Try the stick and buttons on this phone.</p>
           {entry}
         </div>
       ) : (
@@ -501,7 +596,7 @@ export function ControllerView({
             onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
             onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
             <div className="controller-stick-pad" ref={stickPad}>
-              {(roomStatus || team) && <p className="controller-room-status" role={statusRole}>{roomStatus || teamAndRoom}</p>}
+              {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
               <span className="controller-stick-guide" aria-hidden="true">
                 <span className="icon">keyboard_arrow_up</span>
                 <span className="icon">keyboard_arrow_left</span>
@@ -517,7 +612,7 @@ export function ControllerView({
             </div>
           </div>
           <div className="controller-actions" data-count={buttons.length} role="group" aria-label="Actions">
-            {!buttons.length && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
+            {!buttons.length && !practicing && !roundPaused && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
               {actionPanel?.loading ? "Getting actions from the TV…" : "This mode has no actions."}
             </StatusMessage>}
             {buttons.map(function actionButtonCB(button, index) {
@@ -559,6 +654,9 @@ export function ControllerView({
           <Countdown value={countdown} compact />
         </div>
       )}
-    </main>
+    </>
+  );
+  return live ? roomController(controls) : (
+    <main ref={screen} className="controller" aria-label="Push/Pull controller preview">{controls}</main>
   );
 }
