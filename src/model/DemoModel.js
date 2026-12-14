@@ -199,6 +199,16 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return { a: [a1, a2], b: [b1, b2] };
     },
 
+    get teamStopReasons() {
+      const stopReason = this.mode?.stopReason;
+      if (!stopReason || !this.round) return null;
+      const { a, b } = this.teamInputs;
+      return {
+        a: this.round.a.frozenTicks ? null : stopReason(...a),
+        b: this.round.b.frozenTicks ? null : stopReason(...b),
+      };
+    },
+
     get teamBCancelled() {
       const [, , first, second] = this.inputs;
       return sticksCancel(this.mode?.combineSticks, first, second);

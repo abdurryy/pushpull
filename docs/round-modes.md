@@ -32,6 +32,17 @@ Return a board with `a` and `b` snakes, `score`, `outcome` and `stepEvents`. The
 
 An action's `confirm({ team, round, inputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. An action can also have `contests(first, second)`. When both teams use that action on the same tick and it returns true, neither call goes through and both teams keep the charge. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
 
+## In Sync
+
+In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
+
+- **Echo step** (`sync-echo-step`). After an agreed move, call the action and let one stick go neutral while the other keeps the last direction. The snake takes exactly one straight step. Turning or agreeing after a stop requires both sticks again.
+- **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
+
+**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
+
+Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room` checks agreement through the phone joysticks.
+
 ## Orchard Sprint
 
 Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).

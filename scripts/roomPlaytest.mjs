@@ -129,6 +129,22 @@ async function voteForMode(phones, mode) {
   }));
 }
 
+async function openTestBallot(host, phones, button, draw = 0) {
+  // The smoke test needs fixed choices. The room still opens and counts a real ballot.
+  const original = await host.evaluateHandle(function setBallotDrawACB(value) {
+    const random = Math.random;
+    Math.random = function testDrawACB() { return value; };
+    return random;
+  }, draw);
+  try {
+    await button.click();
+    await phones[0].getByRole("region", { name: "Vote for a game mode" }).waitFor();
+  } finally {
+    await original.evaluate(function restoreDrawACB(random) { Math.random = random; });
+    await original.dispose();
+  }
+}
+
 async function checkDoubleSnakeFeedback(host, phones) {
   const [caller, partner] = phones;
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
@@ -210,7 +226,7 @@ async function checkInputTiming(host, phones) {
     window.roomInputTrace = watchRoomInput(window.roomModel);
   });
   try {
-    await host.getByRole("button", { name: "Start round" }).click();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await voteForMode(phones, "Double Snake");
     await host.getByText("Round 1", { exact: true }).waitFor();
 
@@ -542,7 +558,7 @@ async function playRoom(browser, baseUrl, options) {
 
   if (options["action-feedback"]) {
     await step("Confirm Double Snake feedback and cooldown on both teammates’ phones", async function doubleSnakeACB() {
-      await host.getByRole("button", { name: "Start round" }).click();
+      await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
       await voteForMode(phones, "Double Snake");
       await host.getByText("Round 1", { exact: true }).waitFor();
       await checkDoubleSnakeFeedback(host, phones);
@@ -598,7 +614,7 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("First to 3 wins.", { exact: true }).waitFor();
     await bestOf.getByRole("button", { name: "3" }).click();
     await host.getByText("First to 2 wins.", { exact: true }).waitFor();
-    await host.getByRole("button", { name: "Start match" }).click();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Start match" }));
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     await voteForMode(phones, "Double Snake");
     await Promise.all([host, ...phones].map(function winnerCB(page) {
@@ -659,7 +675,7 @@ async function playRoom(browser, baseUrl, options) {
     await Promise.all([phones[0].mouse.up(), phones[2].mouse.up(), phones[3].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const firstVoteId = await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; });
-    await host.getByRole("button", { name: "Continue now" }).click();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Continue now" }));
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");
@@ -692,7 +708,7 @@ async function playRoom(browser, baseUrl, options) {
     }
     await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     // The interrupted round gave no point, so the replay is Round 2 again at 0–1.
-    await host.getByRole("button", { name: "Start round" }).click();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await voteForMode(phones, "Double Snake");
     await host.getByText("Round 2", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
@@ -716,7 +732,7 @@ async function playRoom(browser, baseUrl, options) {
   await step("Continue the match from the TV lobby, finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
     // Continue match opens the game board and replays the interrupted Round 2 at 0–1 (#121).
     await host.goto(new URL("/tv", baseUrl).href);
-    await host.getByRole("button", { name: "Continue match" }).and(host.locator(":enabled")).click();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Continue match" }).and(host.locator(":enabled")));
     await voteForMode(phones, "Double Snake");
     await host.waitForURL(/\/room\/game/);
     await host.getByText("Round 2", { exact: true }).waitFor();
@@ -762,6 +778,35 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByRole("link", { name: "Back to room" }).click();
   });
 
+  await step("Play In Sync from the same room and compare a lone stick to agreement", async function playInSyncACB() {
+    await host.goto(new URL("/room/game?mode=in-sync", baseUrl).href);
+    await host.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }), 0.99);
+    await voteForMode(phones, "In Sync");
+    await host.getByText("In Sync starts in a moment…", { exact: true }).waitFor();
+    await host.getByRole("img", { name: /Team A has/ }).waitFor();
+    await phones[0].getByText("In Sync", { exact: true }).waitFor();
+    await host.evaluate(async function observeInSyncACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      window.inSyncBoard = function boardACB() {
+        return { tick: demoModel.ticks, head: demoModel.round.a.body[0] };
+      };
+    });
+
+    await holdStick(phones[0], "right");
+    try {
+      await host.getByText("One player is idle.", { exact: true }).waitFor();
+      const before = await host.evaluate(function readBoardACB() { return window.inSyncBoard(); });
+      await host.waitForFunction(function waitedACB(tick) { return window.inSyncBoard().tick > tick; }, before.tick);
+      assert.deepEqual(await host.evaluate(function readHeadACB() { return window.inSyncBoard().head; }), before.head);
+      await holdStick(phones[1], "right");
+      await host.waitForFunction(function wentRightACB(x) { return window.inSyncBoard().head.x > x; }, before.head.x);
+    } finally {
+      await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
+    }
+    await host.getByRole("link", { name: "Back to room" }).click();
+  });
+
   await checkOrchardRound(host, phones, baseUrl);
   await closeRoom(host);
   console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
@@ -772,7 +817,7 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
     await host.getByRole("link", { name: "Open game board" }).waitFor();
     await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
     await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
-    await host.getByRole("button", { name: "Start round" }).click();
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     await voteForMode(phones, "Orchard Sprint");
     await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();

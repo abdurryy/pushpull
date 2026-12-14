@@ -1,5 +1,7 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
 import { chooseBallotModes } from "./ballot.js";
+import { inSyncActions } from "./inSyncActions.js";
+import { combineInSyncSticks, createInSyncRound, IN_SYNC, inSyncStopReason, stepInSyncRound } from "./inSyncRules.js";
 import { checkpointChaseActions } from "./checkpointChaseActions.js";
 import { CHECKPOINT_COUNT, createCheckpointRound, stepCheckpointRound, timeOutCheckpointRound } from "./checkpointChaseRules.js";
 import {
@@ -60,6 +62,27 @@ const doubleSnake = {
   },
   timeout: timeOutRound,
   actions: doubleSnakeActions,
+  crate: "lucky",
+};
+
+const inSync = {
+  id: IN_SYNC,
+  label: "In Sync",
+  rule: "Both teammates must push in the same direction to move their snake.",
+  goal: "Move together and outlast the other team.",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks: combineInSyncSticks,
+  stopReason: inSyncStopReason,
+  setup: createInSyncRound,
+  step(round, { inputs, random, actions }) {
+    return stepInSyncRound(round, inputs, random, actions);
+  },
+  timeout: timeOutRound,
+  actions: inSyncActions,
   crate: "lucky",
 };
 
@@ -143,6 +166,7 @@ const modes = new Map([
   [closingWalls.id, closingWalls],
   [orchardSprintCrates.id, orchardSprintCrates],
   [switcheroo.id, switcheroo],
+  [inSync.id, inSync],
   [checkpointChase.id, checkpointChase],
 ]);
 

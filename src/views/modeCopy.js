@@ -5,6 +5,7 @@ export const modeCopy = {
   "checkpoint-chase": { name: "Checkpoint Chase" },
   "orchard-sprint": { name: "Orchard Sprint" },
   "orchard-sprint-crates": { name: "Orchard Sprint" },
+  "in-sync": { name: "In Sync" },
   "closing-walls": { name: "Closing Walls" },
 };
 
