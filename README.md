@@ -257,7 +257,8 @@ _Required in the mid-project review._
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
 - Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
-- The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
+- Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen.
+- A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press.
 - A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
 - Orchard Sprint, Switcheroo, In Sync, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
