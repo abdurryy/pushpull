@@ -5,7 +5,7 @@ import {
 import { freeCells, pickCell, sameCell } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
 
-export const HOT_APPLE_HOLD_TICKS = 8;
+export const HOT_APPLE_HOLD_TICKS = 16;
 const TEAMS = ["a", "b"];
 
 function otherTeam(team) {
