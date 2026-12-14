@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
+import { playerRoomStatus } from "../src/persistence/roomSync.js";
 import { makeDemoModel } from "../src/model/DemoModel.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
@@ -246,6 +247,117 @@ test("another account on the same tab does not reopen the saved room", async fun
   } finally {
     dispose();
   }
+});
+
+function phoneRestoreFixture(t, snapshot) {
+  const sync = fakeSync();
+  const room = {
+    code: "K7M4",
+    meta: { hostUid: "host", expiresAt: Date.now() + 60_000 },
+    hostOnline: true,
+    hostInputEpoch: "host-epoch",
+    seats: { s1: "ada", s2: "max", s3: "bo", s4: "kim" },
+    players: FULL_TEAMS,
+  };
+  const checks = [];
+  const watches = [];
+  let claims = 0;
+  sync.savedPlayer = { uid: "ada", code: room.code };
+  sync.checkPlayerRoom = async function checkACB(code, uid) {
+    checks.push({ code, uid });
+    const savedSnapshot = snapshot === undefined ? room : snapshot;
+    return playerRoomStatus(savedSnapshot, uid, Date.now());
+  };
+  sync.watchRoom = function watchRoomACB(code, receive) {
+    watches.push(code);
+    receive(room);
+    return function stopCB() {};
+  };
+  sync.openInput = async function openInputACB() {};
+  sync.joinRoom = async function claimACB() { claims += 1; return room.code; };
+  const session = makeAutoObservable({ user: null, authChecked: false });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  function signIn(uid = "ada") {
+    runInAction(function signInACB() {
+      session.user = { uid, name: "Player" };
+      session.authChecked = true;
+    });
+  }
+  return { model, sync, room, checks, watches, signIn, claimCount: () => claims };
+}
+
+test("phone reload waits for authentication and restores the same seat once in a full room", async function (t) {
+  const { model, sync, checks, watches, signIn, claimCount } = phoneRestoreFixture(t);
+  model.requestSeatRestore();
+  assert.deepEqual(checks, []);
+  signIn();
+  model.requestSeatRestore();
+  await when(() => model.joined);
+  model.requestSeatRestore();
+
+  assert.deepEqual(checks, [{ code: "K7M4", uid: "ada" }]);
+  assert.deepEqual(watches, ["K7M4"]);
+  assert.equal(claimCount(), 0);
+  assert.equal(model.room.players.ada.seat, "s1");
+  assert.equal(model.side, "a");
+  assert.equal(Object.keys(model.room.seats).length, 4);
+  assert.deepEqual(sync.savedPlayer, { uid: "ada", code: "K7M4" });
+});
+
+test("closed, expired and removed seats are forgotten without attempting to join", async function (t) {
+  const cases = [
+    ["closed", null],
+    ["expired", { meta: { expiresAt: 0 } }],
+    ["removed", { meta: { expiresAt: Infinity }, players: FULL_TEAMS, seats: { s1: "someone-else" } }],
+  ];
+  for (const [status, room] of cases) {
+    const { model, sync, watches, signIn, claimCount } = phoneRestoreFixture(t, room);
+    model.requestSeatRestore();
+    signIn();
+    await when(() => model.seatRestore === status);
+    assert.equal(model.joined, false);
+    assert.deepEqual(watches, []);
+    assert.equal(claimCount(), 0);
+    assert.equal(sync.savedPlayer, null);
+  }
+});
+
+test("another signed-in account does not check or reclaim the remembered seat", function (t) {
+  const { model, sync, checks, watches, signIn, claimCount } = phoneRestoreFixture(t);
+  model.requestSeatRestore();
+  signIn("bo");
+  assert.equal(model.seatRestore, "account");
+  assert.deepEqual(checks, []);
+  assert.deepEqual(watches, []);
+  assert.equal(claimCount(), 0);
+  assert.equal(sync.savedPlayer, null);
+});
+
+test("a removal between membership check and subscription cannot restore a seat", async function (t) {
+  const { model, sync, room, signIn } = phoneRestoreFixture(t);
+  sync.watchRoom = function watchAfterRemovalACB(code, receive) {
+    receive({ ...room, players: { max: FULL_TEAMS.max }, seats: { s2: "max" } });
+    return function stopCB() {};
+  };
+  model.requestSeatRestore();
+  signIn();
+  await when(() => model.seatRestore === "removed");
+  assert.equal(model.code, null);
+  assert.equal(sync.savedPlayer, null);
+});
+
+test("explicit leave forgets the restored room before a later retry", async function (t) {
+  const { model, sync, signIn, checks } = phoneRestoreFixture(t);
+  sync.removePlayer = async function removePlayerACB() {};
+  model.requestSeatRestore();
+  signIn();
+  await when(() => model.joined);
+  await model.departRoom();
+  await model.restoreSeat();
+  assert.equal(model.code, null);
+  assert.equal(sync.savedPlayer, null);
+  assert.equal(checks.length, 1);
 });
 
 test("closing the room forgets it, so a reload starts fresh", async function () {
