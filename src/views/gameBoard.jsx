@@ -44,6 +44,7 @@ export function GameBoard(props) {
       snakes,
       signature: snakesSignature(snakes),
       apples: props.apples || [],
+      appleHold: props.appleHold ?? null,
       checkpoints: props.checkpoints || [],
       box: props.box ?? null,
       effects: props.effects || [],

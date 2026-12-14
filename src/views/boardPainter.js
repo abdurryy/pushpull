@@ -449,13 +449,16 @@ function paintCheckpoint(frame, marker) {
 }
 
 function paintPickup(frame, position, bornAt, art, bob = 0) {
-  const { context, cell, palette, now, calm } = frame;
+  const { cell, palette, now, calm } = frame;
   const size = calm || !palette.popMs ? 1 : Math.max(0, popIn((now - bornAt) / palette.popMs));
   if (!size) return;
   const centre = toPixels(frame, position);
-  const scale = cell * size / 32;
+  paintPickupArt(frame, { x: centre.x, y: centre.y + bob }, cell * size / 32, art);
+}
+
+function paintPickupArt({ context, palette }, centre, scale, art) {
   context.save();
-  context.translate(centre.x - 16 * scale, centre.y - 16 * scale + bob);
+  context.translate(centre.x - 16 * scale, centre.y - 16 * scale);
   context.scale(scale, scale);
   context.lineCap = "round";
   context.lineJoin = "round";
@@ -474,6 +477,33 @@ function paintPickup(frame, position, bornAt, art, bob = 0) {
     }
   });
   context.restore();
+}
+
+function paintAppleHold(frame, hold, snakes) {
+  if (!hold?.team) return;
+  const snake = snakes.find(function carrierCB(candidate) { return candidate.team === hold.team; });
+  if (!snake) return;
+
+  const { context, cell, palette } = frame;
+  const head = snake.points[0];
+  const radius = cell * 0.34;
+  // Keep the badge beside the head and inside the top edge of the board.
+  const centre = {
+    x: Math.max(cell * 0.45, Math.min(head.x, frame.boardWidth - cell * 0.45)),
+    y: head.y + cell * (head.y < cell * 1.2 ? 0.83 : -0.83),
+  };
+  context.save();
+  circle(context, centre.x, centre.y, radius, palette.surface);
+  context.lineWidth = cell * 0.09;
+  context.strokeStyle = palette.teamSoft[hold.team];
+  context.stroke();
+  const start = -Math.PI / 2;
+  context.beginPath();
+  context.arc(centre.x, centre.y, radius, start, start + 2 * Math.PI * hold.ticks / hold.goal);
+  context.strokeStyle = palette.team[hold.team];
+  context.stroke();
+  context.restore();
+  paintPickupArt(frame, centre, cell * 0.48 / 32, APPLE_ART);
 }
 
 // Everything about one snake that this frame needs: where its parts are, swallowed apples, and whether it flashes.
@@ -806,6 +836,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   });
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, CRATE_ART);
   snakes.forEach(function paintSnakeCB(snake) { paintSnake(frame, snake); });
+  paintAppleHold(frame, board.appleHold, snakes);
   snakes.forEach(function paintInputsCB(snake) {
     if (!snake.frozenTicks) paintInputs(frame, snake, board.inputs[snake.team]);
   });
