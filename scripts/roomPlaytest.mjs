@@ -12,6 +12,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
+import { DOUBLE_SNAKE, listRoundModes, ORCHARD_SPRINT } from "../src/model/roundModes.js";
+import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
+import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
+
+const modeScenarios = new Map([
+  [DOUBLE_SNAKE, playDoubleSnake],
+  [ORCHARD_SPRINT, playOrchardSprint],
+]);
 
 const LOGIN_RUN_ID = randomUUID();
 const AUTH_EMULATOR = "http://127.0.0.1:9099";
@@ -25,6 +33,9 @@ const STICK_OFFSETS = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 
 const ACTIONS = { Dash: "dash", Ping: "ping", Shed: "shed", "Hold up": "hold" };
 const USAGE = `Usage:
   npm run test:room
+  npm run test:room -- --mode all
+  npm run test:room -- --mode double-snake --seed 42
+  npm run test:room -- --list-modes
   npm run test:room -- --input-timing
   npm run test:room -- --action-feedback
   npm run test:room -- --room CODE [--headed]
@@ -319,7 +330,7 @@ async function checkInRoundReconnect(host, phone) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  // The board's score bar and the results screen both show Team A's score first and Team B's last.
+  // Each score screen shows Team A's score first and Team B's last.
   await host.waitForFunction(function scoresShownACB(expected) {
     const scores = document.querySelectorAll(".score-bar-score, .results-score-number, .summary-score");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
@@ -669,7 +680,7 @@ async function playRoom(browser, baseUrl, options) {
   await step("Reload the TV during Round 2 and check that the room, the 0–1 score and the round order are kept", async function reloadMidRoundACB() {
     // Both phones keep holding their opposite sticks through the reload.
     await host.reload();
-    await host.getByText(new RegExp(`^Room ${code} ·`)).waitFor();
+    await host.getByText(new RegExp(`^Room ${code}\\b`)).waitFor();
     await host.waitForFunction(function hostBackACB() {
       return window.roomModel.room?.hostOnline === true && !window.roomModel.reconnectingHost;
     });
@@ -991,6 +1002,73 @@ async function playOperatorRoom(browser, baseUrl, { code, hosted, headed }, sign
   console.log(`Room ${code} completed the controller scenario. All four test seats were released.`);
 }
 
+async function playModeRoom(browser, baseUrl, mode, seed) {
+  const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const sessions = [{ name: "TV", phone: host }];
+  const phones = [];
+  host.setDefaultTimeout(15_000);
+  console.log(`Mode: ${mode.label} (${mode.id}) · seed: ${seed}`);
+
+  async function trace(session) {
+    await session.phone.context().tracing.start({ screenshots: true, snapshots: true });
+    session.tracing = true;
+  }
+
+  try {
+    await trace(sessions[0]);
+    // The test TV uses a repeatable random sequence. Account IDs and room codes still use crypto.
+    await host.addInitScript(function seedTVACB(value) {
+      if (!["/tv", "/room/game"].includes(location.pathname)) return;
+      Math.random = function nextRandomACB() {
+        value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+        return value / 2 ** 32;
+      };
+    }, seed);
+
+    await step("Create an emulator room", async function createModeRoomACB() {
+      await signInEmulator(host, baseUrl, "/room/login", "Host");
+      await host.goto(new URL("/room", baseUrl).href);
+      await host.getByRole("button", { name: "Create room" }).click();
+      await host.getByRole("link", { name: "Open phone invite" }).waitFor();
+    });
+    const invite = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
+    const code = new URL(invite, baseUrl).searchParams.get("code");
+    for (const player of PLAYERS) {
+      await step(`Seat ${player.name} on Team ${player.team}`, async function seatACB() {
+        const phone = await openPhone(browser);
+        const session = { name: player.name, phone };
+        sessions.push(session);
+        phones.push(phone);
+        await trace(session);
+        await signInEmulator(phone, baseUrl, "/play/login", player.name);
+        await joinTeam(phone, baseUrl, invite, player);
+        await openController(phone, player, code);
+      });
+    }
+
+    async function startRound(initial = mode) {
+      await host.goto(new URL("/room/game?mode=" + initial.id, baseUrl).href);
+      await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
+      await host.getByRole("button", { name: "Start round", exact: true }).click();
+      await voteForMode(phones, initial.label);
+      await host.getByText("Round 1", { exact: true }).waitFor();
+    }
+
+    await modeScenarios.get(mode.id)({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode });
+    await host.getByRole("link", { name: "Back to room" }).click();
+    await closeRoom(host);
+  } catch (error) {
+    console.error(`Failed mode: ${mode.id} · seed: ${seed} · step: ${error.message}`);
+    await saveFailure(sessions).catch(function reportACB(cause) { console.error(cause.message); });
+    await host.evaluate(async function closeAfterFailureACB() {
+      if (window.roomModel?.role === "host") await window.roomModel.departRoom();
+    }).catch(function cleanupACB(cause) { console.error(cause.message); });
+    throw error;
+  } finally {
+    await Promise.allSettled(sessions.map(function closeACB(session) { return session.phone.context().close(); }));
+  }
+}
+
 async function checkEmulators() {
   const hub = process.env.FIREBASE_EMULATOR_HUB || "127.0.0.1:4400";
   const response = await fetch(`http://${hub}/emulators`, { signal: AbortSignal.timeout(3000) });
@@ -1028,6 +1106,10 @@ async function startEmulatorSite() {
 async function main() {
   const { values } = parseArgs({ options: {
     room: { type: "string" },
+    mode: { type: "string" },
+    seed: { type: "string" },
+    "list-modes": { type: "boolean" },
+    "include-pilots": { type: "boolean" },
     "input-timing": { type: "boolean" },
     "action-feedback": { type: "boolean" },
     "preview-url": { type: "string" },
@@ -1052,6 +1134,26 @@ async function main() {
       "Use the HTTPS preview URL without credentials, query parameters, or a hash route.");
     previewUrl = url.href;
   }
+  const specificMode = values.mode !== undefined && values.mode !== "all";
+  const modes = listRoundModes({ includePilots: values["include-pilots"] || specificMode });
+  if (values["list-modes"]) {
+    for (const mode of modes) {
+      console.log(`${mode.id} · ${mode.label}${modeScenarios.has(mode.id) ? "" : " · missing scenario"}`);
+    }
+    return;
+  }
+  assert.ok(!values.mode || (!code && !hosted && !values["input-timing"]), "--mode starts its own emulator room.");
+  assert.ok(values.seed === undefined || values.mode, "--seed requires --mode.");
+  const seed = Number(values.seed ?? 42);
+  assert.ok(/^\d+$/.test(values.seed ?? "42") && seed <= 0xffffffff, "Use a seed between 0 and 4294967295.");
+  const selected = values.mode === "all" ? modes : modes.filter(mode => mode.id === values.mode);
+  if (values.mode !== undefined) assert.ok(selected.length, "Unknown mode. Use --list-modes.");
+  const missing = selected.filter(mode => !modeScenarios.has(mode.id));
+  for (const mode of missing) console.error(`Missing scenario: ${mode.label} (${mode.id})`);
+  if (missing.length === selected.length && values.mode !== undefined) {
+    process.exitCode = 1;
+    return;
+  }
   const headed = hosted || values.headed;
   const server = hosted ? null : await startEmulatorSite();
   const baseUrl = previewUrl ?? server.url;
@@ -1059,7 +1161,21 @@ async function main() {
     if (!code) {
       const browser = await chromium.launch({ headless: !headed });
       try {
-        await playRoom(browser, baseUrl, values);
+        if (values.mode !== undefined) {
+          const failures = [];
+          for (const mode of selected) {
+            if (!modeScenarios.has(mode.id)) continue;
+            try {
+              await playModeRoom(browser, baseUrl, mode, seed);
+            } catch (error) {
+              failures.push(error);
+            }
+          }
+          if (failures.length) throw new AggregateError(failures, "Mode regression failures");
+          if (missing.length) process.exitCode = 1;
+        } else {
+          await playRoom(browser, baseUrl, values);
+        }
       } finally {
         await browser.close();
       }

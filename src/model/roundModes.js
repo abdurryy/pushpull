@@ -160,3 +160,10 @@ export function roundVoteChoices(modeId) {
   const alternatives = available.filter(function alternativeCB(id) { return id !== modeId; });
   return [modeId, ...chooseBallotModes(alternatives).slice(0, 1)];
 }
+
+// QA can enumerate registered modes, including opt-in modes when requested.
+export function listRoundModes({ includePilots = false } = {}) {
+  return [...modes.values()].filter(function releasedCB(mode) {
+    return includePilots || mode.id !== ORCHARD_SPRINT_CRATES;
+  });
+}
