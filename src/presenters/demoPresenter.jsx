@@ -1,6 +1,6 @@
 // Presenter: connects the keyboard and room board to the reactive round model.
 import { observer } from "mobx-react-lite";
-import { demoModel, keyGroups, roundActionKeys } from "../model/DemoModel.js";
+import { demoModel, keyGroups, roundActionKeyLabels, roundActionKeys } from "../model/DemoModel.js";
 import { getRoundMode } from "../model/roundModes.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { DemoView } from "../views/demoView.jsx";
@@ -36,6 +36,9 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       results={demoModel.roundResult && !nextMode && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
       snakes={nextMode ? [] : demoModel.boardSnakes}
       apples={nextMode ? [] : demoModel.boardApples}
+      checkpoints={nextMode ? [] : demoModel.boardCheckpoints}
+      checkpointProgress={round?.progress}
+      checkpointGoal={mode.checkpointGoal}
       box={round?.box}
       modeId={mode.id}
       rule={mode.rule}
@@ -55,6 +58,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       playing={demoModel.playing}
       keyGroups={keyGroups}
       actionKeys={roundActionKeys}
+      actionKeyLabels={roundActionKeyLabels}
       roomCode={room?.code}
       teams={room?.teams}
       reconnecting={Boolean(room?.reconnectingHost)}
@@ -69,6 +73,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       rows={mode.rows}
       teamACancelled={demoModel.teamACancelled}
       teamBCancelled={demoModel.teamBCancelled}
+      teamStopReasons={demoModel.teamStopReasons}
       weather={demoModel.weather}
       cityQuery={model.cityQuery}
       weatherStatus={model.cityQuery.trim() ? promiseStatus(weather) : "idle"}

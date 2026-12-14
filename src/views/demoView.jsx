@@ -81,7 +81,12 @@ function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId) {
 
 // Why a team's snake stopped, in words the room can read: each teammate and the way they push.
 // A long name is shortened on its own, so the direction after it always shows.
-function renderStopMarker(team, stopped, players, directions) {
+const stopCopy = {
+  "one-idle": "One player is idle.",
+  "different-directions": "Sticks point different ways.",
+};
+
+function renderStopMarker(team, stopped, players, directions, reason) {
   function renderPushCB(player, index) {
     return (
       <span key={player.id} className="demo-stop-push">
@@ -92,7 +97,7 @@ function renderStopMarker(team, stopped, players, directions) {
   // Always rendered, only hidden, so its space stays reserved and the board never jumps.
   return (
     <p className={"demo-stop demo-stop-" + team + (stopped ? "" : " demo-stop-idle")}>
-      <TeamChip team={team} /> <span>stopped:</span> {players.map(renderPushCB)}
+      <TeamChip team={team} /> <span>{stopCopy[reason] ?? "stopped:"}</span> {!reason && players.map(renderPushCB)}
     </p>
   );
 }
@@ -170,7 +175,7 @@ export function DemoView(props) {
     props.onSearch();
   }
 
-  const { round, roundNumber, seconds, weather } = props;
+  const { round, roundNumber, seconds, weather, teamStopReasons } = props;
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
@@ -200,7 +205,7 @@ export function DemoView(props) {
               {round ? "Play another round" : "Start round"}
             </button>
           )}
-          {playing && !roomMode && (props.teamACancelled || props.teamBCancelled) && (
+          {playing && !roomMode && !teamStopReasons && (props.teamACancelled || props.teamBCancelled) && (
             <span>{props.teamACancelled && "Team A stopped. "}{props.teamBCancelled && "Team B stopped."}</span>
           )}
           <SoundToggle muted={!props.soundOn} onToggle={toggleSoundACB} />
@@ -213,10 +218,16 @@ export function DemoView(props) {
         )}
       </div>
       <div className="demo-playfield">
-        {roomMode ? (
-          <ScoreBar scoreA={score.a} scoreB={score.b} title={roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId)}
-            secondsLeft={props.interrupted ? null : seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />
-        ) : <ScoreBar scoreA={score.a} scoreB={score.b} secondsLeft={seconds} pickups={props.pickups} pickupGoal={props.pickupGoal} />}
+        <ScoreBar
+          scoreA={score.a}
+          scoreB={score.b}
+          title={roomMode ? roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId) : undefined}
+          secondsLeft={props.interrupted ? null : seconds}
+          pickups={props.pickups}
+          pickupGoal={props.pickupGoal}
+          checkpointProgress={props.checkpointProgress}
+          checkpointGoal={props.checkpointGoal}
+        />
         {props.crate && !props.interrupted && (roomMode || playing) && (
           <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
         )}
@@ -231,6 +242,7 @@ export function DemoView(props) {
               rows={props.rows}
               snakes={props.snakes}
               apples={props.apples}
+              checkpoints={props.checkpoints}
               box={props.box}
               effects={props.events}
               pings={playing ? round?.pings : undefined}
@@ -257,10 +269,12 @@ export function DemoView(props) {
           </div>
         </div>
         {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
-        {roomMode && !props.switcherooCue && (
-          <div className="demo-stops">
-            {renderStopMarker("a", playing && props.teamACancelled, props.teams.a, props.inputs.a)}
-            {renderStopMarker("b", playing && props.teamBCancelled, props.teams.b, props.inputs.b)}
+        {!props.switcherooCue && (roomMode || teamStopReasons) && (
+          <div className="demo-stops" role={teamStopReasons ? "status" : undefined}>
+            {renderStopMarker("a", playing && (teamStopReasons ? teamStopReasons.a : props.teamACancelled),
+              props.teams?.a ?? [], props.inputs.a, teamStopReasons?.a)}
+            {renderStopMarker("b", playing && (teamStopReasons ? teamStopReasons.b : props.teamBCancelled),
+              props.teams?.b ?? [], props.inputs.b, teamStopReasons?.b)}
           </div>
         )}
         {playing && weather && !roomMode && (
@@ -280,6 +294,11 @@ export function DemoView(props) {
         ) : <section className="demo-keys" aria-labelledby="demo-keys-title">
           <h2 id="demo-keys-title">Keyboard controls</h2>
           <p>Opposite directions cancel. Key order: ↑ ← ↓ →.</p>
+          {props.checkpointGoal && (
+            <p>Action keys for A1, A2, B1 and B2: {props.modeActions.map(function actionKeysCB(action, slot) {
+              return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {props.actionKeyLabels[slot].join(", ")}</Fragment>;
+            })}.</p>
+          )}
           <ul>
             {props.keyGroups.map(function renderKeysCB(group) {
               return (

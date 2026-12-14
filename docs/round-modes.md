@@ -25,11 +25,23 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `timeout(round)` | Return the finished board when the clock runs out. |
 | `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a two-tick request window. Where applicable, set `charges`, `cooldown` or `windowTicks`. |
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
-| `pickupGoal` | Optional. In a race mode, the apple count that wins. The score bar then shows each team's apples toward it. |
+| `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
+| `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
 
 Return a board with `a` and `b` snakes, `score`, `outcome` and `stepEvents`. The round can also have an `apple` and a `box`. Set `outcome` to `a`, `b` or `tie` to finish.
 
 An action's `confirm({ team, round, inputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. An action can also have `contests(first, second)`. When both teams use that action on the same tick and it returns true, neither call goes through and both teams keep the charge. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
+
+## In Sync
+
+In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
+
+- **Echo step** (`sync-echo-step`). After an agreed move, call the action and let one stick go neutral while the other keeps the last direction. The snake takes exactly one straight step. Turning or agreeing after a stop requires both sticks again.
+- **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
+
+**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
+
+Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room` checks agreement through the phone joysticks.
 
 ## Orchard Sprint
 
@@ -60,6 +72,22 @@ In Wraparound ([#84](https://github.com/abdurryy/pushpull/issues/84)), crossing 
 
 Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` for crossings, occupied exits and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated players and `npm run test:room` steers across a seam through the phone joystick.
 
+## Checkpoint Chase
+
+Each team has three checkpoints on a mirrored course. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall and body collisions use the same rules as Double Snake.
+
+- **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
+- **Corner cut.** When the next marker is directly ahead, one teammate holds the entry direction and the other points to a perpendicular exit. One calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
+
+Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
+
+**Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. On the keyboard, Tag uses `1 2 3 4` and Corner cut uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same action names. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointChaseActions.test.mjs`, then try these cases:
+
+1. Cross a future marker first, then clear the course in order. Opposite directions near the finish stop the snake.
+2. Tag the current marker, try the same action facing a future marker, and check Ready, Pending and Spent on the phones. Confirm that replay restores both charges.
+3. Try Corner cut with a clear exit and again into a snake. Swap which teammate holds the entry direction.
+4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
+
 ## From phone to TV
 
 The phone writes a press to its own input record. A press carries an action ID, slot, round ID, mode ID, current host input epoch and unique press ID. The host checks both teammates' requests in the game tick and publishes the slots and the numbered action events. The board and sound use the same event list. The controller reads the current slot state and only receives new confirmations as feedback after reconnecting.
@@ -72,7 +100,7 @@ With the Firebase emulators running, use `npm run test:room -- --action-feedback
 
 For the device check in #141, record the browser and OS on a physical iPhone and Android phone. Try steering with one thumb while calling an action with the other, rotate the phone and check the safe areas. Compare a confirmed action, a missed window and a spent slot. Check the visible feedback with vibration off, then check vibration on devices that support it. Record the observed results in the PR.
 
-For the keyboard playground, the first two action rows are keys `1 2 3 4` and `5 6 7 8`, in player order with Team A first. Slots three and four use `Z X C V` and `B N M ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
+For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7 8`, in player order with Team A first. Slots three and four use `Z X C V` and `B N M ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
 
 ## Switcheroo
 

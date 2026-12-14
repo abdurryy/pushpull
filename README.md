@@ -243,6 +243,7 @@ _Required in the mid-project review._
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
+- In Sync rules for keyboard and hosted boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)
 - A TV sound cue for every mode action in the release roster, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
@@ -255,11 +256,11 @@ _Required in the mid-project review._
 - The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
 - The TV and phones show a shared countdown for the first round and for rematches. Steering starts at Go and requires a fresh press.
 - A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
-- Orchard Sprint is playable in the hosted game.
+- Orchard Sprint, Switcheroo and Checkpoint Chase can run in a hosted room. Checkpoint Chase is also available in the keyboard demo.
 
 **Planned**
 - Add [waiting and ready screens on phones](https://github.com/abdurryy/pushpull/issues/125) and run the [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) with scoring, a mode change and a rematch.
-- Finish Wraparound, In Sync, Closing Walls, Switcheroo, Checkpoint Chase and Hot Apple. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Orchard Sprint.
+- Finish Wraparound, In Sync, Closing Walls and Hot Apple. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Orchard Sprint and Checkpoint Chase.
 - Add [match history and stats to the phone profile](https://github.com/abdurryy/pushpull/issues/30).
 - Run the [formative user test](https://github.com/abdurryy/pushpull/issues/107) on the deployed app and [retest the fixes](https://github.com/abdurryy/pushpull/issues/108).
 

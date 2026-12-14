@@ -1,5 +1,6 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { action, makeAutoObservable, reaction } from "mobx";
+import { nextCheckpoint } from "./checkpointChaseRules.js";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
@@ -20,12 +21,15 @@ export const keyGroups = [
   { player: "B1", keys: ["I", "J", "K", "L"], codes: ["KeyI", "KeyJ", "KeyK", "KeyL"] },
   { player: "B2", keys: ["↑", "←", "↓", "→"], codes: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"] },
 ];
-// Each action slot has a row of four keys, one column per player.
+// Each player has a row of four keys, one column per action slot.
 const actionKeys = [
   ["Digit1", "Digit5", "KeyZ", "KeyB"], ["Digit2", "Digit6", "KeyX", "KeyN"],
   ["Digit3", "Digit7", "KeyC", "KeyM"], ["Digit4", "Digit8", "KeyV", "Comma"],
 ];
 export const roundActionKeys = actionKeys.flat();
+export const roundActionKeyLabels = actionKeys[0].map(function labelsForSlotCB(_code, slot) {
+  return actionKeys.map(function labelForPlayerCB(keys) { return keys[slot].replace(/^(Digit|Key)/, ""); });
+});
 const directionsByKey = ["up", "left", "down", "right"];
 const KEPT_EVENTS = 8;
 const LUCKY_NOTICE_TICKS = 18;
@@ -180,10 +184,29 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return this.round?.apple ? [this.round.apple] : [];
     },
 
+    get boardCheckpoints() {
+      const round = this.round;
+      if (!round?.progress || !this.mode?.checkpointGoal) return [];
+      return ["a", "b"].flatMap(function checkpointCB(team) {
+        const marker = nextCheckpoint(round, team);
+        return marker ? [{ ...marker, team, number: round.progress[team] + 1 }] : [];
+      });
+    },
+
     // Each team's two sticks, so the board can show both teammates' directions.
     get teamInputs() {
       const [a1, a2, b1, b2] = this.inputs;
       return { a: [a1, a2], b: [b1, b2] };
+    },
+
+    get teamStopReasons() {
+      const stopReason = this.mode?.stopReason;
+      if (!stopReason || !this.round) return null;
+      const { a, b } = this.teamInputs;
+      return {
+        a: this.round.a.frozenTicks ? null : stopReason(...a),
+        b: this.round.b.frozenTicks ? null : stopReason(...b),
+      };
     },
 
     get teamBCancelled() {
