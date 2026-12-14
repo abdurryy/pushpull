@@ -54,12 +54,18 @@ async function checkKeyboardWraparound(page, baseUrl) {
   } finally {
     await page.keyboard.up("w");
     await page.keyboard.up("t");
-    await page.keyboard.up("t");
   }
-  await page.evaluate(async function finishByTimeoutACB() {
+  // Reversing over the same seam keeps the snake on the far edge. End by timeout to check replay.
+  await page.keyboard.down("s");
+  await page.keyboard.down("g");
+  await page.evaluate(async function checkReverseAndFinishACB() {
     const { demoModel } = await import("/src/model/DemoModel.js");
+    demoModel.tick();
+    if (!window.wraparoundCrossed() || !demoModel.playing) throw new Error("A wrapped reverse moved or crashed.");
     demoModel.tick(demoModel.deadline);
   });
+  await page.keyboard.up("s");
+  await page.keyboard.up("g");
   await page.getByRole("button", { name: "Continue with a draw", exact: true }).click();
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();

@@ -41,10 +41,11 @@ test("eating at the wrapped landing grows once and respawns the apple off both s
   assert.deepEqual(next.apple, { x: 0, y: 0 });
 });
 
-test("the wrapped landing can hit its own neck or an idle rival, but a moving tail vacates its cell", function () {
+test("a wrapped reverse stops at the neck but a rival still blocks the landing", function () {
   const ownBody = makeRound(snake("right", [lastColumn, 5], [0, 5], [1, 5]));
   const self = stepWraparoundRound(ownBody, ["right", "right", null, null], firstFree);
-  assert.equal(self.endCause.teams.a, "self");
+  assert.deepEqual(self.a, ownBody.a);
+  assert.equal(self.outcome, null);
 
   const rival = makeRound(
     snake("right", [lastColumn, 5], [lastColumn - 1, 5], [lastColumn - 2, 5]),

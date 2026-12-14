@@ -67,11 +67,26 @@ test("hitting the wall gives the other team exactly one point", () => {
   assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "wall", b: null } });
 });
 
-test("reversing into your own body is a crash", () => {
-  const next = stepRound(makeRound(), ["left", "left", null, null], firstFreeCell);
+test("a reverse stops each Dash substep without stopping the rival or scoring", () => {
+  const round = makeRound();
+  const next = stepRound(round, ["left", "left", "left", "left"], firstFreeCell, { actions: [{ team: "a", kind: "dash" }] });
 
+  assert.deepEqual(next.a, round.a);
+  assert.deepEqual(next.b.body[0], { x: 7, y: 6 });
+  assert.equal(next.outcome, null);
+  assert.deepEqual(next.score, round.score);
+  assert.deepEqual(next.apple, round.apple);
+  assert.deepEqual(next.stepEvents, []);
+
+  const resumed = stepRound(next, ["up", "up", null, null], firstFreeCell);
+  assert.deepEqual(resumed.a.body[0], { x: 4, y: 5 });
+});
+
+test("turning into a body segment other than the neck still crashes", () => {
+  const round = makeRound();
+  round.a.body = [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 3, y: 5 }, { x: 4, y: 5 }, { x: 5, y: 5 }];
+  const next = stepRound(round, ["up", "up", null, null], firstFreeCell);
   assert.equal(next.outcome, "b");
-  assert.deepEqual(next.score, { a: 2, b: 4 });
   assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "self", b: null } });
 });
 

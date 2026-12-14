@@ -1,5 +1,5 @@
 // Game model: plan moves across opposite edges before resolving collisions and apples.
-import { COLUMNS, ROWS, combineSticks, createRound, directions, nextSnakeMove, stepSnakeMovement } from "./doubleSnakeRules.js";
+import { COLUMNS, ROWS, combineSticks, createRound, directions, isNeckCell, nextSnakeMove, stepSnakeMovement } from "./doubleSnakeRules.js";
 
 export const EDGE_HOOK = "wrap-edge-hook";
 export const SLIPSTREAM = "wrap-slipstream";
@@ -14,17 +14,18 @@ function wrapCell({ x, y }) {
 
 export function crossesSeam(snake, heading) {
   const move = nextSnakeMove(snake, heading);
-  if (!move) return false;
+  if (!move || isNeckCell(snake, wrapCell(move.head))) return false;
   const { x, y } = move.head;
   return x < 0 || x >= COLUMNS || y < 0 || y >= ROWS;
 }
 
 function wrapMove(snake, heading, turn) {
   const move = nextSnakeMove(snake, heading);
-  if (!move) return null;
+  if (!move || isNeckCell(snake, wrapCell(move.head))) return null;
   // A hook lands to the side of the usual exit. Only that landing cell is occupied.
   const shift = directions[turn] ?? { x: 0, y: 0 };
   const head = wrapCell({ x: move.head.x + shift.x, y: move.head.y + shift.y });
+  if (isNeckCell(snake, head)) return null;
   return { head, heading: turn ?? heading };
 }
 
