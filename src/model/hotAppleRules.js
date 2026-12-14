@@ -27,7 +27,7 @@ export function createHotAppleRound(score = { a: 0, b: 0 }, random = Math.random
   };
 }
 
-function hotAppleMovement(round, inputs) {
+export function hotAppleMovement(round, inputs) {
   const a = moveSnake(round.a, combineSticks(inputs[0], inputs[1], round.a.heading), null);
   const b = moveSnake(round.b, combineSticks(inputs[2], inputs[3], round.b.heading), null);
   const headOn = headsCollide(round, a, b);
@@ -66,7 +66,7 @@ function applyMovement(round, movement, dropOrigin) {
   return next;
 }
 
-export function stepHotAppleRound(round, inputs, random = Math.random) {
+export function stepHotAppleRound(round, inputs, random = Math.random, actions = []) {
   if (round.outcome) return round;
   const movement = hotAppleMovement(round, inputs);
   const dropOrigin = round.carrier && movement.crashed[round.carrier] ? round[round.carrier].body[0] : null;
@@ -81,7 +81,15 @@ export function stepHotAppleRound(round, inputs, random = Math.random) {
     return collector ? { ...next, apple: null, carrier: collector } : next;
   }
 
-  next.holdTicks += 1;
+  const grip = movement[round.carrier].moved && actions.some(function gripCB(action) {
+    return action.team === round.carrier && action.grip;
+  });
+  const rattled = actions.some(function rattleCB(action) {
+    return action.team === otherTeam(round.carrier) && action.rattle;
+  });
+  // Cap the carrier's hold first, then apply Rattle before anyone can score.
+  const hold = Math.min(HOT_APPLE_HOLD_TICKS, round.holdTicks + 1 + Number(grip));
+  next.holdTicks = Math.max(0, hold - Number(rattled));
   if (next.holdTicks < HOT_APPLE_HOLD_TICKS) return next;
   return { ...finishRound(next, round.carrier, { kind: "hotAppleHeld" }), stepEvents: next.stepEvents };
 }

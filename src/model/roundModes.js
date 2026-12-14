@@ -153,8 +153,8 @@ const hotApple = {
   weather: [],
   combineSticks,
   setup: createHotAppleRound,
-  step(round, { inputs, random }) {
-    return stepHotAppleRound(round, inputs, random);
+  step(round, { inputs, random, actions }) {
+    return stepHotAppleRound(round, inputs, random, actions);
   },
   timeout: timeOutHotAppleRound,
   actions: hotAppleActions,
