@@ -7,7 +7,7 @@ import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
-import { TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
+import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
 import { openVote } from "../src/model/roomVoting.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
@@ -333,7 +333,7 @@ async function checkRoundActions() {
     await eventually(() => currentPresses().length === 2);
     assert.equal(host.model.room.inputs[first.session.user.uid].button, "dash");
     game.tick();
-    assert.equal(game.round.a.body[0].x, 6);
+    assert.equal(game.round.a.body[0].x, TEAM_A_START_X + 2);
     // Team B has taken one step left from its start.
     assert.equal(game.round.b.body[0].x, TEAM_B_START_X - 1);
     const confirmed = game.events.filter(event => event.actionId === "dash" || event.actionId === "ping");
