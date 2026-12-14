@@ -63,7 +63,8 @@ test("wall, body and head-on collisions use the shared snake rules", function ()
   assert.equal(wall.outcome, "b");
   assert.equal(wall.endCause.teams.a, "wall");
 
-  const self = stepCheckpointRound(round, ["left", "left", null, null]);
+  const loop = { ...round.a, body: [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 3, y: 5 }, { x: 4, y: 5 }, { x: 5, y: 5 }] };
+  const self = stepCheckpointRound({ ...round, a: loop }, ["up", "up", null, null]);
   assert.equal(self.endCause.teams.a, "self");
 
   const rival = stepCheckpointRound({ ...round, a: snakeAt(9, 5), b: snakeAt(10, 5) }, ["right", "right", null, null]);

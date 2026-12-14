@@ -47,11 +47,17 @@ export function createRound(score = { a: 0, b: 0 }, random = Math.random, { crat
 }
 
 export function nextSnakeMove(snake, heading) {
-  if (!heading || snake.frozenTicks) return null;
+  if (!Object.hasOwn(directions, heading) || snake.frozenTicks) return null;
   const step = directions[heading];
   const current = snake.body[0];
-  // Reversing into the neck is a collision, just like entering any other occupied cell.
-  return { head: { x: current.x + step.x, y: current.y + step.y }, heading };
+  const head = { x: current.x + step.x, y: current.y + step.y };
+  if (isNeckCell(snake, head)) return null;
+  return { head, heading };
+}
+
+export function isNeckCell(snake, cell) {
+  const neck = snake.body[1];
+  return Boolean(neck && sameCell(neck, cell));
 }
 
 export function moveSnake(snake, heading, apple) {

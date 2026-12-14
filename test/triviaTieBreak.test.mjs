@@ -118,7 +118,8 @@ test("the host can accept a failed tie-break once and replay without changing th
   const game = makeDemoModel(undefined, async () => { throw new Error("offline"); });
   const room = { code: "T1ES", canStart: true, steering: ["left", null, null, null] };
   game.startRound(DOUBLE_SNAKE, null, room);
-  game.tick();
+  runInAction(() => { game.round = { ...game.round, b: { ...game.round.b, growth: 1 } }; });
+  game.tick(game.deadline);
   game.playNextRound();
   runInAction(() => { game.deadline = 0; });
   game.tick(1000);

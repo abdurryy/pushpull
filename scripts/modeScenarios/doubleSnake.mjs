@@ -41,11 +41,11 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     await waitForRoomSticks(host, [null, null, null, null]);
     const firstId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     try {
-      await holdStick(first, "left");
+      await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
       await expectScore(host, 0, 1);
     } finally {
-      await first.mouse.up();
+      await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     await host.getByRole("button", { name: "Continue now" }).click();

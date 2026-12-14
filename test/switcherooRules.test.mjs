@@ -55,19 +55,14 @@ test("matching raw sticks can cancel and Double Snake still treats them as agree
   assert.equal(regular.b.body[0].x, round.b.body[0].x - 1);
 });
 
-test("steering into a neck still awards the other team a point, and simultaneous crashes tie", () => {
+test("Switcheroo blocks the reversed direction even after transforming the sticks", () => {
   const round = createSwitcherooRound({ a: 2, b: 3 }, random);
   const tick = FLIP_INTERVAL_TICKS;
-  const crash = stepSwitcherooRound(round, { inputs: ["right", null, null, null], tick, random });
-  assert.deepEqual(crash.endCause, { kind: "crash", teams: { a: "self", b: null } });
-  assert.equal(crash.outcome, "b");
-  assert.deepEqual(crash.score, { a: 2, b: 4 });
-
-  const tie = stepSwitcherooRound(round, { inputs: ["right", null, "left", null], tick, random });
-  assert.equal(tie.outcome, "tie");
-  assert.deepEqual(tie.score, round.score);
-  assert.equal(timeOutRound(round).outcome, "tie");
-  assert.equal(timeOutRound({ ...round, a: { ...round.a, growth: 1 } }).outcome, "a");
+  const stopped = stepSwitcherooRound(round, { inputs: ["right", "left", "left", "right"], tick, random });
+  assert.deepEqual(stopped.a, round.a);
+  assert.deepEqual(stopped.b, round.b);
+  assert.equal(stopped.outcome, null);
+  assert.deepEqual(stopped.score, round.score);
 });
 
 test("the host publishes the current and upcoming seats only for a live Switcheroo round", () => {
