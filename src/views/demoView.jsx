@@ -289,10 +289,7 @@ export function DemoView(props) {
           <p>Opposite directions cancel. Key order: ↑ ← ↓ →.</p>
           {props.checkpointGoal && (
             <p>Action keys for A1, A2, B1 and B2: {props.modeActions.map(function actionKeysCB(action, slot) {
-              const players = props.keyGroups.length;
-              const keys = props.actionKeys.slice(slot * players, (slot + 1) * players)
-                .map(function keyLabelCB(code) { return code.replace(/^(Digit|Key)/, ""); });
-              return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {keys.join(", ")}</Fragment>;
+              return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {props.actionKeyLabels[slot].join(", ")}</Fragment>;
             })}.</p>
           )}
           <ul>

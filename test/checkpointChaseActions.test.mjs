@@ -1,6 +1,7 @@
 // Tests: Checkpoint Chase action confirmation, charges and movement through the shared action engine.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { makeDemoModel, roundActionKeyLabels } from "../src/model/DemoModel.js";
 import { nextCheckpoint } from "../src/model/checkpointChaseRules.js";
 import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { CHECKPOINT_CHASE, getRoundMode } from "../src/model/roundModes.js";
@@ -83,6 +84,23 @@ test("Corner cut checks entry and exit collisions, preserving only a checkpoint 
     assert.equal(crashed.round.progress.a, expectedProgress);
     assert.equal(crashed.state.a[1].charges, 0);
   }
+});
+
+test("the keyboard guide lists each player's binding and 5 calls Team A's Corner cut", function () {
+  assert.deepEqual(roundActionKeyLabels.slice(0, 2), [["1", "2", "3", "4"], ["5", "6", "7", "8"]]);
+  const game = makeDemoModel();
+  game.startRound(CHECKPOINT_CHASE, null);
+  game.changeKey("KeyD", true);
+  game.changeKey("KeyH", true);
+  game.tick();
+  game.tick();
+  game.changeKey("KeyH", false);
+  game.changeKey("KeyT", true);
+  game.changeKey("Digit5", true);
+  game.tick();
+  assert.equal(game.events.filter(function isCornerCB(event) { return event.actionId === corner; }).length, 1);
+  assert.deepEqual(game.round.a.body[0], { x: 7, y: 5 });
+  assert.equal(game.actionSnapshot.a[1].state, "spent");
 });
 
 test("both teams' actions can finish on the same tick without awarding either team the round", function () {

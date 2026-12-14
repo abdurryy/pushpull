@@ -59,7 +59,7 @@ Each team has three checkpoints on a mirrored course. The board marks the next o
 
 Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
 
-**Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. On the keyboard, Tag uses `1 5 Z B` and Corner cut uses `2 6 X N`, in player order A1, A2, B1, B2. The phones show the same action names. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointChaseActions.test.mjs`, then try these cases:
+**Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. On the keyboard, Tag uses `1 2 3 4` and Corner cut uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same action names. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointChaseActions.test.mjs`, then try these cases:
 
 1. Cross a future marker first, then clear the course in order. Opposite directions near the finish stop the snake.
 2. Tag the current marker, try the same action facing a future marker, and check Ready, Pending and Spent on the phones. Confirm that replay restores both charges.
@@ -78,7 +78,7 @@ With the Firebase emulators running, use `npm run test:room -- --action-feedback
 
 For the device check in #141, record the browser and OS on a physical iPhone and Android phone. Try steering with one thumb while calling an action with the other, rotate the phone and check the safe areas. Compare a confirmed action, a missed window and a spent slot. Check the visible feedback with vibration off, then check vibration on devices that support it. Record the observed results in the PR.
 
-For the keyboard playground, the first two action slots use `1 5 Z B` and `2 6 X N`, in player order with Team A first. Slots three and four use `3 7 C M` and `4 8 V ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
+For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7 8`, in player order with Team A first. Slots three and four use `Z X C V` and `B N M ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
 
 ## Switcheroo
 

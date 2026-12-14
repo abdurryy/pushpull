@@ -21,12 +21,15 @@ export const keyGroups = [
   { player: "B1", keys: ["I", "J", "K", "L"], codes: ["KeyI", "KeyJ", "KeyK", "KeyL"] },
   { player: "B2", keys: ["↑", "←", "↓", "→"], codes: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"] },
 ];
-// Each action slot has a row of four keys, one column per player.
+// Each player has a row of four keys, one column per action slot.
 const actionKeys = [
   ["Digit1", "Digit5", "KeyZ", "KeyB"], ["Digit2", "Digit6", "KeyX", "KeyN"],
   ["Digit3", "Digit7", "KeyC", "KeyM"], ["Digit4", "Digit8", "KeyV", "Comma"],
 ];
 export const roundActionKeys = actionKeys.flat();
+export const roundActionKeyLabels = actionKeys[0].map(function labelsForSlotCB(_code, slot) {
+  return actionKeys.map(function labelForPlayerCB(keys) { return keys[slot].replace(/^(Digit|Key)/, ""); });
+});
 const directionsByKey = ["up", "left", "down", "right"];
 const KEPT_EVENTS = 8;
 const LUCKY_NOTICE_TICKS = 18;
