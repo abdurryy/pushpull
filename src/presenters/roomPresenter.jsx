@@ -27,6 +27,7 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
       canPractice={Boolean(practice?.readyTeams.length)}
       clearingSteering={room.hostRecovery === "clearing"}
       voteStatus={active ? room.voteStatus : null}
+      ballot={active ? room.voteDisplay : null}
       interrupted={active && demoModel.interruptedRoomRound?.code === room.code}
       loading={room.loading}
       restoringCode={room.restoringCode}

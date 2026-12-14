@@ -95,7 +95,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     // The shared screen: the lobby, where phones join a room and the host checks the weather. The game board comes later.
     { path: "/tv", loader: loadLobbyACB, element: lobby, hydrateFallbackElement: lobby },
     // The TV mode picker: the host compares every mode's still and rule before the players vote (#136).
-    { path: "/tv/modes", element: <ModePickerPresenter model={model} /> },
+    { path: "/tv/modes", element: <ModePickerPresenter model={model} room={roomModel} /> },
     // The phone flow starts with logging in: Log in -> Join a room -> Controller.
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },

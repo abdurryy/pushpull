@@ -8,5 +8,6 @@ export const ModePickerPresenter = observer(function ModePickerPresenter(props) 
     props.model.pickMode(modeId);
   }
 
-  return <ModePickerView modes={modeCatalogue()} pickedId={props.model.pickedModeId} onPickMode={pickModeACB} />;
+  const ballot = props.room?.role === "host" ? props.room.voteDisplay : null;
+  return <ModePickerView modes={modeCatalogue()} pickedId={props.model.pickedModeId} onPickMode={pickModeACB} ballot={ballot} />;
 });

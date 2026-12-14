@@ -8,9 +8,18 @@ import { SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
+import { TvBallotView } from "./tvBallotView.jsx";
 import "./roomView.css";
 
 export function RoomView(props) {
+  if (props.ballot) {
+    return (
+      <TvBallotView ballot={props.ballot} error={props.error}>
+        <MusicTrack name="lobby" muted={!props.soundOn} />
+      </TvBallotView>
+    );
+  }
+
   function renderLobby() {
     return (
       <>

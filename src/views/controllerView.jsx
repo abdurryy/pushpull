@@ -5,6 +5,7 @@ import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
+import { VoteOptions } from "./voteOptions.jsx";
 import "./controllerView.css";
 
 const previewButtons = [
@@ -81,47 +82,28 @@ function useControllerWakeLock(enabled) {
   }, [enabled]);
 }
 
-function ControllerBallot({ ballot, reconnecting, onVote }) {
-  function voteACB(event) { onVote(event.currentTarget.value); }
-
-  if (ballot.winner) {
-    return (
-      <section className="controller-ballot" aria-labelledby="controller-ballot-title">
-        <div role="status"><h1 id="controller-ballot-title">{ballot.winner} won the vote.</h1></div>
-        <StatusMessage kind="waiting">{reconnecting ? "Reconnecting to the TV…" : "Get ready to steer at Go."}</StatusMessage>
-        <ControllerStickPreview />
-      </section>
-    );
-  }
-
-  if (ballot.counting) {
-    return (
-      <section className="controller-ballot" aria-labelledby="controller-ballot-title">
-        <div role="status"><h1 id="controller-ballot-title">Counting votes…</h1></div>
-      </section>
-    );
-  }
-
+function ControllerBallot({ ballot, round, reconnecting, onVote }) {
+  const closed = ballot.winner || ballot.counting;
+  const title = round ? (round.ready ? "Ready" : "Waiting for the next round")
+    : ballot.winner ? ballot.winner + " won the vote." : ballot.counting ? "Counting votes…" : "Vote for a game mode";
   let status = "Choose one mode.";
   if (ballot.savedMode) status = "You voted for " + ballot.savedMode + ".";
   if (ballot.pending) status = "Saving your vote…";
+  if (closed) status = ballot.winner ? "Get ready to steer at Go." : null;
   if (reconnecting) status = "Reconnecting…";
 
   return (
     <section className="controller-ballot" aria-labelledby="controller-ballot-title">
-      <h1 id="controller-ballot-title">Vote for a game mode</h1>
-      <StatusMessage kind="waiting">{status}</StatusMessage>
+      <h1 id="controller-ballot-title">{title}</h1>
+      {round && ballot.winner && <StatusMessage kind="success">{ballot.winner} won the vote.</StatusMessage>}
+      {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
-      <div className="controller-ballot-choices">
-        {ballot.choices.map(function voteChoiceCB(mode) {
-          return (
-            <button key={mode.id} value={mode.id} type="button" className="button button-secondary"
-              onClick={voteACB} disabled={!ballot.canVote}>
-              {mode.label}
-            </button>
-          );
-        })}
-      </div>
+      <VoteOptions {...ballot} onVote={closed ? undefined : onVote} />
+      {ballot.winner && <ControllerStickPreview />}
+      {round && <p className="controller-round-turn">
+        <span className="icon" aria-hidden="true">screen_rotation</span>
+        <span>Turn your phone sideways</span>
+      </p>}
     </section>
   );
 }
@@ -570,15 +552,16 @@ export function ControllerView({
     </>
   ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>;
 
+  if (ballot) {
+    return roomController(<ControllerBallot ballot={ballot} round={betweenRounds}
+      reconnecting={reconnecting || hostAway} onVote={onVote} />);
+  }
+
   if (betweenRounds) {
     return roomController(
       <ControllerRoundBreak round={betweenRounds} countdown={countdown}
         reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
     );
-  }
-
-  if (ballot) {
-    return roomController(<ControllerBallot ballot={ballot} reconnecting={reconnecting || hostAway} onVote={onVote} />);
   }
 
   const roomStatus = error || (hostAway ? "TV disconnected. Stay here to reconnect." : reconnecting ? "Reconnecting…"

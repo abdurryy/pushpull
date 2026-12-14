@@ -75,6 +75,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
+      ballot={room?.voteDisplay}
       countdown={room?.roundCountdown}
       revealKey={revealKey}
       columns={mode.columns}

@@ -256,6 +256,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const phase = this.liveMatch?.phase;
       const round = this.votedRound;
       if (!round || round.rematchOf || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      const winnerMode = phase === "modeIntro" ? getRoundMode(round.voteResult?.modeId) : null;
       const voters = Object.entries(round.eligible).map(([seat, { uid, team }]) => ({
         id: uid,
         team,
@@ -267,8 +268,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
           id, label: getRoundMode(id)?.label ?? id, voters: voters.filter(player => player.mode === id),
         })),
         waiting: voters.filter(player => !player.mode),
-        winner: phase === "modeIntro" ? this.winningModeLabel : null,
-        winnerId: round.voteResult?.modeId,
+        winner: winnerMode?.label ?? null,
+        winnerId: winnerMode?.id,
+        winnerMode,
         counting: phase === "resolving",
       };
     },
