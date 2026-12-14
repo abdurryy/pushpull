@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check for app code
         id: app
@@ -32,6 +34,45 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Check contribution attribution
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+
+          const { pull_request: pull } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const coAuthor = /^\s*co-authored-by:\s*(.+?)\s*$/i;
+          const toolName = /^(?:(?:github |microsoft )?copilot(?: coding agent)?|claude(?: code| (?:opus|sonnet|haiku)(?: [\d.]+)?)?|codex|chatgpt|gemini(?: cli)?|cursor(?: agent)?|aider|devin|windsurf|openai|anthropic|.*\[bot\])$/i;
+          const toolEmail = /^(?:(?:no-?reply|claude(?:-code)?|codex)@(?:anthropic\.com|openai\.com)|(?:\d+\+)?(?:github-copilot|copilot(?:-swe-agent)?|claude(?:-code)?|codex|chatgpt|cursor(?:agent|-agent)?|(?:gemini|devin)(?:-code-assist)?|[^@\s]+\[bot\])@users\.noreply\.github\.com)$/i;
+          const creditLine = /^\s*(?:[-*>]\s*)*(?:\*{1,2}|_{1,2})?(?:🤖\s*)?(?:generated with|made with|assisted by)\b/i;
+
+          function isToolCoAuthor(line) {
+            const author = line.match(coAuthor)?.[1];
+            if (!author) return false;
+
+            const identity = author.match(/^(.+?)\s*<([^<>]+)>$/);
+            if (!identity) return toolName.test(author);
+            return toolName.test(identity[1].trim()) || toolEmail.test(identity[2].trim());
+          }
+
+          function checkAttribution(source, text) {
+            for (const line of text.split(/\r?\n/)) {
+              if (creditLine.test(line) || isToolCoAuthor(line)) {
+                console.error(source + ' contains disallowed attribution: ' + JSON.stringify(line));
+                process.exitCode = 1;
+              }
+            }
+          }
+
+          const log = execFileSync('git', ['log', '-z', '--format=%H%x00%B', pull.base.sha + '..' + pull.head.sha], { encoding: 'utf8' });
+          const entries = log.split('\0');
+          for (let index = 0; index + 1 < entries.length; index += 2) {
+            checkAttribution('Commit ' + entries[index], entries[index + 1]);
+          }
+          NODE
 
       - name: Install
         if: steps.app.outputs.exists == 'true'
