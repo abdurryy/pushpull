@@ -73,3 +73,12 @@ Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 
 **Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
 
 Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.mjs` for escape, ties and action timing. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks action states, both teams holding the same wall, and a fresh round with four clients.
+
+## Switcheroo
+
+Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. Left and right swap for one teammate every 24 ticks and the warning appears four ticks beforehand. The TV names the affected player and each phone says whose stick flips next. The result uses the usual Double Snake collision and timeout rules.
+
+- **Steady stick** restores normal steering for one tick when the teammates push the same horizontal direction while one stick is flipped.
+- **Pass the flip** hands the next flip to the other teammate for one phase if both tap within the warning. A new round resets the order and both charges.
+
+Run `node --test test/switcherooRules.test.mjs test/switcherooActions.test.mjs` to check the timing, ties and action windows. For a room check, reload a controller during a warning and check that the affected seat is still shown.
