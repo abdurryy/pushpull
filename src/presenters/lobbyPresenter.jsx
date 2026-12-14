@@ -15,6 +15,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   const hosting = roomModel.role === "host";
   // Best of 1, 3, 5 or 7 for this room, and whether a started match has locked it.
   const matchSettings = demoModel.matchSettingsFor(roomModel.code);
+  const preset = demoModel.presetFor(roomModel.code);
 
   function createRoomACB() {
     roomModel.createRoom();
@@ -32,8 +33,12 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
     demoModel.setMatchLength(bestOf);
   }
 
+  function choosePresetACB(id) {
+    demoModel.applyPreset(id, roomModel.code);
+  }
+
   function startRoundACB() {
-    roomModel.openRoundVote(weatherState.data);
+    demoModel.openMatchVote(roomModel, weatherState.data);
   }
 
   // The sign-in control is the login presenter's, like on the home screen, so the lobby never calls the auth service.
@@ -65,7 +70,9 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
       matchStarted={matchSettings.locked}
       matchSettings={<MatchSettingsView options={matchSettings.options} bestOf={matchSettings.bestOf}
-        winsNeeded={matchSettings.winsNeeded} locked={matchSettings.locked} onChooseBestOf={chooseBestOfACB} />}
+        winsNeeded={matchSettings.winsNeeded} locked={matchSettings.locked}
+        starting={roomModel.roundStarting} presets={demoModel.presetOptions}
+        preset={preset} onChoosePreset={choosePresetACB} onChooseBestOf={chooseBestOfACB} />}
       onCreateRoom={createRoomACB}
       onRetryRestore={roomModel.retryRestore}
       onCloseRoom={roomModel.departRoom}

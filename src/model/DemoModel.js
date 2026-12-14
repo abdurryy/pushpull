@@ -6,7 +6,7 @@ import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, summarizeRound } from "./roundResults.js";
-import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, getMatchPreset, recordMatchRound, summarizeMatch } from "./matchRules.js";
+import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
@@ -251,6 +251,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (!MATCH_LENGTHS.includes(bestOf) || this.playing || this.pendingTie) return;
       if (this.matchSeries && !this.matchSeries.winner) return;
       this.matchLength = bestOf;
+    },
+
+    get presetOptions() {
+      return MATCH_PRESETS.map(function optionCB(preset) {
+        const mode = preset.featuredModeId ? findMode(preset.featuredModeId) ?? findMode(DOUBLE_SNAKE) : null;
+        return { ...preset, modeLabel: mode?.label };
+      });
     },
 
     presetFor(code) {
