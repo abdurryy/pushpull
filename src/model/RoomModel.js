@@ -1,6 +1,6 @@
 // Model: tracks an active room and routes room operations through the persistence service.
 import { makeAutoObservable, reaction, runInAction, when } from "mobx";
-import { activeRoomTest, normalizeRoomCode, validRoomCode } from "../persistence/roomSync.js";
+import { activeRoomTest, normalizeRoomCode, playerRoomStatus, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
 import { roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
@@ -93,6 +93,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     // What this tab should remember about the room it hosts: { uid, code, progress }, or null once the room is over.
     // Undefined until this session hosts or loses a room. A side effect below copies it to sessionStorage.
     savedRoom: undefined,
+    seatRestoreRequested: false,
+    seatRestore: null,
 
     get user() { return appModel.user; },
 
@@ -556,6 +558,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.error = null;
     },
 
+    openJoinForm(inviteCode) {
+      if (this.joined && (inviteCode === null || normalizeRoomCode(inviteCode) === this.code)) return;
+      if (inviteCode !== null || this.seatRestoreRequested || this.seatRestore) sync.forgetPlayerRoom();
+      this.seatRestoreRequested = false;
+      if (this.role === "player" || this.seatRestore) this.leaveRoom();
+      if (inviteCode !== null) this.setCodeInput(inviteCode);
+    },
+
     async createRoom() {
       await openRoom("host");
     },
@@ -584,6 +594,47 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     // A retry after a temporary failure (offline) to reopen the room this tab hosted before a reload.
     async retryRestore() {
       await restoreSavedRoom();
+    },
+
+    requestSeatRestore() {
+      if (!this.code && !this.seatRestore) this.seatRestoreRequested = true;
+    },
+
+    async restoreSeat() {
+      if (!appModel.authChecked || !this.user || this.code || this.loading) return;
+      this.seatRestoreRequested = false;
+      const saved = sync.savedPlayerRoom();
+      if (!saved) return;
+      const { uid } = this.user;
+      const code = normalizeRoomCode(saved.code ?? "");
+      if (saved.uid !== uid || !validRoomCode(code)) {
+        this.failSeatRestore(saved.uid !== uid ? "account" : "closed");
+        return;
+      }
+
+      const request = this.beginRequest();
+      this.seatRestore = "checking";
+      try {
+        // A fresh tab starts disconnected while Firebase opens its first connection.
+        if (!this.connected) await when(() => this.connected || this.requestId !== request, { timeout: 5000 });
+        if (this.requestId !== request) return;
+        const status = await sync.checkPlayerRoom(code, uid);
+        if (this.requestId !== request || this.user?.uid !== uid) return;
+        if (!this.connected || status !== "open") {
+          this.failSeatRestore(this.connected ? status : "retry");
+          return;
+        }
+        await sync.openInput(code, uid);
+        if (this.requestId === request && this.user?.uid === uid) this.openRoom(code, "player");
+      } catch {
+        if (this.requestId === request) this.failSeatRestore("retry");
+      }
+    },
+
+    failSeatRestore(status) {
+      if (status !== "retry") sync.forgetPlayerRoom();
+      this.leaveRoom();
+      this.seatRestore = status;
     },
 
     beginRestore(code) {
@@ -641,10 +692,20 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     receiveRoom(room) {
+      if (this.role === "player" && this.seatRestore === "checking") {
+        // The player may have been removed between the read and the first subscription update.
+        const status = playerRoomStatus(room, this.user.uid, Date.now() + this.voteClockOffset);
+        if (status !== "open") {
+          this.failSeatRestore(status);
+          return;
+        }
+        this.seatRestore = null;
+      }
       if (!room) {
         // Firebase echoes the host's removal locally before the server accepts it.
         if (this.role === "host" && this.loading && this.room) return;
         const closedCode = this.role === "player" ? this.code : null;
+        if (closedCode) sync.forgetPlayerRoom();
         this.leaveRoom();
         this.closedRoomCode = closedCode;
         if (closedCode) {
@@ -657,12 +718,17 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
       if (this.removedByHost(room)) {
         const removedCode = this.code;
+        sync.forgetPlayerRoom();
         this.leaveRoom();
         this.removedRoomCode = removedCode;
         if (this.codeInput === removedCode) this.codeInput = "";
         return;
       }
-      if (!this.room) this.loading = false;
+      if (!this.room) {
+        this.loading = false;
+        const uid = this.user?.uid;
+        if (this.role === "player" && uid && room.players?.[uid]) sync.savePlayerRoom(uid, this.code);
+      }
       this.restoringCode = null;
       if (this.role === "player" && (room.hostOnline !== true || this.room?.hostInputEpoch !== room.hostInputEpoch)) {
         this.clearSteering();
@@ -875,6 +941,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.restoringCode = null;
       this.restoreFailed = false;
       this.restoredProgress = null;
+      this.seatRestore = null;
     },
 
     // The host removes one guest before a round starts. Their seat is freed in the same write.
@@ -910,6 +977,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
       if (!this.connected || this.loading || this.pendingSide) return;
       const { role, code, user } = this;
+      if (role === "player") sync.forgetPlayerRoom();
       const request = this.beginRequest();
       try {
         if (role === "host") {
@@ -1030,15 +1098,25 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   let inputRegistration = 0;
   const stopAuth = reaction(
     function sessionACB() { return model.user?.uid; },
-    model.leaveRoom,
+    function accountChangedACB(uid, previousUid) {
+      if (previousUid) {
+        sync.forgetPlayerRoom();
+        model.seatRestoreRequested = false;
+      }
+      model.leaveRoom();
+    },
   );
   // Created after stopAuth, so a new sign-in first leaves the old room and then reopens a saved one.
   const stopRestore = reaction(
     function signedInUserACB() { return appModel.authChecked ? model.user?.uid : undefined; },
     function restoreACB(uid) {
-      if (uid) restoreSavedRoom();
+      if (uid && !model.seatRestoreRequested) restoreSavedRoom();
     },
     { fireImmediately: true },
+  );
+  const stopSeatRestore = reaction(
+    function phoneRestoreACB() { return model.seatRestoreRequested && appModel.authChecked && model.user?.uid; },
+    function restorePhoneACB(uid) { if (uid) model.restoreSeat(); },
   );
   // Persistence as a side effect: copy the remembered room to this tab's sessionStorage whenever it changes.
   const stopSavedRoom = reaction(
@@ -1052,7 +1130,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     function roomCodeACB() { return model.code; },
     function subscribeACB(code) {
       stopRoom?.();
-      stopRoom = code ? sync.watchRoom(code, model.receiveRoom, reportRoomError()) : null;
+      if (!code) {
+        stopRoom = null;
+        return;
+      }
+      const reportError = reportRoomError();
+      stopRoom = sync.watchRoom(code, model.receiveRoom, function roomReadFailedACB(error) {
+        if (model.code !== code) return;
+        if (model.seatRestore === "checking") model.failSeatRestore("retry");
+        else reportError(error);
+      });
     },
   );
   let voteTimer;
@@ -1177,6 +1264,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       clearTimeout(testExpiry);
       stopAuth();
       stopRestore();
+      stopSeatRestore();
       stopSavedRoom();
       stopInput();
       inputRegistration += 1;

@@ -6,6 +6,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SEATS = ["s1", "s2", "s3", "s4"];
 // The room this browser tab hosts. sessionStorage survives a reload of the tab but not closing it.
 const HOST_ROOM_KEY = "pushpull.hostRoom";
+const PLAYER_ROOM_KEY = "pushpull.playerRoom";
 
 // The browser's sessionStorage, or null where there is none (Node tests, private modes that block it).
 function browserSessionStorage() {
@@ -24,6 +25,13 @@ export function validRoomCode(code) {
   return code.length === 4 && [...code].every(function isAllowedCB(char) {
     return CODE_CHARS.includes(char);
   });
+}
+
+export function playerRoomStatus(room, uid, now) {
+  if (!room?.meta) return "closed";
+  if (room.meta.expiresAt <= now) return "expired";
+  const seat = room.players?.[uid]?.seat;
+  return SEATS.includes(seat) && room.seats?.[seat] === uid ? "open" : "removed";
 }
 
 export function activeRoomTest(room, now = Date.now()) {
@@ -116,6 +124,12 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return "open";
     },
 
+    async checkPlayerRoom(code, uid) {
+      const offset = await serverOffset();
+      const snapshot = await get(roomRef(code));
+      return playerRoomStatus(snapshot.val(), uid, Date.now() + offset);
+    },
+
     // { uid, code, progress } for the room this tab hosts, or null.
     savedHostRoom() {
       try {
@@ -135,6 +149,30 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
 
     forgetHostRoom() {
       storage?.removeItem(HOST_ROOM_KEY);
+    },
+
+    savedPlayerRoom() {
+      try {
+        return JSON.parse(storage?.getItem(PLAYER_ROOM_KEY) ?? "null");
+      } catch {
+        return null;
+      }
+    },
+
+    savePlayerRoom(uid, code) {
+      try {
+        storage?.setItem(PLAYER_ROOM_KEY, JSON.stringify({ uid, code }));
+      } catch {
+        // A tab that cannot use storage can still play.
+      }
+    },
+
+    forgetPlayerRoom() {
+      try {
+        storage?.removeItem(PLAYER_ROOM_KEY);
+      } catch {
+        // Storage can be disabled by the browser.
+      }
     },
 
     watchRoom(code, receive, fail) {
@@ -280,9 +318,12 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return onDisconnect(roomRef(code, "/inputs/" + uid)).remove();
     },
 
-    // Runs after the disconnect cleanup is scheduled: a fresh idle record for the TV's current epoch.
+    // Reset all input, including action requests. A restoring phone first writes idle without an
+    // epoch so any queued input from the old page is ignored until the TV's connection is known.
     openInput(code, uid, hostInputEpoch) {
-      return set(roomRef(code, "/inputs/" + uid), { stick: "idle", hostInputEpoch: hostInputEpoch ?? null });
+      const input = { stick: "idle" };
+      if (hostInputEpoch) input.hostInputEpoch = hostInputEpoch;
+      return set(roomRef(code, "/inputs/" + uid), input);
     },
 
     clearInput(code, uid) {

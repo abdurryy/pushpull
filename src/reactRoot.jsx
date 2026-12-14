@@ -71,7 +71,12 @@ function RoomGameRoute({ app, room }) {
 function makeRouter({ model, roomModel, roomController, practiceModel, testSuiteModel }) {
   function loadJoinCodeACB({ request }) {
     const code = new URL(request.url).searchParams.get("code");
-    if (code !== null) roomModel.setCodeInput(code);
+    roomModel.openJoinForm(code);
+    return null;
+  }
+
+  function loadControllerACB() {
+    roomModel.requestSeatRestore();
     return null;
   }
 
@@ -83,6 +88,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
 
   const join = <JoinRoute app={model} room={roomModel} />;
   const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
+  const liveController = <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} />;
 
   const router = createBrowserRouter([
     { path: "/", element: <HomePresenter model={model} /> },
@@ -100,7 +106,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
     { path: "/play/controller", element: <ControllerPresenter app={model} /> },
-    { path: "/play/room-controller", element: <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} /> },
+    { path: "/play/room-controller", loader: loadControllerACB, element: liveController, hydrateFallbackElement: liveController },
     // Dev page: every shared component in every state.
     { path: "/components", element: <GalleryPresenter /> },
     { path: "/test-suite", element: <TestSuitePresenter app={model} testSuite={testSuiteModel} /> },

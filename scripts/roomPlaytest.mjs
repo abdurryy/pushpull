@@ -43,6 +43,7 @@ const USAGE = `Usage:
   npm run test:room -- --list-modes
   npm run test:room -- --input-timing
   npm run test:room -- --action-feedback
+  npm run test:room -- --seat-restore
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
 
@@ -1094,7 +1095,109 @@ async function playOperatorRoom(browser, baseUrl, { code, hosted, headed }, sign
   console.log(`Room ${code} completed the controller scenario. All four test seats were released.`);
 }
 
-async function playModeRoom(browser, baseUrl, mode, seed) {
+async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
+  const [first, second, third, fourth] = phones;
+  const controllerUrl = new URL("/play/room-controller", baseUrl).href;
+  const neutral = [null, null, null, null];
+  const savedKey = "pushpull.playerRoom";
+  const roster = () => host.evaluate(() => ({ ...window.roomModel.room.seats }));
+  const phoneUid = phone => phone.evaluate(() => window.roomModel.user.uid);
+  const remembered = phone => phone.evaluate(key => JSON.parse(sessionStorage.getItem(key)), savedKey);
+  const waitForInput = phone => phone.waitForFunction(() => window.roomModel?.inputReady);
+
+  await step("Reload a steering phone without changing its seat or replaying the old direction", async function reloadACB() {
+    await startRound();
+    const seats = await roster();
+    const entry = await remembered(first);
+    assert.equal(entry.uid, seats.s1);
+    await holdStick(first, "right");
+    await waitForRoomSticks(host, ["right", null, null, null]);
+    await Promise.all([first.reload(), waitForRoomSticks(host, neutral)]);
+    await waitForInput(first);
+    assert.deepEqual(await roster(), seats);
+    assert.deepEqual(await remembered(first), entry);
+    await first.locator(".controller-room-identity").getByText("Team A", { exact: true }).waitFor();
+    await first.getByRole("group", { name: "Joystick: idle" }).and(first.locator('[aria-disabled="false"]')).waitFor();
+    await first.mouse.move(260, 145);
+    await waitForRoomSticks(host, neutral);
+    await first.mouse.up();
+    await holdStick(first, "left");
+    await waitForRoomSticks(host, ["left", null, null, null]);
+    await first.mouse.up();
+    await waitForRoomSticks(host, neutral);
+
+    await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
+    await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
+    await Promise.all([first.mouse.up(), second.mouse.up()]);
+    // Leave the scoreboard so its automatic next vote doesn't run during the recovery checks.
+    await host.goto(new URL("/room", baseUrl).href);
+    await host.getByRole("link", { name: "Open phone invite" }).waitFor();
+    assert.deepEqual(await roster(), seats);
+  });
+
+  await step("Retry a phone restore after its Firebase connection was unavailable", async function retryACB() {
+    const entry = await remembered(second);
+    const seats = await roster();
+    let blocked = true;
+    function databaseTrafficCB(url) { return url.hostname === "127.0.0.1" && url.port === "9000"; }
+    await second.route(databaseTrafficCB, route => blocked ? route.abort() : route.continue());
+    await second.routeWebSocket(databaseTrafficCB, socket => {
+      if (blocked) return socket.close();
+      socket.connectToServer();
+    });
+    await second.reload();
+    await second.getByRole("heading", { name: "Restoring your seat…" }).waitFor();
+    await capture(second, "seat-restoring");
+    await second.getByRole("heading", { name: "Couldn't restore your seat" }).waitFor();
+    await capture(second, "seat-retry");
+    assert.deepEqual(await remembered(second), entry);
+    blocked = false;
+    await second.waitForFunction(() => window.roomModel?.connected);
+    await second.getByRole("button", { name: "Try again", exact: true }).tap();
+    await waitForInput(second);
+    assert.deepEqual(await roster(), seats);
+  });
+
+  await step("Removal and explicit leave prevent silent re-entry", async function staleSeatACB() {
+    const uid = await phoneUid(fourth);
+    await fourth.goto(baseUrl);
+    await host.evaluate(uid => window.roomModel.removeGuest(uid), uid);
+    await host.waitForFunction(uid => !window.roomModel.room?.players?.[uid], uid);
+    await fourth.goto(controllerUrl);
+    await fourth.getByRole("heading", { name: "Seat no longer available" }).waitFor();
+    await capture(fourth, "seat-removed");
+    assert.equal(await remembered(fourth), null);
+
+    const leavingUid = await phoneUid(second);
+    await second.getByRole("button", { name: "Leave room", exact: true }).tap();
+    await host.waitForFunction(uid => !window.roomModel.room?.players?.[uid], leavingUid);
+    await second.reload();
+    await second.getByRole("heading", { name: "Controller unavailable" }).waitFor();
+    assert.equal(await remembered(second), null);
+    assert.equal(Object.keys(await roster()).length, 2);
+  });
+
+  await step("A different signed-in account cannot use the saved seat", async function accountACB() {
+    const entry = await remembered(first);
+    await first.goto(new URL("/profile", baseUrl).href);
+    await first.getByRole("button", { name: "Sign out", exact: true }).tap();
+    await first.waitForFunction(() => !window.myModel.user);
+    await signInEmulator(first, baseUrl, "/play/login", "Other player");
+    const otherUid = await phoneUid(first);
+    assert.notEqual(otherUid, entry.uid);
+    // Simulate older tab state left behind by an account switch while this page was closed.
+    await first.evaluate(({ key, entry }) => sessionStorage.setItem(key, JSON.stringify(entry)), { key: savedKey, entry });
+    await first.goto(controllerUrl);
+    await first.getByRole("heading", { name: "Different account" }).waitFor();
+    assert.equal(await remembered(first), null);
+    assert.deepEqual(Object.values(await roster()).sort(), [entry.uid, await phoneUid(third)].sort());
+  });
+
+  await third.goto(baseUrl);
+  return third;
+}
+
+async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const sessions = [{ name: "TV", phone: host }];
   const phones = [];
@@ -1170,11 +1273,21 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
       await captureModeACB(phones[0], "playing-landscape");
     }
 
-    await modeScenarios.get(mode.id)({
-      host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, openTestBallot, capture: captureModeACB,
-    });
+    let awayPhone;
+    if (seatRestore) {
+      awayPhone = await checkSeatRestore(host, phones, baseUrl, startRound, captureModeACB);
+    } else {
+      await modeScenarios.get(mode.id)({
+        host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, openTestBallot, capture: captureModeACB,
+      });
+    }
     await host.goto(new URL("/room", baseUrl).href);
     await closeRoom(host);
+    if (awayPhone) {
+      await awayPhone.goto(new URL("/play/room-controller", baseUrl).href);
+      await awayPhone.getByRole("heading", { name: "Room closed", exact: true }).waitFor();
+      assert.equal(await awayPhone.evaluate(() => sessionStorage.getItem("pushpull.playerRoom")), null);
+    }
   } catch (error) {
     console.error(`Failed mode: ${mode.id} · seed: ${seed} · step: ${error.message}`);
     await saveFailure(sessions).catch(function reportACB(cause) { console.error(cause.message); });
@@ -1230,6 +1343,7 @@ async function main() {
     "include-pilots": { type: "boolean" },
     "input-timing": { type: "boolean" },
     "action-feedback": { type: "boolean" },
+    "seat-restore": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -1241,6 +1355,8 @@ async function main() {
   const code = values.room === undefined ? null : normalizeRoomCode(values.room);
   if (code !== null && !validRoomCode(code)) throw new Error("Enter a valid four-character room code with --room.");
   const hosted = values["preview-url"] !== undefined;
+  assert.ok(!values["seat-restore"] || (!code && !hosted && !values.mode && !values["input-timing"] && !values["action-feedback"]),
+    "--seat-restore starts its own emulator room.");
   assert.ok(!values["input-timing"] || (!code && !hosted), "--input-timing starts its own emulator room.");
   assert.ok(!values["action-feedback"] || (!code && !hosted && !values["input-timing"]),
     "--action-feedback starts its own emulator room.");
@@ -1279,7 +1395,9 @@ async function main() {
     if (!code) {
       const browser = await chromium.launch({ headless: !headed });
       try {
-        if (values.mode !== undefined) {
+        if (values["seat-restore"]) {
+          await playModeRoom(browser, baseUrl, modes.find(mode => mode.id === DOUBLE_SNAKE), seed, true);
+        } else if (values.mode !== undefined) {
           const failures = [];
           for (const mode of selected) {
             if (!modeScenarios.has(mode.id)) continue;
