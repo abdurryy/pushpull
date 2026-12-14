@@ -2,6 +2,7 @@
 export const modeCopy = {
   switcheroo: { name: "Switcheroo" },
   "double-snake": { name: "Double Snake" },
+  "checkpoint-chase": { name: "Checkpoint Chase" },
   "orchard-sprint": { name: "Orchard Sprint" },
   "orchard-sprint-crates": { name: "Orchard Sprint" },
 };
