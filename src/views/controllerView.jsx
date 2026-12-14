@@ -123,12 +123,13 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
   );
 }
 
-function ControllerRoundBreak({ round, countdown, active, reconnecting, error, children }) {
+function ControllerRoundBreak({ round, countdown, active, reconnecting, error, onReady, children }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
-  else if (round.ready) detail = "Steer at Go.";
+  else if (round.mode && round.ready) detail = "Steer at Go.";
   else if (round.mode) detail = active ? "Getting your controller ready…" : "Open your controller to get ready.";
+  function readyACB() { onReady(true); }
 
   return (
     <section className="controller-ballot controller-round-break" data-round-state={round.ready ? "ready" : "waiting"}
@@ -141,21 +142,27 @@ function ControllerRoundBreak({ round, countdown, active, reconnecting, error, c
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
-      {round.mode && <p className="controller-round-turn">
+      <p className="controller-round-turn">
         <span className="icon" aria-hidden="true">screen_rotation</span> Turn your phone sideways
-      </p>}
+      </p>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      {active && round.phase === "results" && !round.ready && !reconnecting && (
+        <div className="controller-landscape controller-round-entry">
+          <button className="button" type="button" onClick={readyACB}>Ready</button>
+        </div>
+      )}
       {!active && children}
     </section>
   );
 }
 
-function useBetweenRoundReady(roundId, active, paused, onReady) {
+function useBetweenRoundReady(roundId, autoReady, active, paused, onReady) {
   useEffect(function watchReadinessACB() {
     if (!roundId || !onReady) return;
     const landscape = window.matchMedia("(orientation: landscape)");
     function updateReadyACB() {
-      onReady(active && !paused && !document.hidden && landscape.matches);
+      if (!active || paused || document.hidden || !landscape.matches) onReady(false);
+      else if (autoReady) onReady(true);
     }
     function clearReadyACB() { onReady(false); }
 
@@ -171,7 +178,7 @@ function useBetweenRoundReady(roundId, active, paused, onReady) {
       window.removeEventListener("blur", clearReadyACB);
       clearReadyACB();
     };
-  }, [roundId, active, paused, onReady]);
+  }, [roundId, autoReady, active, paused, onReady]);
 }
 
 function releaseCapture({ element, id }) {
@@ -217,7 +224,7 @@ export function ControllerView({
 
   // The live controller stays open between rounds, including while the TV starts one.
   useControllerWakeLock(Boolean(active && team && !connectionPaused));
-  useBetweenRoundReady(betweenRounds?.roundId, active, connectionPaused, onReady);
+  useBetweenRoundReady(betweenRounds?.roundId, betweenRounds?.phase !== "results", active, connectionPaused, onReady);
 
   useEffect(function watchScreenACB() {
     function clearACB() {
@@ -449,8 +456,9 @@ export function ControllerView({
   if (betweenRounds) {
     return (
       <main ref={screen} className="controller" aria-label="Push/Pull room controller">
-        <ControllerRoundBreak round={betweenRounds} countdown={countdown} active={active} reconnecting={reconnecting} error={error}>
-          {betweenRounds.mode && <div className="controller-landscape controller-round-entry">{entry}</div>}
+        <ControllerRoundBreak round={betweenRounds} countdown={countdown} active={active} reconnecting={reconnecting}
+          error={error} onReady={onReady}>
+          <div className="controller-landscape controller-round-entry">{entry}</div>
         </ControllerRoundBreak>
       </main>
     );

@@ -493,8 +493,11 @@ async function checkRoundActions() {
 
     game.interruptRound();
     await eventually(() => !host.model.room.roundActions);
-    await eventually(() => host.model.liveMatch?.phase === "results");
+    await eventually(() => host.model.liveMatch?.phase === "results" && first.model.phoneBetweenRounds?.phase === "results");
+    first.model.setReady(true);
+    await eventually(() => first.model.phoneBetweenRounds.ready && host.model.readyPlayerIds.includes(first.session.user.uid));
     assert.equal(await host.model.openRoundVote(null), true, host.model.error);
+    await eventually(() => host.model.readyPlayerIds.length === 0);
     const secondVoteId = await waitForVote(DOUBLE_SNAKE);
     assert.notEqual(secondVoteId, firstVoteId);
     assert.equal(host.model.liveMatch.rounds[firstVoteId].voteResult.modeId, fixture.id);

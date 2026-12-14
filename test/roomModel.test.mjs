@@ -615,6 +615,25 @@ test("between-round phases release the old stick and ignore new input until the 
   assert.deepEqual(presses.at(-1), ["left", "second-round"]);
 });
 
+test("the scorecard uses each player's synced readiness and the next ballot clears it", async function (t) {
+  const writes = [];
+  const phone = await countdownPhone(t, [], 0, writes);
+  const match = firstRoundMatch("results", 9_000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match });
+  phone.setReady(true);
+  assert.equal(writes.at(-1).roundId, match.activeRoundId);
+
+  const inputs = { ada: { ...COUNTDOWN_ROOM.inputs.ada, readyRoundId: match.activeRoundId } };
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match, inputs });
+  assert.equal(phone.phoneBetweenRounds.ready, true);
+  assert.deepEqual([...phone.readyPlayerIds], ["ada"]);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("voting"), inputs });
+  assert.equal(phone.readyRoundId, null);
+  assert.equal(writes.at(-1).roundId, null);
+  assert.deepEqual([...phone.readyPlayerIds], []);
+});
+
 test("readiness belongs to one round and disconnecting or leaving the round clears it", async function (t) {
   const writes = [];
   const phone = await countdownPhone(t, [], 0, writes);

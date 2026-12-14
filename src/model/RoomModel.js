@@ -164,21 +164,31 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     get readyWindowRoundId() {
       const match = this.liveMatch;
       const round = this.votedRound;
+      if (match?.phase === "results" && round && !this.rematchResult) return match.activeRoundId;
       if (!(round?.number > 1) || round.rematchOf || !round.voteResult) return null;
       return ["modeIntro", "countdown"].includes(match.phase) ? match.activeRoundId : null;
     },
 
+    // The scoreboard can read the same readiness snapshot as the phone without affecting when play starts.
+    get readyPlayerIds() {
+      const roundId = this.readyWindowRoundId;
+      if (!roundId || this.reconnectingHost) return [];
+      const { inputs, hostInputEpoch } = this.room;
+      return [...this.teams.a, ...this.teams.b].filter(function readyPlayerCB({ id }) {
+        return inputs?.[id]?.hostInputEpoch === hostInputEpoch && inputs?.[id]?.readyRoundId === roundId;
+      }).map(function playerIdCB({ id }) { return id; });
+    },
+
     get phoneBetweenRounds() {
       if (!this.joined || !["a", "b"].includes(this.side)) return null;
-      if (this.liveMatch?.phase === "results" && !this.rematchResult) return { phase: "results" };
       const roundId = this.readyWindowRoundId;
       if (!roundId) return null;
+      const phase = this.liveMatch.phase;
       return {
         roundId,
-        phase: this.liveMatch.phase,
-        mode: this.winningModeLabel,
-        ready: this.readyRoundId === roundId && this.inputReady && !this.reconnectingHost
-          && this.room.inputs?.[this.user.uid]?.readyRoundId === roundId,
+        phase,
+        mode: phase === "results" ? null : this.winningModeLabel,
+        ready: this.readyRoundId === roundId && this.inputReady && this.readyPlayerIds.includes(this.user.uid),
       };
     },
 
