@@ -15,13 +15,8 @@ import { ScoreBar } from "./scoreBar.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
+import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
 import "./demoView.css";
-
-function outcomeText(outcome) {
-  if (outcome === "tie") return "Round tied.";
-  if (outcome === "a") return "Team A wins the round!";
-  return "Team B wins the round!";
-}
 
 function renderWeatherStatus(status, city) {
   if (status === "loading") return "Looking up weather…";
@@ -29,36 +24,6 @@ function renderWeatherStatus(status, city) {
   if (status === "done" && !city) return "No city found. Check the spelling or start without weather.";
   if (city) return city + " weather is ready for the next round.";
   return "Leave the city blank to play in ordinary conditions.";
-}
-
-function appleHoldLabel(hold) {
-  if (!hold) return null;
-  if (!hold.team) return "Apple is up for grabs";
-  return "Team " + hold.team.toUpperCase() + " holds the apple (" + hold.ticks + " of " + hold.goal + ")";
-}
-
-// The board is a picture, so screen readers get the same facts in words.
-function boardLabel(snakes, box) {
-  if (snakes.length === 0) return "Empty game board";
-  const descriptions = snakes.map(function describeSnakeCB(snake) {
-    const team = "Team " + snake.team.toUpperCase();
-    const length = snake.body.length + (snake.growth ?? 0);
-    let state = " has " + length + " length";
-    if (snake.crashed) state += " and crashed";
-    if (snake.frozenTicks) state += " and is frozen";
-    return team + state;
-  });
-  if (box) descriptions.push("Lucky Box at column " + (box.x + 1) + ", row " + (box.y + 1));
-  return descriptions.join(". ");
-}
-
-// The round's weather as icon and word pairs, so the whole room sees what is changing the board.
-function weatherParts(weather) {
-  const parts = [];
-  if (weather?.wet) parts.push({ icon: "rainy", text: "Rain" });
-  if (weather?.wind) parts.push({ icon: "air", text: "Wind " + weather.wind });
-  if (weather?.night) parts.push({ icon: "bedtime", text: "Night" });
-  return parts.length > 0 ? parts : [{ icon: "sunny", text: "Clear" }];
 }
 
 // The space before each part keeps the words apart when a screen reader reads the title.
@@ -127,26 +92,11 @@ function SwitcherooStatus({ cue, players }) {
   );
 }
 
-// Round music while playing, the results track after a round, nothing before the first one.
-function musicFor(playing, round) {
-  if (playing) return "round";
-  return round?.outcome ? "results" : null;
-}
-
+// The wall timer in the score bar's title. While the walls are about to close it counts down as a timer.
 function wallTimer(round, tickMs) {
-  if (!round?.safeArea) return null;
-  const { safeArea, wallWarning: warning } = round;
-  if (!warning) {
-    const columns = safeArea.right - safeArea.left + 1;
-    const rows = safeArea.bottom - safeArea.top + 1;
-    return <span className="demo-weather-part">{columns} × {rows} safe area</span>;
-  }
-  const seconds = (warning.ticksLeft * tickMs / 1000).toFixed(1);
-  return (
-    <span className="demo-weather-part" role="timer">
-      {round.wallDelayed ? "Wall held · closes in " : "Walls close in "}{seconds}s
-    </span>
-  );
+  const text = wallText(round, tickMs);
+  if (!text) return null;
+  return <span className="demo-weather-part" role={round.wallWarning ? "timer" : undefined}>{text}</span>;
 }
 
 export function DemoView(props) {

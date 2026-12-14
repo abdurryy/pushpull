@@ -4,6 +4,7 @@ import { demoModel, keyGroups, roundActionKeyLabels, roundActionKeys } from "../
 import { getRoundMode } from "../model/roundModes.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { DemoView } from "../views/demoView.jsx";
+import { TvGameView } from "../views/tvGameView.jsx";
 import { ResultsPresenter } from "./resultsPresenter.jsx";
 
 // The vote's phases after the phones pick a mode, before the round starts.
@@ -30,8 +31,11 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
     else demoModel.startRound(modeId, readWeatherACB(), null, readWeatherACB);
   }
 
+  // The room board on the TV has its own layout (#137). The keyboard board keeps the demo page.
+  const GameView = room ? TvGameView : DemoView;
+
   return (
-    <DemoView
+    <GameView
       round={round}
       results={demoModel.roundResult && !nextMode && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
       snakes={nextMode ? [] : demoModel.boardSnakes}
@@ -46,6 +50,8 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       rule={mode.rule}
       goal={mode.goal}
       modeActions={mode.actions}
+      actionSlots={nextMode ? null : demoModel.actionSnapshot}
+      bestOf={demoModel.matchSeries?.bestOf}
       switcherooCue={nextMode ? null : demoModel.switcherooCue}
       crate={mode.crate}
       pickups={round?.pickups}

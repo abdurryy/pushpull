@@ -4,7 +4,8 @@ import "./scoreBar.css";
 
 const WARNING_SECONDS = 10;
 
-function formatTime(seconds) {
+// Also used by the TV game rail (tvGameView.jsx), so both clocks read the same.
+export function formatTime(seconds) {
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
   return minutes + ":" + String(rest).padStart(2, "0");

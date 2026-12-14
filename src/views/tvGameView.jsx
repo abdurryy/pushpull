@@ -1,0 +1,246 @@
+// View: the room game on the TV. During play it shows only a one-row rail on top and the board under it (#137).
+import { useEffect } from "react";
+import { Navigate } from "react-router-dom";
+import { GameBoard } from "./gameBoard.jsx";
+import { Countdown } from "./countdown.jsx";
+import { ModeIntro } from "./modeIntro.jsx";
+import { ModeTransition } from "./modeTransition.jsx";
+import { MusicTrack } from "./musicTrack.jsx";
+import { SoundCues } from "./soundCues.jsx";
+import { SoundToggle } from "./soundToggle.jsx";
+import { StatusMessage } from "./statusMessage.jsx";
+import { TeamChip } from "./teamChip.jsx";
+import { formatTime } from "./scoreBar.jsx";
+import { modeName } from "./modeCopy.js";
+import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
+import "./tvGameView.css";
+
+const WARNING_SECONDS = 10;
+// The feed shows the newest few events. Older chips fade, so the eye goes to the newest one first.
+const FEED_SIZE = 4;
+
+// Short names for the Lucky Box outcomes, so a feed chip stays one short line ("B · Lucky box: swap").
+const luckyVerbs = {
+  growth: "growth",
+  shrink: "shrink",
+  steal: "heist",
+  snip: "snip",
+  swap: "swap",
+  bonusApple: "triple bite",
+  freeze: "freeze",
+  appleDelivery: "apple delivery",
+};
+
+// The words of one feed chip, or null for events the feed leaves out (sounds, round start, teamwork moments).
+function feedVerb(event, actions) {
+  if (event.outcome === "refill") return "Crate: " + event.label;
+  if (event.outcome) return "Lucky box: " + (luckyVerbs[event.outcome] ?? event.outcome);
+  if (event.actionId) {
+    const action = actions.find(function sameActionCB(candidate) { return candidate.id === event.actionId; });
+    return action?.label ?? null;
+  }
+  if (event.kind === "eat") return "Apple";
+  if (event.kind === "crash") return "Crash";
+  return null;
+}
+
+// The newest team events first, each with the team and a short verb.
+function feedItems(events, actions) {
+  const items = [];
+  for (const event of [...events].reverse()) {
+    const verb = event.team && feedVerb(event, actions);
+    if (verb) items.push({ id: event.id, team: event.team, verb });
+    if (items.length === FEED_SIZE) break;
+  }
+  return items;
+}
+
+function renderFeedItemCB(item, index) {
+  return (
+    <li key={item.id} className={"tv-game-feed-item tv-game-feed-age-" + index}>
+      <TeamChip team={item.team}>{item.team.toUpperCase()} · {item.verb}</TeamChip>
+    </li>
+  );
+}
+
+// One action slot: its icon and how many charges are left. A used action is crossed out, not only greyed.
+function renderChargeCB(slot) {
+  const used = slot.state === "spent";
+  const waiting = slot.state === "cooldown";
+  const label = slot.label + (used ? ", used" : ", " + slot.charges + " left" + (waiting ? ", cooling down" : ""));
+  return (
+    <li key={slot.id} className={"tv-game-charge" + (used ? " tv-game-charge-used" : "") + (waiting ? " tv-game-charge-waiting" : "")}
+      aria-label={label}>
+      <span className="icon" aria-hidden="true">{slot.icon}</span>
+      {slot.charges > 1 && <span className="numbers" aria-hidden="true">{slot.charges}</span>}
+    </li>
+  );
+}
+
+// In Sync (#87): why a team's snake is standing still, in words the room can read.
+const stopCopy = {
+  "one-idle": "One player is idle.",
+  "different-directions": "Sticks point different ways.",
+};
+
+// Under the team chip: the action charges, then a race count, who is flipped or why the snake stopped.
+function TeamCell({ team, score, slots, progress, flipped, stopped }) {
+  return (
+    <div className={"tv-game-team tv-game-team-" + team}>
+      <div className="tv-game-team-name">
+        <TeamChip team={team} />
+        <div className="tv-game-team-detail">
+          {slots?.length > 0 && <ul className="tv-game-charges" aria-label={"Team " + team.toUpperCase() + " actions"}>{slots.map(renderChargeCB)}</ul>}
+          {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
+          {flipped && <span className="tv-game-progress">{flipped}</span>}
+          {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
+        </div>
+      </div>
+      {/* A new key on the score replays the pop animation (design.md, Game feel). */}
+      <span key={score} className="tv-game-score numbers" aria-label={"Team " + team.toUpperCase() + " " + score}>{score}</span>
+    </div>
+  );
+}
+
+function raceProgress(props, team) {
+  const counts = props.checkpointProgress ?? props.pickups;
+  const goal = props.checkpointGoal ?? props.pickupGoal;
+  if (!counts || !goal) return null;
+  return counts[team] + " of " + goal + (props.checkpointProgress ? " checkpoints" : " apples");
+}
+
+// Switcheroo (#86): the name of the teammate whose stick is flipped right now.
+function flippedPlayer(cue, players, team) {
+  const seat = cue?.[team]?.activeSeat;
+  if (seat === null || seat === undefined) return null;
+  return (players?.[team]?.[seat]?.name || "Player " + (seat + 1)) + " flipped";
+}
+
+function roundText(roundNumber, bestOf) {
+  if (!roundNumber) return null;
+  return bestOf && roundNumber <= bestOf ? "Round " + roundNumber + " of " + bestOf : "Round " + roundNumber;
+}
+
+// Weather is only named when it changes play. Clear weather changes nothing, so the rail leaves it out.
+function playWeather(weather) {
+  if (!weather?.wet && !weather?.wind && !weather?.night) return [];
+  return weatherParts(weather);
+}
+
+function renderConditionCB(part) {
+  return (
+    <span key={part.icon} className="tv-game-condition">
+      <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
+    </span>
+  );
+}
+
+export function TvGameView(props) {
+  const { onExit, playing, round } = props;
+
+  // Leaving the board ends the room round on this screen, like the keyboard board does.
+  useEffect(function leaveOnUnmountACB() {
+    return function cleanUpACB() { onExit(); };
+  }, [onExit]);
+
+  if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
+
+  const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
+  const holdLabel = appleHoldLabel(props.appleHold);
+  const seconds = props.interrupted ? null : props.seconds;
+  const warning = seconds !== null && seconds <= WARNING_SECONDS && playing;
+  const feed = playing ? feedItems(props.events, props.modeActions) : [];
+
+  // What the room needs to read now, in the feed's place: a problem, the vote, or how to start.
+  function renderMessage() {
+    if (props.reconnecting && !props.interrupted) return <StatusMessage kind="waiting">Reconnecting to the room…</StatusMessage>;
+    if (props.roomError) return <StatusMessage kind="error">{props.roomError}</StatusMessage>;
+    if (props.voteStatus) return <StatusMessage kind="waiting">{props.voteStatus}</StatusMessage>;
+    if (playing || round || props.interrupted || props.revealKey) return null;
+    // Rounds normally start from the TV lobby. A board opened from /room before any round can still start one;
+    // the button is gone as soon as the vote opens, so it never shows during play.
+    return props.canStart
+      ? <button className="button" type="button" onClick={props.onStart}>Start round</button>
+      : <StatusMessage kind="empty">Two players on each team can start the round.</StatusMessage>;
+  }
+
+  const message = renderMessage();
+  const walls = wallText(round, props.tickMs);
+  const conditions = playing ? playWeather(props.weather).map(renderConditionCB) : [];
+
+  const board = (
+    <main className="tv-game">
+      <MusicTrack name={musicFor(playing, round)} intensity={playing && props.seconds <= WARNING_SECONDS ? 1 : 0} muted={!props.soundOn} />
+      <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
+      <header className="tv-game-rail">
+        <TeamCell team="a" score={score.a} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
+          flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "a")}
+          stopped={playing && stopCopy[props.teamStopReasons?.a]} />
+        <div className="tv-game-news">
+          {message ?? (feed.length > 0 && <ol className="tv-game-feed" aria-label="Latest events">{feed.map(renderFeedItemCB)}</ol>)}
+        </div>
+        <div className="tv-game-clock">
+          <span className="tv-game-round">{roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}</span>
+          {seconds !== null && (
+            <span key={warning ? seconds : "calm"} className={"tv-game-timer numbers" + (warning ? " tv-game-warning" : "")}
+              role="timer">
+              {formatTime(seconds)}
+            </span>
+          )}
+        </div>
+        <div className="tv-game-conditions">
+          {conditions}
+          {walls && <span className="tv-game-condition" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
+          {holdLabel && <span className="tv-game-condition">{holdLabel}</span>}
+        </div>
+        <TeamCell team="b" score={score.b} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
+          flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "b")}
+          stopped={playing && stopCopy[props.teamStopReasons?.b]} />
+        <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
+      </header>
+      {/* The space the board may fill: the board takes the largest size of its shape that fits (tvGameView.css). */}
+      <div className="tv-game-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
+        <div className="tv-game-arena">
+          <GameBoard
+            columns={props.columns}
+            rows={props.rows}
+            snakes={props.snakes}
+            apples={props.apples}
+            appleHold={props.appleHold}
+            checkpoints={props.checkpoints}
+            box={props.box}
+            effects={props.events}
+            pings={playing ? round?.pings : undefined}
+            inputs={playing ? props.inputs : {}}
+            weather={playing ? props.weather : null}
+            safeArea={round?.safeArea}
+            nextSafeArea={round?.wallWarning?.area}
+            tickMs={props.tickMs}
+            label={[boardLabel(props.snakes, props.box), holdLabel].filter(Boolean).join(". ")}
+          />
+          {!playing && !round?.outcome && !props.interrupted && (
+            <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
+              {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+              {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
+            </ModeIntro>
+          )}
+          {props.interrupted && (
+            <div className="tv-game-overlay">
+              <StatusMessage kind="waiting">
+                The TV lost its connection. The round ended without a point. Reconnecting…
+              </StatusMessage>
+            </div>
+          )}
+          {round?.outcome && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+          <Countdown value={props.countdown} />
+        </div>
+      </div>
+    </main>
+  );
+  return (
+    <>
+      <SoundCues cues={props.events} />
+      {props.results || board}
+    </>
+  );
+}
