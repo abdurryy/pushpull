@@ -112,6 +112,42 @@
   border-radius: var(--radius);
 }
 
+/* Keep the flip cues next to the play area without covering a snake or an apple. */
+.demo-board-space-flips {
+  padding-block-end: calc(var(--space-4) * 2 + var(--tv-text) * 3);
+}
+
+.demo-flips {
+  position: absolute;
+  inset: calc(100% + var(--space-1)) 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.demo-flip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-team-a-soft);
+  border-radius: var(--radius-small);
+  font-weight: var(--weight-bold);
+}
+
+.demo-flip-b {
+  background: var(--color-team-b-soft);
+}
+
+.demo-flip-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.demo-flip-warning {
+  color: var(--color-warning);
+}
+
 .demo-weather,
 .demo-weather-form {
   display: flex;

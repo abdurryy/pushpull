@@ -113,14 +113,18 @@ function SwitcherooStatus({ cue, players }) {
     return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
   }
   return (
-    <div className="demo-stops" role="status">
-      {Object.entries(cue).map(function teamCueCB([team, { activeSeat, warningSeat }]) {
+    <div className="demo-flips" role="status">
+      {Object.entries(cue).map(function teamCueCB([team, { activeSeat, warningSeat, warningSeconds }]) {
         return (
-          <p key={team} className={"demo-stop demo-stop-" + team}>
+          <div key={team} className={"demo-flip demo-flip-" + team}>
             <TeamChip team={team} />
-            <span>{activeSeat === null ? "Normal steering." : describeSeat(team, activeSeat) + " is flipped."}</span>
-            {warningSeat !== null && <span>{describeSeat(team, warningSeat)} flips next.</span>}
-          </p>
+            <div className="demo-flip-text">
+              <p>{activeSeat === null ? "Normal steering" : describeSeat(team, activeSeat) + " reversed ↔"}</p>
+              {warningSeat !== null && (
+                <p className="demo-flip-warning">{describeSeat(team, warningSeat)} flips in {warningSeconds}s ↔</p>
+              )}
+            </div>
+          </div>
         );
       })}
     </div>
@@ -257,7 +261,7 @@ export function DemoView(props) {
           <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
         )}
         {/* The space the board may fill: on a TV the board takes the largest size that fits it (demoView.css). */}
-        <div className="demo-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
+        <div className={"demo-board-space" + (playing && props.switcherooCue ? " demo-board-space-flips" : "")} style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
           <div className="demo-arena" ref={arena} tabIndex={!roomMode && playing ? 0 : -1}
             aria-label={roomMode ? undefined : "Game board keyboard controls"}
             onKeyDown={roomMode ? undefined : keyDownACB} onKeyUp={roomMode ? undefined : keyUpACB}
@@ -294,9 +298,9 @@ export function DemoView(props) {
             )}
             {round?.outcome && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
             <Countdown value={props.countdown} />
+            {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
           </div>
         </div>
-        {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
         {!props.switcherooCue && (roomMode || teamStopReasons) && (
           <div className="demo-stops" role={teamStopReasons ? "status" : undefined}>
             {renderStopMarker("a", playing && (teamStopReasons ? teamStopReasons.a : props.teamACancelled),
