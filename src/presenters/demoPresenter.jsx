@@ -36,6 +36,8 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       results={demoModel.roundResult && !nextMode && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
       snakes={nextMode ? [] : demoModel.boardSnakes}
       apples={nextMode ? [] : demoModel.boardApples}
+      appleHold={nextMode ? null : demoModel.boardAppleHold}
+      holdGoal={mode.holdGoal}
       checkpoints={nextMode ? [] : demoModel.boardCheckpoints}
       checkpointProgress={round?.progress}
       checkpointGoal={mode.checkpointGoal}

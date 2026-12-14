@@ -31,6 +31,12 @@ function renderWeatherStatus(status, city) {
   return "Leave the city blank to play in ordinary conditions.";
 }
 
+function appleHoldLabel(hold) {
+  if (!hold) return null;
+  if (!hold.team) return "Apple is up for grabs";
+  return "Team " + hold.team.toUpperCase() + " holds the apple (" + hold.ticks + " of " + hold.goal + ")";
+}
+
 // The board is a picture, so screen readers get the same facts in words.
 function boardLabel(snakes, box) {
   if (snakes.length === 0) return "Empty game board";
@@ -177,6 +183,7 @@ export function DemoView(props) {
 
   const { round, roundNumber, seconds, weather, teamStopReasons } = props;
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
+  const holdLabel = appleHoldLabel(props.appleHold);
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
 
   const gameBoard = (
@@ -227,6 +234,7 @@ export function DemoView(props) {
           pickupGoal={props.pickupGoal}
           checkpointProgress={props.checkpointProgress}
           checkpointGoal={props.checkpointGoal}
+          status={holdLabel}
         />
         {props.crate && !props.interrupted && (roomMode || playing) && (
           <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
@@ -242,6 +250,7 @@ export function DemoView(props) {
               rows={props.rows}
               snakes={props.snakes}
               apples={props.apples}
+              appleHold={props.appleHold}
               checkpoints={props.checkpoints}
               box={props.box}
               effects={props.events}
@@ -249,7 +258,7 @@ export function DemoView(props) {
               inputs={playing ? props.inputs : {}}
               weather={playing ? weather : null}
               tickMs={props.tickMs}
-              label={boardLabel(props.snakes, props.box)}
+              label={[boardLabel(props.snakes, props.box), holdLabel].filter(Boolean).join(". ")}
             />
             {!playing && !round?.outcome && !props.interrupted && (
               <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
@@ -294,7 +303,7 @@ export function DemoView(props) {
         ) : <section className="demo-keys" aria-labelledby="demo-keys-title">
           <h2 id="demo-keys-title">Keyboard controls</h2>
           <p>Opposite directions cancel. Key order: ↑ ← ↓ →.</p>
-          {props.checkpointGoal && (
+          {(props.checkpointGoal || props.holdGoal) && (
             <p>Action keys for A1, A2, B1 and B2: {props.modeActions.map(function actionKeysCB(action, slot) {
               return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {props.actionKeyLabels[slot].join(", ")}</Fragment>;
             })}.</p>

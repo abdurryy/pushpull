@@ -53,7 +53,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       }
 
       const effect = !usedSlot && pending.length
-        ? action.confirm?.({ team, round, inputs: teamInputs, seats: seats[team], presses: pending, tick })
+        ? action.confirm?.({ team, round, inputs: teamInputs, roundInputs: inputs, seats: seats[team], presses: pending, tick })
         : null;
       if (!effect) return { ...slot, pending };
 

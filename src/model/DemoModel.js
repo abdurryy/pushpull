@@ -184,6 +184,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return this.round?.apple ? [this.round.apple] : [];
     },
 
+    get boardAppleHold() {
+      const goal = this.mode?.holdGoal;
+      if (!goal || !this.round) return null;
+      return { team: this.round.carrier, ticks: this.round.holdTicks, goal };
+    },
+
     get boardCheckpoints() {
       const round = this.round;
       if (!round?.progress || !this.mode?.checkpointGoal) return [];

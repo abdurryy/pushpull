@@ -255,11 +255,11 @@ _Required in the mid-project review._
 - The four seated players vote on their phones before each round and see the same winning mode on the TV. A tie or an empty ballot uses a random choice drawn when voting opens.
 - The TV and phones show a shared countdown for the first round and for rematches. Steering starts at Go and requires a fresh press.
 - A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
-- Orchard Sprint, Switcheroo and Checkpoint Chase can run in a hosted room. Checkpoint Chase is also available in the keyboard demo.
+- Orchard Sprint, Switcheroo, In Sync, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
 
 **Planned**
 - Add [waiting and ready screens on phones](https://github.com/abdurryy/pushpull/issues/125) and run the [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) with scoring, a mode change and a rematch.
-- Finish Wraparound, In Sync, Closing Walls and Hot Apple. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Orchard Sprint and Checkpoint Chase.
+- Finish Wraparound and Closing Walls. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Checkpoint Chase and Hot Apple.
 - Add [match history and stats to the phone profile](https://github.com/abdurryy/pushpull/issues/30).
 - Run the [formative user test](https://github.com/abdurryy/pushpull/issues/107) on the deployed app and [retest the fixes](https://github.com/abdurryy/pushpull/issues/108).
 

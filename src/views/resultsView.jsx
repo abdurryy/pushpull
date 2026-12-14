@@ -72,6 +72,11 @@ function endCauseText(endCause, winner) {
     const crashed = teams.filter(function crashedCB(team) { return endCause.teams[team]; });
     reason = crashed.map(function describeCB(team) { return crashText(team, endCause.teams[team]); }).join(" and ");
     tied = crashed.length === 2;
+  } else if (endCause.kind === "hotAppleHeld") {
+    reason = teamName(winner) + " held the apple long enough";
+  } else if (endCause.kind === "hotAppleTimeout") {
+    reason = "Time ran out before either team completed a hold";
+    tied = true;
   } else if (endCause.progress) {
     reason = checkpointText(endCause);
     tied = endCause.progress.a === endCause.progress.b;
@@ -112,7 +117,7 @@ function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, wai
       <div>
         <h1 id="results-title" tabIndex={-1} ref={headingRef}>{title}</h1>
         {result.endCause && <p className="results-cause">{endCauseText(result.endCause, result.winner)}</p>}
-        <p>{appleStat(result.apples)}</p>
+        {!result.endCause?.kind?.startsWith("hotApple") && <p>{appleStat(result.apples)}</p>}
       </div>
       <div className="results-next">
         {waitingForPlayers

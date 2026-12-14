@@ -12,12 +12,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
-import { DOUBLE_SNAKE, listRoundModes, ORCHARD_SPRINT } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT } from "../src/model/roundModes.js";
+import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
 import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 
 const modeScenarios = new Map([
   [DOUBLE_SNAKE, playDoubleSnake],
+  [HOT_APPLE, playHotApple],
   [ORCHARD_SPRINT, playOrchardSprint],
 ]);
 
