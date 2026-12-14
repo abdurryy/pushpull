@@ -83,7 +83,9 @@ export function stepCheckpointRound(round, inputs, actions = []) {
   if (next.outcome) return next;
   if (a?.tag) collectCheckpoint(next, "a", a.tag);
   if (b?.tag) collectCheckpoint(next, "b", b.tag);
-  if (a?.exit || b?.exit) next = moveBoth(next, { a: a?.exit, b: b?.exit });
+  const exitA = a?.exit && !sameCell(round.a.body[0], next.a.body[0]) ? a.exit : null;
+  const exitB = b?.exit && !sameCell(round.b.body[0], next.b.body[0]) ? b.exit : null;
+  if (exitA || exitB) next = moveBoth(next, { a: exitA, b: exitB });
 
   // Score after both substeps, so a safe finish on the same tick ties.
   if (!next.outcome && Math.max(next.progress.a, next.progress.b) === CHECKPOINT_COUNT) {

@@ -1,5 +1,5 @@
 // Game model rules for Orchard Sprint (#83): the first team to eat five apples wins, and a crash sends a snake back to its start.
-import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X, combineSticks, directions } from "./doubleSnakeRules.js";
+import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X, combineSticks, directions, nextSnakeMove } from "./doubleSnakeRules.js";
 import { freeCells, hasCell, pickCell, sameCell, spawnBox } from "./luckyBoxRules.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 
@@ -84,10 +84,9 @@ export function createOrchardRound(score = { a: 0, b: 0 }, random = Math.random)
 
 // One step for one snake. Eating grows the snake by one cell, as in Double Snake; the pickup is counted separately.
 function moveSnake(snake, heading, apple) {
-  if (!heading || snake.frozenTicks) return { snake, ate: false, moved: false };
-  const step = directions[heading];
-  const current = snake.body[0];
-  const head = { x: current.x + step.x, y: current.y + step.y };
+  const move = nextSnakeMove(snake, heading);
+  if (!move) return { snake, ate: false, moved: false };
+  const { head } = move;
   const ate = Boolean(apple && sameCell(head, apple));
   const body = [head, ...snake.body];
   if (!ate) body.pop();
