@@ -729,7 +729,7 @@ async function playRoom(browser, baseUrl, options) {
     await waitForRoomSticks(host, [null, null, null, null]);
     await expectScore(host, 0, 1);
     for (const [index, player] of PLAYERS.entries()) {
-      await phones[index].getByRole("status").getByText(`Team ${player.team} · ${code}`, { exact: true }).waitFor();
+      await phones[index].locator(".controller-room-identity").getByText(`Team ${player.team}`, { exact: true }).waitFor();
     }
     await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     // The interrupted round gave no point, so the replay is Round 2 again at 0–1.

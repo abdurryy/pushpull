@@ -1,6 +1,7 @@
 // Integration check: run against the local Realtime Database emulator only.
 import { CLOSING_WALLS, HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL, WARNING_TICKS } from "../src/model/closingWallsRules.js";
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase/app";
 import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, set } from "firebase/database";
 import { autorun, makeAutoObservable, runInAction, when } from "mobx";
@@ -683,7 +684,7 @@ async function checkWraparoundActions() {
 }
 
 // #225: the host removes one guest. Guests can't remove each other, and the removed phone leaves cleanly.
-async function checkBallotDeadline() {
+async function checkCompleteBallot() {
   const host = client("deadline-tv", "deadline-tv", () => [DOUBLE_SNAKE, fixture.id]);
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("deadline-" + uid));
   await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
@@ -698,30 +699,41 @@ async function checkBallotDeadline() {
   }
   await eventually(() => host.model.canStart);
 
-  for (const castTie of [true, false]) {
-    assert.equal(await host.model.openRoundVote(null), true);
-    await eventually(() => host.model.liveMatch?.phase === "voting");
-    const id = host.model.liveMatch.activeRoundId;
-    const { choices, tieBreakChoice } = host.model.votedRound;
-    await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === id));
-    if (castTie) {
-      assert.equal(await phones[0].model.castVote(choices.first), true);
-      assert.equal(await phones[1].model.castVote(choices.second), true);
-    }
-    assert.equal(host.model.liveMatch.phase, "voting");
-    await when(() => host.model.liveMatch?.phase === "playing", { timeout: 15_000 });
-    const count = castTie ? 1 : 0;
-    const result = { modeId: choices[tieBreakChoice], votesFirst: count, votesSecond: count };
-    assert.deepEqual({ ...host.model.votedRound.voteResult }, result);
-    const abstained = phones[2];
-    const votePath = "rooms/" + host.model.code + "/ballots/" + id + "/" + abstained.session.user.uid;
-    await assert.rejects(set(ref(abstained.db, votePath), { choice: "first" }), /permission.denied/i);
-    assert.deepEqual({ ...host.model.votedRound.voteResult }, result);
-    await host.model.finishVotedRound(id);
-    await eventually(() => host.model.liveMatch?.phase === "results");
-  }
+  assert.equal(await host.model.openRoundVote(null), true);
+  const id = host.model.liveMatch.activeRoundId;
+  const { choices, tieBreakChoice } = host.model.votedRound;
+  await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === id));
+  assert.equal(await phones[0].model.castVote(choices.first), true);
+  assert.equal(await phones[1].model.castVote(choices.second), true);
+  assert.equal(await phones[2].model.castVote(choices.first), true);
+  const roomPath = "rooms/" + host.model.code;
+  const pendingId = phones[3].session.user.uid;
+  await delay(8_200);
+  assert.equal(host.model.liveMatch.phase, "voting");
+  assert.equal(host.model.votedRound.voteResult, undefined);
+  assert.deepEqual(host.model.voteDisplay.waiting.map(player => player.id), [pendingId]);
+  await assert.rejects(set(ref(host.db, roomPath + "/match/phase"), "resolving"), /permission.denied/i);
+
+  assert.equal(await phones[3].model.castVote(choices.second), true);
+  await eventually(() => host.model.liveMatch?.phase === "modeIntro");
+  assert.deepEqual({ ...host.model.votedRound.voteResult }, { modeId: choices[tieBreakChoice], votesFirst: 2, votesSecond: 2 });
+  assert.deepEqual(host.model.voteDisplay.waiting, []);
+  assert.ok(host.model.voteDisplay.choices[1].voters.some(player => player.id === pendingId));
+  const votePath = roomPath + "/ballots/" + id + "/" + pendingId;
+  await assert.rejects(set(ref(phones[3].db, votePath), { choice: "first" }), /permission.denied/i);
+  await eventually(() => host.model.liveMatch?.phase === "playing");
+  await host.model.finishVotedRound(id);
+  await eventually(() => host.model.liveMatch?.phase === "results");
+
+  assert.equal(await host.model.openRoundVote(null), true);
+  const retriedId = host.model.liveMatch.activeRoundId;
+  await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === retriedId));
+  assert.equal(await phones[0].model.castVote(host.model.votedRound.choices.first), true);
+  await phones[3].model.departRoom();
+  await eventually(() => host.model.liveMatch?.phase === "lobby");
+  assert.equal(host.model.votedRound.voteResult, undefined);
   await host.model.departRoom();
-  console.log("Ballot deadline passed: tied and empty ballots use the stored draw, and an abstainer cannot vote late.");
+  console.log("Complete ballot passed: waits for all four, reveals a 2–2 result, locks it, and cancels after a voter leaves.");
 }
 
 async function checkHostedRematch() {
@@ -852,7 +864,7 @@ try {
   await check();
   await checkRoundActions();
   await checkWraparoundActions();
-  await checkBallotDeadline();
+  await checkCompleteBallot();
   await checkHostedRematch();
   await checkHostRemoval();
   await checkClosingWalls();
