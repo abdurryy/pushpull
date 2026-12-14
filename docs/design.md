@@ -33,7 +33,7 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 
 **TV (`/tv`)**, designed for 1920×1080 (16:9):
 - Keep everything 5% in from each edge (TV safe area): `--tv-safe`.
-- **During a round the TV shows only two things** (`tvGameView.jsx`, #137): a one-row rail on top and the board under it. The rail holds Team A's chip, action charges and score, a feed of the last few events as team chips (newest first, older ones fade), the round ("Round 2 of 5") and timer, weather only when it changes play, Team B's score, charges and chip, and the sound button. The board fills everything under the rail and keeps its shape, with plain background around it. No room code, rosters, buttons or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
+- **During a round the TV shows only two things** (`tvGameView.jsx`, #137): a one-row rail on top and the board under it. The rail holds Team A's chip, action charges and score, a feed of the last few events as team chips (newest first, older ones fade), the round ("Round 2 of 5") and timer, weather only when it changes play, Team B's score, charges and chip, and the sound button. The board fills everything under the rail and keeps its shape, with plain background around it. No room code, rosters, navigation buttons or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
 - Flow: Lobby → Game board → Round results → next round.
 - **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV.
 
@@ -89,6 +89,7 @@ Load the fonts and icons once, in `index.html`:
 | Muted on bg / surface / sunken | 5.3 / 5.7 / 4.7 |
 | Ink on Team A orange | 4.9 |
 | White on Team B blue | 5.2 |
+| Ink on Team A soft / Team B soft (older event chips on the TV) | 12.6 / 12.4 |
 | Team B blue as text on bg | 4.8 |
 | Orange snake on the board (graphic, needs 3:1) | 3.05 |
 | Success / warning / error on bg | 5.7 / 5.7 / 5.3 |
