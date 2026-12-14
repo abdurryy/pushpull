@@ -8,7 +8,7 @@ import { CRATE_REFILL, CRATE_TICK, createOrchardRound, stepOrchardRound } from "
 import { ORCHARD_SPRINT_CRATES, getRoundMode } from "../src/model/roundModes.js";
 import { grantRoundActions, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 
-const RIGHT = ["right", null, null, null];
+const RIGHT = ["right", "right", null, null];
 const IDLE = [null, null, null, null];
 
 function roll(index) {
@@ -62,7 +62,7 @@ test("Team B can open a box and swap lengths, including queued growth", () => {
   round.a = { ...round.a, growth: 1 };
   // One cell ahead of Team B, which heads left.
   round.box = { x: TEAM_B_START_X - 1, y: 6 };
-  const next = stepRound(round, [null, null, "left", null], roll(4));
+  const next = stepRound(round, [null, null, "left", "left"], roll(4));
   assert.equal(next.stepEvents[0].outcome, "swap");
   assert.equal(next.stepEvents[0].team, "b");
   assert.deepEqual([snakeLength(next.a), snakeLength(next.b)], [5, 4]);
@@ -80,21 +80,21 @@ test("triple bite applies to one apple and preserves its eat event", () => {
 });
 
 test("a freeze blocks the wet slide and then five complete ticks", () => {
-  const inputs = ["right", null, "up", null];
+  const inputs = ["right", "right", "up", "up"];
   let round = weatherStep(setup(), inputs, { wet: true }, 1, roll(6));
   assert.equal(round.stepEvents[0].outcome, "freeze");
   assert.equal(round.b.body[0].y, 5);
   assert.equal(round.b.frozenTicks, 5);
   for (let tick = 2; tick <= 6; tick += 1) {
-    round = weatherStep(round, [null, null, "up", null], { wet: true }, tick, roll(0));
+    round = weatherStep(round, [null, null, "up", "up"], { wet: true }, tick, roll(0));
     assert.equal(round.b.body[0].y, 5);
   }
-  round = weatherStep(round, [null, null, "up", null], { wet: true }, 7, roll(0));
+  round = weatherStep(round, [null, null, "up", "up"], { wet: true }, 7, roll(0));
   assert.equal(round.b.body[0].y, 3);
 });
 
 test("regular round steps also expire a freeze", () => {
-  const up = [null, null, "up", null];
+  const up = [null, null, "up", "up"];
   let round = stepRound(setup(), RIGHT, roll(6));
   for (let tick = 0; tick < 5; tick += 1) {
     round = stepRound(round, up, roll(0));
@@ -127,7 +127,7 @@ test("one wet tick preserves a crate opening and an apple pickup in order", () =
 test("a head-on crash at the crate is a tie without a pickup", () => {
   const round = setup();
   round.b = { heading: "left", body: [{ x: 6, y: 6 }, { x: 7, y: 6 }] };
-  const next = stepRound(round, ["right", null, "left", null], roll(0));
+  const next = stepRound(round, ["right", "right", "left", "left"], roll(0));
   assert.equal(next.outcome, "tie");
   assert.deepEqual(next.stepEvents.map(event => event.kind), ["crash", "crash"]);
   assert.deepEqual(next.box, round.box);

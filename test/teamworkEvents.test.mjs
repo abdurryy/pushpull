@@ -26,8 +26,8 @@ test("teammates pulling apart make one tug when it starts, at the snake's head",
   assert.equal(run(1, { a: ["up", "down"], b: [] }, ROUND, released.state).events.length, 1);
 });
 
-test("different but not opposite sticks are no tug", function () {
-  assert.deepEqual(run(3, { a: ["up", "left"], b: ["up", null] }).events, []);
+test("different sticks tug while a lone stick stays quiet", function () {
+  assert.deepEqual(run(3, { a: ["up", "left"], b: ["up", null] }).events, [{ kind: "tug", team: "a", x: 3, y: 4, direction: "up" }]);
 });
 
 test("pushing the same way for a few ticks makes one in-sync moment", function () {

@@ -459,9 +459,9 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("button", { name: "Practice with Team A" }).click();
   await host.getByRole("heading", { name: "Steer together" }).waitFor();
 
-  await holdStick(first, "up");
+  await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
   await host.getByText("Your snake crashed.", { exact: false }).waitFor();
-  await first.mouse.up();
+  await Promise.all([first.mouse.up(), second.mouse.up()]);
   await host.getByText("Waiting for you to steer…").waitFor();
 
   await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
@@ -470,8 +470,8 @@ async function checkPractice(host, [first, second]) {
   await host.getByText("Waiting for you to steer…").waitFor();
 
   await Promise.all([holdStick(first, "up"), holdStick(second, "down")]);
-  await host.getByRole("heading", { name: "Let one player steer" }).waitFor();
-  await host.getByText("Opposite directions cancel, so your snake stopped.", { exact: false }).waitFor();
+  await host.getByRole("heading", { name: "Try one stick" }).waitFor();
+  await host.getByText("Different directions cancel, so your snake stopped.", { exact: false }).waitFor();
   await Promise.all([first.mouse.up(), second.mouse.up()]);
   await host.getByText("Waiting for you to steer…").waitFor();
 
@@ -815,7 +815,7 @@ async function playRoom(browser, baseUrl, options) {
   });
 
   await checkOrchardRound(host, phones, baseUrl);
-  await step("Play a Wraparound crossing from a phone in the same room", async function wraparoundACB() {
+  await step("Play a Wraparound crossing with two phones in the same room", async function wraparoundACB() {
     await host.goto(new URL("/room/game?mode=wraparound", baseUrl).href);
     await host.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }), 0.99);
@@ -830,11 +830,11 @@ async function playRoom(browser, baseUrl, options) {
         return head.y === demoModel.mode.rows - 1 && neck.y === 0;
       };
     });
-    await holdStick(phones[0], "up");
+    await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
     try {
       await host.waitForFunction(function wrappedACB() { return window.wraparoundCrossed(); });
     } finally {
-      await phones[0].mouse.up();
+      await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
     await host.getByRole("link", { name: "Back to room" }).click();
   });

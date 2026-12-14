@@ -16,9 +16,11 @@ async function checkClosingWalls(page, baseUrl) {
   await page.waitForFunction(function narrowedACB() { return window.testWallInset() === 1; });
   try {
     await page.keyboard.down("w");
+    await page.keyboard.down("t");
     await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
   } finally {
     await page.keyboard.up("w");
+    await page.keyboard.up("t");
   }
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();

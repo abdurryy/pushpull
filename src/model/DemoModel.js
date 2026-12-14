@@ -3,12 +3,13 @@ import { action, makeAutoObservable, reaction } from "mobx";
 import { nextCheckpoint } from "./checkpointChaseRules.js";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
+import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, summarizeRound } from "./roundResults.js";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
-import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
+import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
 import {
   advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -36,7 +37,7 @@ const LUCKY_NOTICE_TICKS = 18;
 const RESULT_SECONDS = 10;
 const TRIVIA_COOLDOWN_MS = 5000;
 
-// True when two teammates push opposite ways, so their snake stops.
+// True when two teammates choose different directions, so their snake stops.
 function sticksCancel(combineSticks, first, second) {
   return Boolean(first && second && combineSticks && !combineSticks(first, second));
 }
@@ -156,7 +157,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     get teamACancelled() {
-      const [first, second] = this.inputs;
+      const [first, second] = this.teamInputs.a;
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
@@ -199,10 +200,21 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       });
     },
 
-    // Each team's two sticks, so the board can show both teammates' directions.
+    // Show effective board directions while playing. Trivia still reads the physical sticks.
     get teamInputs() {
-      const [a1, a2, b1, b2] = this.inputs;
+      const inputs = this.inputs;
+      const steering = this.playing ? this.mode?.steeringInputs?.(this.round, inputs, this.ticks) : null;
+      const [a1, a2, b1, b2] = steering ?? inputs;
       return { a: [a1, a2], b: [b1, b2] };
+    },
+
+    get triviaCancelled() {
+      const { a, b } = this.teamInputs;
+      const requireAgreement = this.modeId === IN_SYNC;
+      return {
+        a: Boolean(a[0] && a[1] && triviaAim(a, requireAgreement) === -1),
+        b: Boolean(b[0] && b[1] && triviaAim(b, requireAgreement) === -1),
+      };
     },
 
     get teamStopReasons() {
@@ -216,7 +228,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     get teamBCancelled() {
-      const [, , first, second] = this.inputs;
+      const [first, second] = this.teamInputs.b;
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
@@ -535,7 +547,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (this.triviaQueued && this.triviaRetrySeconds === 0) this.requestTrivia(now);
       const question = this.triviaPromiseState.data;
       if (!question) return;
-      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, this.mode.combineSticks, question);
+      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, this.modeId === IN_SYNC, question);
       this.triviaCursors = cursors;
       if (correct.length === 2) this.startTieBreak(now, true);
       if (correct.length === 1) this.finishTieBreak(correct[0], now);

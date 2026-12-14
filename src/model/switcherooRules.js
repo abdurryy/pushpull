@@ -34,20 +34,25 @@ export function isHorizontal(direction) {
   return Object.hasOwn(HORIZONTAL_FLIPS, direction);
 }
 
-export function stepSwitcherooRound(round, { inputs, tick, random, actions = [] }) {
-  if (round.outcome) return round;
+export function switcherooSteering(round, inputs, tick, steadyTeams = round.steadyTeams ?? []) {
   const steering = [...inputs];
-  const passedFlipAt = { ...round.passedFlipAt };
-
   for (const [team, offset] of [["a", 0], ["b", 2]]) {
-    const action = actions.find(function teamActionCB(effect) { return effect.team === team; });
-    if (action?.kind === PASS_THE_FLIP) passedFlipAt[team] = action.switchAtTick;
-
     const { activeSeat } = switcherooPhase(round, team, tick);
-    if (activeSeat === null || action?.kind === STEADY_STICK) continue;
+    if (activeSeat === null || steadyTeams.includes(team)) continue;
     const index = offset + activeSeat;
     if (isHorizontal(steering[index])) steering[index] = HORIZONTAL_FLIPS[steering[index]];
   }
+  return steering;
+}
 
-  return stepRound({ ...round, passedFlipAt }, steering, random);
+export function stepSwitcherooRound(round, { inputs, tick, random, actions = [] }) {
+  if (round.outcome) return round;
+  const passedFlipAt = { ...round.passedFlipAt };
+  const steadyTeams = [];
+  for (const action of actions) {
+    if (action.kind === PASS_THE_FLIP) passedFlipAt[action.team] = action.switchAtTick;
+    if (action.kind === STEADY_STICK) steadyTeams.push(action.team);
+  }
+  const steering = switcherooSteering(round, inputs, tick, steadyTeams);
+  return stepRound({ ...round, passedFlipAt, steadyTeams }, steering, random);
 }

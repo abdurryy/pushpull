@@ -40,7 +40,7 @@ export function makePracticeModel(room) {
       if (!first && !second) return "idle";
       if (!first || !second) return "solo";
       if (first === second) return "together";
-      return combineSticks(first, second) ? "different" : "opposite";
+      return "opposite";
     },
 
     get snakes() {
@@ -102,8 +102,8 @@ export function makePracticeModel(room) {
         return;
       }
       const steering = this.steering;
-      if (this.lesson === "opposite" && steering === "opposite") {
-        // Leave the board's opposing arrows in view for a full tick before moving on.
+      if (this.lesson !== "together" && steering === this.lesson) {
+        // Leave the stopped board in view for a full tick before moving on.
         this.cancelledTicks += 1;
         if (this.cancelledTicks === 2) this.advance();
         return;

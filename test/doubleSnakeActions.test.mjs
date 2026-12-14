@@ -33,8 +33,8 @@ function tick(game, tick, inputs, presses = [], weather = null) {
 }
 
 test("idle room values work with both keyboard and phone steering", () => {
-  assert.equal(mode.combineSticks("idle", "up", "right"), "up");
-  assert.equal(mode.combineSticks("right", "idle", "up"), "right");
+  assert.equal(mode.combineSticks("idle", "up", "right"), null);
+  assert.equal(mode.combineSticks("right", "idle", "up"), null);
   assert.equal(mode.combineSticks("idle", "idle", "right"), null);
 });
 
@@ -87,7 +87,7 @@ test("both teams can Dash together and tie on the third rainy cell", () => {
 test("an agreed Dash still crashes into a rival who has finished moving", () => {
   const game = setup();
   game.round.b.body = [{ x: 6, y: 5 }, { x: 7, y: 5 }, { x: 8, y: 5 }];
-  const { round, slots } = tick(game, 1, ["right", "right", "down", null], [tap("dash")]);
+  const { round, slots } = tick(game, 1, ["right", "right", "down", "down"], [tap("dash")]);
   assert.equal(round.outcome, "b");
   assert.equal(round.score.b, 1);
   assert.equal(slots[0].charges, 0);
@@ -144,7 +144,7 @@ test("Shed clears a cell before checking the other team's movement", () => {
   game.round.a.body = [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }, { x: 1, y: 6 }];
   game.round.a.growth = 1;
   game.round.b.body = [{ x: 1, y: 5 }, { x: 1, y: 4 }, { x: 1, y: 3 }];
-  const inputs = ["up", "up", "down", null];
+  const inputs = ["up", "up", "down", "down"];
   assert.equal(tick(game, 1, inputs).round.outcome, "a");
   const shed = tick(game, 1, inputs, [tap("shed")]);
   assert.equal(shed.round.outcome, null);
@@ -165,7 +165,7 @@ test("Hold up brakes for one whole wet tick, while the other snake and wind keep
   assert.equal(stopped.round.b.body[0].x, TEAM_B_START_X - 2);
   assert.deepEqual(stopped.round.apple, { x: 2, y: 1 });
   assert.equal(stopped.slots[3].charges, 0);
-  const resumed = tick(stopped, 6, inputs, [press], weather);
+  const resumed = tick(stopped, 6, ["right", "right", "left", "left"], [press], weather);
   assert.equal(resumed.round.a.body[0].x, 6);
   assert.deepEqual(resumed.accepted, []);
 });

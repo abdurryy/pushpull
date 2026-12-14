@@ -39,7 +39,7 @@ test("only the selected seats' horizontal directions are flipped before the stic
   assert.deepEqual(secondFlip.a.body[0], firstFlip.a.body[0]);
   assert.deepEqual(secondFlip.b.body[0], firstFlip.b.body[0]);
 
-  const vertical = stepSwitcherooRound(round, { inputs: ["up", null, "down", null], tick: FLIP_INTERVAL_TICKS, random });
+  const vertical = stepSwitcherooRound(round, { inputs: ["up", "up", "down", "down"], tick: FLIP_INTERVAL_TICKS, random });
   assert.equal(vertical.a.body[0].y, round.a.body[0].y - 1);
   assert.equal(vertical.b.body[0].y, round.b.body[0].y + 1);
 });
@@ -63,6 +63,17 @@ test("Switcheroo blocks the reversed direction even after transforming the stick
   assert.deepEqual(stopped.b, round.b);
   assert.equal(stopped.outcome, null);
   assert.deepEqual(stopped.score, round.score);
+});
+
+test("the board shows agreement after applying the announced flip", () => {
+  const game = makeDemoModel();
+  game.startRound(SWITCHEROO, null);
+  for (let tick = 0; tick < FLIP_INTERVAL_TICKS; tick += 1) game.tick();
+  game.changeKey("KeyA", true);
+  game.changeKey("KeyH", true);
+  assert.deepEqual(game.teamInputs.a, ["right", "right"]);
+  assert.equal(game.teamACancelled, false);
+  assert.equal(game.boardSnakes[0].looking, "right");
 });
 
 test("the host publishes the current and upcoming seats only for a live Switcheroo round", () => {

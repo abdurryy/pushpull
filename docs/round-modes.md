@@ -1,6 +1,6 @@
 # Round modes
 
-The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID.
+The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s left/right flip before checking agreement.
 
 ## Best-of matches
 
@@ -19,7 +19,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | Property | What the mode supplies |
 | --- | --- |
 | `id`, `columns`, `rows`, `seconds`, `tickMs` | Stable ID, board size and clock settings. |
-| `weather`, `combineSticks(first, second, heading)` | Which weather effects the mode supports and how two directions combine. Use an empty weather list for a calm board. |
+| `weather`, `combineSticks(first, second)` | Which weather effects the mode supports and how two directions combine. Use an empty weather list for a calm board. |
 | `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
@@ -37,7 +37,7 @@ An action's `confirm({ team, round, inputs, roundInputs, seats, presses, tick })
 
 In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
 
-- **Echo step** (`sync-echo-step`). After an agreed move, call the action and let one stick go neutral while the other keeps the last direction. The snake takes exactly one straight step. Turning or agreeing after a stop requires both sticks again.
+- **Echo step** (`sync-echo-step`). After an agreed move, call the action while both sticks keep holding the same direction. The snake takes one extra straight step.
 - **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
 
 **Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
@@ -66,7 +66,7 @@ Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board.
 
 In Wraparound ([#84](https://github.com/abdurryy/pushpull/issues/84)), crossing any edge carries the snake to the opposite side in the same direction. Apples grow the snake. A crash gives the other team a point, two simultaneous crashes tie, and the longer snake wins when time runs out. The mode uses a calm board without a crate.
 
-- **Edge hook** (`wrap-edge-hook`). With the head facing out at the edge, the caller holds outward and their partner holds a perpendicular direction. The snake lands one cell to that side of the usual exit and faces the turn. At a corner the offset can cross the second edge. Only the actual landing can collect an apple or hit a body.
+- **Edge hook** (`wrap-edge-hook`). With the head facing out at the edge, both teammates hold the same sideways direction and one calls the action. The snake lands one cell to that side of the usual exit and faces the turn. At a corner the offset can cross the second edge. Only the actual landing can collect an apple or hit a body.
 - **Slipstream** (`wrap-slipstream`). Both teammates push out across an edge. The snake crosses and takes one more straight step during the same tick. Both cells are checked separately for apples and crashes.
 
 **Try it.** Open `/demo?mode=wraparound` for the keyboard board. In a hosted room, open the vote and choose Wraparound on the phones when it appears on the ballot. On the keyboard, Edge hook uses `1 2 3 4` and Slipstream uses `5 6 7 8`, in player order. Both phones on each team show Wraparound’s two actions and their live states.
@@ -78,7 +78,7 @@ Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` 
 Each team has three checkpoints on a mirrored course. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall and body collisions use the same rules as Double Snake.
 
 - **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
-- **Corner cut.** When the next marker is directly ahead, one teammate holds the entry direction and the other points to a perpendicular exit. One calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
+- **Corner cut.** When the next marker is directly ahead, both teammates hold the same perpendicular exit direction and one calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
 
 Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
 
@@ -86,7 +86,7 @@ Each action starts with one charge and a two-tick request window. An expired req
 
 1. Cross a future marker first, then clear the course in order. Opposite directions near the finish stop the snake.
 2. Tag the current marker, try the same action facing a future marker, and check Ready, Pending and Spent on the phones. Confirm that replay restores both charges.
-3. Try Corner cut with a clear exit and again into a snake. Swap which teammate holds the entry direction.
+3. Try Corner cut with a clear exit and again into a snake. Try again with only one stick on the exit direction and check that the action stays pending.
 4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
 
 ## Hot Apple

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COLUMNS, ROWS, combineSticks, createRound, stepRound, timeOutRound } from "../src/model/doubleSnakeRules.js";
 
-const moveRight = ["right", null, null, null];
-const moveTogether = ["right", null, "left", null];
+const moveRight = ["right", "right", null, null];
+const moveTogether = ["right", "right", "left", "left"];
 
 function firstFreeCell() {
   return 0;
@@ -38,21 +38,17 @@ test("matching sticks agree and opposite sticks cancel", () => {
   assert.equal(combineSticks("up", "down", "left"), null);
 });
 
-test("either stick can steer alone and two idle sticks give no direction", () => {
-  assert.equal(combineSticks(null, "up", "right"), "up");
-  assert.equal(combineSticks("up", null, "right"), "up");
-  assert.equal(combineSticks(null, null, "right"), null);
-});
-
-test("perpendicular sticks keep the current heading if offered, otherwise the first stick wins", () => {
-  assert.equal(combineSticks("up", "right", "right"), "right");
-  assert.equal(combineSticks("right", "up", "right"), "right");
-  assert.equal(combineSticks("up", "right", "down"), "up");
+test("solo, neutral and perpendicular sticks all stop the snake", () => {
+  assert.equal(combineSticks(null, "up"), null);
+  assert.equal(combineSticks("up", null), null);
+  assert.equal(combineSticks(null, null), null);
+  assert.equal(combineSticks("up", "right"), null);
+  assert.equal(combineSticks("right", "up"), null);
 });
 
 test("cancelling sticks stop one snake while the other team can still move", () => {
   const round = makeRound();
-  const next = stepRound(round, ["right", "left", null, "left"], firstFreeCell);
+  const next = stepRound(round, ["right", "left", "left", "left"], firstFreeCell);
 
   assert.deepEqual(next.a.body, round.a.body);
   assert.deepEqual(next.b.body, [{ x: 7, y: 6 }, { x: 8, y: 6 }, { x: 9, y: 6 }]);
@@ -134,7 +130,7 @@ test("two snakes crashing into different things in one tick each keep their own 
   // Team A drives into the right wall while Team B turns up into Team A's body.
   round.a = { heading: "right", body: [{ x: COLUMNS - 1, y: 6 }, { x: COLUMNS - 2, y: 6 }, { x: COLUMNS - 3, y: 6 }] };
   round.b = { heading: "up", body: [{ x: COLUMNS - 2, y: 7 }, { x: COLUMNS - 2, y: 8 }, { x: COLUMNS - 2, y: 9 }] };
-  const next = stepRound(round, ["right", null, "up", null], firstFreeCell);
+  const next = stepRound(round, ["right", "right", "up", "up"], firstFreeCell);
 
   assert.equal(next.outcome, "tie");
   assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "wall", b: "rival" } });

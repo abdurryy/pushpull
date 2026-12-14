@@ -342,25 +342,26 @@ async function checkInSyncActions() {
     game.tick();
     assert.equal(game.round.a.body[0].x, startingX + 1);
 
-    controls[1].setStick("idle");
     controls[0].setActionHeld(ECHO_STEP, true);
-    await eventually(() => host.model.steering[1] === null && host.model.roundActionPresses.some(press => press.actionId === ECHO_STEP));
+    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === ECHO_STEP));
     game.tick();
-    assert.equal(game.round.a.body[0].x, startingX + 2);
+    assert.equal(game.round.a.body[0].x, startingX + 3);
     await eventually(() => phones.slice(0, 2).every(phone => phone.model.actionFeedback[0]?.actionId === ECHO_STEP));
+    controls[1].setStick("idle");
+    await eventually(() => host.model.steering[1] === null);
     game.tick();
-    assert.equal(game.round.a.body[0].x, startingX + 2);
+    assert.equal(game.round.a.body[0].x, startingX + 3);
 
     controls[1].setStick("right");
     controls[0].setActionHeld(UNISON, true);
     await eventually(() => host.model.steering[1] === "right" && host.model.roundActionPresses.some(press => press.actionId === UNISON));
     game.tick();
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[1]?.state === "pending"));
-    assert.equal(game.round.a.body[0].x, startingX + 3);
+    assert.equal(game.round.a.body[0].x, startingX + 4);
     controls[1].setActionHeld(UNISON, true);
     await eventually(() => host.model.roundActionPresses.filter(press => press.actionId === UNISON).length === 2);
     game.tick();
-    assert.equal(game.round.a.body[0].x, startingX + 5);
+    assert.equal(game.round.a.body[0].x, startingX + 6);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[1]?.state === "spent")
       && phones.slice(0, 2).every(phone => phone.model.actionFeedback[0]?.actionId === UNISON));
     assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), [ECHO_STEP, UNISON]);
@@ -531,6 +532,10 @@ async function checkRoundActions() {
       && phone.model.liveRoundActions.b[2]?.state === "spent"));
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
     game.tick();
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
+    phones[1].model.setStick("right");
+    await eventually(() => host.model.steering.join() === "right,right,up,up");
+    game.tick();
     assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: 6 });
     assert.equal(game.events.filter(event => event.actionId === "dash" || event.actionId === "ping").length, 2);
     runInAction(() => { game.deadline = 0; });
@@ -625,9 +630,9 @@ async function checkWraparoundActions() {
     const firstId = await startWraparound();
 
     // Move Team B off Team A's starting row, then steer each caller to its seam.
-    await steer(null, null, "up", null);
+    await steer(null, null, "up", "up");
     for (let tick = 0; tick < 6; tick += 1) game.tick();
-    await steer("right", null, null, null);
+    await steer("right", "right", null, null);
     for (let tick = TEAM_A_START_X; tick < COLUMNS - 1; tick += 1) game.tick();
     await steer("right", "left", null, null);
     controllers[0].setActionHeld(EDGE_HOOK, true);
@@ -636,7 +641,7 @@ async function checkWraparoundActions() {
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "pending"));
     assert.deepEqual(game.actionSnapshot.a[0].charges, 1);
 
-    await steer("right", "up", "up", "up");
+    await steer("up", "up", "up", "up");
     controllers[2].setActionHeld(SLIPSTREAM, true);
     await eventually(() => host.model.roundActionPresses.some(press => press.actionId === SLIPSTREAM));
     game.tick();

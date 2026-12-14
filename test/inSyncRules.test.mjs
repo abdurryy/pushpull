@@ -70,13 +70,13 @@ test("simultaneous agreeing snakes tie at the same landing and do not claim its 
   assert.equal(timeOutRound(round).outcome, "tie");
 });
 
-test("a fresh In Sync round starts with no agreement and Double Snake still accepts a lone stick", function () {
+test("a fresh In Sync round starts with no agreement and Double Snake also waits for both sticks", function () {
   const sync = createInSyncRound(undefined, firstFree);
   const original = createRound(undefined, firstFree);
   assert.deepEqual(sync.a, original.a);
   assert.deepEqual(sync.b, original.b);
   assert.deepEqual(sync.lastAgreed, { a: null, b: null });
-  assert.equal(stepRound(original, ["right", null, null, null], firstFree).a.body[0].x, original.a.body[0].x + 1);
+  assert.equal(stepRound(original, ["right", null, null, null], firstFree).a.body[0].x, original.a.body[0].x);
   assert.equal(stepInSyncRound(sync, ["right", null, null, null], firstFree).a.body[0].x, sync.a.body[0].x);
 });
 
