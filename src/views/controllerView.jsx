@@ -17,6 +17,13 @@ const previewButtons = [
 const actionStateText = { ready: "Ready", pending: "Pending", spent: "Spent", cooldown: "Cooling down" };
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
+const seatRecovery = {
+  closed: { title: "Room closed", reason: "Your last room is no longer available." },
+  expired: { title: "Room expired", reason: "Ask the host for a new room code." },
+  removed: { title: "Seat no longer available", reason: "Your seat is no longer in this room." },
+  account: { title: "Different account", reason: "The remembered seat belongs to another account." },
+  retry: { title: "Couldn't restore your seat", reason: "Your seat is still saved in this tab. Check your connection and try again." },
+};
 
 function readToken(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -266,6 +273,7 @@ function switcherooStatus(cue) {
 
 export function ControllerView({
   onClear, onClearActions, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  authChecked, seatRestore, onRestoreSeat,
   live, seatingOpen, openSeats, roster, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
@@ -506,13 +514,26 @@ export function ControllerView({
   }
 
   if (unavailable) {
+    if (!authChecked || seatRestore === "checking") {
+      return (
+        <main className="controller controller-unavailable">
+          <RecoveryMessage as="h1" panel kind="loading"
+            title={authChecked ? "Restoring your seat…" : "Checking sign-in…"}
+            reason={authChecked ? "Checking your place in the room." : "Looking up your signed-in account."} />
+        </main>
+      );
+    }
+
     let recovery = {
       title: "Controller unavailable",
       reason: "Join a room and pick a team first.",
       kind: "empty",
       action: "Join a room",
     };
-    if (removedRoomCode) {
+    if (seatRecovery[seatRestore]) {
+      const retry = seatRestore === "retry";
+      recovery = { ...seatRecovery[seatRestore], kind: retry ? "error" : "empty", action: "Join another room" };
+    } else if (removedRoomCode) {
       recovery = {
         title: "Removed from room",
         reason: "The host removed you from room " + removedRoomCode + ".",
@@ -530,7 +551,8 @@ export function ControllerView({
     return (
       <main ref={screen} className="controller controller-unavailable">
         <RecoveryMessage as="h1" panel title={recovery.title} reason={recovery.reason} kind={recovery.kind}>
-          <Link className="button" to="/play/join">{recovery.action}</Link>
+          {seatRestore === "retry" && <button className="button" type="button" onClick={onRestoreSeat}>Try again</button>}
+          <Link className={seatRestore === "retry" ? "button button-text" : "button"} to="/play/join">{recovery.action}</Link>
         </RecoveryMessage>
       </main>
     );

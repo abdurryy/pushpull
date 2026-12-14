@@ -75,6 +75,11 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     return null;
   }
 
+  function loadControllerACB() {
+    roomModel.requestSeatRestore();
+    return null;
+  }
+
   // Opening the TV lobby looks up the host's local weather, so a round can use it before anyone types a city (#229).
   function loadLobbyACB() {
     model.findLocalWeather();
@@ -83,6 +88,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
 
   const join = <JoinRoute app={model} room={roomModel} />;
   const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
+  const liveController = <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} />;
 
   const router = createBrowserRouter([
     { path: "/", element: <HomePresenter model={model} /> },
@@ -100,7 +106,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
     { path: "/play/controller", element: <ControllerPresenter app={model} /> },
-    { path: "/play/room-controller", element: <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} /> },
+    { path: "/play/room-controller", loader: loadControllerACB, element: liveController, hydrateFallbackElement: liveController },
     // Dev page: every shared component in every state.
     { path: "/components", element: <GalleryPresenter /> },
     { path: "/test-suite", element: <TestSuitePresenter app={model} testSuite={testSuiteModel} /> },
