@@ -171,6 +171,10 @@ test("a restored score stays with its own room, so a new room starts at 0-0", fu
 test("a round calls out a team pulling apart once, and a team pushing together after a few ticks", function () {
   const model = makeDemoModel();
   model.startRound(DOUBLE_SNAKE, null);
+  // Keep pickups away from the straight path so a random crate cannot trim the body used in the assertion.
+  runInAction(function placePickupsACB() {
+    model.round = { ...model.round, apple: { x: 0, y: 0 }, box: { x: 1, y: 0 } };
+  });
   // Team A: W (up) and G (down) pull apart. Team B: both push the way the snake already goes.
   const bKeys = { up: ["KeyI", "ArrowUp"], left: ["KeyJ", "ArrowLeft"], down: ["KeyK", "ArrowDown"], right: ["KeyL", "ArrowRight"] };
   ["KeyW", "KeyG", ...bKeys[model.round.b.heading]].forEach(function pressCB(code) { model.changeKey(code, true); });
