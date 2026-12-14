@@ -11,6 +11,7 @@ import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT } from "../src/model/roundModes.js";
 import { openVote } from "../src/model/roomVoting.js";
 import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
+import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
 
 const apps = [];
 const models = [];
@@ -203,6 +204,91 @@ async function check() {
   assert.equal(phone.model.closedRoomCode, null);
   await host.model.departRoom();
   console.log("Room sync passed: access rules, reconnect, concurrent admission and team picks, seat reuse, team steering and closure.");
+}
+
+// #85: use real room action slots to verify that a teammate's tap is required for Unison.
+async function checkInSyncActions() {
+  const host = client("in-sync-tv", "in-sync-tv", () => [DOUBLE_SNAKE, IN_SYNC]);
+  const phones = ["a1", "a2", "b1", "b2"].map(uid => client("in-sync-" + uid));
+  const controls = phones.map(phone => makeControllerModel(phone.model));
+  const game = makeDemoModel();
+  const disconnectActions = connectRoundActionSync(game);
+
+  async function startInSync() {
+    assert.equal(await host.model.openRoundVote(null, IN_SYNC), true, host.model.error);
+    await eventually(() => phones.every(phone => phone.model.canCastVote));
+    await Promise.all(phones.map(async function voteCB(phone) {
+      assert.equal(await phone.model.castVote(IN_SYNC), true, phone.model.error);
+    }));
+    await eventually(() => host.model.liveMatch?.phase === "playing");
+    const id = host.model.liveMatch.activeRoundId;
+    assert.equal(game.startRound(IN_SYNC, null, host.model, null, id), true);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.id === id));
+    for (const phone of phones) {
+      assert.equal(phone.model.liveRoundActions.modeId, IN_SYNC);
+      assert.deepEqual(phone.model.liveRoundActions[phone.model.side].map(({ label, state, charges }) => [label, state, charges]),
+        [["Echo step", "ready", 1], ["Unison", "ready", 1]]);
+    }
+    return id;
+  }
+
+  try {
+    await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+    await host.model.createRoom();
+    await eventually(() => host.model.room?.hostOnline === true);
+    for (const [index, phone] of phones.entries()) {
+      await phone.model.joinRoom(host.model.code);
+      await eventually(() => phone.model.inputReady);
+      const side = index < 2 ? "a" : "b";
+      await phone.model.pickSide(side);
+      await eventually(() => phone.model.side === side);
+    }
+    await eventually(() => host.model.canStart);
+    const firstId = await startInSync();
+    const startingX = game.round.a.body[0].x;
+
+    controls[0].setStick("right");
+    await eventually(() => host.model.steering[0] === "right");
+    game.tick();
+    assert.equal(game.round.a.body[0].x, startingX);
+    controls[1].setStick("right");
+    await eventually(() => host.model.steering[1] === "right");
+    game.tick();
+    assert.equal(game.round.a.body[0].x, startingX + 1);
+
+    controls[1].setStick("idle");
+    controls[0].setActionHeld(ECHO_STEP, true);
+    await eventually(() => host.model.steering[1] === null && host.model.roundActionPresses.some(press => press.actionId === ECHO_STEP));
+    game.tick();
+    assert.equal(game.round.a.body[0].x, startingX + 2);
+    await eventually(() => phones.slice(0, 2).every(phone => phone.model.actionFeedback[0]?.actionId === ECHO_STEP));
+    game.tick();
+    assert.equal(game.round.a.body[0].x, startingX + 2);
+
+    controls[1].setStick("right");
+    controls[0].setActionHeld(UNISON, true);
+    await eventually(() => host.model.steering[1] === "right" && host.model.roundActionPresses.some(press => press.actionId === UNISON));
+    game.tick();
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[1]?.state === "pending"));
+    assert.equal(game.round.a.body[0].x, startingX + 3);
+    controls[1].setActionHeld(UNISON, true);
+    await eventually(() => host.model.roundActionPresses.filter(press => press.actionId === UNISON).length === 2);
+    game.tick();
+    assert.equal(game.round.a.body[0].x, startingX + 5);
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[1]?.state === "spent")
+      && phones.slice(0, 2).every(phone => phone.model.actionFeedback[0]?.actionId === UNISON));
+    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), [ECHO_STEP, UNISON]);
+    assert.deepEqual(phones.slice(2).map(phone => phone.model.actionFeedback), [[], []]);
+
+    game.interruptRound();
+    await eventually(() => host.model.liveMatch?.phase === "results");
+    assert.notEqual(await startInSync(), firstId);
+    await host.model.departRoom();
+    console.log("In Sync passed: four room clients, one Echo step, distinct Unison taps, action feedback and replay reset.");
+  } finally {
+    game.leaveDemo();
+    disconnectActions();
+  }
 }
 
 async function checkRoundActions() {
@@ -573,6 +659,7 @@ async function checkHostRemoval() {
 }
 
 try {
+  await checkInSyncActions();
   await check();
   await checkRoundActions();
   await checkBallotDeadline();

@@ -242,6 +242,7 @@ _Required in the mid-project review._
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
+- In Sync rules for keyboard and hosted boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)
 - A TV sound cue for every mode action in the release roster, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music

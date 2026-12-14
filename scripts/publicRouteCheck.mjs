@@ -1,5 +1,6 @@
 // Browser smoke test: follow the public entry links and start a local Double Snake round.
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
 import { createServer } from "vite";
 
 async function openFromHome(page, baseUrl, path, linkName) {
@@ -50,6 +51,49 @@ async function checkRoutes(page, baseUrl) {
   console.log("Public routes and recovery links passed, and the demo round started.");
 }
 
+async function checkInSyncKeyboard(page, baseUrl) {
+  console.log("Checking In Sync keyboard agreement and replay");
+  await page.goto(new URL("/demo?mode=in-sync", baseUrl).href);
+  await page.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Start round", exact: true }).click();
+  await page.getByText("Round 1", { exact: true }).waitFor();
+  await page.evaluate(async function observeInSyncACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    window.inSyncBoard = function boardACB() {
+      return { tick: demoModel.ticks, head: demoModel.round.a.body[0] };
+    };
+  });
+
+  async function checkStill() {
+    const before = await page.evaluate(function readBoardACB() { return window.inSyncBoard(); });
+    await page.waitForFunction(function waitedACB(tick) { return window.inSyncBoard().tick > tick; }, before.tick);
+    const head = await page.evaluate(function readHeadACB() { return window.inSyncBoard().head; });
+    assert.deepEqual(head, before.head);
+    return head.x;
+  }
+
+  await page.keyboard.down("d");
+  await page.getByText("One player is idle.", { exact: true }).waitFor();
+  await checkStill();
+  await page.keyboard.down("t");
+  await page.getByText("Sticks point different ways.", { exact: true }).waitFor();
+  const x = await checkStill();
+  await page.keyboard.up("t");
+  await page.keyboard.down("h");
+  await page.waitForFunction(function wentRightACB(start) { return window.inSyncBoard().head.x > start; }, x);
+  await page.keyboard.up("d");
+  await page.keyboard.up("h");
+
+  // Both reverse together into the neck, so Team B wins and can start the next round.
+  await page.keyboard.down("a");
+  await page.keyboard.down("f");
+  await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
+  await page.keyboard.up("a");
+  await page.keyboard.up("f");
+  await page.getByRole("button", { name: "Play another round", exact: true }).click();
+  await page.getByText("Round 2", { exact: true }).waitFor();
+}
+
 // Ignore local .env files and inherited settings that could enable Firebase.
 process.env.VITE_FIREBASE_API_KEY = "";
 process.env.VITE_USE_FIREBASE_EMULATORS = "false";
@@ -73,6 +117,7 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     await checkRoutes(page, baseUrl);
+    await checkInSyncKeyboard(page, baseUrl);
   } finally {
     await browser.close();
   }
