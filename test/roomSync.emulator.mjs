@@ -430,6 +430,9 @@ async function checkRoundActions() {
       first.model.setReady(true);
       await eventually(() => first.model.phoneBetweenRounds?.ready
         && host.model.room.inputs[first.session.user.uid].readyRoundId === id);
+    } else {
+      const firstReadyPath = "rooms/" + host.model.code + "/inputs/" + first.session.user.uid + "/readyRoundId";
+      await assert.rejects(set(ref(first.db, firstReadyPath), id), /permission.denied/i);
     }
     await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
     assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);

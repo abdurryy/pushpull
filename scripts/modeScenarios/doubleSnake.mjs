@@ -63,6 +63,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await second.context().setOffline(true);
       try {
         await second.getByText("Reconnecting to the TV…", { exact: true }).waitFor();
+        await host.waitForFunction(uid => !window.roomModel.readyPlayerIds.includes(uid), secondUid);
       } finally {
         await second.context().setOffline(false);
       }
@@ -84,6 +85,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await host.getByText(/^Round 2( of \d+)?$/).waitFor();
       await first.getByRole("group", { name: "Joystick: idle" }).waitFor();
       await first.mouse.move(260, 100);
+      assert.equal(await first.getByRole("group", { name: "Joystick: idle" }).isVisible(), true);
       await waitForRoomSticks(host, neutral);
       await portrait.setViewportSize({ width: 844, height: 390 });
 
