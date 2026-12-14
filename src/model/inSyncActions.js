@@ -1,17 +1,10 @@
 // Game model: confirm Echo step and Unison against the teammates' current inputs.
 import { combineInSyncSticks, ECHO_STEP, UNISON } from "./inSyncRules.js";
 
-function isNeutral(direction) {
-  return direction == null || direction === "idle";
-}
-
 function confirmEchoStep({ round, team, inputs }) {
-  const [first, second] = inputs;
   const snake = round[team];
-  const direction = round.lastAgreed[team];
-  if (!direction || snake.frozenTicks || isNeutral(first) === isNeutral(second)) return null;
-  const held = isNeutral(first) ? second : first;
-  if (held !== direction) return null;
+  const direction = combineInSyncSticks(...inputs);
+  if (!direction || snake.frozenTicks || direction !== round.lastAgreed[team]) return null;
   return { ...snake.body[0], direction };
 }
 
@@ -26,6 +19,6 @@ function confirmUnison({ round, team, inputs, seats, presses }) {
 }
 
 export const inSyncActions = [
-  { id: ECHO_STEP, label: "Echo step", icon: "sync_alt", call: "One holds the last direction while the other lets go", when: "right after you have moved together.", confirm: confirmEchoStep },
+  { id: ECHO_STEP, label: "Echo step", icon: "sync_alt", call: "Both keep holding the last direction", when: "right after you have moved together.", confirm: confirmEchoStep },
   { id: UNISON, label: "Unison", icon: "double_arrow", call: "Tap together and push the same way", when: "when both players agree on a direction.", confirm: confirmUnison },
 ];

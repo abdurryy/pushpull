@@ -63,10 +63,15 @@ test("a request can be confirmed on the second tick and a mistimed request expir
   assert.equal(roundActionSnapshot(expired.state, 3, []).a[0].state, "ready");
 });
 
-test("Corner cut collects on entry then turns, whichever teammate holds the entry", function () {
-  for (const [first, second] of [["right", "up"], ["up", "right"]]) {
+test("Corner cut waits for an agreed turn, collects on entry and then turns", function () {
+  for (const [first, second] of [["up", "up"], ["up", "right"], ["up", null]]) {
     const round = { ...mode.setup(), a: snakeAt(6, 6) };
     const turned = tick(startRoundActions("race", mode), round, [first, second, null, null], [request("a", corner)]);
+    if (first !== second) {
+      assert.deepEqual(turned.accepted, []);
+      assert.deepEqual(turned.round.a, round.a);
+      continue;
+    }
     assert.equal(turned.accepted.length, 1);
     assert.deepEqual(turned.round.a.body[0], { x: 7, y: 5 });
     assert.equal(turned.round.a.heading, "up");
@@ -78,7 +83,7 @@ test("Corner cut collects on entry then turns, whichever teammate holds the entr
 test("Corner cut checks entry and exit collisions, preserving only a checkpoint safely entered", function () {
   for (const [rivalRow, expectedProgress] of [[6, 0], [5, 1]]) {
     const round = { ...mode.setup(), a: snakeAt(6, 6), b: snakeAt(7, rivalRow) };
-    const crashed = tick(startRoundActions("race", mode), round, ["right", "up", null, null], [request("a", corner)]);
+    const crashed = tick(startRoundActions("race", mode), round, ["up", "up", null, null], [request("a", corner)]);
     assert.equal(crashed.round.outcome, "b");
     assert.equal(crashed.round.endCause.teams.a, "rival");
     assert.equal(crashed.round.progress.a, expectedProgress);
@@ -95,6 +100,8 @@ test("the keyboard guide lists each player's binding and 5 calls Team A's Corner
   game.tick();
   game.tick();
   game.changeKey("KeyH", false);
+  game.changeKey("KeyD", false);
+  game.changeKey("KeyW", true);
   game.changeKey("KeyT", true);
   game.changeKey("Digit5", true);
   game.tick();
@@ -107,7 +114,7 @@ test("both teams' actions can finish on the same tick without awarding either te
   const round = {
     ...mode.setup(), a: snakeAt(9, 3), b: snakeAt(14, 3, "left"), progress: { a: 2, b: 2 },
   };
-  const result = tick(startRoundActions("race", mode), round, ["right", "up", "left", "left"], [
+  const result = tick(startRoundActions("race", mode), round, ["up", "up", "left", "left"], [
     request("a", corner), request("b", tag),
   ]);
   assert.equal(result.accepted.length, 2);

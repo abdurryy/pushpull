@@ -26,41 +26,38 @@ function step(round, inputs, actions = []) {
   return mode.step(round, { inputs, actions, random: () => 0 });
 }
 
-test("Echo step carries one straight step after agreement and then stops", function () {
+test("Echo step gives one extra step while both teammates keep their agreed direction", function () {
   const before = step(board(), together);
   const x = before.a.body[0].x;
-  const oneStick = ["right", null, null, null];
-  const { accepted, state } = advance(before, oneStick, [press(ECHO_STEP)]);
+  const { accepted, state } = advance(before, together, [press(ECHO_STEP)]);
   assert.deepEqual(accepted.map(event => event.actionId), [ECHO_STEP]);
   assert.equal(roundActionSnapshot(state, 1, []).a[0].state, "spent");
-  const after = step(before, oneStick, accepted);
-  assert.deepEqual(after.a.body[0], { x: x + 1, y: 6 });
-  assert.equal(after.a.heading, "right");
-  assert.equal(after.lastAgreed.a, null);
+  const after = step(before, together, accepted);
+  assert.deepEqual(after.a.body[0], { x: x + 2, y: 6 });
+  const oneStick = ["right", null, null, null];
   const repeated = advance(after, oneStick, [press(ECHO_STEP, "a1", "second-tap")], 2, state);
   assert.deepEqual(repeated.accepted, []);
   assert.deepEqual(step(after, oneStick, repeated.accepted).a.body, after.a.body);
 });
 
-test("Echo step needs recent agreement, exactly one neutral stick and the same direction", function () {
+test("Echo step cannot move with one stick or after the snakes have stopped", function () {
   const initial = board();
   const afterAgreement = step(initial, together);
   const oneStick = ["right", null, null, null];
   const stopped = step(afterAgreement, oneStick);
   const cases = [
-    [initial, oneStick],
-    [stopped, oneStick],
+    [initial, together],
+    [stopped, together],
+    [afterAgreement, oneStick],
     [afterAgreement, [null, null, null, null]],
-    [afterAgreement, ["up", null, null, null]],
     [afterAgreement, ["right", "up", null, null]],
-    [afterAgreement, together],
+    [afterAgreement, ["up", "up", null, null]],
   ];
   for (const [round, inputs] of cases) {
     const { state, accepted } = advance(round, inputs, [press(ECHO_STEP)]);
     assert.equal(state.a[0].charges, 1);
     assert.deepEqual(accepted, []);
   }
-  assert.equal(advance(afterAgreement, ["idle", "right", null, null], [press(ECHO_STEP)]).accepted.length, 1);
 });
 
 test("Unison needs two distinct seats on time and matching directions", function () {
@@ -102,11 +99,11 @@ test("both teams' Unison extra steps check collisions together and preserve an e
   assert.deepEqual(next.score, round.score);
 });
 
-test("Echo step uses the ordinary crash rule when a teammate is holding toward a wall", function () {
+test("Echo step uses the ordinary crash rule when both teammates hold toward a wall", function () {
   const round = board();
   round.a.body = [{ x: 0, y: 6 }, { x: 1, y: 6 }, { x: 2, y: 6 }];
   round.lastAgreed.a = "left";
-  const inputs = ["left", null, null, null];
+  const inputs = ["left", "left", null, null];
   const { accepted, state } = advance(round, inputs, [press(ECHO_STEP)]);
   assert.equal(state.a[0].charges, 0);
   const crash = step(round, inputs, accepted);

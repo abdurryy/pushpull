@@ -15,6 +15,25 @@ function finishAtWall(game) {
   game.tick();
 }
 
+test("the scripted room verifies shared steering and finishes with a wall collision", function () {
+  const game = makeDemoModel();
+  const phases = [];
+  const room = {
+    code: "TEST",
+    connected: true,
+    canStart: true,
+    room: { hostOnline: true },
+    steering: [null, null, null, null],
+    activeTest: { id: "shared-steering", phase: "ready" },
+    reportTestPhase(id, phase) { phases.push([id, phase]); },
+  };
+  game.startRoomTest(room, room.activeTest.id);
+  for (let tick = 0; tick < 15; tick += 1) game.tick();
+  assert.deepEqual(phases.map(([, phase]) => phase), ["cancelling", "moving", "finishing", "passed"]);
+  assert.deepEqual(game.round.endCause.teams, { a: "wall", b: null });
+  assert.deepEqual(game.round.score, { a: 0, b: 1 });
+});
+
 test("host loss discards the round and the lobby can start it again", function () {
   const room = makeAutoObservable({
     code: "K7M4",

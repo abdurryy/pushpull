@@ -37,7 +37,7 @@ function step(round, inputs, actions) {
 
 test("Edge hook accepts either caller seat, lands to the side and faces that turn", function () {
   const round = atRightEdge(5, snake("up", [0, 5], [0, 6], [0, 7]));
-  const inputs = ["up", "right", null, null];
+  const inputs = ["up", "up", null, null];
   const { accepted, state } = advance(round, inputs, [press(EDGE_HOOK, "a", "a2")]);
   assert.equal(accepted.length, 1);
   assert.equal(accepted[0].actionId, EDGE_HOOK);
@@ -48,13 +48,13 @@ test("Edge hook accepts either caller seat, lands to the side and faces that tur
   assert.equal(next.a.body.length, round.a.body.length);
   assert.equal(roundActionSnapshot(state, 1, []).a[0].state, "spent");
 
-  const otherTurn = ["right", "down", null, null];
+  const otherTurn = ["down", "down", null, null];
   const clear = atRightEdge(5);
   assert.deepEqual(step(clear, otherTurn, advance(clear, otherTurn, [press(EDGE_HOOK)]).accepted).a.body[0], { x: 0, y: 6 });
 });
 
 test("Edge hook checks its real landing, including a corner that wraps both axes", function () {
-  const inputs = ["right", "up", null, null];
+  const inputs = ["up", "up", null, null];
   const round = atRightEdge(0);
   const hook = advance(round, inputs, [press(EDGE_HOOK)]).accepted;
   assert.deepEqual(step(round, inputs, hook).a.body[0], { x: 0, y: lastRow });
@@ -66,7 +66,7 @@ test("Edge hook checks its real landing, including a corner that wraps both axes
   assert.equal(state.a[0].charges, 0);
 });
 
-test("wrong caller input waits, can confirm on the last tick, and a duplicate cannot extend the window", function () {
+test("disagreeing sticks wait, can confirm on the last tick, and a duplicate cannot extend the window", function () {
   const round = atRightEdge(5);
   const wrong = ["up", "right", null, null];
   const request = press(EDGE_HOOK);
@@ -74,7 +74,7 @@ test("wrong caller input waits, can confirm on the last tick, and a duplicate ca
   const pending = roundActionSnapshot(waiting.state, 1, []).a[0];
   assert.equal(pending.state, "pending");
   assert.equal(pending.charges, 1);
-  const right = ["right", "up", null, null];
+  const right = ["up", "up", null, null];
   assert.equal(advance(round, right, [], 2, waiting.state).accepted.length, 1);
 
   const repeated = advance(round, wrong, [request, { ...request, id: "another-tap" }], 2, waiting.state);

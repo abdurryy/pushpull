@@ -325,7 +325,7 @@ export function DemoView(props) {
           </>
         ) : <section className="demo-keys" aria-labelledby="demo-keys-title">
           <h2 id="demo-keys-title">Keyboard controls</h2>
-          <p>Opposite directions cancel. Key order: ↑ ← ↓ →.</p>
+          <p>Match your teammate’s direction on the board. Key order: ↑ ← ↓ →.</p>
           {(props.checkpointGoal || props.holdGoal) && (
             <p>Action keys for A1, A2, B1 and B2: {props.modeActions.map(function actionKeysCB(action, slot) {
               return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {props.actionKeyLabels[slot].join(", ")}</Fragment>;

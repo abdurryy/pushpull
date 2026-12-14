@@ -76,7 +76,7 @@ test("an unsafe apple relocates inside the new walls and later pickups spawn onl
   const narrowed = stepClosingWallsRound(round, idle, SHRINK_INTERVAL, firstFree);
   assert.deepEqual(narrowed.apple, { x: 1, y: 1 });
   narrowed.apple = { x: 10, y: 5 };
-  const ate = stepClosingWallsRound(narrowed, ["right", null, null, null], SHRINK_INTERVAL + 1, firstFree);
+  const ate = stepClosingWallsRound(narrowed, ["right", "right", null, null], SHRINK_INTERVAL + 1, firstFree);
   assert.deepEqual(ate.apple, { x: 1, y: 1 });
   assert.deepEqual(ate.stepEvents, [{ kind: "eat", team: "a", x: 10, y: 5 }]);
   assert.equal(ate.box, undefined);
@@ -91,6 +91,6 @@ test("replay restores the full rectangle and Double Snake still has its original
   assert.ok(original.box);
   assert.equal(original.safeArea, undefined);
   original.a.body = [{ x: 0, y: 4 }, { x: 1, y: 4 }];
-  assert.equal(stepRound(original, ["left", null, null, null], firstFree).endCause.teams.a, "wall");
+  assert.equal(stepRound(original, ["left", "left", null, null], firstFree).endCause.teams.a, "wall");
   assert.equal(timeOutRound(fresh).outcome, "tie");
 });

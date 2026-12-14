@@ -48,7 +48,7 @@ test("Sprint waits for both sticks in one lane, takes two steps and spends once"
   assert.equal(waiting.slots[SPRINT].state, "pending");
   const sprinted = tick(waiting, 2, right, [press]);
   assert.deepEqual(sprinted.accepted.map(({ kind, team }) => [kind, team]), [["orchard-sprint", "a"]]);
-  assert.equal(sprinted.round.a.body[0].x, TEAM_A_START_X + 3);
+  assert.equal(sprinted.round.a.body[0].x, TEAM_A_START_X + 2);
   assert.equal(sprinted.slots[SPRINT].state, "spent");
   assert.deepEqual(tick(sprinted, 3, right, [tap("orchard-sprint", "a1", "again")]).accepted, []);
 });

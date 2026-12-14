@@ -8,13 +8,14 @@ export const TEST_TEAMS = {
 };
 
 const CANCEL_TICKS = 8;
-const MOVE_END_TICK = 12;
+const MOVE_END_TICK = 14;
 const FINISH_TICK = MOVE_END_TICK + 1;
 
 export function testSticks(ticks) {
   if (ticks < CANCEL_TICKS) return ["left", "right", "left", "right"];
   if (ticks < MOVE_END_TICK) return ["up", "up", "up", "up"];
-  return ["down", "down", "left", "right"];
+  // Team A keeps moving into the wall. Team B stays on the board.
+  return ["up", "up", "left", "right"];
 }
 
 function headsAt(round, row) {
@@ -28,6 +29,6 @@ export function checkTestRound(round, ticks) {
       ? "passed" : "failed";
   }
   if (ticks === CANCEL_TICKS) return headsAt(round, 6) ? "moving" : "failed";
-  if (ticks === MOVE_END_TICK) return headsAt(round, 2) ? "finishing" : "failed";
+  if (ticks === MOVE_END_TICK) return headsAt(round, 0) ? "finishing" : "failed";
   return null;
 }

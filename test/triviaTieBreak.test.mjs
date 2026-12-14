@@ -116,7 +116,7 @@ test("failure keeps the score tied, disables early retry and ignores a response 
 
 test("the host can accept a failed tie-break once and replay without changing the existing score", async () => {
   const game = makeDemoModel(undefined, async () => { throw new Error("offline"); });
-  const room = { code: "T1ES", canStart: true, steering: ["left", null, null, null] };
+  const room = { code: "T1ES", canStart: true, steering: ["left", "left", null, null] };
   game.startRound(DOUBLE_SNAKE, null, room);
   runInAction(() => { game.round = { ...game.round, b: { ...game.round.b, growth: 1 } }; });
   game.tick(game.deadline);
