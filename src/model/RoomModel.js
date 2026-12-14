@@ -5,7 +5,7 @@ import { TEST_TEAMS } from "./roomTestScenario.js";
 import { roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import {
-  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, openVote, startVotedCountdown, startVotedPlay, updateVote,
+  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
 } from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
@@ -46,7 +46,8 @@ function lostRoomMessage(code, status) {
   return "Your last room, " + code + ", has closed. Create a new room to play again.";
 }
 
-export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMode = getRoundMode) {
+// introMs is the mode intro's length. Only the emulator tests pass a shorter one, to keep their runs quick.
+export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMode = getRoundMode, introMs = MODE_INTRO_MS) {
   const model = makeAutoObservable({
     available: sync.available,
     codeInput: "",
@@ -360,7 +361,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
           if (this.requestId !== requestId || this.liveMatch?.activeRoundId !== id || !this.voteRosterReady) return false;
           const expiresAt = this.room.meta.expiresAt;
           return changeMatch(function resolveVoteACB(match, epoch, now) {
-            return acceptVote(match, { epoch, id, votes, now, expiresAt });
+            return acceptVote(match, { epoch, id, votes, now, expiresAt, introMs });
           });
         } catch (error) {
           if (this.requestId === requestId) this.setError(error);

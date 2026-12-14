@@ -3,7 +3,9 @@ import { ballotClosed, ballotResult, tallyBallot } from "./ballot.js";
 
 export const VOTE_MS = 8_000;
 export const SINGLE_CHOICE_VOTE_MS = 1_500;
-const MODE_INTRO_MS = 1_500;
+// Long enough to read the longest intro (Double Snake, 67 words) aloud at about 160 words a minute (#426).
+// TV and phones both wait for the same modeIntroEndsAt, so the countdown still starts once for everyone.
+export const MODE_INTRO_MS = 25_000;
 export const COUNTDOWN_MS = 3_000;
 
 export function currentMatch(room) {
@@ -61,9 +63,10 @@ export function freezeVote(match, epoch, id, votes, now) {
   return updateVote(match, epoch, id, "voting", "resolving");
 }
 
-export function acceptVote(match, { epoch, id, votes, now, expiresAt }) {
+// introMs is only shorter in the emulator tests, so they don't wait out a full intro every round.
+export function acceptVote(match, { epoch, id, votes, now, expiresAt, introMs = MODE_INTRO_MS }) {
   const round = activeVote(match);
-  const modeIntroEndsAt = now + MODE_INTRO_MS;
+  const modeIntroEndsAt = now + introMs;
   const countdownEndsAt = modeIntroEndsAt + COUNTDOWN_MS;
   if (!round || round.voteResult || countdownEndsAt >= expiresAt) return;
   return updateVote(match, epoch, id, "resolving", "modeIntro", {
