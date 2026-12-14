@@ -44,7 +44,7 @@ export function VoteOptions({ choices, waiting = [], winnerId, savedMode, canVot
         })}
       </div>
       {waiting.length > 0 && (
-        <section className="vote-waiting" aria-label="Still voting">
+        <section className="vote-waiting" aria-label="Still voting" data-last-voter={waiting.length === 1}>
           <h2>Still voting</h2>
           <VoterNames players={waiting} voterId={voterId} />
         </section>

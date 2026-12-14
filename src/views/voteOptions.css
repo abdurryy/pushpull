@@ -71,6 +71,20 @@
   min-block-size: var(--space-7);
 }
 
+.tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar {
+  animation: last-voter-wiggle var(--duration-effect) var(--ease-out);
+}
+
+@keyframes last-voter-wiggle {
+  25% { transform: translateX(calc(-1 * var(--space-1))); }
+  50% { transform: translateX(var(--space-1)); }
+  75% { transform: translateX(calc(-1 * var(--space-1))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar { animation: none; }
+}
+
 .vote-option .button { overflow-wrap: anywhere; }
 
 @media (orientation: portrait) {
