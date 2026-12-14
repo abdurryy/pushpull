@@ -143,7 +143,8 @@ function ControllerRoundBreak({ round, countdown, active, reconnecting, error, o
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
       <p className="controller-round-turn">
-        <span className="icon" aria-hidden="true">screen_rotation</span> Turn your phone sideways
+        <span className="icon" aria-hidden="true">screen_rotation</span>
+        <span>Turn your phone sideways</span>
       </p>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
       {active && round.phase === "results" && !round.ready && !reconnecting && (
@@ -246,7 +247,9 @@ export function ControllerView({
       clearACB();
       if (document.fullscreenElement !== screen.current) {
         setMode(function leaveFullscreenCB(previous) {
-          return previous === "fullscreen" ? "setup" : previous;
+          if (previous !== "fullscreen") return previous;
+          // Rotation can exit fullscreen while a break is on screen. Resume in the browser at Go.
+          return roundPaused ? "active" : "setup";
         });
       }
     }
@@ -265,7 +268,7 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused, inputRoundId, leftHanded, waitingForNextMatch]);
+  }, [onClear, inputPaused, roundPaused, inputRoundId, leftHanded, waitingForNextMatch]);
 
   useEffect(function resetActionTouchesACB() {
     // A replacement keeps its slot but must never inherit the old action's held pointer.
