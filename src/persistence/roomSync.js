@@ -27,6 +27,13 @@ export function validRoomCode(code) {
   });
 }
 
+export function playerRoomStatus(room, uid, now) {
+  if (!room?.meta) return "closed";
+  if (room.meta.expiresAt <= now) return "expired";
+  const seat = room.players?.[uid]?.seat;
+  return SEATS.includes(seat) && room.seats?.[seat] === uid ? "open" : "removed";
+}
+
 export function activeRoomTest(room, now = Date.now()) {
   const test = room?.testRun;
   if (!test?.live?.[test.id] || test.expiresAt <= now || test.phase === "passed" || test.phase === "failed") return null;
@@ -115,6 +122,12 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       const offset = await serverOffset();
       if (meta.expiresAt <= Date.now() + offset) return "expired";
       return "open";
+    },
+
+    async checkPlayerRoom(code, uid) {
+      const offset = await serverOffset();
+      const snapshot = await get(roomRef(code));
+      return playerRoomStatus(snapshot.val(), uid, Date.now() + offset);
     },
 
     // { uid, code, progress } for the room this tab hosts, or null.
