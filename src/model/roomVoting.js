@@ -1,5 +1,6 @@
 // Model: makes each hosted round pass through a fresh vote before play.
 import { ballotClosed, ballotResult, tallyBallot } from "./ballot.js";
+import { MATCH_LENGTHS } from "./matchRules.js";
 
 export const SINGLE_CHOICE_VOTE_MS = 1_500;
 // Long enough to read the longest intro (Double Snake, 67 words) aloud at about 160 words a minute (#426).
@@ -16,7 +17,7 @@ export function activeVote(match) {
   return match?.rounds?.[match.activeRoundId] ?? null;
 }
 
-export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice, rematchOf }) {
+export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice, rematchOf, bestOf }) {
   if (match?.hostInputEpoch === epoch && !["lobby", "results"].includes(match.phase)) return;
   const previous = activeVote(match);
   if (rematchOf && (match?.phase !== "results" || match.hostInputEpoch !== epoch || match.activeRoundId !== rematchOf
@@ -36,6 +37,8 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
     voteClosesAt,
     tieBreakChoice: second ? tieBreakChoice : "first",
   };
+  const matchLength = rematchOf ? previous.bestOf : bestOf;
+  if (MATCH_LENGTHS.includes(matchLength)) round.bestOf = matchLength;
   if (rematchOf) round.rematchOf = rematchOf;
   return {
     ...match,
