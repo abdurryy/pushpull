@@ -420,6 +420,20 @@ async function checkRoundActions() {
     assert.deepEqual([host.model.votedRound.voteResult.votesFirst, host.model.votedRound.voteResult.votesSecond], expected);
     await assert.rejects(set(firstBallot, { choice: "first" }), /permission.denied/i);
     await eventually(() => host.model.liveMatch?.phase === "countdown");
+    if (host.model.votedRound.number > 1 && !host.model.votedRound.rematchOf) {
+      await eventually(() => first.model.readyWindowRoundId === id);
+      const roomPath = "rooms/" + host.model.code + "/inputs/";
+      const readyPath = roomPath + first.session.user.uid + "/readyRoundId";
+      const otherReadyPath = roomPath + secondUid + "/readyRoundId";
+      await assert.rejects(set(ref(first.db, otherReadyPath), id), /permission.denied/i);
+      await assert.rejects(set(ref(first.db, readyPath), crypto.randomUUID()), /permission.denied/i);
+      first.model.setReady(true);
+      await eventually(() => first.model.phoneBetweenRounds?.ready
+        && host.model.room.inputs[first.session.user.uid].readyRoundId === id);
+    } else {
+      const firstReadyPath = "rooms/" + host.model.code + "/inputs/" + first.session.user.uid + "/readyRoundId";
+      await assert.rejects(set(ref(first.db, firstReadyPath), id), /permission.denied/i);
+    }
     await assert.rejects(set(ref(host.db, matchPath + "/phase"), "playing"), /permission.denied/i);
     assert.equal(game.startRound(modeId, null, host.model, null, id), undefined);
     await eventually(() => host.model.liveMatch?.phase === "playing");
@@ -482,8 +496,11 @@ async function checkRoundActions() {
 
     game.interruptRound();
     await eventually(() => !host.model.room.roundActions);
-    await eventually(() => host.model.liveMatch?.phase === "results");
+    await eventually(() => host.model.liveMatch?.phase === "results" && first.model.phoneBetweenRounds?.phase === "results");
+    first.model.setReady(true);
+    await eventually(() => first.model.phoneBetweenRounds.ready && host.model.readyPlayerIds.includes(first.session.user.uid));
     assert.equal(await host.model.openRoundVote(null), true, host.model.error);
+    await eventually(() => host.model.readyPlayerIds.length === 0);
     const secondVoteId = await waitForVote(DOUBLE_SNAKE);
     assert.notEqual(secondVoteId, firstVoteId);
     assert.equal(host.model.liveMatch.rounds[firstVoteId].voteResult.modeId, fixture.id);

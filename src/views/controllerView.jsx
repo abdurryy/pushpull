@@ -123,6 +123,75 @@ function ControllerBallot({ ballot, reconnecting, onVote }) {
   );
 }
 
+function ControllerRoundBreak({ round, countdown, active, reconnecting, error, onReady, children }) {
+  const title = round.ready ? "Ready" : "Waiting for the next round";
+  let detail = "Watch the TV for the scoreboard.";
+  if (reconnecting) detail = "Reconnecting to the TV…";
+  else if (round.mode && round.ready) detail = "Steer at Go.";
+  else if (round.mode) detail = active ? "Getting your controller ready…" : "Open your controller to get ready.";
+  function readyACB() { onReady(true); }
+
+  return (
+    <section className="controller-ballot controller-round-break" data-round-state={round.ready ? "ready" : "waiting"}
+      aria-labelledby="controller-round-break-title">
+      <div className="controller-round-copy" role="status">
+        <h1 id="controller-round-break-title">{title}</h1>
+        {round.mode && <p className="controller-round-mode">Next mode <strong>{round.mode}</strong></p>}
+        <p>{detail}</p>
+      </div>
+      {round.phase === "countdown" && countdown && (
+        <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
+      )}
+      <p className="controller-round-turn">
+        <span className="icon" aria-hidden="true">screen_rotation</span>
+        <span>Turn your phone sideways</span>
+      </p>
+      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+      {active && round.phase === "results" && !round.ready && !reconnecting && (
+        <div className="controller-landscape controller-round-entry">
+          <button className="button" type="button" onClick={readyACB}>Ready</button>
+        </div>
+      )}
+      {!active && children}
+    </section>
+  );
+}
+
+function useBetweenRoundReady(roundId, autoReady, active, paused, onReady) {
+  useEffect(function watchReadinessACB() {
+    if (!roundId || !onReady) return;
+    const landscape = window.matchMedia("(orientation: landscape)");
+    function updateReadyACB() {
+      if (!active || paused || document.hidden || !landscape.matches) onReady(false);
+      else if (autoReady) onReady(true);
+    }
+    function clearReadyACB() { onReady(false); }
+
+    updateReadyACB();
+    landscape.addEventListener("change", updateReadyACB);
+    document.addEventListener("visibilitychange", updateReadyACB);
+    window.addEventListener("focus", updateReadyACB);
+    window.addEventListener("blur", clearReadyACB);
+    return function stopWatchingReadinessACB() {
+      landscape.removeEventListener("change", updateReadyACB);
+      document.removeEventListener("visibilitychange", updateReadyACB);
+      window.removeEventListener("focus", updateReadyACB);
+      window.removeEventListener("blur", clearReadyACB);
+      clearReadyACB();
+    };
+  }, [roundId, autoReady, active, paused, onReady]);
+}
+
+function releaseCapture({ element, id }) {
+  if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
+}
+
+function releaseActionCaptures(pointers) {
+  const held = [...pointers.values()];
+  pointers.clear();
+  held.forEach(releaseCapture);
+}
+
 function switcherooStatus(cue) {
   if (!cue) return null;
   const { activeSeat, warningSeat, seat } = cue;
@@ -135,7 +204,7 @@ export function ControllerView({
   onClear, onClearActions, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
-  ballot, onVote, countdown, countdownPaused,
+  ballot, onVote, countdown, roundPaused, inputRoundId, betweenRounds, onReady,
   leftHanded = false, vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
@@ -149,18 +218,21 @@ export function ControllerView({
   const previousFeedback = useRef({ confirmations: actionFeedback, denial: actionDenial });
   const active = mode === "active" || mode === "fullscreen";
   const connectionPaused = Boolean(unavailable || reconnecting || hostAway);
-  const inputPaused = connectionPaused || countdownPaused || Boolean(ballot);
+  const inputPaused = connectionPaused || roundPaused || Boolean(ballot);
   const waitingForNextMatch = Boolean(rematchStatus);
   const buttons = actionPanel?.slots ?? previewButtons;
   const actionContext = [actionPanel?.id, ...buttons.map(function idCB(button) { return button.id; })].join("|");
 
   // The live controller stays open between rounds, including while the TV starts one.
   useControllerWakeLock(Boolean(active && team && !connectionPaused));
+  useBetweenRoundReady(betweenRounds?.roundId, betweenRounds?.phase !== "results", active, connectionPaused, onReady);
 
   useEffect(function watchScreenACB() {
     function clearACB() {
+      const pointer = stickPointer.current;
       stickPointer.current = null;
-      buttonPointers.current.clear();
+      if (pointer) releaseCapture(pointer);
+      releaseActionCaptures(buttonPointers.current);
       buttonKeys.current.clear();
       setStick(null);
       setShownFeedback(emptyFeedback);
@@ -175,7 +247,9 @@ export function ControllerView({
       clearACB();
       if (document.fullscreenElement !== screen.current) {
         setMode(function leaveFullscreenCB(previous) {
-          return previous === "fullscreen" ? "setup" : previous;
+          if (previous !== "fullscreen") return previous;
+          // Rotation can exit fullscreen while a break is on screen. Resume in the browser at Go.
+          return roundPaused ? "active" : "setup";
         });
       }
     }
@@ -194,11 +268,11 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused, leftHanded, waitingForNextMatch]);
+  }, [onClear, inputPaused, roundPaused, inputRoundId, leftHanded, waitingForNextMatch]);
 
   useEffect(function resetActionTouchesACB() {
     // A replacement keeps its slot but must never inherit the old action's held pointer.
-    buttonPointers.current.clear();
+    releaseActionCaptures(buttonPointers.current);
     buttonKeys.current.clear();
     onClearActions();
     setShownFeedback(emptyFeedback);
@@ -240,6 +314,7 @@ export function ControllerView({
     const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     stickPointer.current = {
       id: event.pointerId,
+      element: event.currentTarget,
       startX: event.clientX,
       startY: event.clientY,
       point,
@@ -252,7 +327,7 @@ export function ControllerView({
 
   function stickMoveACB(event) {
     const pointer = stickPointer.current;
-    if (pointer?.id !== event.pointerId) return;
+    if (inputPaused || pointer?.id !== event.pointerId) return;
     const dx = event.clientX - pointer.startX;
     const dy = event.clientY - pointer.startY;
     const distance = Math.hypot(dx, dy);
@@ -279,13 +354,13 @@ export function ControllerView({
     const name = event.currentTarget.value;
     if (buttonPointers.current.has(name) || (event.pointerType === "mouse" && event.button !== 0)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    buttonPointers.current.set(name, event.pointerId);
+    buttonPointers.current.set(name, { id: event.pointerId, element: event.currentTarget });
     pressActionACB(name);
   }
 
   function actionReleaseACB(event) {
     const name = event.currentTarget.value;
-    if (buttonPointers.current.get(name) !== event.pointerId) return;
+    if (buttonPointers.current.get(name)?.id !== event.pointerId) return;
     buttonPointers.current.delete(name);
     if (!buttonKeys.current.get(name)?.size) onAction(name, false);
   }
@@ -327,7 +402,7 @@ export function ControllerView({
   }
 
   function pressActionACB(name) {
-    if (onAction(name, true) && vibration) vibrateAction();
+    if (!inputPaused && !waitingForNextMatch && onAction(name, true) && vibration) vibrateAction();
   }
 
   function contextMenuACB(event) { event.preventDefault(); }
@@ -374,6 +449,24 @@ export function ControllerView({
     );
   }
 
+  const entry = mode === "fallback" ? (
+    <>
+      <p role="status">For fullscreen on iPhone, open this page in Safari and choose Share → Add to Home Screen.</p>
+      <button className="button" type="button" onPointerDown={continueACB} onClick={continueACB}>Continue in browser</button>
+    </>
+  ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>;
+
+  if (betweenRounds) {
+    return (
+      <main ref={screen} className="controller" aria-label="Push/Pull room controller">
+        <ControllerRoundBreak round={betweenRounds} countdown={countdown} active={active} reconnecting={reconnecting}
+          error={error} onReady={onReady}>
+          <div className="controller-landscape controller-round-entry">{entry}</div>
+        </ControllerRoundBreak>
+      </main>
+    );
+  }
+
   if (ballot) {
     return (
       <main ref={screen} className="controller" aria-label="Push/Pull room controller">
@@ -399,12 +492,7 @@ export function ControllerView({
           <Link className="button button-text" to={team ? "/play/join" : "/"}>{team ? "Back to room" : "Back to home"}</Link>
           <h1>{team ? "Room controller" : "Controller preview"}</h1>
           {team ? <p role={statusRole}>{roomStatus || teamAndRoom}</p> : <p>Try the stick and buttons on this phone.</p>}
-          {mode === "fallback" ? (
-            <>
-              <p role="status">For fullscreen on iPhone, open this page in Safari and choose Share → Add to Home Screen.</p>
-              <button className="button" type="button" onPointerDown={continueACB} onClick={continueACB}>Continue in browser</button>
-            </>
-          ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>}
+          {entry}
         </div>
       ) : (
         <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>

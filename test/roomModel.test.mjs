@@ -528,13 +528,26 @@ function firstRoundMatch(phase, countdownEndsAt) {
   };
 }
 
-async function countdownPhone(t, presses = [], offset = 0) {
+function laterRoundMatch(phase, id = "second-round", number = 2) {
+  return {
+    hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
+    phase,
+    activeRoundId: id,
+    rounds: { [id]: { number, countdownEndsAt: 13_000, voteResult: { modeId: ORCHARD_SPRINT } } },
+  };
+}
+
+async function countdownPhone(t, presses = [], offset = 0, readyWrites = [], afterReadyWrite) {
   const sync = fakeSync();
   sync.offset = offset;
   sync.joinRoom = async function joinRoomACB(code) { return code; };
   sync.openInput = async function openInputACB() {};
   sync.setStick = async function setStickACB(code, uid, direction, roundId) { presses.push([direction, roundId]); };
   sync.sendButton = async function sendButtonACB(code, uid, button) { presses.push(button); };
+  sync.setReady = async function setReadyACB(code, uid, roundId) {
+    readyWrites.push({ code, uid, roundId });
+    afterReadyWrite?.();
+  };
   const session = makeAutoObservable({ user: { uid: "ada", name: "Ada" } });
   const { model, dispose } = makeRoomModel(sync, session);
   t.after(dispose);
@@ -574,6 +587,108 @@ test("the first countdown releases a held stick and ignores steering and actions
     inputs: { ada: { stick: "up", hostInputEpoch: "host-epoch", stickRoundId: "first-round" } },
   });
   assert.deepEqual(phone.steering, ["up", null, null, null]);
+});
+
+test("between-round phases release the old stick and ignore new input until the shared Go", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const presses = [];
+  const phone = await countdownPhone(t, presses);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("playing", 9_000) });
+  phone.setStick("right");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: firstRoundMatch("results", 9_000) });
+  assert.equal(phone.phoneBetweenRounds.phase, "results");
+  assert.equal(phone.stick, "idle");
+
+  for (const phase of ["voting", "resolving", "modeIntro", "countdown"]) {
+    phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch(phase) });
+    phone.setStick("up");
+    assert.equal(phone.pressButton("dash"), false);
+    assert.deepEqual(phone.steering, [null, null, null, null]);
+  }
+  assert.equal(phone.phoneBetweenRounds.mode, "Orchard Sprint");
+  assert.equal(phone.roundCountdown, "3");
+  assert.deepEqual(presses, [["right", "first-round"], ["idle", null]]);
+
+  t.mock.timers.tick(3000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("playing") });
+  assert.equal(phone.roundCountdown, "Go!");
+  assert.equal(phone.phoneBetweenRounds, null);
+  assert.equal(phone.stick, "idle");
+  phone.setStick("left");
+  assert.deepEqual(presses.at(-1), ["left", "second-round"]);
+});
+
+test("the scorecard uses each player's synced readiness and the next ballot clears it", async function (t) {
+  const writes = [];
+  const phone = await countdownPhone(t, [], 0, writes);
+  const match = firstRoundMatch("results", 9_000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match });
+  phone.setReady(true);
+  assert.equal(writes.at(-1).roundId, match.activeRoundId);
+
+  const inputs = { ada: { ...COUNTDOWN_ROOM.inputs.ada, readyRoundId: match.activeRoundId } };
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match, inputs });
+  assert.equal(phone.phoneBetweenRounds.ready, true);
+  assert.deepEqual([...phone.readyPlayerIds], ["ada"]);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("voting"), inputs });
+  assert.equal(phone.readyRoundId, null);
+  assert.equal(writes.at(-1).roundId, null);
+  assert.deepEqual([...phone.readyPlayerIds], []);
+});
+
+test("a rejected readiness write can be retried on the same scorecard", async function (t) {
+  const writes = [];
+  const phone = await countdownPhone(t, [], 0, writes, function rejectFirstACB() {
+    if (writes.length === 1) throw new Error("Could not save readiness");
+  });
+  const match = firstRoundMatch("results", 9_000);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match });
+  phone.setReady(true);
+  await when(() => phone.error === "Could not save readiness", { timeout: 1000 });
+  assert.equal(phone.readyRoundId, null);
+
+  phone.setReady(true);
+  assert.deepEqual(writes.map(function idCB(write) { return write.roundId; }), [match.activeRoundId, match.activeRoundId]);
+  assert.equal(phone.error, null);
+});
+
+test("readiness belongs to one round and disconnecting or leaving the round clears it", async function (t) {
+  const writes = [];
+  const phone = await countdownPhone(t, [], 0, writes);
+  phone.setReady(true);
+  assert.equal(phone.readyRoundId, null);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("modeIntro") });
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  phone.setReady(true);
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  const readyInputs = { ada: { ...COUNTDOWN_ROOM.inputs.ada, readyRoundId: "second-round" } };
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, inputs: readyInputs, match: laterRoundMatch("modeIntro") });
+  assert.equal(phone.phoneBetweenRounds.ready, true);
+  assert.deepEqual(writes, [{ code: COUNTDOWN_ROOM.code, uid: "ada", roundId: "second-round" }]);
+
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, inputs: readyInputs, match: laterRoundMatch("countdown") });
+  assert.equal(phone.phoneBetweenRounds.ready, true);
+  phone.setReady(false);
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  assert.equal(writes.at(-1).roundId, null);
+  phone.setReady(true);
+  phone.setConnected(false);
+  assert.equal(phone.readyRoundId, null);
+  phone.setReady(true);
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+
+  phone.setConnected(true);
+  phone.setInputReady();
+  phone.setReady(true);
+  assert.equal(phone.readyRoundId, "second-round");
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("playing") });
+  assert.equal(phone.readyRoundId, null);
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("modeIntro", "third-round", 3) });
+  assert.equal(phone.phoneBetweenRounds.ready, false);
+  phone.setReady(true);
+  assert.equal(phone.readyRoundId, "third-round");
 });
 
 test("a reconnecting phone uses the shared deadline and a late phone joins play without a countdown", async function (t) {

@@ -1,4 +1,4 @@
-// Browser regression: Double Snake confirms Dash only when the two sticks agree.
+// Browser regression: Double Snake confirms Dash and resets controls at the next round.
 import assert from "node:assert/strict";
 
 export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode }) {
@@ -37,23 +37,72 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     assert.equal(await eventCount(), 1);
   });
 
-  await step("Crash, carry the score over and reset Dash on replay", async function replayACB() {
-    await waitForRoomSticks(host, [null, null, null, null]);
+  await step("Wait through the scorecard and restore fresh controls at the next Go", async function replayACB() {
+    const portrait = phones[2];
+    const portraitStick = portrait.getByRole("group", { name: "Joystick: idle" });
+    const neutral = [null, null, null, null];
+    const waiting = "Waiting for the next round";
+    await waitForRoomSticks(host, neutral);
     const firstId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     try {
       await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
+      await first.getByRole("heading", { name: waiting }).waitFor();
+      await second.mouse.up();
       await expectScore(host, 0, 1);
+      await waitForRoomSticks(host, neutral);
+
+      await second.getByRole("button", { name: "Ready", exact: true }).click();
+      await second.getByRole("heading", { name: "Ready", exact: true }).waitFor();
+      const secondUid = await second.evaluate(() => window.roomModel.user.uid);
+      await host.waitForFunction(uid => window.roomModel.readyPlayerIds.includes(uid), secondUid);
+
+      // Chromium cannot change its emulated window bounds while fullscreen is active.
+      await portrait.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+      await portrait.setViewportSize({ width: 390, height: 844 });
+      await second.context().setOffline(true);
+      try {
+        await second.getByText("Reconnecting to the TV…", { exact: true }).waitFor();
+        await host.waitForFunction(uid => !window.roomModel.readyPlayerIds.includes(uid), secondUid);
+      } finally {
+        await second.context().setOffline(false);
+      }
+      await second.waitForFunction(() => window.roomModel.inputReady);
+
+      await host.getByRole("button", { name: "Continue now" }).click();
+      // Keep the first phone's old pointer down. Three votes are enough to win when the ballot closes.
+      await voteForMode(phones.slice(1), "Double Snake");
+      await portrait.getByText("Turn your phone sideways", { exact: true }).waitFor();
+      await portrait.getByText("Double Snake", { exact: true }).waitFor();
+      await portrait.getByRole("heading", { name: waiting }).waitFor();
+      await second.getByRole("heading", { name: "Ready", exact: true }).waitFor();
+      await second.getByText("Double Snake", { exact: true }).waitFor();
+      await Promise.all([
+        host.locator(".countdown").getByText("1", { exact: true }).waitFor(),
+        second.getByText("Starts in 1", { exact: true }).waitFor(),
+      ]);
+
+      await host.getByText(/^Round 2( of \d+)?$/).waitFor();
+      await first.getByRole("group", { name: "Joystick: idle" }).waitFor();
+      await first.mouse.move(260, 100);
+      assert.equal(await first.getByRole("group", { name: "Joystick: idle" }).isVisible(), true);
+      await waitForRoomSticks(host, neutral);
+      await portrait.setViewportSize({ width: 844, height: 390 });
+
+      await portraitStick.waitFor();
+      await expectScore(host, 0, 1);
+      await slot("ready");
+      assert.notEqual(await host.evaluate(() => window.roomModel.liveMatch.activeRoundId), firstId);
+      assert.equal(await eventCount(), 0);
     } finally {
       await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
-    await waitForRoomSticks(host, [null, null, null, null]);
-    await host.getByRole("button", { name: "Continue now" }).click();
-    await voteForMode(phones, "Double Snake");
-    await host.getByText(/^Round 2( of \d+)?$/).waitFor();
-    await expectScore(host, 0, 1);
-    await slot("ready");
-    assert.notEqual(await host.evaluate(() => window.roomModel.liveMatch.activeRoundId), firstId);
-    assert.equal(await eventCount(), 0);
+
+    try {
+      await holdStick(first, "right");
+      await waitForRoomSticks(host, ["right", null, null, null]);
+    } finally {
+      await first.mouse.up();
+    }
   });
 }
