@@ -27,10 +27,11 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
+| `holdGoal` | Optional. In Hot Apple, the number of ticks needed to finish a hold. |
 
 Return a board with `a` and `b` snakes, `score`, `outcome` and `stepEvents`. The round can also have an `apple` and a `box`. Set `outcome` to `a`, `b` or `tie` to finish.
 
-An action's `confirm({ team, round, inputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. An action can also have `contests(first, second)`. When both teams use that action on the same tick and it returns true, neither call goes through and both teams keep the charge. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
+An action's `confirm({ team, round, inputs, roundInputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. `inputs` contains the team's two sticks. `roundInputs` contains all four for modes that need to check both teams' movement. An action can also have `contests(first, second)`. When both teams use that action on the same tick and it returns true, neither call goes through and both teams keep the charge. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
 
 ## In Sync
 
@@ -76,6 +77,22 @@ Each action starts with one charge and a two-tick request window. An expired req
 2. Tag the current marker, try the same action facing a future marker, and check Ready, Pending and Spent on the phones. Confirm that replay restores both charges.
 3. Try Corner cut with a clear exit and again into a snake. Swap which teammate holds the entry direction.
 4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
+
+## Hot Apple
+
+One apple starts in the middle. Steer onto its cell to pick it up, then hold it for eight ticks to win the round. The pickup tick starts the hold at zero. The board shows a ring beside the carrier, and the score bar names the team and its progress. A crash sends the snake back to its side. A crashed carrier drops the apple on a nearby open cell and loses its hold. A head-on contest for the neutral apple leaves it free. If no team finishes a hold before time runs out, the round is a tie.
+
+- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds an extra hold tick. A crash drops the apple before any progress can score.
+- **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove one hold tick. The carrier keeps the apple. The game applies Rattle after adding and capping the carrier's progress, before checking for a win.
+
+Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle and restores both charges.
+
+**Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases:
+
+1. Pick up the apple, crash and let the other team recover it. Meet head-on at a neutral apple and check that neither team takes it.
+2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds a tick and the crash drops the apple.
+3. Try a wide Rattle, then end safely beside the carrier as it moves. With one tick left, have both teams call their action and check that the chaser can stop the score.
+4. Replay and check the neutral apple, empty hold and fresh charges. Start Double Snake next and check that its apples and scoring are back.
 
 ## From phone to TV
 
