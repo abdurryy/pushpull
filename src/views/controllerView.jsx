@@ -82,7 +82,7 @@ function useControllerWakeLock(enabled) {
   }, [enabled]);
 }
 
-function ControllerBallot({ ballot, round, reconnecting, onVote }) {
+function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }) {
   const closed = ballot.winner || ballot.counting;
   const title = round ? (round.ready ? "Ready" : "Waiting for the next round")
     : ballot.winner ? ballot.winner + " won the vote." : ballot.counting ? "Counting votes…" : "Vote for a game mode";
@@ -93,12 +93,12 @@ function ControllerBallot({ ballot, round, reconnecting, onVote }) {
   if (reconnecting) status = "Reconnecting…";
 
   return (
-    <section className="controller-ballot" aria-labelledby="controller-ballot-title">
+    <section className="controller-ballot controller-vote" aria-labelledby="controller-ballot-title">
       <h1 id="controller-ballot-title" aria-live="polite">{title}</h1>
       {round && ballot.winner && <StatusMessage kind="success">{ballot.winner} won the vote.</StatusMessage>}
       {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
-      <VoteOptions {...ballot} onVote={closed ? undefined : onVote} />
+      <VoteOptions {...ballot} voterId={voterId} team={team} onVote={closed ? undefined : onVote} />
       {ballot.winner && <ControllerStickPreview />}
       {round && <p className="controller-round-turn">
         <span className="icon" aria-hidden="true">screen_rotation</span>
@@ -269,7 +269,7 @@ export function ControllerView({
   live, seatingOpen, openSeats, roster, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
-  ballot, onVote, countdown, roundPaused, inputRoundId, betweenRounds, onReady,
+  ballot, onVote, voterId, countdown, roundPaused, inputRoundId, betweenRounds, onReady,
   leftHanded = false, vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
@@ -553,7 +553,7 @@ export function ControllerView({
   ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>;
 
   if (ballot) {
-    return roomController(<ControllerBallot ballot={ballot} round={betweenRounds}
+    return roomController(<ControllerBallot ballot={ballot} round={betweenRounds} voterId={voterId} team={team}
       reconnecting={reconnecting || hostAway} onVote={onVote} />);
   }
 

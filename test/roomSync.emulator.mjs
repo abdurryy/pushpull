@@ -409,8 +409,10 @@ async function checkRoundActions() {
     await eventually(() => !first.model.connected);
     goOnline(first.db);
     await eventually(() => first.model.inputReady && first.model.playerVote === modeId);
-    assert.equal(await first.model.castVote(otherMode), false);
-    await assert.rejects(set(firstBallot, { choice: "second" }), /permission.denied/i);
+    assert.equal(await first.model.castVote(otherMode), true);
+    await eventually(() => first.model.playerVote === otherMode);
+    assert.equal(await first.model.castVote(modeId), true);
+    await eventually(() => first.model.playerVote === modeId);
     await assert.rejects(remove(firstBallot), /permission.denied/i);
     await Promise.all(phones.slice(1).map(async function voteCB(phone, index) {
       assert.equal(await phone.model.castVote(index === 2 ? otherMode : modeId), true);

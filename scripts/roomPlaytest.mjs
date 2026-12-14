@@ -1171,7 +1171,7 @@ async function playModeRoom(browser, baseUrl, mode, seed) {
     }
 
     await modeScenarios.get(mode.id)({
-      host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture: captureModeACB,
+      host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, openTestBallot, capture: captureModeACB,
     });
     await host.goto(new URL("/room", baseUrl).href);
     await closeRoom(host);

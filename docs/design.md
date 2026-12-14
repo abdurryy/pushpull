@@ -114,6 +114,8 @@ Rules:
 
 The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for the cream highlight. The highlight sweeps at `--duration-loading` while the image loads. Once the image is decoded, the sweep pauses and the placeholder fades over the image using `--duration-fast` (120ms) and `--ease-out`. Reduced motion reveals the image immediately.
 
+On the TV vote screen, the last avatar in Still voting wiggles once. With reduced motion, the name and avatar stay visible and still. The phone highlights the saved choice in the player's team colour and labels their avatar “You”.
+
 ### Animated push mark
 
 Use `PushMark` from `src/views/pushMark.jsx` in the app wordmark and at round start. The SVG is decorative, and the two arrows and round-start traces use `--color-ink`. With reduced motion, the mark stays static.

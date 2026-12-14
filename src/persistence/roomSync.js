@@ -160,10 +160,8 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
 
     async castVote(code, roundId, uid, choice) {
       const ballot = roomRef(code, "/ballots/" + roundId + "/" + uid);
-      const result = await runTransaction(ballot, function castVoteACB(existing) {
-        if (existing === null) return { choice };
-      }, { applyLocally: false });
-      return result.committed;
+      await set(ballot, { choice });
+      return true;
     },
 
     async readBallots(code, roundId) {

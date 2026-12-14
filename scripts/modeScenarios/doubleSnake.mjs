@@ -73,6 +73,42 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await host.getByRole("button", { name: "Continue now" }).click();
       // Keep the first phone's old pointer down while the other three send their votes.
       await voteForMode(phones.slice(1), "Double Snake");
+      const lastAvatar = host.locator('.vote-waiting[data-last-voter="true"] .vote-avatar');
+      await lastAvatar.waitFor();
+      assert.equal(await lastAvatar.evaluate(avatar => getComputedStyle(avatar).animationName), "last-voter-wiggle");
+      await lastAvatar.evaluate(function freezeWiggleACB(avatar) {
+        const [wiggle] = avatar.getAnimations();
+        if (wiggle) {
+          wiggle.pause();
+          wiggle.currentTime = 120;
+        }
+      });
+      await capture(host, "last-voter-wiggle");
+      await host.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(await lastAvatar.evaluate(avatar => getComputedStyle(avatar).animationName), "none");
+      await capture(host, "last-voter-reduced-motion");
+      await host.emulateMedia({ reducedMotion: "no-preference" });
+
+      const playerCard = second.getByRole("region", { name: "Double Snake votes" });
+      await playerCard.getByText("You", { exact: true }).waitFor();
+      assert.equal(await playerCard.getAttribute("data-picked-team"), "a");
+      const lastVoter = second.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true });
+      assert.equal(await lastVoter.evaluate(name => name.getBoundingClientRect().bottom <= window.innerHeight), true);
+      await capture(second, "team-a-vote");
+      const blueCard = phones[2].getByRole("region", { name: "Double Snake votes" });
+      await blueCard.getByText("You", { exact: true }).waitFor();
+      assert.equal(await blueCard.getAttribute("data-picked-team"), "b");
+      await capture(phones[2], "team-b-vote-portrait");
+
+      const alternate = second.locator(".vote-option button").filter({ hasNotText: "Double Snake" });
+      const alternateName = await alternate.innerText();
+      const otherVoters = host.getByRole("region", { name: alternateName + " votes" });
+      await alternate.tap();
+      await otherVoters.getByText("Max", { exact: true }).waitFor();
+      await playerCard.getByRole("button", { name: "Double Snake", exact: true }).tap();
+      await host.getByRole("region", { name: "Double Snake votes" }).getByText("Max", { exact: true }).waitFor();
+      assert.equal(await otherVoters.getByText("Max", { exact: true }).count(), 0);
+
       await delay(8_200);
       for (const screen of [host, ...phones]) {
         await screen.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true }).waitFor();

@@ -21,6 +21,20 @@
 
 .vote-option[data-winner="true"] { background: var(--color-sunken); }
 
+.vote-option[data-picked-team="a"] { background: var(--color-team-a); color: var(--color-team-a-ink); }
+.vote-option[data-picked-team="b"] { background: var(--color-team-b); color: var(--color-team-b-ink); }
+
+.vote-option[data-picked-team] .button {
+  background: transparent;
+  color: inherit;
+}
+
+.vote-option[data-picked-team="b"] .button:focus-visible { outline-color: var(--color-team-b-ink); }
+
+.vote-option[data-picked-team] .vote-avatar {
+  border: var(--focus-offset) solid var(--color-surface);
+}
+
 .vote-option h2,
 .vote-waiting h2 {
   margin: 0;
@@ -36,7 +50,41 @@
   list-style: none;
 }
 
-.vote-voters li { overflow-wrap: anywhere; }
+.vote-option-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.vote-option-heading .numbers { font-weight: var(--weight-bold); }
+
+.vote-voters li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.tv-ballot .vote-avatar {
+  min-inline-size: var(--space-7);
+  min-block-size: var(--space-7);
+}
+
+.tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar {
+  animation: last-voter-wiggle var(--duration-effect) var(--ease-out);
+}
+
+@keyframes last-voter-wiggle {
+  25% { transform: translateX(calc(-1 * var(--space-1))); }
+  50% { transform: translateX(var(--space-1)); }
+  75% { transform: translateX(calc(-1 * var(--space-1))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar { animation: none; }
+}
+
 .vote-option .button { overflow-wrap: anywhere; }
 .controller-ballot .vote-option .button { min-block-size: var(--controller-button); }
 
