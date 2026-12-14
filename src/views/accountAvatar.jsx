@@ -19,7 +19,9 @@ export function AccountAvatar({ name, photoUrl }) {
 
 export function VoteAvatar({ name, team, you }) {
   const [first, last] = name?.trim().split(/\s+/) ?? [];
-  const initials = last ? [...first].slice(0, 1).join("") + [...last][0] : [...(first || "?")].slice(0, 2).join("");
+  const [initial, next] = [...(first || "?")];
+  const secondInitial = last ? [...last][0] : next;
+  const initials = initial + (secondInitial ?? "");
   return <span className="vote-avatar" data-team={team} data-you={you} aria-hidden="true">
     {you ? "You" : initials.toUpperCase()}
   </span>;

@@ -36,7 +36,27 @@
   list-style: none;
 }
 
-.vote-voters li { overflow-wrap: anywhere; }
+.vote-option-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.vote-option-heading .numbers { font-weight: var(--weight-bold); }
+
+.vote-voters li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.tv-ballot .vote-avatar {
+  min-inline-size: var(--space-7);
+  min-block-size: var(--space-7);
+}
+
 .vote-option .button { overflow-wrap: anywhere; }
 
 @media (orientation: portrait) {
