@@ -29,7 +29,7 @@ export function RemovePlayerButton({ player, disabled, removing, onRemove }) {
         <span className="icon" aria-hidden="true">person_remove</span>
         <span className="remove-player-label">{removing ? "Removing…" : "Remove"}</span>
       </button>
-      <dialog ref={dialog} className="close-room-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
+      <dialog ref={dialog} className="close-room-dialog remove-player-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
         <div className="close-room-content">
           <h2 id={titleId}>{"Remove " + name + "?"}</h2>
           <p id={descriptionId}>Their seat opens for someone else. They can join again with the room code.</p>

@@ -14,3 +14,10 @@
 .remove-player-label {
   text-decoration: underline;
 }
+
+/* The dialog sits inside a roster row, so it would inherit the row's --tv-title size and bold names.
+   Back to the lobby's text size, as in the Close room dialog, so a long name stays a few lines. */
+.remove-player-dialog {
+  font-size: var(--tv-text);
+  font-weight: var(--weight-regular);
+}
