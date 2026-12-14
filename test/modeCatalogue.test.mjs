@@ -1,7 +1,7 @@
 // Model regression (#136): the TV mode picker lists every approved mode once, and only modes with rules are playable.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getRoundMode, modeCatalogue, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
+import { CHECKPOINT_CHASE, getRoundMode, modeCatalogue, ORCHARD_SPRINT_CRATES, roundVoteChoices } from "../src/model/roundModes.js";
 import { model } from "../src/model/PushPullModel.js";
 
 test("the catalogue has the eight approved modes, each with a name and a one-line rule", function () {
@@ -22,6 +22,16 @@ test("a mode is playable only when the model has rules for it", function () {
   for (const mode of modeCatalogue()) {
     assert.equal(mode.playable, Boolean(getRoundMode(mode.id)), mode.id);
   }
+});
+
+test("a host can put Checkpoint Chase on a two-mode ballot without enabling the crate pilot", function () {
+  const choices = roundVoteChoices(CHECKPOINT_CHASE);
+  assert.equal(choices.length, 2);
+  assert.equal(choices[0], CHECKPOINT_CHASE);
+  assert.notEqual(choices[1], CHECKPOINT_CHASE);
+  assert.notEqual(choices[1], ORCHARD_SPRINT_CRATES);
+  assert.ok(getRoundMode(choices[1]));
+  assert.equal(roundVoteChoices(ORCHARD_SPRINT_CRATES)[0], ORCHARD_SPRINT_CRATES);
 });
 
 test("picking a mode in the picker remembers it", function () {

@@ -10,13 +10,16 @@ function formatTime(seconds) {
   return minutes + ":" + String(rest).padStart(2, "0");
 }
 
-// In a race mode, each team's apples toward the goal, under its name: "3 of 5 apples".
-function Pickups({ count, goal }) {
-  return <span className="score-bar-pickups numbers">{count} of {goal} apples</span>;
+// In a race mode, each team's progress goes under its name.
+function RaceProgress({ count, goal, unit }) {
+  return <span className="score-bar-pickups numbers">{count} of {goal} {unit}</span>;
 }
 
 export function ScoreBar(props) {
-  const race = Boolean(props.pickups && props.pickupGoal);
+  const counts = props.checkpointProgress ?? props.pickups;
+  const goal = props.checkpointGoal ?? props.pickupGoal;
+  const unit = props.checkpointProgress ? "checkpoints" : "apples";
+  const race = Boolean(counts && goal);
   // No seconds means no running clock (an interrupted round), so the bar shows only the title.
   const hasTimer = props.secondsLeft !== null && props.secondsLeft !== undefined;
   const warning = hasTimer && props.secondsLeft <= WARNING_SECONDS;
@@ -26,7 +29,7 @@ export function ScoreBar(props) {
       <div className="score-bar-team">
         <div className="score-bar-name">
           <TeamChip team="a">{props.teamAName}</TeamChip>
-          {race && <Pickups key={props.pickups.a} count={props.pickups.a} goal={props.pickupGoal} />}
+          {race && <RaceProgress key={counts.a} count={counts.a} goal={goal} unit={unit} />}
         </div>
         {/* A new key on each score replays the pop animation (design.md, Game feel). */}
         <span key={props.scoreA} className="score-bar-score numbers">{props.scoreA}</span>
@@ -46,7 +49,7 @@ export function ScoreBar(props) {
         <span key={props.scoreB} className="score-bar-score numbers">{props.scoreB}</span>
         <div className="score-bar-name">
           <TeamChip team="b">{props.teamBName}</TeamChip>
-          {race && <Pickups key={props.pickups.b} count={props.pickups.b} goal={props.pickupGoal} />}
+          {race && <RaceProgress key={counts.b} count={counts.b} goal={goal} unit={unit} />}
         </div>
       </div>
     </header>

@@ -44,6 +44,7 @@ export function GameBoard(props) {
       snakes,
       signature: snakesSignature(snakes),
       apples: props.apples || [],
+      checkpoints: props.checkpoints || [],
       box: props.box ?? null,
       effects: props.effects || [],
       pings: props.pings || [],
@@ -103,7 +104,10 @@ export function GameBoard(props) {
     const distance = cells.length + (cells.length === 1 ? " cell" : " cells");
     return "Team " + team.toUpperCase() + " Ping points " + direction + " for " + distance;
   });
-  const boardLabel = [props.label || "Game board", ...weatherLabel, ...pingLabels].join(". ");
+  const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, number, x, y }) {
+    return "Team " + team.toUpperCase() + " checkpoint " + number + " at column " + (x + 1) + ", row " + (y + 1);
+  });
+  const boardLabel = [props.label || "Game board", ...weatherLabel, ...pingLabels, ...checkpointLabels].join(". ");
 
   return (
     <div className="game-board" style={{ "--columns": props.columns, "--rows": props.rows }}>
