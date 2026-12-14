@@ -46,12 +46,21 @@ export function createRound(score = { a: 0, b: 0 }, random = Math.random, { crat
   return crates ? advanceLuckyBox(round, COLUMNS, ROWS, random) : round;
 }
 
-export function moveSnake(snake, heading, apple) {
-  if (!heading || snake.frozenTicks) return { snake, ate: false, moved: false };
+export function nextSnakeMove(snake, heading) {
+  if (!heading || snake.frozenTicks) return null;
   const step = directions[heading];
   const current = snake.body[0];
   // Reversing into the neck is a collision, just like entering any other occupied cell.
-  const head = { x: current.x + step.x, y: current.y + step.y };
+  return { head: { x: current.x + step.x, y: current.y + step.y }, heading };
+}
+
+export function moveSnake(snake, heading, apple) {
+  return applySnakeMove(snake, nextSnakeMove(snake, heading), apple);
+}
+
+function applySnakeMove(snake, move, apple) {
+  if (!move) return { snake, ate: false, moved: false };
+  const { head, heading } = move;
   const ate = Boolean(apple && sameCell(head, apple));
   const body = [head, ...snake.body];
   let growth = snake.growth ?? 0;
@@ -128,11 +137,10 @@ export function headsCollide(round, a, b) {
   return sameHead || swappedHeads;
 }
 
-function moveRound(round, inputs, random, moveA, moveB) {
-  const aDirection = moveA ? combineSticks(inputs[0], inputs[1], round.a.heading) : null;
-  const bDirection = moveB ? combineSticks(inputs[2], inputs[3], round.b.heading) : null;
-  const a = moveSnake(round.a, aDirection, round.apple);
-  const b = moveSnake(round.b, bDirection, round.apple);
+// Both modes resolve a pair of planned moves together, after they have chosen the landing cells.
+export function stepSnakeMovement(round, [moveA, moveB], random) {
+  const a = applySnakeMove(round.a, moveA, round.apple);
+  const b = applySnakeMove(round.b, moveB, round.apple);
 
   // Check both proposed positions before either team can collect a pickup.
   if (headsCollide(round, a, b)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
@@ -189,7 +197,9 @@ export function stepRound(round, inputs, random = Math.random, { slide = false, 
   const events = [];
   // Each substep checks both snakes together, including when a Dash overtakes a stationary rival.
   for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {
-    next = moveRound(next, inputs, random, step < aMoves, step < bMoves);
+    const headingA = step < aMoves ? combineSticks(inputs[0], inputs[1], next.a.heading) : null;
+    const headingB = step < bMoves ? combineSticks(inputs[2], inputs[3], next.b.heading) : null;
+    next = stepSnakeMovement(next, [nextSnakeMove(next.a, headingA), nextSnakeMove(next.b, headingB)], random);
     events.push(...next.stepEvents);
   }
   if (!crates) return keepPings({ ...next, stepEvents: events }, actions, tick);

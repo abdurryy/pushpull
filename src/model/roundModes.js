@@ -19,11 +19,15 @@ import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRo
 import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase } from "./switcherooRules.js";
 import { switcherooActions } from "./switcherooActions.js";
 
+import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
+import { wraparoundActions } from "./wraparoundActions.js";
+
 export const SWITCHEROO = "switcheroo";
 export const DOUBLE_SNAKE = "double-snake";
 export const CHECKPOINT_CHASE = "checkpoint-chase";
 export const HOT_APPLE = "hot-apple";
 export const ORCHARD_SPRINT = "orchard-sprint";
+export const WRAPAROUND = "wraparound";
 // The Lucky Box pilot stays opt-in: no default mode list picks it until #106 records the decision.
 export const ORCHARD_SPRINT_CRATES = "orchard-sprint-crates";
 
@@ -184,6 +188,26 @@ const hotApple = {
   crate: null,
 };
 
+const wraparound = {
+  id: WRAPAROUND,
+  label: "Wraparound",
+  rule: "Cross an edge to come out on the opposite side.",
+  goal: "Keep the exit clear and outlast the other team.",
+  columns: COLUMNS,
+  rows: ROWS,
+  seconds: ROUND_SECONDS,
+  tickMs: TICK_MS,
+  weather: [],
+  combineSticks,
+  setup: createWraparoundRound,
+  step(round, { inputs, random, actions }) {
+    return stepWraparoundRound(round, inputs, random, actions);
+  },
+  timeout: timeOutRound,
+  actions: wraparoundActions,
+  crate: null,
+};
+
 const modes = new Map([
   [doubleSnake.id, doubleSnake],
   [orchardSprint.id, orchardSprint],
@@ -193,6 +217,7 @@ const modes = new Map([
   [inSync.id, inSync],
   [checkpointChase.id, checkpointChase],
   [hotApple.id, hotApple],
+  [wraparound.id, wraparound],
 ]);
 
 export function getRoundMode(id) {

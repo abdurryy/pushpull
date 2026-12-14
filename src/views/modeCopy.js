@@ -7,6 +7,7 @@ export const modeCopy = {
   "orchard-sprint": { name: "Orchard Sprint" },
   "orchard-sprint-crates": { name: "Orchard Sprint" },
   "in-sync": { name: "In Sync" },
+  "wraparound": { name: "Wraparound" },
   "closing-walls": { name: "Closing Walls" },
 };
 
