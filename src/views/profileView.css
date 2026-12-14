@@ -11,7 +11,7 @@
   padding-inline: var(--space-3);
   background: var(--color-sunken);
   color: var(--color-ink);
-  border: 0;
+  border: var(--focus-offset) solid var(--color-muted);
   border-radius: var(--radius);
   font: inherit;
 }
