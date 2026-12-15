@@ -553,15 +553,15 @@ function paintActiveCheckpoint(frame, marker, centre) {
 // A later checkpoint: a smaller dashed outline with a quieter label, so it reads as "not yet".
 function paintUpcomingCheckpoint(frame, marker, centre) {
   const { context, cell, palette } = frame;
-  context.setLineDash([cell * 0.12, cell * 0.1]);
+  context.setLineDash([cell * 0.12, cell * 0.09]);
   context.strokeStyle = palette.team[marker.team];
-  context.lineWidth = cell * 0.05;
+  context.lineWidth = cell * 0.07;
   context.beginPath();
-  context.arc(centre.x, centre.y, cell * 0.3, 0, Math.PI * 2);
+  context.arc(centre.x, centre.y, cell * 0.34, 0, Math.PI * 2);
   context.stroke();
   context.setLineDash([]);
-  context.globalAlpha = 0.6;
-  paintCheckpointLabel(frame, centre, marker.label, cell * 0.26);
+  context.globalAlpha = 0.75;
+  paintCheckpointLabel(frame, centre, marker.label, cell * 0.3);
   context.globalAlpha = 1;
 }
 
@@ -612,22 +612,24 @@ function paintPickupArt({ context, palette }, centre, scale, art) {
   context.restore();
 }
 
-// Hot Apple's loose apple: eight short ink rays around it, so "grab this one" shows without colour.
-// The rays stay still, so they look the same with reduced motion.
-function paintHeatRays(frame, apple, bob) {
+// Hot Apple's loose apple: a wavy heat line on each side, so "grab this one" shows without colour.
+// The lines stay still, so they look the same with reduced motion.
+function paintHeatWaves(frame, apple, bob) {
   const { context, cell, palette } = frame;
   const centre = toPixels(frame, apple);
+  const wave = cell * 0.07;
   context.save();
   context.strokeStyle = palette.ink;
   context.lineWidth = cell * 0.06;
   context.lineCap = "round";
   context.beginPath();
-  for (let index = 0; index < 8; index += 1) {
-    const angle = (index / 8) * Math.PI * 2 + Math.PI / 8;
-    const direction = { x: Math.cos(angle), y: Math.sin(angle) };
-    context.moveTo(centre.x + direction.x * cell * 0.46, centre.y + bob + direction.y * cell * 0.46);
-    context.lineTo(centre.x + direction.x * cell * 0.58, centre.y + bob + direction.y * cell * 0.58);
-  }
+  [-1, 1].forEach(function paintSideCB(side) {
+    const x = centre.x + side * cell * 0.5;
+    const top = centre.y + bob - cell * 0.27;
+    context.moveTo(x, top);
+    context.quadraticCurveTo(x + wave, top + cell * 0.135, x, top + cell * 0.27);
+    context.quadraticCurveTo(x - wave, top + cell * 0.405, x, top + cell * 0.54);
+  });
   context.stroke();
   context.restore();
 }
@@ -989,7 +991,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
-    if (apple.kind === "hot") paintHeatRays(frame, apple, bob);
+    if (apple.kind === "hot") paintHeatWaves(frame, apple, bob);
     paintPickup(frame, apple, bornAt, APPLE_ART, bob);
   });
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
