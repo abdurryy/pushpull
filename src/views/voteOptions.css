@@ -71,7 +71,9 @@
   min-block-size: var(--space-7);
 }
 
-.tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar {
+/* The last player still voting, or still deciding on the podium (#308), wiggles once. */
+.tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar,
+.summary-play .vote-waiting[data-last-voter="true"] .vote-avatar {
   animation: last-voter-wiggle var(--duration-effect) var(--ease-out);
 }
 
@@ -82,7 +84,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar { animation: none; }
+  .tv-ballot .vote-waiting[data-last-voter="true"] .vote-avatar,
+  .summary-play .vote-waiting[data-last-voter="true"] .vote-avatar { animation: none; }
 }
 
 .vote-option .button { overflow-wrap: anywhere; }
