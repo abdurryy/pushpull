@@ -636,8 +636,29 @@ async function hostWithMatch(t, match, modes, findMode) {
   const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
   // Ten minutes, so a three-round series with full mode intros and countdowns fits before the room expires.
   model.receiveRoom({ ...COUNTDOWN_ROOM, meta: { hostUid: "host", expiresAt: Date.now() + 10 * 60_000 }, seats, match });
-  return { model, writes, seats };
+  return { model, writes, seats, sync };
 }
+
+test("older database rules can still open the vote without the optional match length", async function (t) {
+  const { model, sync, writes } = await hostWithMatch(t);
+  const updateMatch = sync.updateMatch;
+  sync.updateMatch = async function legacyUpdateACB(code, change) {
+    const next = change(model.room.match);
+    if (next?.rounds[next.activeRoundId].bestOf) {
+      const error = new Error("Permission denied");
+      error.code = "PERMISSION_DENIED";
+      throw error;
+    }
+    return updateMatch(code, change);
+  };
+
+  const game = makeDemoModel();
+  game.applyPreset("quick", model.code);
+  assert.equal(await game.openMatchVote(model, null), true);
+  assert.equal(writes.length, 1);
+  assert.equal(model.votedRound.bestOf, undefined);
+  assert.equal(game.matchSettingsFor(model.code).bestOf, 1);
+});
 
 function hostAfterMatch(t) {
   return hostWithMatch(t, {
@@ -925,7 +946,7 @@ test("an unavailable winner keeps its recorded result and opens a fresh ballot",
   }
   const { model, writes, seats } = await hostWithMatch(t, null, () => [DOUBLE_SNAKE, ORCHARD_SPRINT], findMode);
   const forecast = { temperature: 7 };
-  assert.equal(await model.openRoundVote(forecast), true);
+  assert.equal(await model.openRoundVote(forecast, undefined, null, null, 5), true);
   const lostId = model.liveMatch.activeRoundId;
   const ballots = ballotsFor("second");
   model.receiveRoom({ ...model.room, ballots: { [lostId]: ballots } });
@@ -939,6 +960,7 @@ test("an unavailable winner keeps its recorded result and opens a fresh ballot",
   const freshId = model.liveMatch.activeRoundId;
   assert.notEqual(freshId, lostId);
   assert.equal(model.votedRound.number, 1);
+  assert.equal(model.votedRound.bestOf, 5);
   assert.deepEqual({ ...model.votedRound.choices }, { first: DOUBLE_SNAKE });
   assert.equal(model.liveMatch.rounds[lostId].voteResult.modeId, ORCHARD_SPRINT);
   assert.equal(model.voteForecast.forecast.temperature, 7);

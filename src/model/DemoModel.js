@@ -6,7 +6,7 @@ import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, summarizeRound } from "./roundResults.js";
-import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, createMatchSeries, recordMatchRound, summarizeMatch } from "./matchRules.js";
+import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
@@ -90,6 +90,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     interruptedRoomRound: null,
     restoredRoomRound: null,
     matchLength: null,
+    matchSetup: null,
     matchSeries: null,
     testId: null,
     regularScore: undefined,
@@ -246,10 +247,44 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
-    setMatchLength(bestOf) {
-      if (!MATCH_LENGTHS.includes(bestOf) || this.playing || this.pendingTie) return;
-      if (this.matchSeries && !this.matchSeries.winner) return;
-      this.matchLength = bestOf;
+    setMatchLength(bestOf, code) {
+      if (!MATCH_LENGTHS.includes(bestOf) || this.matchSettingsFor(code).locked) return;
+      if (code) {
+        this.matchSetup = { code, bestOf, presetId: this.presetFor(code)?.id };
+      } else {
+        this.matchLength = bestOf;
+      }
+    },
+
+    configuredMatchLength(code) {
+      return code && this.matchSetup?.code === code ? this.matchSetup.bestOf : this.matchLength;
+    },
+
+    get presetOptions() {
+      return MATCH_PRESETS.map(function optionCB(preset) {
+        const mode = preset.featuredModeId ? findMode(preset.featuredModeId) ?? findMode(DOUBLE_SNAKE) : null;
+        return { ...preset, modeLabel: mode?.label };
+      });
+    },
+
+    presetFor(code) {
+      if (!code) return null;
+      if (this.matchSetup?.code === code) return getMatchPreset(this.matchSetup.presetId);
+      const series = this.savedRoundFor(code)?.series ?? (this.remoteRoom?.code === code ? this.matchSeries : null);
+      return getMatchPreset(series?.presetId);
+    },
+
+    applyPreset(id, code) {
+      const preset = getMatchPreset(id);
+      if (!code || !preset || this.matchSettingsFor(code).locked) return;
+      this.matchSetup = { code, bestOf: preset.bestOf, presetId: id };
+    },
+
+    openMatchVote(room, forecast, previousModeId) {
+      const preset = this.presetFor(room.code);
+      const featuredModeId = preset ? preset.featuredModeId : previousModeId;
+      return room.openRoundVote(preset?.useWeather === false ? null : forecast,
+        featuredModeId, null, null, this.matchSettingsFor(room.code).bestOf);
     },
 
     startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null, votedRoundId = null) {
@@ -261,12 +296,15 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (!test && remoteRoom?.claimVotedRound && !remoteRoom.claimVotedRound(votedRoundId, modeId)) return;
       const savedRound = remoteRoom ? this.savedRoundFor(remoteRoom.code) : null;
       const sameRoom = Boolean(remoteRoom && remoteRoom.code === this.remoteRoom?.code);
+      const preset = remoteRoom && !test ? this.presetFor(remoteRoom.code) : null;
       if (remoteRoom && !test) {
         if (savedRound) this.matchSeries = savedRound.series ?? null;
         const completed = this.matchSeries?.winner;
         if ((!savedRound && !sameRoom) || completed) {
-          const bestOf = this.matchLength ?? (completed ? this.matchSeries.bestOf : DEFAULT_MATCH_LENGTH);
+          const bestOf = remoteRoom.votedRound?.bestOf ?? this.configuredMatchLength(remoteRoom.code)
+            ?? (completed ? this.matchSeries.bestOf : preset?.bestOf ?? DEFAULT_MATCH_LENGTH);
           this.matchSeries = createMatchSeries(bestOf);
+          if (preset) this.matchSeries.presetId = preset.id;
           this.matchLength = null;
         }
         this.interruptedRoomRound = null;
@@ -284,8 +322,9 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.seconds = mode.seconds;
       this.deadline = performance.now() + mode.seconds * 1000;
       this.ticks = 0;
-      this.weather = test ? null : roundWeather(weatherResult, mode.weather);
-      this.roundForecast = weatherResult;
+      const forecast = preset?.useWeather === false ? null : weatherResult;
+      this.weather = test ? null : roundWeather(forecast, mode.weather);
+      this.roundForecast = forecast;
       this.nextWeatherSource = nextWeatherSource;
       const previousScore = savedRound?.score ?? (sameRoom || !remoteRoom ? this.regularScore : undefined);
       this.round = test ? mode.setup(undefined, () => 0) : mode.setup(this.matchSeries?.score ?? previousScore);
@@ -394,7 +433,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     matchSettingsFor(code) {
       const series = this.matchSeries ?? this.savedRoundFor(code)?.series ?? null;
       const running = series && !series.winner ? series : null;
-      const bestOf = running?.bestOf ?? this.matchLength ?? series?.bestOf ?? DEFAULT_MATCH_LENGTH;
+      const bestOf = running?.bestOf ?? this.configuredMatchLength(code) ?? series?.bestOf
+        ?? this.presetFor(code)?.bestOf ?? DEFAULT_MATCH_LENGTH;
       return {
         options: MATCH_LENGTHS,
         bestOf,
@@ -411,6 +451,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
       if (Array.isArray(progress.series?.results) && MATCH_LENGTHS.includes(progress.series.bestOf)) {
         let series = createMatchSeries(progress.series.bestOf);
+        if (getMatchPreset(progress.series.presetId)) series.presetId = progress.series.presetId;
         for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome, result?.modeId);
         if (progress.interrupted) series = recordMatchRound(series, progress.activeRoundId, "interrupted");
         saved.series = series;
@@ -522,7 +563,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     playNextRound() {
       if (!this.roundResult || this.pendingTie) return;
       if (this.remoteRoom?.openRoundVote) {
-        this.remoteRoom.openRoundVote(this.nextForecast, this.modeId);
+        this.openMatchVote(this.remoteRoom, this.nextForecast, this.modeId);
         return;
       }
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
@@ -530,7 +571,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     rematch() {
       if (!this.roundResult || this.pendingTie) return;
-      if (this.remoteRoom?.rematch) return this.remoteRoom.rematch(this.nextForecast);
+      if (this.remoteRoom?.rematch) {
+        const preset = this.presetFor(this.remoteRoom.code);
+        return this.remoteRoom.rematch(preset?.useWeather === false ? null : this.nextForecast);
+      }
       return this.playNextRound();
     },
 

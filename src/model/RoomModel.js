@@ -2,7 +2,7 @@
 import { makeAutoObservable, reaction, runInAction, when } from "mobx";
 import { activeRoomTest, normalizeRoomCode, playerRoomStatus, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
-import { roundVoteChoices, getRoundMode } from "./roundModes.js";
+import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import {
   acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
@@ -287,6 +287,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         ...display,
         choices,
+        bestOf: this.votedRound.bestOf,
         savedMode: choices.find(option => option.id === this.playerVote)?.label,
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
         counting: phase === "resolving",
@@ -389,7 +390,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return this.openRoundVote(forecast, undefined, this.liveMatch.activeRoundId);
     },
 
-    async openRoundVote(forecast, preferredModeId, rematchOf = null, notice = null) {
+    async openRoundVote(forecast, preferredModeId, rematchOf = null, notice = null, bestOf = null) {
       if (!this.canOpenVote) return false;
       const { actionHostEpoch: epoch, requestId, code } = this;
       const id = crypto.randomUUID();
@@ -402,11 +403,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         runInAction(function setVoteClockACB() { model.voteClockOffset = offset; });
         const eligible = this.voteEligibleSeats;
         const expiresAt = this.room.meta.expiresAt;
-        const modes = rematchOf ? [] : modeIds(preferredModeId).filter(id => findMode(id));
-        if (!rematchOf && !modes.length) throw new Error("No game modes are available for this round.");
+        const featured = preferredModeId && !findMode(preferredModeId) ? DOUBLE_SNAKE : preferredModeId;
+        const modes = rematchOf ? [] : modeIds(featured).filter(id => findMode(id));
+        if (!rematchOf && !modes.length) modes.push(DOUBLE_SNAKE);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
-        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf };
-        const written = await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
+        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf, bestOf };
+        const written = await writeOpeningVote(code, requestId, vote);
         if (!written && this.requestId === requestId && this.liveMatch?.activeRoundId !== id) {
           this.setError(new Error("Couldn't open the vote. Try again or create a new room."));
         }
@@ -1051,6 +1053,20 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     }
   }
 
+  async function writeOpeningVote(code, requestId, vote) {
+    try {
+      return await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
+    } catch (error) {
+      // Hosting and the database rules deploy separately. Older rules reject the optional match length.
+      const canRetry = vote.bestOf && error.code === "PERMISSION_DENIED"
+        && model.requestId === requestId && model.actionHostEpoch === vote.epoch && model.canStart;
+      if (!canRetry) throw error;
+      return sync.updateMatch(code, function openLegacyVoteACB(match) {
+        return openVote(match, { ...vote, bestOf: null });
+      });
+    }
+  }
+
   function changeMatch(change) {
     const { code, actionHostEpoch: epoch } = model;
     if (!epoch) return;
@@ -1061,6 +1077,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
   async function retryUnavailableMode(id, phase, rematchOf) {
     const { requestId, voteForecast } = model;
+    const bestOf = model.votedRound?.bestOf;
     const resetPhase = rematchOf ? "results" : "lobby";
     const resetId = rematchOf ?? id;
     const committed = await changeMatch(function resetUnavailableModeACB(match, epoch) {
@@ -1079,7 +1096,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     }
     if (model.requestId === requestId && resetArrivedACB()) {
       const forecast = voteForecast?.id === id ? voteForecast.forecast : null;
-      await model.openRoundVote(forecast, undefined, null, "The winning mode is unavailable. Voting again…");
+      await model.openRoundVote(forecast, DOUBLE_SNAKE, null, "The winning mode is unavailable. Voting again…", bestOf);
     }
     return true;
   }

@@ -1,17 +1,36 @@
-/* View styles: the lobby's match settings (design.md, Components: toggle buttons). One quiet row at the TV text size. */
-
-/* Label, the four choices and the wins needed on one line, left-aligned under the teams. */
+/* View styles: the host's preset and best-of controls at the TV text size. */
 .match-settings {
+  display: grid;
+  flex-basis: 100%;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+
+.match-settings-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.match-settings-preset.button {
+  display: grid;
+  justify-content: start;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  text-align: start;
+}
+
+.match-settings-preset > span {
+  font-weight: var(--weight-regular);
+}
+
+/* Keep the manual lengths grouped beside their current win target. */
+.match-settings-length {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
-}
-
-.match-settings-title {
-  margin: 0;
-  font-size: inherit;
-  font-weight: var(--weight-bold);
+  gap: var(--space-1) var(--space-3);
 }
 
 .match-settings-options {
@@ -27,7 +46,7 @@
 }
 
 /* A locked choice keeps its ink fill, so the room can still see which format is being played. */
-.match-settings-option.button[aria-pressed="true"]:disabled {
+.match-settings [aria-pressed="true"]:disabled {
   background: var(--color-ink);
   color: var(--color-surface);
 }

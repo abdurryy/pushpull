@@ -128,19 +128,13 @@
   padding-block: var(--space-1);
 }
 
-/* Below the teams: players still picking a side on the left, the match settings on the right. They wrap onto two
-   rows only when both are long. */
+/* Below the teams: the host can see undecided players before choosing the match settings. */
 .lobby-extras {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3) var(--space-7);
-}
-
-/* The settings stay under Team B, so they don't move when someone starts or stops picking a side. */
-.lobby-extras > .match-settings {
-  margin-inline-start: auto;
 }
 
 /* Players still picking a side: names in a row, each with the host's Remove button. */
@@ -313,7 +307,11 @@
 @media (max-height: 48rem) {
   .lobby { gap: var(--space-3); }
   .lobby-stage { gap: var(--space-3); }
-  /* The host sits about 50 cm from a laptop, so a smaller QR code still scans. This leaves room for a weather
-     message that wraps the rail onto two rows. */
-  .lobby-qr { width: min(10em, 18svh); }
+  .lobby-join {
+    gap: var(--space-5);
+    padding: var(--space-2) var(--space-5);
+  }
+  .lobby-code { font-size: var(--tv-score); }
+  .lobby-qr { width: min(10em, 15svh); }
+  .lobby-teams .team-roster { padding-block: var(--space-2); }
 }

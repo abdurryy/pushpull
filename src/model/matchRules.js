@@ -2,6 +2,16 @@
 export const MATCH_LENGTHS = [1, 3, 5, 7];
 export const DEFAULT_MATCH_LENGTH = 3;
 
+export const MATCH_PRESETS = [
+  { id: "quick", label: "Quick", bestOf: 1, featuredModeId: "double-snake", useWeather: false },
+  { id: "standard", label: "Standard", bestOf: 3, featuredModeId: null, useWeather: true },
+  { id: "extended", label: "Extended", bestOf: 5, featuredModeId: "orchard-sprint", useWeather: true },
+];
+
+export function getMatchPreset(id) {
+  return MATCH_PRESETS.find(function presetCB(preset) { return preset.id === id; });
+}
+
 export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH) {
   if (!MATCH_LENGTHS.includes(bestOf)) return null;
   return {

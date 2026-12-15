@@ -50,7 +50,7 @@
           },
           "rounds": {
             "$id": {
-              ".validate": "$id.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['number', 'choices', 'eligible', 'voteClosesAt', 'tieBreakChoice']) && (!data.child('voteResult').exists() || newData.hasChildren(['voteResult', 'countdownEndsAt'])) && (!data.hasChild('matchComplete') || newData.hasChild('matchComplete')) && (!data.hasChild('rematchOf') || newData.hasChild('rematchOf'))",
+              ".validate": "$id.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['number', 'choices', 'eligible', 'voteClosesAt', 'tieBreakChoice']) && (!data.child('voteResult').exists() || newData.hasChildren(['voteResult', 'countdownEndsAt'])) && (!data.hasChild('matchComplete') || newData.hasChild('matchComplete')) && (!data.hasChild('rematchOf') || newData.hasChild('rematchOf')) && (!data.hasChild('bestOf') || newData.hasChild('bestOf'))",
               "matchComplete": {
                 ".validate": "newData.val() == true && (data.exists() || (root.child('rooms').child($code).child('match').child('phase').val() == 'playing' && root.child('rooms').child($code).child('match').child('activeRoundId').val() == $id && newData.parent().parent().parent().child('phase').val() == 'results'))"
               },
@@ -59,6 +59,9 @@
               },
               "number": {
                 ".validate": "(newData.isNumber() && newData.val() > 0) && (!data.exists() || newData.val() == data.val())"
+              },
+              "bestOf": {
+                ".validate": "(newData.val() == 1 || newData.val() == 3 || newData.val() == 5 || newData.val() == 7) && (data.parent().exists() ? newData.val() == data.val() : true)"
               },
               "choices": {
                 ".validate": "newData.hasChild('first') && (!data.hasChild('second') || newData.hasChild('second')) && (!newData.hasChild('second') || newData.child('second').val() != newData.child('first').val())",
