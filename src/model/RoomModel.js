@@ -448,8 +448,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       };
     },
 
+    // Only a save for the podium on screen counts, so one that never settled on an earlier podium can't block this one.
+    get rematchPending() {
+      return this.rematchSubmission?.roundId === this.liveMatch?.activeRoundId && Boolean(this.rematchSubmission?.pending);
+    },
+
     get canChooseRematch() {
-      if (!this.joined || this.reconnectingHost || !this.rematchResult || this.rematchSubmission?.pending) return false;
+      if (!this.joined || this.reconnectingHost || !this.rematchResult || this.rematchPending) return false;
       const { seat, side } = this.room.players[this.user.uid];
       return (side === "a" || side === "b") && this.room.seats?.[seat] === this.user.uid;
     },
@@ -464,7 +469,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         ...display,
         savedChoice: chosen?.label,
-        pending: Boolean(submission?.pending),
+        pending: this.rematchPending,
         error: submission?.error ?? null,
         canChoose: this.canChooseRematch,
       };

@@ -796,6 +796,23 @@ test("a failed Play again save says so and lets the player try again", async fun
   assert.equal(model.playerRematch.error, null);
 });
 
+test("a Play again save that never settled on one podium doesn't block the next podium", async function (t) {
+  const { model, sync } = phoneAfterMatch(t, "ada");
+  const save = sync.setRematchChoice;
+  sync.setRematchChoice = function hangACB() { return new Promise(function neverCB() {}); };
+  model.chooseRematch("rematch");
+  assert.equal(model.canChooseRematch, false);
+  assert.equal(model.playerRematch.pending, true);
+
+  // The next match ends while that save is still hanging.
+  model.receiveRoom({ ...model.room, match: { ...model.room.match, activeRoundId: "next-match",
+    rounds: { ...model.room.match.rounds, "next-match": { number: 3, matchComplete: true } } } });
+  assert.equal(model.canChooseRematch, true);
+  assert.equal(model.playerRematch.pending, false);
+  sync.setRematchChoice = save;
+  assert.equal(await model.chooseRematch("shuffle"), true);
+});
+
 test("a player who leaves drops out of the Play again rows", async function (t) {
   const { model } = phoneAfterMatch(t, "ada");
   model.receiveRoom({ ...model.room, rematchChoices: { "completed-match": { kim: { choice: "shuffle" } } } });
