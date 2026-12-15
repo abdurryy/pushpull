@@ -199,24 +199,30 @@ const IMAGE_PREVIEW_DELAY_MS = 350;
 
 // The between-rounds scorecard in the states a seated player must read at a glance (#126).
 function sampleRound(index, outcome) { return { id: "r" + index, index, outcome }; }
+// Four seated players for the scorecard's ready row, with one long name to test the seat width.
+const SCORECARD_TEAMS = {
+  a: [{ id: "ada", name: "Ada" }, { id: "max", name: "Maximiliana Oxenstierna" }],
+  b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
+};
+
 const SCORECARD_SAMPLES = {
   Leading: {
-    roundNumber: 1, winner: "a",
+    roundNumber: 1, winner: "a", readyPlayerIds: [],
     series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 0 }, results: [sampleRound(1, "a")] },
   },
   Tied: {
-    roundNumber: 2, winner: "b",
+    roundNumber: 2, winner: "b", readyPlayerIds: ["ada"],
     series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
   },
   "Match point": {
-    roundNumber: 4, winner: "a",
+    roundNumber: 4, winner: "a", readyPlayerIds: ["ada", "bo", "cy"],
     series: {
       bestOf: 5, winsNeeded: 3, score: { a: 2, b: 1 },
       results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie"), sampleRound(4, "a")],
     },
   },
   "Both on match point": {
-    roundNumber: 2, winner: "b",
+    roundNumber: 2, winner: "b", readyPlayerIds: ["ada", "max", "bo", "cy"],
     series: { bestOf: 3, winsNeeded: 2, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
   },
 };
@@ -559,12 +565,13 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
         <h2 id="gallery-scorecard">Between-rounds scorecard (TV)</h2>
-        <p className="gallery-note">The same score cells as the score bar. Point to the team that needs one more win.</p>
+        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles. Point to the team that needs one more win, and count who is ready.</p>
         <div className="gallery-row" role="group" aria-label="Scorecard state">
           {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
         </div>
         <BetweenRoundsView key={scorecardName} result={{ winner: SCORECARD_SAMPLES[scorecardName].winner }}
           series={SCORECARD_SAMPLES[scorecardName].series} roundNumber={SCORECARD_SAMPLES[scorecardName].roundNumber}
+          teams={SCORECARD_TEAMS} readyPlayerIds={SCORECARD_SAMPLES[scorecardName].readyPlayerIds}
           seconds={8} headingLevel={3} onReplay={function noReplayACB() {}} />
       </section>
 

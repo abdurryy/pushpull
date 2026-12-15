@@ -1,6 +1,6 @@
 // View: the TV scorecard between two rounds of a best-of match (#123).
 import { StatusMessage } from "./statusMessage.jsx";
-import { RoundMarkers, ScoreCell } from "./scoreCell.jsx";
+import { ScoreCell } from "./scoreCell.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
 
@@ -9,13 +9,6 @@ function teamName(team) { return "Team " + team.toUpperCase(); }
 function headline(winner, roundNumber) {
   if (winner) return teamName(winner) + " wins round " + roundNumber;
   return "Round " + roundNumber + " is a draw";
-}
-
-function highlightText({ kind, teams }) {
-  const name = teams.length === 2 ? "Both teams" : teamName(teams[0]);
-  return kind === "lateTug"
-    ? name + " pulled apart in the last three seconds."
-    : name + " found a rhythm. Both sticks kept pointing the same way.";
 }
 
 // How far a team is from the match, in words next to its circles: "3 to win" before its first win,
@@ -71,6 +64,33 @@ function Race({ score, winner, winsNeeded }) {
   );
 }
 
+// Who is ready for the next round, as on their phones: green with ✓ when ready, beige with … when not.
+// The keyboard demo has no room and no phones, so it shows no ready row.
+function ReadyRow({ teams, readyPlayerIds }) {
+  if (!teams || !readyPlayerIds) return null;
+  const players = [...teams.a, ...teams.b];
+  if (!players.length) return null;
+  function isReadyCB(player) { return readyPlayerIds.includes(player.id); }
+  const readyCount = players.filter(isReadyCB).length;
+  return (
+    <div className="between-ready">
+      <p><strong className="numbers">{readyCount} of {players.length}</strong> players ready</p>
+      <ul className="between-seats" aria-label="Players">
+        {players.map(function seatCB(player) {
+          const ready = isReadyCB(player);
+          return (
+            <li key={player.id} className={"between-seat" + (ready ? " between-seat-ready" : "")}>
+              <span aria-hidden="true">{ready ? "✓" : "…"}</span>
+              <span className="between-seat-name">{player.name}</span>
+              <span className="visually-hidden">{ready ? "ready" : "not ready yet"}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay }) {
   return (
     <div className="between-next">
@@ -86,8 +106,8 @@ function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay 
 }
 
 // headingLevel lets a page that embeds the scorecard (the /components gallery) keep its heading order.
-export function BetweenRoundsView({ result, series, roundNumber, seconds, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef,
-  headingLevel = 1 }) {
+export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, seconds, waitingForPlayers, roomError,
+  replayDisabled, onReplay, headingRef, headingLevel = 1 }) {
   const { winner } = result;
   const Heading = "h" + headingLevel;
   const score = series.score;
@@ -98,10 +118,11 @@ export function BetweenRoundsView({ result, series, roundNumber, seconds, waitin
         Round {roundNumber} played · best of {series.bestOf}
       </p>
       <Race score={score} winner={winner} winsNeeded={series.winsNeeded} />
-      <RoundMarkers results={series.results} />
-      {result.highlight && <p className="between-highlight">{highlightText(result.highlight)}</p>}
-      <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
-        onReplay={onReplay} />
+      <div className="between-bottom">
+        <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
+          onReplay={onReplay} />
+        <ReadyRow teams={teams} readyPlayerIds={readyPlayerIds} />
+      </div>
     </section>
   );
 }
