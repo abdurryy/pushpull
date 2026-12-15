@@ -81,7 +81,7 @@ A failure prints its mode, seed and failing step, followed by a temporary folder
 #### Check input on a physical phone
 
 1. Note the build, phone model, OS, browser and connection. Start a four-player room on the TV. Pick one phone to test and ask its teammate to leave their stick idle.
-2. Record the test phone and TV together in one video. On a clear part of the board, drag the stick and press Dash with the other thumb. Repeat at least five times. Note the frame where the thumb crosses the stick's dead zone and the first frame where the TV shows the new direction. Divide the frame difference by the recording frame rate to get seconds. Record the typical and slowest observed delays with the device and connection.
+2. Record the test phone and TV together in one video. On a clear part of the board, drag the stick and press Dash with the other thumb. Repeat at least five times. Note the frame where the thumb crosses the stick's dead zone and the first frame where the direction marker appears on the TV. To verify an accepted Dash, have both teammates hold the same direction. Divide the frame difference by the recording frame rate to get seconds. Record the typical and slowest observed delays with the device and connection.
 3. Hold the stick and Dash together, then repeat with each interruption in turn. Release both fingers, rotate to portrait, switch away from the tab, and disconnect the phone from the network. After each case, check that the TV no longer uses the old direction and that neither control is shown as held. After reconnect, try a fresh press and confirm that it reaches the board.
 4. Repeat with a weaker connection if one is available, such as mobile data with poor reception. Record the exact steps, observed behavior and recovery for any delay or stuck input on [#95](https://github.com/abdurryy/pushpull/issues/95).
 
@@ -107,7 +107,7 @@ Press Ctrl+C to stop a run early. The runner releases the sticks and uses **Leav
 
 #### Measure steering through the game tick
 
-With the emulators running, use `npm run test:room -- --input-timing`. The timing run starts its own four-player room. It prints two numbers for each simulated phone: from the touch move to receipt in the TV room model, and from receipt to the first game tick that uses that direction. All clocks are on the same computer. The run also checks that opposing inputs stop movement once both reach the TV, and that an in-round reconnect requires a fresh input. Record the device, network and game behavior separately when repeating the checks with physical phones for [#208](https://github.com/abdurryy/pushpull/issues/208).
+With the emulators running, use `npm run test:room -- --input-timing`. The run starts a four-player room. It prints the estimated time from the touch move to the first board frame, split into phone to TV receipt, receipt to game tick, and tick to frame. All browser sessions run on the same computer. The run also checks opposing directions, release, cancellation, rotation, backgrounding and reconnect. Record device and network details when repeating the checks with physical phones for [#95](https://github.com/abdurryy/pushpull/issues/95) and [#208](https://github.com/abdurryy/pushpull/issues/208).
 
 ### Run scripted players from the app
 
