@@ -437,7 +437,7 @@ function roundLabel(host, round) {
 async function expectScore(host, scoreA, scoreB) {
   // Each score screen shows Team A's score first and Team B's last.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const scores = document.querySelectorAll(".score-bar-score, .tv-game-score, .results-score-number, .summary-score");
+    const scores = document.querySelectorAll(".score-bar-score, .score-cell-number, .results-score-number, .summary-score");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
     return shown.join(",") === expected;
   }, `${scoreA},${scoreB}`);
