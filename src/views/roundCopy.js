@@ -56,3 +56,16 @@ export function wallText(round, tickMs) {
   const seconds = (warning.ticksLeft * tickMs / 1000).toFixed(1);
   return (round.wallDelayed ? "Wall held · closes in " : "Walls close in ") + seconds + "s";
 }
+
+// Action states that last past their tick, shown beside the team's score on the TV (#272): a Ping route still on the
+// board, or a Pass the flip waiting for the flip it moved. Each is an icon and a word or two, so it fits the rail.
+export function teamActionStates(round, switcherooCue, team) {
+  const states = [];
+  const ping = round?.pings?.find(function isTeamPingCB(candidate) { return candidate.team === team; });
+  if (ping) states.push({ icon: "radar", text: "Ping " + ping.direction });
+  const switchAtTick = switcherooCue?.[team]?.switchAtTick;
+  if (switchAtTick !== null && switchAtTick !== undefined && round?.passedFlipAt?.[team] === switchAtTick) {
+    states.push({ icon: "swap_horiz", text: "Flip passed" });
+  }
+  return states;
+}

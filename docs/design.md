@@ -205,6 +205,8 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 
 Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
 
+An action whose result lasts past its tick also gets an icon and a word or two under the team chip on the TV rail, beside the charges: "Ping up" while the route is on the board, and "Flip passed" until the flip it moved lands.
+
 ### Mode action sounds
 
 The model adds an action event only when the host confirms the action, with the action ID as its `kind`: `{ id, kind: "orchard-sprint", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The action ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Each cue has its own rhythm or attack, and every one can be played for both teams on `/components` (Sound tests, Mode actions).

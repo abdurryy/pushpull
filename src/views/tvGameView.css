@@ -85,6 +85,14 @@
   animation: pop var(--duration-effect) var(--ease-out);
 }
 
+/* A lasting action state (#272): the icon sits before its words, like the conditions on the right. */
+.tv-game-action-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
 /* Each action slot is its icon. A used one is crossed out, a cooling one is quieter until it is ready again. */
 .tv-game-charges {
   display: flex;
