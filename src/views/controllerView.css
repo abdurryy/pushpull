@@ -216,6 +216,10 @@
 
   .controller-vote { max-inline-size: calc(2 * var(--phone-max-width)); }
 
+  /* "Play again?" (#308): the three choices side by side, like the tested prototype. */
+  .controller-rematch { max-inline-size: calc(3 * var(--phone-max-width)); }
+  .controller-rematch .vote-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
   .controller-portrait,
   .controller-round-turn { display: none; }
 
