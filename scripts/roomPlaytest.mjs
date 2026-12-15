@@ -44,6 +44,7 @@ const USAGE = `Usage:
   npm run test:room -- --input-timing
   npm run test:room -- --action-feedback
   npm run test:room -- --direction-buttons
+  npm run test:room -- --pause-resume
   npm run test:room -- --seat-restore
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
@@ -601,6 +602,96 @@ async function checkPractice(host, [first, second]) {
   await host.getByRole("link", { name: "Return to room" }).click();
 }
 
+async function pausedRound(host) {
+  return host.evaluate(async function readPausedRoundACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    const { round, roundActions, seconds, modeId, ticks, pausedAt, deadline } = demoModel;
+    return {
+      id: roundActions.id, modeId, ticks, seconds, score: { ...round.score },
+      remainingMs: deadline - pausedAt,
+      heads: [round.a.body[0], round.b.body[0]],
+    };
+  });
+}
+
+async function checkPauseAndResume(host, phones, baseUrl) {
+  const neutral = [null, null, null, null];
+  const [first, reloaded] = phones;
+  const pause = host.getByRole("button", { name: "Pause match", exact: true });
+  const resume = host.getByRole("button", { name: "Resume match", exact: true });
+  const pauseHeading = "Match paused";
+
+  async function pauseACB() {
+    await pause.click();
+    await Promise.all(phones.map(function pausedCB(phone) {
+      return phone.getByRole("heading", { name: pauseHeading, exact: true }).waitFor();
+    }));
+    await resume.and(host.locator(":enabled")).waitFor();
+    await waitForRoomSticks(host, neutral);
+  }
+
+  await Promise.all(phones.map(function rotateCB(phone, index) { return rotateController(phone, PLAYERS[index]); }));
+  await host.goto(new URL("/tv", baseUrl).href);
+  await openTestBallot(host, phones, host.getByRole("button", { name: "Start match", exact: true }));
+  await voteForMode(phones, "Double Snake");
+  await roundLabel(host, 1).waitFor();
+  await holdStick(first, "right");
+  await waitForRoomSticks(host, ["right", null, null, null]);
+
+  await pauseACB();
+  const frozen = await pausedRound(host);
+  await captureJoinScreen(host, "pause-tv");
+  await captureJoinScreen(first, "pause-phone-landscape");
+  await host.setViewportSize({ width: 1366, height: 635 });
+  const resumeBounds = await resume.boundingBox();
+  assert.ok(resumeBounds && resumeBounds.x + resumeBounds.width <= 1366);
+  await captureJoinScreen(host, "pause-laptop");
+  await reloaded.setViewportSize({ width: 390, height: 844 });
+  await reloaded.reload();
+  await reloaded.getByRole("heading", { name: pauseHeading, exact: true }).waitFor();
+  await captureJoinScreen(reloaded, "pause-phone-reloaded");
+  assert.equal(await reloaded.getByRole("group", { name: "Actions" }).count(), 0);
+  await rotateController(reloaded, PLAYERS[1]);
+  await delay(1100);
+  assert.deepEqual(await pausedRound(host), frozen);
+
+  await resume.click();
+  await first.getByText("Ready to steer.", { exact: true }).and(first.locator(":visible")).waitFor();
+  await Promise.all(phones.map(function resumedCB(phone) {
+    return phone.getByRole("group", { name: "Joystick: idle" }).waitFor();
+  }));
+  assert.equal(await host.evaluate(() => window.roomModel.liveMatch.activeRoundId), frozen.id);
+  // A contact held through the pause needs to lift and press again.
+  await first.mouse.move(20, 200);
+  await waitForRoomSticks(host, neutral);
+  await first.mouse.up();
+  await holdStick(first, "right");
+  await waitForRoomSticks(host, ["right", null, null, null]);
+  await first.mouse.up();
+  await waitForRoomSticks(host, neutral);
+
+  await host.evaluate(async function setNearExpiryACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+    runInAction(function adjustDeadlineACB() { demoModel.deadline = performance.now() + 2100; });
+  });
+  await pauseACB();
+  const almostExpired = await pausedRound(host);
+  assert.ok(almostExpired.remainingMs > 0 && almostExpired.remainingMs <= 2100);
+  await delay(2300);
+  assert.deepEqual(await pausedRound(host), almostExpired);
+
+  // Losing the host during a deliberate pause still interrupts the round without a point.
+  const roomCode = await host.evaluate(() => window.roomModel.code);
+  await host.reload();
+  await host.waitForFunction(function recoveredACB(code) {
+    return window.roomModel.code === code && window.roomModel.canOpenVote;
+  }, roomCode);
+  await host.getByRole("button", { name: "Start round", exact: true }).waitFor();
+  await expectScore(host, frozen.score.a, frozen.score.b);
+  await waitForRoomSticks(host, neutral);
+}
+
 async function playRoom(browser, baseUrl, options) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
@@ -649,7 +740,7 @@ async function playRoom(browser, baseUrl, options) {
         assert.equal(await boardLink.count(), 0, `The board opened with only ${phones.length} players`);
       }
     });
-    if (phones.length === 2 && !options["direction-buttons"]) {
+    if (phones.length === 2 && !options["direction-buttons"] && !options["pause-resume"]) {
       await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
         await openPractice(phones[0], PLAYERS[0]);
         await openPractice(phones[1], PLAYERS[1]);
@@ -686,6 +777,15 @@ async function playRoom(browser, baseUrl, options) {
       await waitForRoomSticks(host, [null, null, null, null]);
       await phone.keyboard.up("Enter");
       await phone.getByRole("link", { name: "Join a room", exact: true }).waitFor();
+    });
+    await host.goto(new URL("/room", baseUrl).href);
+    await closeRoom(host);
+    return;
+  }
+
+  if (options["pause-resume"]) {
+    await step("Pause and resume with four phones, then recover a paused host reload", function pauseResumeACB() {
+      return checkPauseAndResume(host, phones, baseUrl);
     });
     await host.goto(new URL("/room", baseUrl).href);
     await closeRoom(host);
@@ -1480,6 +1580,7 @@ async function main() {
     "input-timing": { type: "boolean" },
     "action-feedback": { type: "boolean" },
     "direction-buttons": { type: "boolean" },
+    "pause-resume": { type: "boolean" },
     "seat-restore": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
@@ -1500,6 +1601,9 @@ async function main() {
   assert.ok(!values["direction-buttons"] || (!code && !hosted && !values.mode
     && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"]),
   "--direction-buttons starts its own emulator room.");
+  assert.ok(!values["pause-resume"] || (!code && !hosted && !values.mode
+    && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"] && !values["direction-buttons"]),
+  "--pause-resume starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");

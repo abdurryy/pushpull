@@ -17,7 +17,7 @@ function finishAtWall(game) {
 
 test("pausing before timeout freezes the same board, score, action state and remaining time", function (t) {
   let now = 1000;
-  const game = makeDemoModel();
+  const game = makeDemoModel(getRoundMode, async function noTriviaACB() { return null; });
   const room = makeAutoObservable({
     code: "PLAY",
     canStart: true,
@@ -38,6 +38,8 @@ test("pausing before timeout freezes the same board, score, action state and rem
   game.startRound(DOUBLE_SNAKE, null, room, null, "round");
   runInAction(function nearlyExpiredACB() {
     game.deadline = 1080;
+    game.matchSeries = { ...game.matchSeries, score: { a: 1, b: 0 } };
+    game.round = { ...game.round, score: game.matchSeries.score };
     game.roundActions.a[0].pending = [{ id: "stale-press" }];
     game.roundActions.a[1].charges = 1;
     game.roundActions.a[1].nextTick = 8;
