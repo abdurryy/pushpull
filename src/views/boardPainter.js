@@ -466,20 +466,76 @@ function paintFloor(frame, board) {
   context.fill();
 }
 
-function paintCheckpoint(frame, marker) {
+// --- Mode objectives (#148): each one has its own shape, so none relies on colour alone ---
+
+// Four ink corner brackets around a cell: a square "aim here" frame no snake or apple has.
+function paintAimBrackets(frame, centre) {
   const { context, cell, palette } = frame;
-  const { x, y } = toPixels(frame, marker);
-  context.save();
-  circle(context, x, y, cell * 0.41, palette.teamSoft[marker.team]);
+  const reach = cell * 0.5;
+  const arm = cell * 0.2;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.07;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function bracketCB([sx, sy]) {
+    const corner = { x: centre.x + sx * reach, y: centre.y + sy * reach };
+    context.moveTo(corner.x - sx * arm, corner.y);
+    context.lineTo(corner.x, corner.y);
+    context.lineTo(corner.x, corner.y - sy * arm);
+  });
+  context.stroke();
+}
+
+function paintCheckpointLabel(frame, centre, label, size) {
+  const { context, palette } = frame;
+  context.fillStyle = palette.ink;
+  context.font = "700 " + size + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, centre.x, centre.y);
+}
+
+// The next checkpoint: a filled ring in the team colour inside the aim brackets, with its label.
+function paintActiveCheckpoint(frame, marker, centre) {
+  const { context, cell, palette } = frame;
+  circle(context, centre.x, centre.y, cell * 0.38, palette.teamSoft[marker.team]);
   context.strokeStyle = palette.team[marker.team];
   context.lineWidth = cell * 0.08;
   context.stroke();
-  context.fillStyle = palette.ink;
-  context.font = "700 " + cell * 0.38 + "px " + palette.numbers;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(marker.team.toUpperCase() + marker.number, x, y);
-  context.restore();
+  paintAimBrackets(frame, centre);
+  paintCheckpointLabel(frame, centre, marker.label, cell * 0.36);
+}
+
+// A later checkpoint: a smaller dashed outline with a quieter label, so it reads as "not yet".
+function paintUpcomingCheckpoint(frame, marker, centre) {
+  const { context, cell, palette } = frame;
+  context.setLineDash([cell * 0.12, cell * 0.1]);
+  context.strokeStyle = palette.team[marker.team];
+  context.lineWidth = cell * 0.05;
+  context.beginPath();
+  context.arc(centre.x, centre.y, cell * 0.3, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+  context.globalAlpha = 0.6;
+  paintCheckpointLabel(frame, centre, marker.label, cell * 0.26);
+  context.globalAlpha = 1;
+}
+
+function paintCheckpoint(frame, marker) {
+  const centre = toPixels(frame, marker);
+  frame.context.save();
+  if (marker.active) paintActiveCheckpoint(frame, marker, centre);
+  else paintUpcomingCheckpoint(frame, marker, centre);
+  frame.context.restore();
+}
+
+// Later checkpoints first, so an active one always sits on top.
+function paintCheckpoints(frame, markers) {
+  const ordered = [...markers].sort(function activeLastCB(first, second) {
+    return Number(first.active) - Number(second.active);
+  });
+  ordered.forEach(function paintCheckpointCB(marker) { paintCheckpoint(frame, marker); });
 }
 
 function paintPickup(frame, position, bornAt, art, bob = 0) {
@@ -866,7 +922,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
-  board.checkpoints.forEach(function paintCheckpointCB(marker) { paintCheckpoint(frame, marker); });
+  paintCheckpoints(frame, board.checkpoints);
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
