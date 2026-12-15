@@ -228,7 +228,6 @@ const SCORECARD_SAMPLES = {
 };
 
 export function GalleryView(props) {
-  const soundHeading = useRef(null);
   const lastEventId = useRef(0);
   const [retryKind, setRetryKind] = useState("error");
   const [typedCode, setTypedCode] = useState("");
@@ -389,7 +388,6 @@ export function GalleryView(props) {
   function trackClickACB(event) { setTrack(event.currentTarget.dataset.track); }
   function stopMusicACB() { setTrack(null); }
   function lastTenLayerACB() { setLastTenLayer(!lastTenLayer); }
-  function jumpToSoundACB() { soundHeading.current?.focus(); }
   function soundTeamChangeACB(event) { setSoundTeam(event.target.value); }
   function soundClickACB(event) {
     const kind = event.currentTarget.dataset.sound;
@@ -441,22 +439,36 @@ export function GalleryView(props) {
     return <button className="button button-secondary" key={name} type="button" data-sound={name} onClick={soundClickACB} disabled={soundOff}>{name}</button>;
   }
 
-  return (
-    <main className="gallery">
-      <MusicTrack name={track} intensity={lastTenLayer ? 1 : 0} muted={soundOff} />
-      <SoundCues cues={events} />
-      <header className="gallery-header">
-        <h1>Test components and sound</h1>
-        <p>Try room codes, team seats, the game board, music, and sound effects.</p>
-        <nav className="gallery-row" aria-label="Gallery shortcuts">
-          <button className="button" type="button" onClick={jumpToSoundACB}>Jump to sound tests</button>
-          <Link className="button button-secondary" to="/demo">Play keyboard demo</Link>
-          <Link className="button button-text" to="/">Back to home</Link>
-        </nav>
-      </header>
+  const tvSamples = (
+    <>
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
+        <h3 id="gallery-scorecard">Between-rounds scorecard</h3>
+        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles. Point to the team that needs one more win, and count who is ready.</p>
+        <div className="gallery-row" role="group" aria-label="Scorecard state">
+          {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
+        </div>
+        <BetweenRoundsView key={scorecardName} result={{ winner: SCORECARD_SAMPLES[scorecardName].winner }}
+          series={SCORECARD_SAMPLES[scorecardName].series} roundNumber={SCORECARD_SAMPLES[scorecardName].roundNumber}
+          teams={SCORECARD_TEAMS} readyPlayerIds={SCORECARD_SAMPLES[scorecardName].readyPlayerIds}
+          seconds={8} headingLevel={4} onReplay={function noReplayACB() {}} />
+      </section>
 
+      <section className="gallery-section" aria-labelledby="gallery-code">
+        <h3 id="gallery-code">RoomCode</h3>
+        <div className="gallery-tv">
+          <RoomCode code="K7M4" />
+        </div>
+        <div className="gallery-row">
+          <RoomCode code="" />
+        </div>
+      </section>
+    </>
+  );
+
+  const phoneSamples = (
+    <>
       <section className="gallery-section" aria-labelledby="gallery-status">
-        <h2 id="gallery-status">Status messages</h2>
+        <h3 id="gallery-status">Status messages</h3>
         <StatusMessage kind="loading">Joining room K7M4…</StatusMessage>
         <StatusMessage kind="waiting">Waiting for 2 more players…</StatusMessage>
         <StatusMessage kind="searching">Checking the weather in Stockholm…</StatusMessage>
@@ -467,23 +479,8 @@ export function GalleryView(props) {
         </StatusMessage>
       </section>
 
-      <section className="gallery-section" aria-labelledby="gallery-image-skeleton">
-        <h2 id="gallery-image-skeleton">ImageSkeleton</h2>
-        <ImageSkeleton
-          className="gallery-image-sample"
-          src="/pushpull-icon-512.png"
-          alt="Push/Pull app icon"
-          pending={imagePreviewPending}
-        />
-        <div className="gallery-row">
-          <button className="button button-secondary" type="button" onClick={replayImageLoadingACB} disabled={imagePreviewPending} aria-busy={imagePreviewPending}>
-            {imagePreviewPending ? "Loading image…" : "Replay image loading"}
-          </button>
-        </div>
-      </section>
-
       <section className="gallery-section" aria-labelledby="gallery-teams">
-        <h2 id="gallery-teams">TeamChip and TeamRoster</h2>
+        <h3 id="gallery-teams">TeamChip and TeamRoster</h3>
         <div className="gallery-row">
           <TeamChip team="a" />
           <TeamChip team="b" />
@@ -496,22 +493,35 @@ export function GalleryView(props) {
         </div>
       </section>
 
-      <section className="gallery-section" aria-labelledby="gallery-code">
-        <h2 id="gallery-code">RoomCode and RoomCodeInput</h2>
-        <div className="gallery-tv">
-          <RoomCode code="K7M4" />
-        </div>
-        <div className="gallery-row">
-          <RoomCode code="" />
-        </div>
+      <section className="gallery-section" aria-labelledby="gallery-code-input">
+        <h3 id="gallery-code-input">RoomCodeInput</h3>
         <form className="gallery-form">
           <RoomCodeInput value={typedCode} onCodeChange={setTypedCode} />
           <p className="gallery-note">The parent gets <code>onCodeChange("{typedCode}")</code>. Try pasting "k7m4".</p>
         </form>
       </section>
 
+      <section className="gallery-section" aria-labelledby="gallery-image-skeleton">
+        <h3 id="gallery-image-skeleton">ImageSkeleton</h3>
+        <ImageSkeleton
+          className="gallery-image-sample"
+          src="/pushpull-icon-512.png"
+          alt="Push/Pull app icon"
+          pending={imagePreviewPending}
+        />
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" onClick={replayImageLoadingACB} disabled={imagePreviewPending} aria-busy={imagePreviewPending}>
+            {imagePreviewPending ? "Loading image…" : "Replay image loading"}
+          </button>
+        </div>
+      </section>
+    </>
+  );
+
+  const boardSamples = (
+    <>
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-score">
-        <h2 id="gallery-score">ScoreBar, GameBoard and Countdown (TV)</h2>
+        <h3 id="gallery-score">ScoreBar, GameBoard and Countdown</h3>
         <ScoreBar
           scoreA={score.a}
           scoreB={score.b}
@@ -554,7 +564,7 @@ export function GalleryView(props) {
           <button className="button button-secondary" type="button" onClick={revealNextModeACB}>Reveal next mode</button>
           <button className="button button-secondary" type="button" onClick={countdownACB}>Next countdown step</button>
         </div>
-        <div className="gallery-row">
+        <div className="gallery-row" role="group" aria-label="Weather">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
         <div className="gallery-row" role="group" aria-label="Preview Double Snake actions on the board">
@@ -563,62 +573,93 @@ export function GalleryView(props) {
         </div>
       </section>
 
-      <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
-        <h2 id="gallery-scorecard">Between-rounds scorecard (TV)</h2>
-        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles. Point to the team that needs one more win, and count who is ready.</p>
-        <div className="gallery-row" role="group" aria-label="Scorecard state">
-          {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
-        </div>
-        <BetweenRoundsView key={scorecardName} result={{ winner: SCORECARD_SAMPLES[scorecardName].winner }}
-          series={SCORECARD_SAMPLES[scorecardName].series} roundNumber={SCORECARD_SAMPLES[scorecardName].roundNumber}
-          teams={SCORECARD_TEAMS} readyPlayerIds={SCORECARD_SAMPLES[scorecardName].readyPlayerIds}
-          seconds={8} headingLevel={3} onReplay={function noReplayACB() {}} />
-      </section>
-
       <section className="gallery-section" aria-labelledby="gallery-objectives">
-        <h2 id="gallery-objectives">Mode objectives on the board</h2>
+        <h3 id="gallery-objectives">Mode objectives on the board</h3>
         <p className="gallery-note">Each objective has its own shape. Cover the colours: you should still know which cell to aim for.</p>
         <ul className="gallery-modes gallery-objectives">{OBJECTIVE_STILLS.map(renderObjectiveStillCB)}</ul>
       </section>
+    </>
+  );
 
-      <section className="gallery-section" aria-labelledby="gallery-mode-art">
-        <h2 id="gallery-mode-art">Mode art</h2>
-        <p className="gallery-note">One still per mode for the mode picker and intro. Cover the names: each picture should show its mode's rule.</p>
-        <ul className="gallery-modes">{MODE_STILLS.map(renderModeStillCB)}</ul>
-      </section>
+  const transitionSamples = (
+    <section className="gallery-section" aria-labelledby="gallery-mode-art">
+      <h3 id="gallery-mode-art">Mode art</h3>
+      <p className="gallery-note">One still per mode for the mode picker and intro. Cover the names: each picture should show its mode's rule.</p>
+      <ul className="gallery-modes">{MODE_STILLS.map(renderModeStillCB)}</ul>
+    </section>
+  );
 
-      <section className="gallery-section" aria-labelledby="gallery-sound">
-        <h2 id="gallery-sound" ref={soundHeading} tabIndex={-1}>Sound tests</h2>
-        <p className="gallery-note">Choose a track or effect to hear it. The board tests play sounds too.</p>
-        <div className="gallery-row">
-          <SoundToggle muted={soundOff} onToggle={toggleSoundACB} />
+  const soundSamples = (
+    <section className="gallery-section" aria-labelledby="gallery-sound">
+      <h3 id="gallery-sound">Sound tests</h3>
+      <p className="gallery-note">Choose a track or effect to hear it. The board tests play sounds too.</p>
+      <div className="gallery-row">
+        <SoundToggle muted={soundOff} onToggle={toggleSoundACB} />
+      </div>
+      <h4>Music</h4>
+      <div className="gallery-row">
+        {TRACKS.map(renderTrackButtonCB)}
+        <button className="button button-secondary" type="button" onClick={stopMusicACB}>Stop music</button>
+        <button className="button button-secondary" type="button" aria-pressed={lastTenLayer} onClick={lastTenLayerACB}>Round music: last 10 seconds</button>
+      </div>
+      <h4>Effects</h4>
+      <label className="gallery-sound-team">
+        <span>Team voice</span>
+        <select value={soundTeam} onChange={soundTeamChangeACB}>
+          <option value="a">Team A</option>
+          <option value="b">Team B</option>
+        </select>
+      </label>
+      <div className="gallery-row">
+        {SOUND_NAMES.filter(isEventSoundCB).map(renderSoundButtonCB)}
+      </div>
+      <h4>Mode actions</h4>
+      <p className="gallery-note">The TV plays one of these when a team's action goes through. Turn on round music and its last 10 seconds to hear them in the mix.</p>
+      <div className="gallery-columns">
+        {MODE_ACTIONS.map(renderModeActionsCB)}
+      </div>
+      <p className="gallery-note" role="status">
+        {soundOff ? "Sound is off." : lastSound && "Last effect: " + lastSound}
+      </p>
+    </section>
+  );
+
+  // The samples of each group, looked up by the group ids the presenter passes.
+  const groupSamples = { tv: tvSamples, phone: phoneSamples, board: boardSamples, transitions: transitionSamples, sound: soundSamples };
+
+  function renderGroupLinkCB(group) {
+    return <li key={group.id}><a className="button button-secondary" href={"#gallery-group-" + group.id}>{group.title}</a></li>;
+  }
+
+  function renderGroupCB(group) {
+    const titleId = "gallery-group-" + group.id + "-title";
+    return (
+      <section className="gallery-group" key={group.id} id={"gallery-group-" + group.id} aria-labelledby={titleId}>
+        <div className="gallery-group-header">
+          <h2 id={titleId}>{group.title}</h2>
+          <p className="gallery-note">{group.note}</p>
         </div>
-        <h3>Music</h3>
-        <div className="gallery-row">
-          {TRACKS.map(renderTrackButtonCB)}
-          <button className="button button-secondary" type="button" onClick={stopMusicACB}>Stop music</button>
-          <button className="button button-secondary" type="button" aria-pressed={lastTenLayer} onClick={lastTenLayerACB}>Round music: last 10 seconds</button>
-        </div>
-        <h3>Effects</h3>
-        <label className="gallery-sound-team">
-          <span>Team voice</span>
-          <select value={soundTeam} onChange={soundTeamChangeACB}>
-            <option value="a">Team A</option>
-            <option value="b">Team B</option>
-          </select>
-        </label>
-        <div className="gallery-row">
-          {SOUND_NAMES.filter(isEventSoundCB).map(renderSoundButtonCB)}
-        </div>
-        <h3>Mode actions</h3>
-        <p className="gallery-note">The TV plays one of these when a team's action goes through. Turn on round music and its last 10 seconds to hear them in the mix.</p>
-        <div className="gallery-columns">
-          {MODE_ACTIONS.map(renderModeActionsCB)}
-        </div>
-        <p className="gallery-note" role="status">
-          {soundOff ? "Sound is off." : lastSound && "Last effect: " + lastSound}
-        </p>
+        {groupSamples[group.id]}
       </section>
+    );
+  }
+
+  return (
+    <main className="gallery">
+      <MusicTrack name={track} intensity={lastTenLayer ? 1 : 0} muted={soundOff} />
+      <SoundCues cues={events} />
+      <header className="gallery-header">
+        <h1>Test components and sound</h1>
+        <p>Check every shared state before a pull request. Each group holds sample data, so no room or sign-in is needed.</p>
+        <nav aria-label="Gallery groups">
+          <ul className="gallery-row gallery-nav">{props.groups.map(renderGroupLinkCB)}</ul>
+        </nav>
+        <div className="gallery-row">
+          <Link className="button button-secondary" to="/demo">Play keyboard demo</Link>
+          <Link className="button button-text" to="/">Back to home</Link>
+        </div>
+      </header>
+      {props.groups.map(renderGroupCB)}
     </main>
   );
 }
