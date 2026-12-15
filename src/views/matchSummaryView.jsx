@@ -79,13 +79,16 @@ function PlayAgain({ choices }) {
   );
 }
 
-export function MatchSummaryView({ summary, rosters, rematchChoices, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
+// headingLevel lets a page that embeds the podium (the /components gallery) keep its heading order.
+export function MatchSummaryView({ summary, rosters, rematchChoices, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay,
+  headingRef, headingLevel = 1 }) {
   const { winner, score, bestOf, rounds } = summary;
+  const Heading = "h" + headingLevel;
   const shownRounds = rounds.slice(-MAX_SHOWN_ROUNDS);
   return (
     <section className="summary" aria-labelledby="results-title" data-phones={Boolean(rematchChoices)}>
       <div className="summary-result">
-        <h1 id="results-title" tabIndex={-1} ref={headingRef}>{teamName(winner)} wins the match</h1>
+        <Heading id="results-title" className="summary-title" tabIndex={-1} ref={headingRef}>{teamName(winner)} wins the match</Heading>
         <p className="summary-played">
           <span className="numbers">{scoreLine(winner, score)}</span> · best of {bestOf} · {plural(rounds.length, "round")} played
           {shownRounds.length < rounds.length && " · last " + shownRounds.length + " shown"}

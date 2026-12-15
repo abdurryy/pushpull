@@ -1,7 +1,10 @@
 // Presenter for the component gallery (/components). The view shows sample props; the model supplies the
-// board size, the game speed and where a team action happens, so the view never works out game positions itself.
+// board size, the game speed, where a team action happens, each mode's rules card and the Play again options,
+// so the view never works out game positions or copies rules text itself.
 import { actionEvent } from "../model/actionEvents.js";
 import { COLUMNS, ROWS, TICK_MS } from "../model/doubleSnakeRules.js";
+import { REMATCH_OPTIONS } from "../model/RoomModel.js";
+import { listRoundModes } from "../model/roundModes.js";
 import { GalleryView } from "../views/galleryView.jsx";
 
 // The gallery's groups, in page order (#144): one per kind of screen, so a PR can be checked group by group.
@@ -14,5 +17,8 @@ const GALLERY_GROUPS = [
 ];
 
 export function GalleryPresenter() {
-  return <GalleryView groups={GALLERY_GROUPS} columns={COLUMNS} rows={ROWS} tickMs={TICK_MS} actionEvent={actionEvent} />;
+  return (
+    <GalleryView groups={GALLERY_GROUPS} columns={COLUMNS} rows={ROWS} tickMs={TICK_MS} actionEvent={actionEvent}
+      modes={listRoundModes()} rematchOptions={REMATCH_OPTIONS} />
+  );
 }
