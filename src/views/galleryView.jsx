@@ -313,6 +313,7 @@ export function GalleryView(props) {
   const [soundTeam, setSoundTeam] = useState("a");
   const [boardTeam, setBoardTeam] = useState("a");
   const [lastSound, setLastSound] = useState("");
+  const [lastBoardAction, setLastBoardAction] = useState("");
   const [track, setTrack] = useState(null);
   const [lastTenLayer, setLastTenLayer] = useState(false);
   const [snakes, setSnakes] = useState(SAMPLE_SNAKES);
@@ -520,6 +521,8 @@ export function GalleryView(props) {
     const teams = boardTeam === "both" ? ["a", "b"] : [boardTeam];
     teams.forEach(function playForTeamCB(team) { playAction(action, team); });
     setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
+    // Written out too, as on the TV's event feed, so the preview says what happened with sound off and reduced motion.
+    setLastBoardAction(BOARD_TEAMS[boardTeam] + " used " + label + ".");
   }
   function boardTeamClickACB(event) { setBoardTeam(event.currentTarget.dataset.team); }
 
@@ -736,11 +739,12 @@ export function GalleryView(props) {
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
         <h4>Mode actions on the board</h4>
-        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the event feed names the action.</p>
+        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the line below the buttons names the action, like the TV's event feed.</p>
         <div className="gallery-row" role="group" aria-label="Acting team">
           {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
         <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
+        <p className="gallery-note" role="status">{lastBoardAction}</p>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
