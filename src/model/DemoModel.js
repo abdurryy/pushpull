@@ -708,6 +708,11 @@ function sameProgress(first, second) {
     && first?.score.a === second?.score.a && first?.score.b === second?.score.b;
 }
 
+// True when two match formats are for the same room, length and lock (or both are null).
+function sameFormat(first, second) {
+  return first?.code === second?.code && first?.bestOf === second?.bestOf && first?.locked === second?.locked;
+}
+
 // Side effects between the rounds and the hosted room: save the progress whenever it changes,
 // and take it back once the room reopens after a reload. index.jsx connects this once.
 export function connectRoomProgress(room) {
@@ -725,9 +730,22 @@ export function connectRoomProgress(room) {
       if (progress) demoModel.restoreRoomProgress(progress);
     },
   );
+  // Save the TV's match format to the room so the phones can show it. The lobby still only calls setMatchLength.
+  const stopFormat = reaction(
+    function formatACB() {
+      if (room.role !== "host" || !room.code) return null;
+      const { bestOf, locked } = demoModel.matchSettingsFor(room.code);
+      return { code: room.code, bestOf, locked };
+    },
+    function saveFormatACB(format) {
+      if (format) room.publishMatchFormat(format.bestOf, format.locked);
+    },
+    { equals: sameFormat },
+  );
   return function disconnectACB() {
     stopSaving();
     stopRestoring();
+    stopFormat();
   };
 }
 

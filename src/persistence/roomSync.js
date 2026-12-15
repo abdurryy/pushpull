@@ -196,6 +196,11 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return result.committed;
     },
 
+    // The host's chosen match length, so the phones can show it. The rules let only the host write it.
+    setMatchFormat(code, bestOf, locked) {
+      return set(roomRef(code, "/matchFormat"), { bestOf, locked });
+    },
+
     async castVote(code, roundId, uid, choice) {
       const ballot = roomRef(code, "/ballots/" + roundId + "/" + uid);
       await set(ballot, { choice });
