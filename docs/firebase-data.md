@@ -13,12 +13,13 @@ Any authenticated user who knows a code can read `rooms/{code}` and its children
 | `seats/{seat}` | `s1` through `s4` map to UIDs. The map starts absent. A claim must match the player's seat in the same write. | Each player claims an unoccupied seat and can release their own along with their player record. |
 | `players/{uid}` | `name` is 1–80 characters, initially the trimmed Auth name or `Player`. `side` starts at `center` and can be `a` or `b`, at most two on each team. `seat` must match the reserved seat and stays fixed. | Each signed-in player writes their own record. Joining and leaving update the seat and player together. |
 | `inputs/{uid}` | `stick` is `idle` or a cardinal direction. Optional `button` is `dash`, `ping`, `shed` or `hold`. Optional `buttonAt` is a timestamp at or before server time. An absent record is neutral. | Only the player can publish their input. The client clears it on disconnect, reconnect and leave. Closing the room removes all input records. |
+| `roundResults/{roundId}` | `outcome` is `a`, `b` or `tie`. `finishedAt` is the server time. `teams.a` and `teams.b` hold nonnegative integer `apples` and `cancellations`. Absent for an interrupted round. | The host creates it once when the round ends, and nobody can change it. It ends with the room. It has its own path so that a TV running against older rules can still finish the round. |
 
-The current game board, clock, score and result are local to the TV's game model. The room model and persistence code are coordinated by Abdurrahman, with Faraz proposed for room sync and Firebase. Aryan owns the game model. [Room model](../src/model/RoomModel.js) · [Game model](../src/model/DemoModel.js) · [Team ownership](../README.md#team)
+The current game board, clock and score are local to the TV's game model. The room model and persistence code are coordinated by Abdurrahman, with Faraz proposed for room sync and Firebase. Aryan owns the game model. [Room model](../src/model/RoomModel.js) · [Game model](../src/model/DemoModel.js) · [Team ownership](../README.md#team)
 
 ## Proposed access and rollout
 
-- **Match history.** Grant writes to individual `matchHistory` entries when #30 adds history. Profile writes already have their own policy. Keep Auth credentials and private preferences out of rooms.
+- **Match history.** The owner can create individual `matchHistory` entries and never change or delete them. Profile writes have their own policy. Keep Auth credentials and private preferences out of rooms.
 - **Room data.** Grant a whole-room read only to the host and current members. A member has a player record and the matching seat claim. Before joining, a signed-in user with the code can read `meta` and their own `players/{uid}` record. They can use the existing atomic seat and player claim without reading other guests' records. The host and current members can read the room's ballot choices, cast votes and shared results.
 - **Change join before tightening reads.** Replace the pre-join whole-room reads in `roomSync.joinRoom` first. Check metadata and the caller's own record, then try the four seat claims against the existing occupancy rules. Recheck metadata and own membership after a rejected claim to distinguish an expired room or a duplicate join from a full room. Ship the compatible client under the existing rules first, and verify join and reconnect under the narrower rules in [#101](https://github.com/abdurryy/pushpull/issues/101). Tighten the parent read before storing vote data. A child denial cannot undo a broad parent read. [Firebase rule inheritance](https://firebase.google.com/docs/database/security/core-syntax)
 
@@ -29,7 +30,7 @@ Only the account owner can read `users/{uid}` and write `users/{uid}/profile`. T
 | Path under `users/{uid}` | Fields, defaults and validation | Write owner and lifetime |
 | --- | --- | --- |
 | `profile` | `displayName` is a trimmed 1–80 character string, initially the Auth name or `Player`. `avatar` is an optional HTTPS image URL up to 512 characters, initially the Auth photo or absent. `leftHanded` and `vibration` are booleans, default `false` and `true`. | The signed-in owner updates their profile through model actions and the persistence reaction in #22. Values survive sign-out and other devices. |
-| `matchHistory/{roundId}` | Starts absent. A completed round records `modeId`, `team` (`a` or `b`), `outcome` (`a`, `b` or `tie`), `finishedAt` (Unix ms), and nonnegative integer `teamApples` and `teamCancellations`. Count a cancellation once when the team's two sticks first oppose each other. Derive wins and totals from these records. | In #30, the signed-in player's device creates its own entry from a completed shared result if its UID was in the round. A stable round key makes a repeated delivery a no-op. Entries survive the room. The TV writes the shared result and each phone saves its own private history. |
+| `matchHistory/{roundId}` | Starts absent. A completed round records `modeId`, `team` (`a` or `b`), `outcome` (`a`, `b` or `tie`), `finishedAt` (Unix ms), and nonnegative integer `teamApples` and `teamCancellations`. Count a cancellation once when the team's two sticks first oppose each other. Derive wins and totals from these records. | The signed-in player's phone creates its own entry from `roundResults` if its UID was in the round. A stable round key makes a repeated delivery a no-op. Entries survive the room. The TV writes the shared result and each phone saves its own private history. |
 
 Example value at `users/player-ada` after a completed round
 
@@ -65,7 +66,7 @@ The TV remains authoritative for the clock's decisions, game ticks, board positi
 | `ballots/{roundId}/{uid}` | A single field `choice` is `first` or `second` and the slot must exist. A missing ballot means abstention. For creation the UID must match the authenticated caller, their snapshotted seat and their current seat, and the shared phase and active ID must still be open with server `now < voteClosesAt`. | The voter creates their own entry once in #130. Updates, client deletes during the vote and writes by another UID are denied. Retain accepted ballots through the series for reconciliation and remove them when a new series starts or the room closes. |
 | `match/rounds/{roundId}/voteResult` | Optional until resolved. `modeId` is the selected mode ID used by all clients. `votesFirst` and `votesSecond` are integer counts from the accepted ballots, with zero for an absent second slot. The larger count wins. A tie, including zero ballots, uses `tieBreakChoice`. A single-slot ballot always resolves to the first choice. | The host writes it once in #130, after closing the ballot. #103 and #122 read this same mode ID for the intro and round. |
 | `match/rounds/{roundId}/countdownEndsAt` and `playEndsAt` | Optional Unix ms deadlines set on phase entry. Use server-relative time, enforce each deadline within room expiry, and enforce countdown completion before play. The mode model supplies the play duration. | The host writes each once. #103 owns the countdown gate and #122 owns the handoff to play, using the clock work in [#93](https://github.com/abdurryy/pushpull/issues/93). |
-| `match/rounds/{roundId}/result` or `endReason` | A completed result has `outcome` (`a`, `b` or `tie`), `finishedAt` (server ms) and `teams.a` and `teams.b` with nonnegative integer `apples` and `cancellations`. An abandoned round instead stores `endReason` (`host-disconnected`, `mode-unavailable` or `roster-changed`). It contributes no point or history entry. | The host publishes a result once with the `playing → results` transition. #122 owns shared publication and [#120](https://github.com/abdurryy/pushpull/issues/120) counts completed outcomes once per ID. #122 handles unavailable modes and changed rosters, and uses [#92](https://github.com/abdurryy/pushpull/issues/92) for host loss. |
+| `match/rounds/{roundId}/endReason` | The completed result is in `roundResults`, described above. An abandoned round instead stores `endReason` (`host-disconnected`, `mode-unavailable` or `roster-changed`). It contributes no point or history entry. | The host publishes a result once with the `playing → results` transition. #122 owns shared publication and [#120](https://github.com/abdurryy/pushpull/issues/120) counts completed outcomes once per ID. #122 handles unavailable modes and changed rosters, and uses [#92](https://github.com/abdurryy/pushpull/issues/92) for host loss. |
 | `inputs/{uid}/roundId` | Proposed addition to the existing input record. Active input writes carry the round ID that was current when the action occurred. The rule checks current membership, host presence, active ID and `playing`. Input is neutral before play and when the record is absent or belongs to another round. Own-record deletion remains available for cleanup. | #122 stamps the existing player-owned input writes and clears held inputs during transitions. The TV applies only input for the active round. Remove the record on leave or disconnect. |
 
 Keep the host's `match` write grant separate from the player-owned `ballots` branch. Check prior phase, active ID and immutable field changes on writes. Put create-only and delete restrictions in the write rules because Firebase skips validation on deletions. Whole-room deletion still follows the existing host and expiry policy. [Firebase rule conditions](https://firebase.google.com/docs/database/security/rules-conditions)
@@ -102,15 +103,7 @@ Example value at `rooms/K7M4` with the first round completed and a vote open for
         "tieBreakChoice": "second",
         "voteResult": { "modeId": "double-snake", "votesFirst": 2, "votesSecond": 1 },
         "countdownEndsAt": 1795800018000,
-        "playEndsAt": 1795800078000,
-        "result": {
-          "outcome": "a",
-          "finishedAt": 1795800075000,
-          "teams": {
-            "a": { "apples": 3, "cancellations": 2 },
-            "b": { "apples": 1, "cancellations": 0 }
-          }
-        }
+        "playEndsAt": 1795800078000
       },
       "-OktC86Hd3KPeRTG8gxy": {
         "number": 2,
@@ -123,6 +116,16 @@ Example value at `rooms/K7M4` with the first round completed and a vote open for
         },
         "voteClosesAt": 1795800100000,
         "tieBreakChoice": "first"
+      }
+    }
+  },
+  "roundResults": {
+    "-OktB73GeK9TvQYFH2st": {
+      "outcome": "a",
+      "finishedAt": 1795800075000,
+      "teams": {
+        "a": { "apples": 3, "cancellations": 2 },
+        "b": { "apples": 1, "cancellations": 0 }
       }
     }
   },
