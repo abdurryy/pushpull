@@ -51,7 +51,7 @@
           ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
         },
         "matchFormat": {
-          ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now",
+          ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && newData.exists()",
           ".validate": "newData.hasChildren(['bestOf', 'locked'])",
           "bestOf": { ".validate": "newData.isNumber() && (newData.val() == 1 || newData.val() == 3 || newData.val() == 5 || newData.val() == 7)" },
           "locked": { ".validate": "newData.isBoolean()" },
