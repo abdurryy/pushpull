@@ -8,9 +8,15 @@
   border-radius: var(--radius);
 }
 
-.between h1 {
-  font-size: var(--tv-score);
-  line-height: 1.1;
+/* Two classes, so the title looks the same as an h1 on the results screen and as an h3 in the gallery.
+   The values are the ones .results h1 gave it on the results screen, so the TV looks as before. */
+.between .between-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tv-title);
+  font-weight: var(--weight-display);
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .between-played { color: var(--color-muted); }

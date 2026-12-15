@@ -565,7 +565,7 @@ export function GalleryView(props) {
         </div>
         <BetweenRoundsView key={scorecardName} result={{ winner: SCORECARD_SAMPLES[scorecardName].winner }}
           series={SCORECARD_SAMPLES[scorecardName].series} roundNumber={SCORECARD_SAMPLES[scorecardName].roundNumber}
-          seconds={8} onReplay={function noReplayACB() {}} />
+          seconds={8} headingLevel={3} onReplay={function noReplayACB() {}} />
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
