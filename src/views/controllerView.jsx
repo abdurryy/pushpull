@@ -672,26 +672,26 @@ export function ControllerView({
               })}
             </div>
           ) : (
-          <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
-            aria-disabled={inputPaused} data-dragging={Boolean(stick)}
-            onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
-            onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
-            <div className="controller-stick-pad" ref={stickPad}>
-              {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-              <span className="controller-stick-guide" aria-hidden="true">
-                <span className="icon">keyboard_arrow_up</span>
-                <span className="icon">keyboard_arrow_left</span>
-                <span className="icon">keyboard_arrow_right</span>
-                <span className="icon">keyboard_arrow_down</span>
-              </span>
-              <span className="controller-stick-label">Drag to steer</span>
-              <span className="controller-stick-ring" aria-hidden="true"
-                style={stick ? { "--stick-x": stick.x + "px", "--stick-y": stick.y + "px" } : undefined}>
-                <span className="controller-stick-thumb"
-                  style={stick ? { transform: "translate(" + stick.dx + "px, " + stick.dy + "px)" } : undefined} />
-              </span>
+            <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
+              aria-disabled={inputPaused} data-dragging={Boolean(stick)}
+              onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
+              onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
+              <div className="controller-stick-pad" ref={stickPad}>
+                {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
+                <span className="controller-stick-guide" aria-hidden="true">
+                  <span className="icon">keyboard_arrow_up</span>
+                  <span className="icon">keyboard_arrow_left</span>
+                  <span className="icon">keyboard_arrow_right</span>
+                  <span className="icon">keyboard_arrow_down</span>
+                </span>
+                <span className="controller-stick-label">Drag to steer</span>
+                <span className="controller-stick-ring" aria-hidden="true"
+                  style={stick ? { "--stick-x": stick.x + "px", "--stick-y": stick.y + "px" } : undefined}>
+                  <span className="controller-stick-thumb"
+                    style={stick ? { transform: "translate(" + stick.dx + "px, " + stick.dy + "px)" } : undefined} />
+                </span>
+              </div>
             </div>
-          </div>
           )}
           <div className="controller-actions" data-count={buttons.length} role="group" aria-label="Actions">
             {!buttons.length && !practicing && !roundPaused && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
