@@ -179,7 +179,7 @@ The next mode's name shows twice before play: in the board's heading and in the 
 
 ### Mode action effects
 
-Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion the marks are skipped and the board change shows the result.
+Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers, like Ping's route, still show.
 
 | Mode | Action | On the TV board |
 |---|---|---|
@@ -198,12 +198,12 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
 | Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The hold mark shows the progress |
 | Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
-| Closing Walls | Tuck tail | A folded chevron at the tucked tail cell, pointing back into the body |
+| Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
 | Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
 | Switcheroo | Steady stick | A straight arrow ahead of the head |
 | Switcheroo | Pass the flip | Two crossing arrows above the head, with both seats labelled (A1 and A2) |
 
-Both teams can act on the same tick: each mark sits at its own team's snake or objective, so the two never stack.
+Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
 
 ### Mode action sounds
 
