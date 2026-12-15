@@ -4,6 +4,8 @@ import { reaction, runInAction } from "mobx";
 
 function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
   const initialProfile = { ...model.profile };
+  // Only write this optional field when the player edits it, so legacy profiles and older rules still accept other edits.
+  delete initialProfile.steeringStyle;
   let hasSavedProfile = savedOnLoad;
   let queuedChanges = {};
   let saving = false;
