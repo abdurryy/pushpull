@@ -998,6 +998,8 @@ async function checkMatchFormat() {
   await assert.rejects(set(ref(host.db, path), { bestOf: "5", locked: false }), /permission.denied/i);
   await assert.rejects(set(ref(host.db, path), { bestOf: 5 }), /permission.denied/i);
   await assert.rejects(set(ref(host.db, path), { bestOf: 5, locked: false, extra: 1 }), /permission.denied/i);
+  // The host may change the format but not delete it; closing the room removes the whole room instead.
+  await assert.rejects(set(ref(host.db, path), null), /permission.denied/i);
   assert.equal((await get(ref(phone.db, path))).val().bestOf, 5);
 
   await phone.model.departRoom();
