@@ -1,6 +1,9 @@
 // Persistence: load the current account's profile and match history, and save changes as MobX side effects.
 import { get, ref, runTransaction } from "firebase/database";
-import { compareStructural, reaction, runInAction } from "mobx";
+import { compareStructural, reaction, runInAction, when } from "mobx";
+
+// How long a sign-out waits for a profile edit on a slow or lost connection.
+const SAVE_BEFORE_SIGN_OUT_MS = 3000;
 
 function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
   const initialProfile = { ...model.profile };
@@ -127,6 +130,14 @@ export function connectProfileToModel(model, database) {
     stopRetry();
     closeSession();
   };
+}
+
+// Resolves when the latest profile edit is saved. Firebase refuses the write once the player has signed out,
+// so the auth service waits for this first. After the time limit the sign-out goes ahead anyway.
+export function waitForProfileSave(model) {
+  function saveFinishedACB() { return model.profileSaveStatus !== "saving"; }
+  function tooSlowACB() {}
+  return when(saveFinishedACB, { timeout: SAVE_BEFORE_SIGN_OUT_MS }).catch(tooSlowACB);
 }
 
 // A saved round never changes. If another device or an earlier visit saved it first, that row is kept.

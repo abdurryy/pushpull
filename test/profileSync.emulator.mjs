@@ -5,7 +5,7 @@ import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, s
 import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, set } from "firebase/database";
 import { autorun, makeAutoObservable, when } from "mobx";
 import { model as appModel } from "../src/model/PushPullModel.js";
-import { connectMatchHistoryToModel, connectProfileToModel } from "../src/persistence/firebaseModel.js";
+import { connectMatchHistoryToModel, connectProfileToModel, waitForProfileSave } from "../src/persistence/firebaseModel.js";
 
 const clients = [];
 
@@ -341,6 +341,20 @@ async function checkAccountSwitch() {
   await accountLoaded(reloaded.model);
   assert.deepEqual(shownData(reloaded.model), adaShown);
   assert.equal(reloaded.model.profileSaveStatus, "idle");
+
+  // An edit right before signing out is saved first, as in signOutUser.
+  reloaded.model.setDisplayName("Ada Last");
+  await waitForProfileSave(reloaded.model);
+  await signOut(reloaded.auth);
+  await signIn(reloaded, ada);
+  await accountLoaded(reloaded.model);
+  assert.equal(reloaded.model.profile.displayName, "Ada Last");
+
+  // Without a connection the wait gives up, so the player can still sign out.
+  goOffline(reloaded.db);
+  reloaded.model.setDisplayName("Ada Offline");
+  await waitForProfileSave(reloaded.model);
+  assert.equal(reloaded.model.profileSaveStatus, "saving");
 
   // Signing out also stops the timers that renew the sign-in, which would keep this script running.
   await signOut(auth);
