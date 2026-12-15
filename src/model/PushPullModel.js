@@ -59,6 +59,7 @@ export const model = {
       avatar: profileAvatar(profile.avatar),
       leftHanded: profile.leftHanded === true,
       vibration: profile.vibration !== false,
+      steeringStyle: profile.steeringStyle === "buttons" ? "buttons" : "drag",
     };
     this.profileLoadStatus = "loaded";
   },
@@ -80,6 +81,10 @@ export const model = {
 
   setVibration(enabled) {
     if (this.profile && typeof enabled === "boolean") this.profile.vibration = enabled;
+  },
+
+  setSteeringStyle(style) {
+    if (this.profile && (style === "drag" || style === "buttons")) this.profile.steeringStyle = style;
   },
 
   // The auth service starts a sign-in or sign-out and hands the model the promise.
