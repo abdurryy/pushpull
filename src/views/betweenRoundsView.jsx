@@ -71,12 +71,15 @@ function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay 
   );
 }
 
-export function BetweenRoundsView({ result, series, roundNumber, seconds, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
+// headingLevel lets a page that embeds the scorecard (the /components gallery) keep its heading order.
+export function BetweenRoundsView({ result, series, roundNumber, seconds, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef,
+  headingLevel = 1 }) {
   const { winner } = result;
+  const Heading = "h" + headingLevel;
   const score = series.score;
   return (
     <section className="between" aria-labelledby="results-title">
-      <h1 id="results-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</h1>
+      <Heading id="results-title" className="between-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</Heading>
       <p className="between-played">
         Round {roundNumber} played · first to {series.winsNeeded} wins (best of {series.bestOf})
       </p>
