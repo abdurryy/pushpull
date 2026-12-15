@@ -25,7 +25,8 @@ test("each preset sets the match length, featured mode and forecast", function (
       { voteForecast: weather, featuredModeId: mode, bestOf: length });
     assert.equal(game.matchSettingsFor(room.code).bestOf, length);
 
-    game.setMatchLength(7);
+    game.setMatchLength(7, room.code);
+    assert.equal(game.matchSettingsFor("NEXT").bestOf, 3);
     assert.deepEqual(game.openMatchVote(room, forecast),
       { voteForecast: weather, featuredModeId: mode, bestOf: 7 });
   }

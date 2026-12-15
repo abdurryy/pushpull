@@ -90,7 +90,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     interruptedRoomRound: null,
     restoredRoomRound: null,
     matchLength: null,
-    matchPreset: null,
+    matchSetup: null,
     matchSeries: null,
     testId: null,
     regularScore: undefined,
@@ -247,10 +247,17 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return sticksCancel(this.mode?.combineSticks, first, second);
     },
 
-    setMatchLength(bestOf) {
-      if (!MATCH_LENGTHS.includes(bestOf) || this.playing || this.pendingTie) return;
-      if (this.matchSeries && !this.matchSeries.winner) return;
-      this.matchLength = bestOf;
+    setMatchLength(bestOf, code) {
+      if (!MATCH_LENGTHS.includes(bestOf) || this.matchSettingsFor(code).locked) return;
+      if (code) {
+        this.matchSetup = { code, bestOf, presetId: this.presetFor(code)?.id };
+      } else {
+        this.matchLength = bestOf;
+      }
+    },
+
+    configuredMatchLength(code) {
+      return code && this.matchSetup?.code === code ? this.matchSetup.bestOf : this.matchLength;
     },
 
     get presetOptions() {
@@ -262,7 +269,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     presetFor(code) {
       if (!code) return null;
-      if (this.matchPreset?.code === code) return getMatchPreset(this.matchPreset.id);
+      if (this.matchSetup?.code === code) return getMatchPreset(this.matchSetup.presetId);
       const series = this.savedRoundFor(code)?.series ?? (this.remoteRoom?.code === code ? this.matchSeries : null);
       return getMatchPreset(series?.presetId);
     },
@@ -270,8 +277,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     applyPreset(id, code) {
       const preset = getMatchPreset(id);
       if (!code || !preset || this.matchSettingsFor(code).locked) return;
-      this.matchPreset = { code, id };
-      this.matchLength = preset.bestOf;
+      this.matchSetup = { code, bestOf: preset.bestOf, presetId: id };
     },
 
     openMatchVote(room, forecast, previousModeId) {
@@ -295,7 +301,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         if (savedRound) this.matchSeries = savedRound.series ?? null;
         const completed = this.matchSeries?.winner;
         if ((!savedRound && !sameRoom) || completed) {
-          const bestOf = remoteRoom.votedRound?.bestOf ?? this.matchLength
+          const bestOf = remoteRoom.votedRound?.bestOf ?? this.configuredMatchLength(remoteRoom.code)
             ?? (completed ? this.matchSeries.bestOf : preset?.bestOf ?? DEFAULT_MATCH_LENGTH);
           this.matchSeries = createMatchSeries(bestOf);
           if (preset) this.matchSeries.presetId = preset.id;
@@ -427,7 +433,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     matchSettingsFor(code) {
       const series = this.matchSeries ?? this.savedRoundFor(code)?.series ?? null;
       const running = series && !series.winner ? series : null;
-      const bestOf = running?.bestOf ?? this.matchLength ?? series?.bestOf
+      const bestOf = running?.bestOf ?? this.configuredMatchLength(code) ?? series?.bestOf
         ?? this.presetFor(code)?.bestOf ?? DEFAULT_MATCH_LENGTH;
       return {
         options: MATCH_LENGTHS,

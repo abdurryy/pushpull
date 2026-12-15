@@ -1063,6 +1063,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
   async function retryUnavailableMode(id, phase, rematchOf) {
     const { requestId, voteForecast } = model;
+    const bestOf = model.votedRound?.bestOf;
     const resetPhase = rematchOf ? "results" : "lobby";
     const resetId = rematchOf ?? id;
     const committed = await changeMatch(function resetUnavailableModeACB(match, epoch) {
@@ -1081,7 +1082,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     }
     if (model.requestId === requestId && resetArrivedACB()) {
       const forecast = voteForecast?.id === id ? voteForecast.forecast : null;
-      await model.openRoundVote(forecast, undefined, null, "The winning mode is unavailable. Voting again…");
+      await model.openRoundVote(forecast, DOUBLE_SNAKE, null, "The winning mode is unavailable. Voting again…", bestOf);
     }
     return true;
   }

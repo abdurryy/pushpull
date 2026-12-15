@@ -925,7 +925,7 @@ test("an unavailable winner keeps its recorded result and opens a fresh ballot",
   }
   const { model, writes, seats } = await hostWithMatch(t, null, () => [DOUBLE_SNAKE, ORCHARD_SPRINT], findMode);
   const forecast = { temperature: 7 };
-  assert.equal(await model.openRoundVote(forecast), true);
+  assert.equal(await model.openRoundVote(forecast, undefined, null, null, 5), true);
   const lostId = model.liveMatch.activeRoundId;
   const ballots = ballotsFor("second");
   model.receiveRoom({ ...model.room, ballots: { [lostId]: ballots } });
@@ -939,6 +939,7 @@ test("an unavailable winner keeps its recorded result and opens a fresh ballot",
   const freshId = model.liveMatch.activeRoundId;
   assert.notEqual(freshId, lostId);
   assert.equal(model.votedRound.number, 1);
+  assert.equal(model.votedRound.bestOf, 5);
   assert.deepEqual({ ...model.votedRound.choices }, { first: DOUBLE_SNAKE });
   assert.equal(model.liveMatch.rounds[lostId].voteResult.modeId, ORCHARD_SPRINT);
   assert.equal(model.voteForecast.forecast.temperature, 7);

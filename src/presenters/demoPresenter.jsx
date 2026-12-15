@@ -27,7 +27,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
   const interruptedRound = savedRound === demoModel.interruptedRoomRound ? savedRound : null;
 
   function startRoundACB() {
-    if (room) room.openRoundVote(readWeatherACB(), modeId);
+    if (room) demoModel.openMatchVote(room, readWeatherACB(), modeId);
     else demoModel.startRound(modeId, readWeatherACB(), null, readWeatherACB);
   }
 

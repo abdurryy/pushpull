@@ -30,7 +30,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   }
 
   function chooseBestOfACB(bestOf) {
-    demoModel.setMatchLength(bestOf);
+    demoModel.setMatchLength(bestOf, roomModel.code);
   }
 
   function choosePresetACB(id) {
