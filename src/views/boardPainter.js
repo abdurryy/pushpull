@@ -458,12 +458,12 @@ function paintSlipstream(frame, mark) {
   });
 }
 
-// --- In Sync (#85): both actions add a second step, so the head is now two cells past the event's cell ---
+// --- In Sync (#85): both actions add a second step. The marks follow the head, wherever that step took it ---
 
-// Echo step: a faint outline of the extra step's cell, growing a little as it fades.
+// Echo step: a faint outline round the head's cell, the extra step it took, growing a little as it fades.
 function paintEchoStep(frame, mark) {
   const { context, cell } = frame;
-  const centre = cellsAway(frame, mark.centre, mark.step, 2);
+  const centre = mark.snake.points[0];
   const size = cell * lerp(0.95, 1.2, mark.progress);
   context.globalAlpha *= 0.6;
   context.beginPath();
@@ -475,7 +475,7 @@ function paintEchoStep(frame, mark) {
 function paintUnison(frame, mark) {
   const { context, cell } = frame;
   const join = Math.min(mark.progress * 2.5, 1);
-  const meet = cellsAway(frame, mark.centre, mark.step, 3);
+  const meet = cellsAway(frame, mark.snake.points[0], mark.step, 1.25);
   [1, -1].forEach(function paintTeammateCB(sign) {
     const inward = { x: -mark.side.x * sign, y: -mark.side.y * sign };
     const tip = cellsAway(frame, meet, inward, -lerp(0.9, 0.3, join));
@@ -526,10 +526,10 @@ function strokeBracket(context, centre, step, inward, half, arm) {
   context.stroke();
 }
 
-// Steady grip: two brackets close in on both sides of the carrier's head, one cell on from the event, where it moved.
+// Steady grip: two brackets close in on both sides of the carrier's head.
 function paintSteadyGrip(frame, mark) {
   const { context, cell } = frame;
-  const head = cellsAway(frame, mark.centre, mark.step, 1);
+  const head = mark.snake.points[0];
   const gap = lerp(0.95, 0.68, Math.min(mark.progress * 3, 1));
   [1, -1].forEach(function paintSideCB(sign) {
     const outward = { x: mark.side.x * sign, y: mark.side.y * sign };
@@ -585,14 +585,15 @@ function nearestEdge(frame, area, at) {
   return { ...nearest, along: { x: -nearest.out.y, y: nearest.out.x } };
 }
 
-// Hold wall: a notch pushes the warned edge out by the head, and a "+1" beside it says the wall waits one more tick.
+// Hold wall: a notch on the warned edge by the head, as if the wall is held back, and a "+1" beside it says the wall
+// waits one more tick. Both sit inside the safe area, so they show even on the board's outer edge.
 function paintHoldWall(frame, mark) {
   const { context, cell, palette } = frame;
   const columns = Math.round(frame.boardWidth / cell);
   const rows = Math.round(frame.boardHeight / cell);
   const area = mark.board.safeArea || { left: 0, top: 0, right: columns - 1, bottom: rows - 1 };
   const { point, out, along } = nearestEdge(frame, area, mark.effect);
-  const bump = cell * 0.3 * popIn(mark.progress * 4);
+  const bump = -cell * 0.3 * popIn(mark.progress * 4);
   const start = cellsAway(frame, point, along, -0.5);
   const end = cellsAway(frame, point, along, 0.5);
   context.lineWidth = cell * 0.12;
@@ -603,9 +604,9 @@ function paintHoldWall(frame, mark) {
   context.lineTo(end.x, end.y);
   context.stroke();
   // The label sits along the edge, away from the head, and turns to the other side when it would leave the board.
-  let label = cellsAway(frame, cellsAway(frame, point, along, 1.3), out, -0.5);
-  if (label.x < cell || label.y < cell || label.x > frame.boardWidth - cell || label.y > frame.boardHeight - cell) {
-    label = cellsAway(frame, cellsAway(frame, point, along, -1.3), out, -0.5);
+  let label = cellsAway(frame, cellsAway(frame, point, along, 1.2), out, -0.6);
+  if (label.x < cell / 2 || label.y < cell / 2 || label.x > frame.boardWidth - cell / 2 || label.y > frame.boardHeight - cell / 2) {
+    label = cellsAway(frame, cellsAway(frame, point, along, -1.2), out, -0.6);
   }
   context.fillStyle = palette.team[mark.effect.team];
   context.font = "bold " + cell * 0.55 + "px " + palette.numbers;
@@ -619,8 +620,9 @@ function paintHoldWall(frame, mark) {
 // Steady stick: a straight arrow ahead of the head, in the direction both teammates held.
 function paintSteadyStick(frame, mark) {
   const { context, cell } = frame;
-  const start = cellsAway(frame, mark.centre, mark.step, 1.6);
-  const tip = cellsAway(frame, mark.centre, mark.step, lerp(2.4, 2.9, Math.min(mark.progress * 3, 1)));
+  const head = mark.snake.points[0];
+  const start = cellsAway(frame, head, mark.step, 0.75);
+  const tip = cellsAway(frame, head, mark.step, lerp(1.5, 1.9, Math.min(mark.progress * 3, 1)));
   context.beginPath();
   context.moveTo(start.x, start.y);
   context.lineTo(tip.x, tip.y);
