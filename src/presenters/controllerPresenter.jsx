@@ -31,6 +31,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       seatingOpen={room?.teamSelectionOpen}
       openSeats={room?.openTeamSeats}
       roster={room?.teams}
+      matchFormat={room?.joined ? room.matchFormat : null}
       practiceAvailable={hasTeam && room.teamSelectionOpen && room.liveMatch?.phase !== "results"}
       changingSide={room?.pendingSide}
       leaving={room?.loading}

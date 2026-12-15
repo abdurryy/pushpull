@@ -130,7 +130,7 @@ function ControllerStickPreview() {
   );
 }
 
-function ControllerSeats({ team, openSeats, roster, seatingOpen, busy, reconnecting, hostAway, error,
+function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, busy, reconnecting, hostAway, error,
   rematchStatus, practiceAvailable, onPractice, onPickSide }) {
   const drag = useRef(null);
   const skipClick = useRef(false);
@@ -160,6 +160,9 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, busy, reconnect
   return (
     <section className="controller-ballot controller-seats" aria-labelledby="controller-seats-title">
       <h1 id="controller-seats-title">{team ? "Waiting for the host" : "Pick a side"}</h1>
+      {matchFormat && (
+        <p className="controller-match-format">Best of {matchFormat.bestOf} · First to {matchFormat.winsNeeded}</p>
+      )}
       {team && <StatusMessage kind="success">{"You're on Team " + team.toUpperCase() + "."}</StatusMessage>}
       {hostAway && <StatusMessage kind="waiting">TV disconnected. Stay here to reconnect.</StatusMessage>}
       {!hostAway && reconnecting && <StatusMessage kind="waiting">Reconnecting… Your seat is saved.</StatusMessage>}
@@ -282,7 +285,7 @@ export function ControllerView({
   onClear, onClearActions, onStick, onHoldDirection, onReleaseDirection, onAction, direction,
   roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   authChecked, seatRestore, onRestoreSeat,
-  live, seatingOpen, openSeats, roster, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
+  live, seatingOpen, openSeats, roster, matchFormat, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
   ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady,
@@ -606,7 +609,7 @@ export function ControllerView({
 
   if (live && (!team || (seatingOpen && !practicing))) {
     return roomController(
-      <ControllerSeats team={team} openSeats={openSeats} roster={roster} seatingOpen={seatingOpen}
+      <ControllerSeats team={team} openSeats={openSeats} roster={roster} seatingOpen={seatingOpen} matchFormat={matchFormat}
         busy={leaving ? "leave" : changingSide} reconnecting={reconnecting} hostAway={hostAway} error={error}
         rematchStatus={rematchStatus} practiceAvailable={practiceAvailable && !leaving}
         onPractice={startPracticeACB} onPickSide={onPickSide} />,
