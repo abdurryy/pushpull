@@ -71,7 +71,7 @@ In Wraparound ([#84](https://github.com/abdurryy/pushpull/issues/84)), crossing 
 
 **Try it.** Open `/demo?mode=wraparound` for the keyboard board. In a hosted room, open the vote and choose Wraparound on the phones when it appears on the ballot. On the keyboard, Edge hook uses `1 2 3 4` and Slipstream uses `5 6 7 8`, in player order. Both phones on each team show Wraparound’s two actions and their live states.
 
-Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` for crossings, occupied exits and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated players and `npm run test:room` steers across a seam through the phone joystick.
+Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` for crossings, occupied exits and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated players and `npm run test:room -- --mode wraparound --seed 42` checks seam movement, both phone actions, a timeout win and replay in a four-controller room.
 
 ## Checkpoint Chase
 
