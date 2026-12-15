@@ -40,7 +40,7 @@ async function checkProfile() {
 
   await eventually(() => first.model.profileLoadStatus === "loaded" && second.model.profileLoadStatus === "loaded");
   assert.deepEqual({ ...first.model.profile }, {
-    displayName: "Ada", avatar: user.photoUrl, leftHanded: false, vibration: true,
+    displayName: "Ada", avatar: user.photoUrl, leftHanded: false, vibration: true, steeringStyle: "drag",
   });
   assert.equal((await get(ref(first.db, profilePath))).exists(), false);
 
@@ -55,7 +55,7 @@ async function checkProfile() {
   fresh.model.setDisplayName("Discard this edit");
   await eventually(() => fresh.model.profileLoadStatus === "loaded");
   const expected = { displayName: "Ada Pilot", avatar: user.photoUrl, leftHanded: true, vibration: false };
-  assert.deepEqual({ ...fresh.model.profile }, expected);
+  assert.deepEqual({ ...fresh.model.profile }, { ...expected, steeringStyle: "drag" });
   assert.deepEqual((await get(ref(first.db, userPath))).val().profile, expected);
   assert.equal(fresh.model.profileSaveStatus, "idle");
 
@@ -111,9 +111,55 @@ async function checkProfile() {
   assert.equal((await get(ref(second.db, profilePath))).exists(), false);
 }
 
+async function checkSteeringPreference() {
+  const uid = "steering-" + crypto.randomUUID();
+  const user = { uid, name: "Ada" };
+  const path = "users/" + uid + "/profile";
+  const first = client(uid);
+  const legacy = { displayName: "Ada", leftHanded: true, vibration: false };
+  await set(ref(first.db, path), legacy);
+  first.model.setUser(user);
+  await eventually(() => first.model.profileLoadStatus === "loaded");
+  assert.deepEqual({ ...first.model.profile }, { ...legacy, avatar: null, steeringStyle: "drag" });
+
+  first.model.setSteeringStyle("invalid");
+  assert.equal(first.model.profile.steeringStyle, "drag");
+  assert.equal(first.model.profileSaveStatus, "idle");
+  first.model.setSteeringStyle("buttons");
+  await eventually(() => first.model.profileSaveStatus === "saved");
+  assert.deepEqual((await get(ref(first.db, path))).val(), { ...legacy, steeringStyle: "buttons" });
+  await assert.rejects(set(ref(first.db, path + "/steeringStyle"), "invalid"), /permission.denied/i);
+
+  const reloaded = client(uid);
+  reloaded.model.setUser(user);
+  await eventually(() => reloaded.model.profileLoadStatus === "loaded");
+  assert.equal(reloaded.model.profile.steeringStyle, "buttons");
+  assert.equal(reloaded.model.profile.leftHanded, true);
+  assert.equal(reloaded.model.profile.vibration, false);
+
+  const otherUser = { uid: uid + "-other", name: "Bo" };
+  const other = client(otherUser.uid);
+  other.model.setUser(otherUser);
+  await eventually(() => other.model.profileLoadStatus === "loaded");
+  assert.equal(other.model.profile.steeringStyle, "drag");
+  await assert.rejects(get(ref(other.db, path)), /permission.denied/i);
+
+  reloaded.model.setUser(otherUser);
+  assert.equal(reloaded.model.profile, null);
+  await eventually(() => reloaded.model.profileLoadStatus === "error");
+  reloaded.model.setUser(user);
+  await eventually(() => reloaded.model.profileLoadStatus === "loaded");
+  assert.equal(reloaded.model.profile.steeringStyle, "buttons");
+
+  reloaded.model.setSteeringStyle("drag");
+  await eventually(() => reloaded.model.profileSaveStatus === "saved");
+  assert.equal((await get(ref(first.db, path + "/steeringStyle"))).val(), "drag");
+}
+
 try {
   await checkProfile();
-  console.log("Profile loading, concurrent saves, deletion, account isolation and database rules passed.");
+  await checkSteeringPreference();
+  console.log("Profile loading, concurrent saves, steering preference, deletion, account isolation and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();

@@ -1,4 +1,4 @@
-// View: a landscape controller with a floating stick and independent action touch zones.
+// View: a landscape controller with drag or button steering and independent action touch zones.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Countdown } from "./countdown.jsx";
@@ -13,6 +13,12 @@ const previewButtons = [
   { id: "ping", label: "Ping", icon: "radar" },
   { id: "shed", label: "Shed", icon: "content_cut" },
   { id: "hold", label: "Hold up", icon: "front_hand" },
+];
+const directions = [
+  { id: "up", label: "Up" },
+  { id: "left", label: "Left" },
+  { id: "right", label: "Right" },
+  { id: "down", label: "Down" },
 ];
 const actionStateText = { ready: "Ready", pending: "Pending", spent: "Spent", cooldown: "Cooling down" };
 const emptyFeedback = { confirmations: [], denial: null };
@@ -89,7 +95,7 @@ function useControllerWakeLock(enabled) {
   }, [enabled]);
 }
 
-function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }) {
+function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, showStickPreview }) {
   const closed = ballot.winner || ballot.counting;
   const title = round ? (round.ready ? "Ready" : "Waiting for the next round")
     : ballot.winner ? ballot.winner + " won the vote." : ballot.counting ? "Counting votes…" : "Vote for a game mode";
@@ -107,7 +113,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }
       {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
       <VoteOptions {...ballot} voterId={voterId} team={team} onVote={closed ? undefined : onVote} />
-      {ballot.winner && <ControllerStickPreview />}
+      {ballot.winner && showStickPreview && <ControllerStickPreview />}
       {round && <p className="controller-round-turn">
         <span className="icon" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -195,7 +201,7 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, busy, reconnect
   );
 }
 
-function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }) {
+function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, showStickPreview }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
@@ -214,7 +220,7 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
-      {round.mode && <ControllerStickPreview />}
+      {round.mode && showStickPreview && <ControllerStickPreview />}
       <p className="controller-round-turn">
         <span className="icon" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -258,7 +264,7 @@ function releaseCapture({ element, id }) {
   if (element.hasPointerCapture(id)) element.releasePointerCapture(id);
 }
 
-function releaseActionCaptures(pointers) {
+function releaseCaptures(pointers) {
   const held = [...pointers.values()];
   pointers.clear();
   held.forEach(releaseCapture);
@@ -273,17 +279,20 @@ function switcherooStatus(cue) {
 }
 
 export function ControllerView({
-  onClear, onClearActions, onStick, onAction, direction, roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  onClear, onClearActions, onStick, onHoldDirection, onReleaseDirection, onAction, direction,
+  roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   authChecked, seatRestore, onRestoreSeat,
   live, seatingOpen, openSeats, roster, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
   ballot, onVote, voterId, countdown, roundPaused, inputRoundId, betweenRounds, onReady,
-  leftHanded = false, vibration = true, heldActions = {}
+  leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
   const stickPad = useRef(null);
   const stickPointer = useRef(null);
+  const directionPointers = useRef(new Map());
+  const directionKeys = useRef(new Map());
   const buttonPointers = useRef(new Map());
   const buttonKeys = useRef(new Map());
   const [mode, setMode] = useState("setup");
@@ -296,6 +305,8 @@ export function ControllerView({
   const connectionPaused = Boolean(unavailable || reconnecting || hostAway || leaving);
   const inputPaused = connectionPaused || roundPaused || Boolean(ballot);
   const waitingForNextMatch = Boolean(rematchStatus);
+  const buttonSteering = steeringStyle === "buttons";
+  const directionsDisabled = inputPaused || waitingForNextMatch;
   const buttons = live ? actionPanel?.slots ?? [] : previewButtons;
   const actionContext = [actionPanel?.id, ...buttons.map(function idCB(button) { return button.id; })].join("|");
 
@@ -312,7 +323,9 @@ export function ControllerView({
       const pointer = stickPointer.current;
       stickPointer.current = null;
       if (pointer) releaseCapture(pointer);
-      releaseActionCaptures(buttonPointers.current);
+      releaseCaptures(directionPointers.current);
+      directionKeys.current.clear();
+      releaseCaptures(buttonPointers.current);
       buttonKeys.current.clear();
       setStick(null);
       setShownFeedback(emptyFeedback);
@@ -348,11 +361,11 @@ export function ControllerView({
       landscape.removeEventListener("change", clearACB);
       onClear();
     };
-  }, [onClear, inputPaused, roundPaused, inputRoundId, leftHanded, waitingForNextMatch, live, practicing]);
+  }, [onClear, inputPaused, roundPaused, inputRoundId, leftHanded, steeringStyle, waitingForNextMatch, live, practicing]);
 
   useEffect(function resetActionTouchesACB() {
     // A replacement keeps its slot but must never inherit the old action's held pointer.
-    releaseActionCaptures(buttonPointers.current);
+    releaseCaptures(buttonPointers.current);
     buttonKeys.current.clear();
     onClearActions();
     setShownFeedback(emptyFeedback);
@@ -428,6 +441,38 @@ export function ControllerView({
     stickPointer.current = null;
     setStick(null);
     onStick("idle");
+  }
+
+  function directionDownACB(event) {
+    const { pointerId, currentTarget, button } = event;
+    if (directionsDisabled || directionPointers.current.has(pointerId) || button !== 0) return;
+    currentTarget.setPointerCapture(pointerId);
+    directionPointers.current.set(pointerId, { id: pointerId, element: currentTarget });
+    if (onHoldDirection(currentTarget.value, "pointer:" + pointerId) && vibration) vibrateAction();
+  }
+
+  function directionReleaseACB(event) {
+    if (directionPointers.current.delete(event.pointerId)) onReleaseDirection("pointer:" + event.pointerId);
+  }
+
+  function directionKeyDownACB(event) {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    const name = event.currentTarget.value;
+    if (directionsDisabled || event.repeat || directionKeys.current.has(name)) return;
+    directionKeys.current.set(name, event.key);
+    if (onHoldDirection(name, "key:" + name) && vibration) vibrateAction();
+  }
+
+  function directionKeyUpACB(event) {
+    if (directionKeys.current.get(event.currentTarget.value) !== event.key) return;
+    event.preventDefault();
+    directionBlurACB(event);
+  }
+
+  function directionBlurACB(event) {
+    const name = event.currentTarget.value;
+    if (directionKeys.current.delete(name)) onReleaseDirection("key:" + name);
   }
 
   function actionDownACB(event) {
@@ -577,13 +622,13 @@ export function ControllerView({
 
   if (ballot) {
     return roomController(<ControllerBallot ballot={ballot} round={betweenRounds} voterId={voterId} team={team}
-      reconnecting={reconnecting || hostAway} onVote={onVote} />);
+      reconnecting={reconnecting || hostAway} onVote={onVote} showStickPreview={!buttonSteering} />);
   }
 
   if (betweenRounds) {
     return roomController(
       <ControllerRoundBreak round={betweenRounds} countdown={countdown}
-        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
+        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} showStickPreview={!buttonSteering} />,
     );
   }
 
@@ -605,31 +650,49 @@ export function ControllerView({
         <div className="controller-landscape controller-setup">
           <Link className="button button-text" to="/">Back to home</Link>
           <h1>Controller preview</h1>
-          <p>Try the stick and buttons on this phone.</p>
+          <p>{buttonSteering ? "Try the direction buttons and actions on this phone." : "Try the stick and buttons on this phone."}</p>
           {entry}
         </div>
       ) : (
         <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
-          <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
-            aria-disabled={inputPaused} data-dragging={Boolean(stick)}
-            onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
-            onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
-            <div className="controller-stick-pad" ref={stickPad}>
+          {buttonSteering ? (
+            <div className="controller-directions" role="group" aria-label="Direction buttons" aria-disabled={directionsDisabled}>
               {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-              <span className="controller-stick-guide" aria-hidden="true">
-                <span className="icon">keyboard_arrow_up</span>
-                <span className="icon">keyboard_arrow_left</span>
-                <span className="icon">keyboard_arrow_right</span>
-                <span className="icon">keyboard_arrow_down</span>
-              </span>
-              <span className="controller-stick-label">Drag to steer</span>
-              <span className="controller-stick-ring" aria-hidden="true"
-                style={stick ? { "--stick-x": stick.x + "px", "--stick-y": stick.y + "px" } : undefined}>
-                <span className="controller-stick-thumb"
-                  style={stick ? { transform: "translate(" + stick.dx + "px, " + stick.dy + "px)" } : undefined} />
-              </span>
+              {directions.map(function directionCB({ id, label }) {
+                return (
+                  <button key={id} type="button" className="controller-direction" value={id}
+                    data-held={direction === id} disabled={directionsDisabled}
+                    onPointerDown={directionDownACB} onPointerUp={directionReleaseACB}
+                    onPointerCancel={directionReleaseACB} onLostPointerCapture={directionReleaseACB}
+                    onKeyDown={directionKeyDownACB} onKeyUp={directionKeyUpACB} onBlur={directionBlurACB}>
+                    <span className="icon" aria-hidden="true">{"keyboard_arrow_" + id}</span>
+                    {label}
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          ) : (
+            <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
+              aria-disabled={inputPaused} data-dragging={Boolean(stick)}
+              onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
+              onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
+              <div className="controller-stick-pad" ref={stickPad}>
+                {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
+                <span className="controller-stick-guide" aria-hidden="true">
+                  <span className="icon">keyboard_arrow_up</span>
+                  <span className="icon">keyboard_arrow_left</span>
+                  <span className="icon">keyboard_arrow_right</span>
+                  <span className="icon">keyboard_arrow_down</span>
+                </span>
+                <span className="controller-stick-label">Drag to steer</span>
+                <span className="controller-stick-ring" aria-hidden="true"
+                  style={stick ? { "--stick-x": stick.x + "px", "--stick-y": stick.y + "px" } : undefined}>
+                  <span className="controller-stick-thumb"
+                    style={stick ? { transform: "translate(" + stick.dx + "px, " + stick.dy + "px)" } : undefined} />
+                </span>
+              </div>
+            </div>
+          )}
           <div className="controller-actions" data-count={buttons.length} role="group" aria-label="Actions">
             {!buttons.length && !practicing && !roundPaused && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
               {actionPanel?.loading ? "Getting actions from the TV…" : "This mode has no actions."}

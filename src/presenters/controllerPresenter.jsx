@@ -14,6 +14,7 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       actionFeedback={hasTeam ? room.actionFeedback : undefined}
       actionDenial={hasTeam ? room.actionDenial : null}
       leftHanded={app.profile?.leftHanded}
+      steeringStyle={app.profile?.steeringStyle}
       vibration={app.profile?.vibration}
       roomCode={room?.code}
       authChecked={app.authChecked}
@@ -47,6 +48,8 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       onReady={hasTeam ? room.setReady : undefined}
       playingMode={hasTeam && room.liveMatch?.phase === "playing" ? room.winningModeLabel : null}
       onStick={controller.setStick}
+      onHoldDirection={controller.holdDirection}
+      onReleaseDirection={controller.releaseDirection}
       onAction={controller.setActionHeld}
       onClearActions={controller.clearActions}
       onClear={controller.clearInput}
