@@ -408,7 +408,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         if (!rematchOf && !modes.length) modes.push(DOUBLE_SNAKE);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
         const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf, bestOf };
-        const written = await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
+        const written = await writeOpeningVote(code, requestId, vote);
         if (!written && this.requestId === requestId && this.liveMatch?.activeRoundId !== id) {
           this.setError(new Error("Couldn't open the vote. Try again or create a new room."));
         }
@@ -1050,6 +1050,20 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (model.requestId === request) {
         model.failRestore("Couldn't reach your room " + code + ". Check the connection and try again.", true, false);
       }
+    }
+  }
+
+  async function writeOpeningVote(code, requestId, vote) {
+    try {
+      return await sync.updateMatch(code, function openVoteACB(match) { return openVote(match, vote); });
+    } catch (error) {
+      // Hosting and the database rules deploy separately. Older rules reject the optional match length.
+      const canRetry = vote.bestOf && error.code === "PERMISSION_DENIED"
+        && model.requestId === requestId && model.actionHostEpoch === vote.epoch && model.canStart;
+      if (!canRetry) throw error;
+      return sync.updateMatch(code, function openLegacyVoteACB(match) {
+        return openVote(match, { ...vote, bestOf: null });
+      });
     }
   }
 
