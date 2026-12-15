@@ -633,6 +633,9 @@ async function hostWithMatch(t, match, modes, findMode) {
     return true;
   };
   sync.readBallots = async function readBallotsACB() { return model.currentBallots; };
+  sync.setRoundResult = async function setRoundResultACB(code, id, result) {
+    model.receiveRoom({ ...model.room, roundResults: { ...model.room.roundResults, [id]: { ...result, finishedAt: Date.now() } } });
+  };
   await model.createRoom();
   const seats = { s1: "ada", s2: "max", s3: "bo", s4: "kim" };
   // Ten minutes, so a three-round series with full mode intros and countdowns fits before the room expires.
@@ -1057,6 +1060,7 @@ test("three rounds keep their distinct vote winners and launch once with the sam
   assert.equal(writes.filter(match => match.phase === "voting").length, 3);
   assert.deepEqual(ids.map(id => model.liveMatch.rounds[id].voteResult.modeId), winners);
   assert.equal(writes.filter(match => match.phase === "playing").length, 3);
+  assert.deepEqual(ids.map(id => model.room.roundResults[id].outcome), ["b", "b", "b"]);
 });
 
 async function phoneWithActions(t, send) {

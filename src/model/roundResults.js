@@ -11,6 +11,18 @@ export function countRoundApples(counts, events) {
   return next;
 }
 
+// What the phones need to save the round in their own history (#30): the outcome and each team's counts.
+// A cancel is one tug: the moment two teammates start pulling apart.
+export function sharedRoundResult(outcome, apples, teamwork) {
+  return {
+    outcome,
+    teams: {
+      a: { apples: apples.a, cancellations: teamwork.a.tugs },
+      b: { apples: apples.b, cancellations: teamwork.b.tugs },
+    },
+  };
+}
+
 function roundHighlight(teamwork) {
   const lateTugs = teams.filter(team => teamwork?.[team]?.lateTug);
   if (lateTugs.length) return { kind: "lateTug", teams: lateTugs };

@@ -5,7 +5,7 @@ import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
-import { countRoundApples, summarizeRound } from "./roundResults.js";
+import { countRoundApples, sharedRoundResult, summarizeRound } from "./roundResults.js";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
@@ -587,6 +587,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = { ...this.round, score: this.matchSeries.score };
       }
       this.regularScore = this.round.score;
+      const result = sharedRoundResult(this.round.outcome, this.appleCounts, this.teamwork);
+      this.remoteRoom?.publishRoundResult?.(this.roundActions.id, result);
       this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner));
       if (this.matchSeries?.winner) return;
       this.resultSeconds = RESULT_SECONDS;

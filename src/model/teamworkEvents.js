@@ -10,7 +10,7 @@ export const HIGHLIGHT_STREAK_TICKS = 2 * SYNC_TICKS;
 const LATE_TUG_SECONDS = 3;
 
 export function startTeamwork() {
-  const team = { tugging: false, streak: 0, longestStreak: 0, lateTug: false };
+  const team = { tugging: false, tugs: 0, streak: 0, longestStreak: 0, lateTug: false };
   return { a: { ...team }, b: { ...team } };
 }
 
@@ -36,6 +36,7 @@ export function teamworkEvents(previous, inputs, round, combineSticks, seconds =
     const crashed = round.stepEvents?.some(event => event.kind === "crash" && event.team === team);
     state[team] = {
       tugging,
+      tugs: last.tugs + Number(newTug),
       streak,
       longestStreak: crashed ? last.longestStreak : Math.max(last.longestStreak, streak),
       lateTug: last.lateTug || Boolean(!crashed && newTug && seconds > 0 && seconds <= LATE_TUG_SECONDS),

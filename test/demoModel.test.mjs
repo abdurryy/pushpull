@@ -324,6 +324,28 @@ test("the hosted rematch keeps the result visible until a fresh round resets the
   assert.deepEqual(game.inputs, [null, null, null, null]);
 });
 
+test("a finished room round shares its outcome, apples and cancels with the phones once", function () {
+  const game = makeDemoModel();
+  const shared = [];
+  const room = {
+    code: "SHRE",
+    canStart: true,
+    steering: ["left", "right", "up", null],
+    publishRoundResult(id, result) { shared.push([id, result]); },
+  };
+  game.startRound(DOUBLE_SNAKE, null, room, null, "shared-round");
+  // Team A pulls apart for two ticks in a row, which is one cancel.
+  game.tick(game.deadline - 50000);
+  game.tick(game.deadline - 49000);
+  runInAction(function aLeadsACB() { game.appleCounts = { a: 3, b: 1 }; });
+  room.steering = ["left", null, null, null];
+  finishAtWall(game);
+  assert.deepEqual(shared, [["shared-round", {
+    outcome: "b",
+    teams: { a: { apples: 3, cancellations: 1 }, b: { apples: 1, cancellations: 0 } },
+  }]]);
+});
+
 test("the lobby's match settings follow the host's choice and lock once the match starts", function () {
   const game = makeDemoModel();
   const room = { code: "L0CK", canStart: true, steering: ["left", null, null, null] };

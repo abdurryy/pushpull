@@ -250,6 +250,24 @@
             ".validate": false
           }
         },
+        "roundResults": {
+          "$id": {
+            ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && !data.exists() && newData.exists() && root.child('rooms').child($code).child('match').child('activeRoundId').val() == $id && root.child('rooms').child($code).child('match').child('rounds').child($id).child('voteResult').exists()",
+            ".validate": "newData.hasChildren(['outcome', 'finishedAt', 'teams'])",
+            "outcome": { ".validate": "newData.val() == 'a' || newData.val() == 'b' || newData.val() == 'tie'" },
+            "finishedAt": { ".validate": "newData.val() == now" },
+            "teams": {
+              ".validate": "newData.hasChildren(['a', 'b'])",
+              "$team": {
+                ".validate": "($team == 'a' || $team == 'b') && newData.hasChildren(['apples', 'cancellations'])",
+                "apples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+                "cancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          }
+        },
         "testRun": {
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && (!newData.exists() || (root.child('roomTesters').child(auth.uid).val() == true && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && !newData.parent().child('players').exists() && !newData.parent().child('seats').exists() && ((data.exists() && newData.child('id').val() == data.child('id').val() && newData.child('expiresAt').val() == data.child('expiresAt').val() && data.child('live').child(data.child('id').val()).val() == true) || (newData.child('phase').val() == 'ready' && newData.child('live').child(newData.child('id').val()).val() == true && (!data.exists() || data.child('expiresAt').val() <= now || data.child('phase').val() == 'passed' || data.child('phase').val() == 'failed' || !data.child('live').child(data.child('id').val()).exists())))))",
           ".validate": "newData.hasChildren(['id', 'expiresAt', 'phase'])",
