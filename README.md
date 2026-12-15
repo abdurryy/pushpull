@@ -25,7 +25,7 @@ The first game mode is **Double Snake**: eat apples to grow and make the other t
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
 - **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain adds a movement step, and night darkens the board.
-- **Saved per user:** display name, avatar, handedness and vibration settings in Firebase after sign-in.
+- **Saved per user:** display name, avatar, steering style, handedness and vibration settings in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
 ## Team
@@ -230,12 +230,12 @@ _Required in the mid-project review._
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
 - Homepage: explains Double Snake, links to the shared screen and phone setup, and offers Google sign-in
-- Account profile (`/profile`): edit the display name, choose the controller layout and vibration, and sign out. Preferences apply in the preview and in rooms.
+- Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
-- Per-account profile persistence for display name, Google avatar, handedness and vibration in Firebase
+- Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - TV mode picker (`/tv/modes`, linked from the lobby): every approved mode with its still and one-line rule, playable modes marked apart from the ones coming soon, and keyboard picking
