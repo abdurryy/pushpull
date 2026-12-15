@@ -11,6 +11,10 @@ import {
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
 const BUTTONS = ["dash", "ping", "shed", "hold"];
+// A phone confirms a held direction every second. After three silent seconds the TV lets go of it.
+const HOLD_SIGNAL_MS = 1000;
+const HOLD_TIMEOUT_MS = 3000;
+const HOLD_CHECK_MS = 500;
 const VOTE_PHASES = ["voting", "resolving", "modeIntro", "countdown"];
 // Double Snake is two against two: a round can start only with exactly this many players on each team.
 const TEAM_SIZE = 2;
@@ -66,6 +70,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     removingUid: null,
     hostRecovery: null,
     stick: "idle",
+    // TV: when each phone last confirmed its direction, and whether the TV has let go of it.
+    heldInputs: {},
     readyRoundId: null,
     // Counts how often the server dropped this phone's input record, so the phone registers again.
     inputResets: 0,
@@ -146,8 +152,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const inputs = this.room.inputs;
       const epoch = this.room.hostInputEpoch;
       const roundId = this.steeringRoundId;
+      const heldInputs = this.heldInputs;
       function stickFor(player) {
         const input = inputs?.[player?.id];
+        if (heldInputs[player?.id]?.released) return null;
         // A delayed phone can still send lobby input without having seen Go.
         if (input?.hostInputEpoch !== epoch || (roundId && input?.stickRoundId !== roundId)) return null;
         const stick = input?.stick;
@@ -797,6 +805,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const previousReadyWindow = this.readyWindowRoundId;
       const previousSide = this.side;
       this.room = room;
+      if (this.role === "host") this.updateHeldInputs(room.inputs ?? {});
       if (this.countdownInputPaused && !previousCountdown) this.goUntil = null;
       if (this.role === "player") {
         if (previousReadyWindow !== this.readyWindowRoundId || previousSide !== this.side) this.setReady(false);
@@ -820,6 +829,28 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
       this.finishHostRecovery();
       this.updateTestTime();
+    },
+
+    // A new direction starts a fresh hold. A repeated signal only extends a hold the TV has not let go of,
+    // so signals that arrive late after a lost connection can't bring an old direction back.
+    updateHeldInputs(inputs) {
+      const now = Date.now();
+      const next = {};
+      for (const [uid, { stick, heldAt, hostInputEpoch }] of Object.entries(inputs)) {
+        const previous = this.heldInputs[uid];
+        const samePress = previous?.stick === stick && previous.hostInputEpoch === hostInputEpoch;
+        const seenAt = samePress && previous.heldAt === heldAt ? previous.seenAt : now;
+        next[uid] = { stick, heldAt, hostInputEpoch, seenAt, released: samePress && previous.released };
+      }
+      this.heldInputs = next;
+    },
+
+    // A phone that never sent heldAt (older app or database rules) keeps steering as before.
+    releaseSilentInputs() {
+      const now = Date.now();
+      for (const input of Object.values(this.heldInputs)) {
+        if (input.heldAt && input.stick !== "idle" && now - input.seenAt >= HOLD_TIMEOUT_MS) input.released = true;
+      }
     },
 
     // Each change gets a new id, so the TV plays it exactly once.
@@ -988,6 +1019,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.code = null;
       this.room = null;
       this.role = null;
+      this.heldInputs = {};
       this.loading = false;
       this.pendingSide = null;
       this.clearSteering();
@@ -1326,9 +1358,36 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
   );
 
+  let holdSignal;
+  const stopHoldSignal = reaction(
+    function holdingStickACB() { return model.role === "player" && model.inputReady && model.stick !== "idle"; },
+    function signalHoldACB(holding) {
+      clearInterval(holdSignal);
+      if (!holding) return;
+      function sendSignalACB() {
+        // Older database rules refuse the signal. Steering still works, so stop quietly until the next press.
+        sync.keepStickHeld(model.code, model.user.uid).catch(function stopSignalACB() { clearInterval(holdSignal); });
+      }
+      sendSignalACB();
+      holdSignal = setInterval(sendSignalACB, HOLD_SIGNAL_MS);
+    },
+  );
+  let holdCheck;
+  const stopHoldCheck = reaction(
+    function someoneSteeringACB() { return model.role === "host" && model.steering.some(Boolean); },
+    function checkHoldsACB(steering) {
+      clearInterval(holdCheck);
+      if (steering) holdCheck = setInterval(model.releaseSilentInputs, HOLD_CHECK_MS);
+    },
+  );
+
   return {
     model,
     dispose() {
+      stopHoldSignal();
+      clearInterval(holdSignal);
+      stopHoldCheck();
+      clearInterval(holdCheck);
       stopConnection();
       stopServerOffset();
       stopRoom?.();

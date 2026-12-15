@@ -748,6 +748,7 @@ async function countdownPhone(t, presses = [], offset = 0, readyWrites = [], aft
   sync.joinRoom = async function joinRoomACB(code) { return code; };
   sync.openInput = async function openInputACB() {};
   sync.setStick = async function setStickACB(code, uid, direction, roundId) { presses.push([direction, roundId]); };
+  sync.keepStickHeld = async function keepStickHeldACB() {};
   sync.sendButton = async function sendButtonACB(code, uid, button) { presses.push(button); };
   sync.setReady = async function setReadyACB(code, uid, roundId) {
     readyWrites.push({ code, uid, roundId });
@@ -845,6 +846,44 @@ test("an interrupted touch returns the phone and the room to neutral, and a fres
   assert.equal(controller.setActionHeld("dash", true), true);
   controller.setStick("up");
   assert.deepEqual(presses.slice(3), ["dash", ["up", null]]);
+});
+
+test("the TV lets go of a direction when the phone goes silent, until a new press (#208)", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const tv = await hostWithPlayers(FULL_TEAMS);
+  // Leaving stops the timer that checks held directions.
+  t.after(tv.leaveRoom);
+  function receiveStick(stick, heldAt) {
+    tv.receiveRoom({ ...tv.room, inputs: { ada: { stick, heldAt, hostInputEpoch: "host-epoch" } } });
+  }
+
+  receiveStick("right", 1);
+  t.mock.timers.tick(2000);
+  receiveStick("right", 2);
+  t.mock.timers.tick(2000);
+  tv.releaseSilentInputs();
+  assert.equal(tv.steering[0], "right", "a confirmed hold keeps steering");
+
+  t.mock.timers.tick(1000);
+  tv.releaseSilentInputs();
+  assert.equal(tv.steering[0], null, "three silent seconds let go");
+  receiveStick("right", 3);
+  assert.equal(tv.steering[0], null, "a late signal does not bring the old direction back");
+
+  receiveStick("idle", 3);
+  receiveStick("right", 3);
+  assert.equal(tv.steering[0], "right", "a fresh press steers again");
+});
+
+test("a phone on older rules, without hold signals, keeps steering (#208)", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const tv = await hostWithPlayers(FULL_TEAMS);
+  // Leaving stops the timer that checks held directions.
+  t.after(tv.leaveRoom);
+  tv.receiveRoom({ ...tv.room, inputs: { ada: { stick: "right", hostInputEpoch: "host-epoch" } } });
+  t.mock.timers.tick(10_000);
+  tv.releaseSilentInputs();
+  assert.equal(tv.steering[0], "right");
 });
 
 test("the scorecard uses each player's synced readiness and the next ballot clears it", async function (t) {
