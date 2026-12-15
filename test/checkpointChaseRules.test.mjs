@@ -94,6 +94,7 @@ test("the board gets every checkpoint still to clear, with its label and only th
   assert.deepEqual(teamA.map(function labelCB(marker) { return marker.label; }), ["A2", "A3"]);
   assert.deepEqual(teamB.map(function labelCB(marker) { return marker.label; }), ["B1", "B2", "B3"]);
   assert.deepEqual(teamA.map(function activeCB(marker) { return marker.active; }), [true, false]);
+  assert.deepEqual(teamB.map(function activeCB(marker) { return marker.active; }), [true, false, false]);
   assert.deepEqual({ x: teamA[0].x, y: teamA[0].y }, nextCheckpoint(round, "a"));
   assert.deepEqual(checkpointMarkers({ ...round, progress: { a: CHECKPOINT_COUNT, b: CHECKPOINT_COUNT } }), []);
 });

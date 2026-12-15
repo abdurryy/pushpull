@@ -23,7 +23,9 @@ export function boardLabel(snakes, box) {
     if (snake.frozenTicks) state += " and is frozen";
     return team + state;
   });
-  if (box) descriptions.push("Lucky Box at column " + (box.x + 1) + ", row " + (box.y + 1));
+  // The Orchard Sprint crate gives an action back, so it is named like its notice, not as a Lucky Box.
+  const boxName = box?.kind === "refill" ? "Action crate" : "Lucky Box";
+  if (box) descriptions.push(boxName + " at column " + (box.x + 1) + ", row " + (box.y + 1));
   return descriptions.join(". ");
 }
 
