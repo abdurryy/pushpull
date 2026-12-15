@@ -33,6 +33,12 @@ export const model = {
   profileSaveStatus: "idle",
   profileRetry: 0,
 
+  // The player's finished room rounds, one row per round: { id, modeId, team, outcome, finishedAt, teamApples,
+  // teamCancellations }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
+  matchHistory: [],
+  matchHistoryStatus: "idle",
+  matchHistoryRetry: 0,
+
   cityQuery: "",
   weatherPromiseState: {},
   // The weather where the host is, found from the IP address when the TV lobby opens.
@@ -46,6 +52,8 @@ export const model = {
       this.profile = null;
       this.profileLoadStatus = user ? "loading" : "idle";
       this.profileSaveStatus = "idle";
+      this.matchHistory = [];
+      this.matchHistoryStatus = user ? "loading" : "idle";
     }
     this.user = user;
     this.authChecked = true;
@@ -85,6 +93,28 @@ export const model = {
 
   setSteeringStyle(style) {
     if (this.profile && (style === "drag" || style === "buttons")) this.profile.steeringStyle = style;
+  },
+
+  // A room round ended. The room can deliver the same round again after a reload, so each id is added once.
+  addMatch(match) {
+    if (!this.user || this.matchHistory.some(function sameRoundCB(saved) { return saved.id === match.id; })) return;
+    this.matchHistory = [...this.matchHistory, match];
+  },
+
+  // The saved rows arrive as { roundId: row }. A round that ended while they were loading is kept.
+  receiveMatchHistory(savedRows) {
+    const addedWhileLoading = this.matchHistory;
+    this.matchHistory = Object.entries(savedRows).map(function toMatchCB([id, row]) { return { ...row, id }; });
+    addedWhileLoading.forEach(this.addMatch, this);
+    this.matchHistoryStatus = "loaded";
+  },
+
+  setMatchHistoryStatus(status) {
+    this.matchHistoryStatus = status;
+  },
+
+  retryMatchHistory() {
+    this.matchHistoryRetry += 1;
   },
 
   // The auth service starts a sign-in or sign-out and hands the model the promise.
