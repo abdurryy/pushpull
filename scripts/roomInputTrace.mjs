@@ -1,4 +1,4 @@
-// Browser test fixture: observe TV receipt and record exactly what the round rules step receives.
+// Browser test fixture: time a phone press from TV receipt through the round tick to the first painted frame.
 import { reaction } from "mobx";
 import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
 
@@ -28,7 +28,10 @@ export function watchRoomInput(room) {
     const before = round.a.body[0];
     const after = next.a.body[0];
     const teamAMoved = before.x !== after.x || before.y !== after.y;
-    ticks.push({ tick: options.tick, inputs: [...options.inputs], time, teamAMoved });
+    const entry = { tick: options.tick, inputs: [...options.inputs], time, teamAMoved, paintedAt: null };
+    ticks.push(entry);
+    // The game board repaints on every animation frame, so the next frame is the first one that can show this tick.
+    requestAnimationFrame(function recordPaintACB() { entry.paintedAt = timestamp(); });
     return next;
   };
 
@@ -41,10 +44,12 @@ export function watchRoomInput(room) {
       const tick = ticks.find(function matchingTickCB(entry) {
         return entry.time >= receipt.time && entry.inputs[seat] === direction;
       });
-      if (!tick) return null;
+      if (!tick?.paintedAt) return null;
       return {
         receivedMs: Math.round(receipt.time - pressedAt),
         appliedMs: Math.round(tick.time - receipt.time),
+        paintedMs: Math.round(tick.paintedAt - tick.time),
+        visibleMs: Math.round(tick.paintedAt - pressedAt),
         tick: tick.tick,
       };
     },
