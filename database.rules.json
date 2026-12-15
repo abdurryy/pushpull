@@ -12,6 +12,19 @@
           "vibration": { ".validate": "newData.isBoolean()" },
           "steeringStyle": { ".validate": "newData.val() == 'drag' || newData.val() == 'buttons'" },
           "$other": { ".validate": false }
+        },
+        "matchHistory": {
+          "$roundId": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
+            ".validate": "$roundId.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['modeId', 'team', 'outcome', 'finishedAt', 'teamApples', 'teamCancellations'])",
+            "modeId": { ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)" },
+            "team": { ".validate": "newData.val() == 'a' || newData.val() == 'b'" },
+            "outcome": { ".validate": "newData.val() == 'a' || newData.val() == 'b' || newData.val() == 'tie'" },
+            "finishedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "teamApples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+            "teamCancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+            "$other": { ".validate": false }
+          }
         }
       }
     },
@@ -248,6 +261,24 @@
           },
           "$other": {
             ".validate": false
+          }
+        },
+        "roundResults": {
+          "$id": {
+            ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && !data.exists() && newData.exists() && root.child('rooms').child($code).child('match').child('activeRoundId').val() == $id && root.child('rooms').child($code).child('match').child('rounds').child($id).child('voteResult').exists()",
+            ".validate": "newData.hasChildren(['outcome', 'finishedAt', 'teams'])",
+            "outcome": { ".validate": "newData.val() == 'a' || newData.val() == 'b' || newData.val() == 'tie'" },
+            "finishedAt": { ".validate": "newData.val() == now" },
+            "teams": {
+              ".validate": "newData.hasChildren(['a', 'b'])",
+              "$team": {
+                ".validate": "($team == 'a' || $team == 'b') && newData.hasChildren(['apples', 'cancellations'])",
+                "apples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+                "cancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
           }
         },
         "testRun": {

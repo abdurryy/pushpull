@@ -1,7 +1,11 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { resolvePromise } from "./resolvePromise.js";
+import { getRoundMode } from "./roundModes.js";
 import { getLocalWeather, getWeatherForCity } from "../api/weatherSource.js";
+
+// How many of the latest games the profile lists.
+const RECENT_MATCHES = 5;
 
 function profileName(value) {
   if (typeof value !== "string") return "";
@@ -33,6 +37,12 @@ export const model = {
   profileSaveStatus: "idle",
   profileRetry: 0,
 
+  // The player's finished room rounds, one row per round: { id, modeId, team, outcome, finishedAt, teamApples,
+  // teamCancellations }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
+  matchHistory: [],
+  matchHistoryStatus: "idle",
+  matchHistoryRetry: 0,
+
   cityQuery: "",
   weatherPromiseState: {},
   // The weather where the host is, found from the IP address when the TV lobby opens.
@@ -46,6 +56,8 @@ export const model = {
       this.profile = null;
       this.profileLoadStatus = user ? "loading" : "idle";
       this.profileSaveStatus = "idle";
+      this.matchHistory = [];
+      this.matchHistoryStatus = user ? "loading" : "idle";
     }
     this.user = user;
     this.authChecked = true;
@@ -85,6 +97,53 @@ export const model = {
 
   setSteeringStyle(style) {
     if (this.profile && (style === "drag" || style === "buttons")) this.profile.steeringStyle = style;
+  },
+
+  // A room round ended. The room can deliver the same round again after a reload, so each id is added once.
+  addMatch(match) {
+    if (!this.user || this.matchHistory.some(function sameRoundCB(saved) { return saved.id === match.id; })) return;
+    this.matchHistory = [...this.matchHistory, match];
+  },
+
+  // The saved rows arrive as { roundId: row }. A round that ended while they were loading is kept.
+  receiveMatchHistory(savedRows) {
+    const addedWhileLoading = this.matchHistory;
+    this.matchHistory = Object.entries(savedRows).map(function toMatchCB([id, row]) { return { ...row, id }; });
+    addedWhileLoading.forEach(this.addMatch, this);
+    this.matchHistoryStatus = "loaded";
+  },
+
+  // The totals are counted from the history every time, so the two always agree.
+  get matchStats() {
+    const stats = { wins: 0, apples: 0, cancels: 0 };
+    for (const match of this.matchHistory) {
+      if (match.outcome === match.team) stats.wins += 1;
+      stats.apples += match.teamApples;
+      stats.cancels += match.teamCancellations;
+    }
+    return stats;
+  },
+
+  // The latest games first, with the mode's name and the result from this player's side.
+  get recentMatches() {
+    function newestFirstCB(first, second) { return second.finishedAt - first.finishedAt; }
+    function describeCB(match) {
+      const lostOrWon = match.outcome === match.team ? "win" : "loss";
+      return {
+        ...match,
+        modeLabel: getRoundMode(match.modeId)?.label ?? match.modeId,
+        result: match.outcome === "tie" ? "tie" : lostOrWon,
+      };
+    }
+    return this.matchHistory.slice().sort(newestFirstCB).slice(0, RECENT_MATCHES).map(describeCB);
+  },
+
+  setMatchHistoryStatus(status) {
+    this.matchHistoryStatus = status;
+  },
+
+  retryMatchHistory() {
+    this.matchHistoryRetry += 1;
   },
 
   // The auth service starts a sign-in or sign-out and hands the model the promise.

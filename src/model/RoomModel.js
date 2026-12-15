@@ -522,6 +522,15 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       });
     },
 
+    // TV: share a finished round so each phone can save it in its player's history (#30).
+    publishRoundResult(id, result) {
+      if (!this.actionHostEpoch || this.liveMatch?.activeRoundId !== id) return;
+      sync.setRoundResult(this.code, id, result).catch(function resultNotSharedACB(error) {
+        // The match goes on without it, so the TV shows no error. Only this round's history row is missing.
+        console.warn("Couldn't share the round result.", error);
+      });
+    },
+
     get liveRoundActions() {
       const current = this.room?.roundActions;
       return !this.reconnectingHost && current?.hostInputEpoch === this.room?.hostInputEpoch ? current : null;

@@ -4,7 +4,7 @@ import { deleteApp, initializeApp } from "firebase/app";
 import { connectDatabaseEmulator, get, getDatabase, ref, set } from "firebase/database";
 import { makeAutoObservable, when } from "mobx";
 import { model as appModel } from "../src/model/PushPullModel.js";
-import { connectProfileToModel } from "../src/persistence/firebaseModel.js";
+import { connectMatchHistoryToModel, connectProfileToModel } from "../src/persistence/firebaseModel.js";
 
 const clients = [];
 
@@ -17,8 +17,12 @@ function client(uid) {
   const db = getDatabase(app);
   const token = uid ? { mockUserToken: { sub: uid } } : undefined;
   connectDatabaseEmulator(db, "127.0.0.1", 9000, token);
-  const model = makeAutoObservable({ ...appModel }, {}, { autoBind: true });
-  clients.push({ app, dispose: connectProfileToModel(model, db) });
+  // Copy the getters too, so the stats follow this client's own history.
+  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(appModel));
+  const model = makeAutoObservable(copy, {}, { autoBind: true });
+  const disposeProfile = connectProfileToModel(model, db);
+  const disposeHistory = connectMatchHistoryToModel(model, db);
+  clients.push({ app, dispose() { disposeProfile(); disposeHistory(); } });
   return { db, model };
 }
 
@@ -156,10 +160,71 @@ async function checkSteeringPreference() {
   assert.equal((await get(ref(first.db, path + "/steeringStyle"))).val(), "drag");
 }
 
+// #30: a finished round is saved once, survives a reload and stays private.
+async function checkMatchHistory() {
+  const uid = "history-" + crypto.randomUUID();
+  const user = { uid, name: "Ada" };
+  const path = "users/" + uid + "/matchHistory";
+  const row = { modeId: "double-snake", team: "a", outcome: "a", finishedAt: Date.now() - 1000, teamApples: 3, teamCancellations: 2 };
+  const roundId = crypto.randomUUID();
+  const first = client(uid);
+  first.model.setUser(user);
+  // The round ends before the empty history has loaded, and must still be saved.
+  first.model.addMatch({ ...row, id: roundId });
+  await eventually(() => first.model.matchHistoryStatus === "loaded");
+  assert.deepEqual({ ...first.model.matchStats }, { wins: 1, apples: 3, cancels: 2 });
+
+  async function savedRows(count) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const rows = (await get(ref(first.db, path))).val() ?? {};
+      if (Object.keys(rows).length === count) return rows;
+      await new Promise(function waitACB(resolve) { setTimeout(resolve, 50); });
+    }
+    throw new Error("Expected " + count + " saved rounds.");
+  }
+  assert.deepEqual(await savedRows(1), { [roundId]: row });
+
+  // A reload reads the row back. The room then delivers the same round again, and nothing changes.
+  const reloaded = client(uid);
+  reloaded.model.setUser(user);
+  reloaded.model.addMatch({ ...row, id: roundId, teamApples: 9 });
+  await eventually(() => reloaded.model.matchHistoryStatus === "loaded");
+  assert.deepEqual({ ...reloaded.model.matchStats }, { wins: 1, apples: 3, cancels: 2 });
+
+  // Two open devices can add the same round. The second write finds the row and reports no error.
+  const shared = { ...row, id: crypto.randomUUID(), outcome: "b" };
+  first.model.addMatch(shared);
+  reloaded.model.addMatch(shared);
+  await savedRows(2);
+  reloaded.model.retryMatchHistory();
+  await eventually(() => reloaded.model.matchHistoryStatus === "loaded" && reloaded.model.matchHistory.length === 2);
+  assert.equal(first.model.matchHistoryStatus, "loaded");
+
+  // The rules refuse a round from the future, so the model says it isn't saved.
+  first.model.addMatch({ ...row, id: crypto.randomUUID(), finishedAt: Date.now() + 60_000 });
+  await eventually(() => first.model.matchHistoryStatus === "unsaved");
+
+  const roundRef = ref(first.db, path + "/" + roundId);
+  await assert.rejects(set(roundRef, { ...row, teamApples: 99 }), /permission.denied/i);
+  await assert.rejects(set(roundRef, null), /permission.denied/i);
+  for (const bad of [{ team: "c" }, { outcome: "win" }, { teamApples: -1 }, { teamCancellations: 1.5 }, { modeId: "" }, { extra: true }]) {
+    await assert.rejects(set(ref(first.db, path + "/" + crypto.randomUUID()), { ...row, ...bad }), /permission.denied/i);
+  }
+  const other = client(uid + "-other");
+  await assert.rejects(get(ref(other.db, path)), /permission.denied/i);
+  await assert.rejects(set(ref(other.db, path + "/" + crypto.randomUUID()), row), /permission.denied/i);
+
+  // Switching account clears the list at once. The other account's id can't read this history.
+  reloaded.model.setUser({ uid: uid + "-other", name: "Bo" });
+  assert.equal(reloaded.model.matchHistory.length, 0);
+  await eventually(() => reloaded.model.matchHistoryStatus === "error");
+}
+
 try {
   await checkProfile();
   await checkSteeringPreference();
-  console.log("Profile loading, concurrent saves, steering preference, deletion, account isolation and database rules passed.");
+  await checkMatchHistory();
+  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account isolation and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();

@@ -1,10 +1,12 @@
-// View: shows the account and lets the signed-in player edit their profile.
+// View: shows the account, the player's stats and last games, and lets them edit their profile.
 import { Link } from "react-router-dom";
 import { AccountAvatar } from "./accountAvatar.jsx";
 import { AccountSignIn } from "./accountSignIn.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./loginView.css";
 import "./profileView.css";
+
+const RESULT_LABELS = { win: "Won", loss: "Lost", tie: "Tied" };
 
 export function ProfileView(props) {
   function saveNameACB(event) {
@@ -22,6 +24,61 @@ export function ProfileView(props) {
 
   function steeringStyleChangedACB(event) {
     props.onChangeSteeringStyle(event.currentTarget.checked ? "buttons" : "drag");
+  }
+
+  function renderStat(label, value) {
+    return (
+      <div className="profile-stat">
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    );
+  }
+
+  function renderGameCB(game) {
+    const date = new Date(game.finishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const apples = game.teamApples + (game.teamApples === 1 ? " apple" : " apples");
+    return (
+      <li className="profile-game" key={game.id}>
+        <div>
+          <p className="profile-game-mode">{game.modeLabel}</p>
+          <p className="login-hint">Team {game.team.toUpperCase()}, {apples}, {date}</p>
+        </div>
+        <p className="profile-game-result">{RESULT_LABELS[game.result]}</p>
+      </li>
+    );
+  }
+
+  function renderGames() {
+    if (props.historyStatus === "error") {
+      return <StatusMessage kind="error" onRetry={props.onRetryHistory}>Couldn't load your games.</StatusMessage>;
+    }
+    if (props.historyStatus !== "loaded" && props.historyStatus !== "unsaved") {
+      return <StatusMessage>Loading your games…</StatusMessage>;
+    }
+    if (!props.recentGames.length) {
+      return (
+        <>
+          <p className="login-hint">No games yet. Join a room to play your first one.</p>
+          <Link className="button button-secondary" to="/play/join">Join a room</Link>
+        </>
+      );
+    }
+    return (
+      <>
+        {props.historyStatus === "unsaved" && (
+          <StatusMessage kind="error" onRetry={props.onRetryHistory}>Couldn't save your latest game.</StatusMessage>
+        )}
+        <dl className="profile-stats">
+          {renderStat("Wins", props.stats.wins)}
+          {renderStat("Apples", props.stats.apples)}
+          {renderStat("Cancels", props.stats.cancels)}
+        </dl>
+        <p className="login-hint">A cancel is when you and your teammate steer apart and stop your snake.</p>
+        <h3 className="profile-subheading">Last games</h3>
+        <ul className="profile-games">{props.recentGames.map(renderGameCB)}</ul>
+      </>
+    );
   }
 
   function renderSaveStatus() {
@@ -85,20 +142,28 @@ export function ProfileView(props) {
     const avatar = props.profileLoadStatus === "loaded" ? props.avatar : props.user.photoUrl;
     const pending = props.status === "loading";
     return (
-      <div className="login-card">
-        <div className="login-user">
-          <AccountAvatar name={name} photoUrl={avatar} />
-          <div>
-            <p className="login-text"><strong>{name}</strong></p>
-            <p className="login-hint">Signed in with Google</p>
+      <>
+        <div className="login-card">
+          <div className="login-user">
+            <AccountAvatar name={name} photoUrl={avatar} />
+            <div>
+              <p className="login-text"><strong>{name}</strong></p>
+              <p className="login-hint">Signed in with Google</p>
+            </div>
           </div>
         </div>
-        {renderEditor()}
-        <button className="button button-secondary" type="button" onClick={props.onSignOut} disabled={pending} aria-busy={pending}>
-          {pending ? "Signing out…" : "Sign out"}
-        </button>
-        {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
-      </div>
+        <section className="login-card" aria-labelledby="profile-games-heading">
+          <h2 className="profile-heading" id="profile-games-heading">Your games</h2>
+          {renderGames()}
+        </section>
+        <div className="login-card">
+          {renderEditor()}
+          <button className="button button-secondary" type="button" onClick={props.onSignOut} disabled={pending} aria-busy={pending}>
+            {pending ? "Signing out…" : "Sign out"}
+          </button>
+          {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
+        </div>
+      </>
     );
   }
 

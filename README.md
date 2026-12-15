@@ -25,7 +25,7 @@ The first game mode is **Double Snake**: eat apples to grow and make the other t
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
 - **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain adds a movement step, and night darkens the board.
-- **Saved per user:** display name, avatar, steering style, handedness and vibration settings in Firebase after sign-in.
+- **Saved per user:** display name, avatar, steering style, handedness, vibration settings and match history in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
 ## Team
@@ -236,6 +236,7 @@ _Required in the mid-project review._
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
+- Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it and the last five games listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - TV mode picker (`/tv/modes`, linked from the lobby): every approved mode with its still and one-line rule, playable modes marked apart from the ones coming soon, and keyboard picking
@@ -267,7 +268,6 @@ _Required in the mid-project review._
 **Planned**
 - Run the [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) with scoring, a mode change and a rematch.
 - Finish Wraparound and Closing Walls. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Checkpoint Chase and Hot Apple.
-- Add [match history and stats to the phone profile](https://github.com/abdurryy/pushpull/issues/30).
 - Run the [formative user test](https://github.com/abdurryy/pushpull/issues/107) on the deployed app and [retest the fixes](https://github.com/abdurryy/pushpull/issues/108).
 
 ## Third-party components

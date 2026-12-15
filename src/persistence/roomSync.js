@@ -314,6 +314,10 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return set(roomRef(code, "/roundActions"), snapshot);
     },
 
+    setRoundResult(code, roundId, result) {
+      return set(roomRef(code, "/roundResults/" + roundId), { ...result, finishedAt: serverTimestamp() });
+    },
+
     trackInputDisconnect(code, uid) {
       return onDisconnect(roomRef(code, "/inputs/" + uid)).remove();
     },

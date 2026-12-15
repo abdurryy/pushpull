@@ -5,12 +5,13 @@ import { model } from "./model/PushPullModel.js";
 import { ReactRoot, keepOldHashLinksWorking } from "./reactRoot.jsx";
 import { connectAuthToModel } from "./persistence/firebaseAuth.js";
 import { database } from "./persistence/firebaseConfig.js";
-import { connectProfileToModel } from "./persistence/firebaseModel.js";
+import { connectMatchHistoryToModel, connectProfileToModel } from "./persistence/firebaseModel.js";
 import { makeRoomSync } from "./persistence/roomSync.js";
 import { makeRoomModel } from "./model/RoomModel.js";
 import { makeControllerModel } from "./model/ControllerModel.js";
 import { makePracticeModel } from "./model/PracticeModel.js";
 import { makeTestSuiteModel } from "./model/TestSuiteModel.js";
+import { connectMatchHistory } from "./model/matchHistory.js";
 import { connectRoomProgress } from "./model/DemoModel.js";
 import "./styles/tokens.css";
 import "./styles/buttons.css";
@@ -25,17 +26,21 @@ const reactiveModel = makeAutoObservable(model, {}, { autoBind: true });
 // The model learns about sign-ins and sign-outs only through this listener (onAuthStateChanged).
 const disposeAuth = connectAuthToModel(reactiveModel);
 const disposeProfile = connectProfileToModel(reactiveModel, database);
+const disposeHistorySync = connectMatchHistoryToModel(reactiveModel, database);
 
 const roomSync = makeRoomSync(database);
 const { model: roomModel, dispose: disposeRoom } = makeRoomModel(roomSync, reactiveModel);
 const disposeRoomProgress = connectRoomProgress(roomModel);
+const disposeMatchHistory = connectMatchHistory(roomModel, reactiveModel);
 const { model: practiceModel, dispose: disposePractice } = makePracticeModel(roomModel);
 const { model: testSuiteModel, dispose: disposeTestSuite } = makeTestSuiteModel(roomSync, reactiveModel);
 if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
   disposeAuth?.();
   disposeProfile();
+  disposeHistorySync();
   disposePractice();
   disposeRoomProgress();
+  disposeMatchHistory();
   disposeRoom();
   disposeTestSuite();
 });
