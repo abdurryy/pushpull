@@ -47,7 +47,7 @@ test("the Wraparound actions sit on the edge the snake is heading for", function
   assert.deepEqual(actionEvent("wrap-slipstream", "a", body), { kind: "wrap-slipstream", team: "a", x: EDGE, y: 5, direction: "right" });
 });
 
-test("Tuck tail happens behind the tail, like Shed", function () {
+test("Tuck tail happens on the tail cell and points back into the body", function () {
   const body = [{ x: 9, y: 5 }, { x: 8, y: 5 }, { x: 7, y: 5 }];
-  assert.deepEqual(actionEvent("walls-tuck-tail", "a", body), { kind: "walls-tuck-tail", team: "a", x: 6, y: 5, direction: "right" });
+  assert.deepEqual(actionEvent("walls-tuck-tail", "a", body), { kind: "walls-tuck-tail", team: "a", x: 7, y: 5, direction: "right" });
 });
