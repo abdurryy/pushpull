@@ -1,6 +1,8 @@
 // Model regression: the match history keeps each round once, and the profile stats follow it.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { observable, runInAction } from "mobx";
+import { connectMatchHistory, finishedRoundsFor } from "../src/model/matchHistory.js";
 import { model } from "../src/model/PushPullModel.js";
 
 // Copies the getters too. A plain { ...model } would freeze them at their first value.
@@ -63,4 +65,44 @@ test("another account never sees the previous player's games", function () {
   profileModel.addMatch(match("two"));
   assert.deepEqual(profileModel.matchHistory, []);
   assert.equal(profileModel.matchHistoryStatus, "idle");
+});
+
+const ROOM = {
+  players: { ada: { side: "a" } },
+  match: {
+    rounds: {
+      finished: {
+        eligible: { s1: { uid: "max", team: "a" }, s3: { uid: "ada", team: "b" } },
+        voteResult: { modeId: "in-sync" },
+      },
+      interrupted: { eligible: { s3: { uid: "ada", team: "b" } }, voteResult: { modeId: "wraparound" } },
+    },
+  },
+  roundResults: {
+    finished: {
+      outcome: "b", finishedAt: 5000,
+      teams: { a: { apples: 1, cancellations: 0 }, b: { apples: 4, cancellations: 2 } },
+    },
+  },
+};
+
+test("a room gives each player a row for the team they played on, and none for an interrupted round", function () {
+  // Ada has switched to Team A since, but played this round on Team B.
+  assert.deepEqual(finishedRoundsFor(ROOM, "ada"), [{
+    id: "finished", modeId: "in-sync", team: "b", outcome: "b", finishedAt: 5000, teamApples: 4, teamCancellations: 2,
+  }]);
+  assert.deepEqual(finishedRoundsFor(ROOM, "someone-else"), []);
+  assert.deepEqual(finishedRoundsFor(null, "ada"), []);
+});
+
+test("a finished round reaches the phone's history but not the TV's", function () {
+  const profileModel = makeProfileModel();
+  const room = observable({ role: "host", room: null }, {}, { deep: false });
+  const disconnect = connectMatchHistory(room, profileModel);
+  runInAction(function hostReceivesACB() { room.room = ROOM; });
+  assert.equal(profileModel.matchHistory.length, 0);
+  runInAction(function phoneReceivesACB() { room.role = "player"; });
+  runInAction(function stickMovesACB() { room.room = { ...ROOM }; });
+  assert.deepEqual(profileModel.matchHistory.map(row => row.id), ["finished"]);
+  disconnect();
 });

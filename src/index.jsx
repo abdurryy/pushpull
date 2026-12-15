@@ -11,6 +11,7 @@ import { makeRoomModel } from "./model/RoomModel.js";
 import { makeControllerModel } from "./model/ControllerModel.js";
 import { makePracticeModel } from "./model/PracticeModel.js";
 import { makeTestSuiteModel } from "./model/TestSuiteModel.js";
+import { connectMatchHistory } from "./model/matchHistory.js";
 import { connectRoomProgress } from "./model/DemoModel.js";
 import "./styles/tokens.css";
 import "./styles/buttons.css";
@@ -29,6 +30,7 @@ const disposeProfile = connectProfileToModel(reactiveModel, database);
 const roomSync = makeRoomSync(database);
 const { model: roomModel, dispose: disposeRoom } = makeRoomModel(roomSync, reactiveModel);
 const disposeRoomProgress = connectRoomProgress(roomModel);
+const disposeMatchHistory = connectMatchHistory(roomModel, reactiveModel);
 const { model: practiceModel, dispose: disposePractice } = makePracticeModel(roomModel);
 const { model: testSuiteModel, dispose: disposeTestSuite } = makeTestSuiteModel(roomSync, reactiveModel);
 if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
@@ -36,6 +38,7 @@ if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
   disposeProfile();
   disposePractice();
   disposeRoomProgress();
+  disposeMatchHistory();
   disposeRoom();
   disposeTestSuite();
 });
