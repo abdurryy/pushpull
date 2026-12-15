@@ -724,6 +724,105 @@ test("a missing seat pauses rematch and a replacement can restart the same compl
   assert.equal(model.votedRound.choices.first, "orchard-sprint");
 });
 
+// #308: a seated phone on the podium. The fake sync writes each choice straight back into the room, like Firebase would.
+function phoneAfterMatch(t, uid) {
+  const sync = fakeSync();
+  const session = makeAutoObservable({ user: { uid, name: uid } });
+  const { model, dispose } = makeRoomModel(sync, session);
+  t.after(dispose);
+  sync.setRematchChoice = async function setRematchChoiceACB(code, roundId, playerId, choice) {
+    const round = { ...model.room.rematchChoices?.[roundId], [playerId]: { choice } };
+    model.receiveRoom({ ...model.room, rematchChoices: { ...model.room.rematchChoices, [roundId]: round } });
+  };
+  runInAction(function joinAsPlayerACB() {
+    model.role = "player";
+    model.code = "K7M4";
+  });
+  model.receiveRoom({
+    ...COUNTDOWN_ROOM,
+    meta: { hostUid: "host", expiresAt: Date.now() + 60_000 },
+    seats: { s1: "ada", s2: "max", s3: "bo", s4: "kim" },
+    match: {
+      hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch, phase: "results", activeRoundId: "completed-match",
+      rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" } } },
+    },
+  });
+  return { model, sync };
+}
+
+function votersOf(display) {
+  return display.options.map(function namesCB(option) {
+    return option.voters.map(function nameCB(player) { return player.name; });
+  });
+}
+
+function waitingNames(display) {
+  return display.waiting.map(function nameCB(player) { return player.name; });
+}
+
+test("each player's Play again choice shows on its row and the rest are still deciding", async function (t) {
+  const { model } = phoneAfterMatch(t, "ada");
+  assert.deepEqual(votersOf(model.rematchDisplay), [[], [], []]);
+  assert.deepEqual(waitingNames(model.rematchDisplay), ["Ada", "Max", "Bo", "Kim"]);
+
+  assert.equal(await model.chooseRematch("rematch"), true);
+  model.receiveRoom({ ...model.room, rematchChoices: { "completed-match": {
+    ...model.room.rematchChoices["completed-match"], max: { choice: "rematch" }, bo: { choice: "shuffle" },
+  } } });
+  assert.deepEqual(votersOf(model.rematchDisplay), [["Ada", "Max"], ["Bo"], []]);
+  assert.deepEqual(waitingNames(model.rematchDisplay), ["Kim"]);
+  assert.equal(model.playerRematch.savedChoice, "Rematch");
+});
+
+test("a player can change their Play again choice but not resend the same one", async function (t) {
+  const { model } = phoneAfterMatch(t, "ada");
+  assert.equal(await model.chooseRematch("shuffle"), true);
+  assert.equal(await model.chooseRematch("shuffle"), false);
+  assert.equal(await model.chooseRematch("leave"), true);
+  assert.equal(model.rematchChoice, "leave");
+  assert.deepEqual(votersOf(model.rematchDisplay), [[], [], ["Ada"]]);
+  assert.equal(await model.chooseRematch("stay"), false);
+});
+
+test("a failed Play again save says so and lets the player try again", async function (t) {
+  const { model, sync } = phoneAfterMatch(t, "ada");
+  const save = sync.setRematchChoice;
+  sync.setRematchChoice = async function failACB() { throw new Error("offline"); };
+  assert.equal(await model.chooseRematch("rematch"), false);
+  assert.equal(model.playerRematch.error, "Couldn't save your choice. Try again.");
+  assert.equal(model.playerRematch.canChoose, true);
+  sync.setRematchChoice = save;
+  assert.equal(await model.chooseRematch("rematch"), true);
+  assert.equal(model.playerRematch.error, null);
+});
+
+test("a player who leaves drops out of the Play again rows", async function (t) {
+  const { model } = phoneAfterMatch(t, "ada");
+  model.receiveRoom({ ...model.room, rematchChoices: { "completed-match": { kim: { choice: "shuffle" } } } });
+  const { kim, ...players } = model.room.players;
+  const { s4, ...seats } = model.room.seats;
+  model.receiveRoom({ ...model.room, players, seats });
+  assert.deepEqual(votersOf(model.rematchDisplay), [[], [], []]);
+  assert.deepEqual(waitingNames(model.rematchDisplay), ["Ada", "Max", "Bo"]);
+});
+
+test("Play again choices reset when the next match starts", async function (t) {
+  const { model } = phoneAfterMatch(t, "ada");
+  assert.equal(await model.chooseRematch("rematch"), true);
+  const completed = model.room.match;
+  model.receiveRoom({ ...model.room, match: { ...completed, phase: "voting", activeRoundId: "next-match",
+    rounds: { ...completed.rounds, "next-match": { number: 1, rematchOf: "completed-match", choices: { first: "orchard-sprint" }, eligible: {} } } } });
+  assert.equal(model.rematchDisplay, null);
+  assert.equal(model.playerRematch, null);
+  assert.equal(await model.chooseRematch("shuffle"), false);
+
+  // A later match ends under its own round id, so nobody has chosen yet.
+  model.receiveRoom({ ...model.room, match: { ...model.room.match, phase: "results",
+    rounds: { ...model.room.match.rounds, "next-match": { number: 3, matchComplete: true } } } });
+  assert.equal(model.rematchChoice, null);
+  assert.deepEqual(waitingNames(model.rematchDisplay), ["Ada", "Max", "Bo", "Kim"]);
+});
+
 function firstRoundMatch(phase, countdownEndsAt) {
   return {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
