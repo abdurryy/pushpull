@@ -20,6 +20,10 @@ export function ProfileView(props) {
     props.onChangeVibration(event.currentTarget.checked);
   }
 
+  function steeringStyleChangedACB(event) {
+    props.onChangeSteeringStyle(event.currentTarget.checked ? "buttons" : "drag");
+  }
+
   function renderSaveStatus() {
     if (props.profileSaveStatus === "saving") return <StatusMessage>Saving profile…</StatusMessage>;
     if (props.profileSaveStatus === "saved") return <StatusMessage kind="success">Profile saved.</StatusMessage>;
@@ -46,6 +50,10 @@ export function ProfileView(props) {
         <fieldset className="profile-settings">
           <legend>Controller settings</legend>
           <label>
+            <input type="checkbox" checked={props.steeringStyle === "buttons"} onChange={steeringStyleChangedACB} />
+            Use direction buttons
+          </label>
+          <label>
             <input type="checkbox" checked={props.leftHanded} onChange={handednessChangeACB} />
             Left-handed layout
           </label>
@@ -55,6 +63,7 @@ export function ProfileView(props) {
           </label>
         </fieldset>
         {renderSaveStatus()}
+        <Link className="button button-text" to="/play/controller">Try the controller</Link>
       </>
     );
   }
