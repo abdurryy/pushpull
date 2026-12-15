@@ -1,8 +1,9 @@
-// View: the TV podium when a best-of match ends (#99, #127): the result, both teams, the modes played and Rematch.
+// View: the TV podium when a best-of match ends (#99, #127, #308): the result, both teams, "Play again?" and the modes played.
 import { Link } from "react-router-dom";
 import { modeName } from "./modeCopy.js";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
+import { VoteOptions } from "./voteOptions.jsx";
 import "./matchSummaryView.css";
 
 const teams = ["a", "b"];
@@ -63,11 +64,26 @@ function ModeStrip({ rounds }) {
   );
 }
 
-export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
+// "Play again?" leads the right side (#308): each option with the avatars of the players who picked it, and who is
+// still deciding. As in the tested prototype, the rows show initials and no counts: testers read bare numbers as
+// something other than votes. The names of players still deciding stay on screen.
+function PlayAgain({ choices }) {
+  return (
+    <section className="summary-play" aria-labelledby="summary-play-title">
+      <div className="summary-play-heading">
+        <h2 id="summary-play-title">Play again?</h2>
+        <p>Pick on your phone</p>
+      </div>
+      <VoteOptions choices={choices.options} waiting={choices.waiting} waitingTitle="Still deciding" showCounts={false} avatarsOnly />
+    </section>
+  );
+}
+
+export function MatchSummaryView({ summary, rosters, rematchChoices, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef }) {
   const { winner, score, bestOf, rounds } = summary;
   const shownRounds = rounds.slice(-MAX_SHOWN_ROUNDS);
   return (
-    <section className="summary" aria-labelledby="results-title">
+    <section className="summary" aria-labelledby="results-title" data-phones={Boolean(rematchChoices)}>
       <div className="summary-result">
         <h1 id="results-title" tabIndex={-1} ref={headingRef}>{teamName(winner)} wins the match</h1>
         <p className="summary-played">
@@ -80,8 +96,8 @@ export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers
           return <TeamPanel key={team} team={team} wins={score[team]} players={rosters?.[team] || []} winner={winner} />;
         })}
       </div>
-      <ModeStrip rounds={shownRounds} />
-      {/* The status sits beside the buttons, so it never adds a row under them. */}
+      {rematchChoices && <PlayAgain choices={rematchChoices} />}
+      {/* The host's buttons fill the space under the podium. The status sits beside them, so it never adds a row. */}
       <div className="summary-actions">
         <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
           Rematch
@@ -90,6 +106,7 @@ export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers
         {waitingForPlayers && <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>}
         {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
       </div>
+      <ModeStrip rounds={shownRounds} />
     </section>
   );
 }

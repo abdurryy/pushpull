@@ -19,6 +19,12 @@ const HOLD_CHECK_MS = 500;
 const VOTE_PHASES = ["voting", "resolving", "modeIntro", "countdown"];
 // Double Snake is two against two: a round can start only with exactly this many players on each team.
 const TEAM_SIZE = 2;
+// The answers to "Play again?" after a match (#308). The id is what a phone saves; label and detail are what players read.
+export const REMATCH_OPTIONS = [
+  { id: "rematch", label: "Rematch", detail: "Same teams" },
+  { id: "shuffle", label: "Shuffle teams", detail: "New partners" },
+  { id: "leave", label: "Leave", detail: "Saved to your history" },
+];
 
 function seatOrderCB(first, second) {
   return first.seat.localeCompare(second.seat);
@@ -89,6 +95,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     pauseRequest: null,
     resumedUntil: null,
     voteSubmission: null,
+    rematchSubmission: null,
     votedRoundStarted: null,
     voteClockOffset: 0,
     countdownTime: Date.now(),
@@ -414,6 +421,80 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     rematch(forecast) {
       if (!this.canRematch) return false;
       return this.openRoundVote(forecast, undefined, this.liveMatch.activeRoundId);
+    },
+
+    // Each seated player's answer to "Play again?" (#308). Choices are saved under the finished match's round id,
+    // so a new match starts with nobody having chosen.
+    get currentRematchChoices() {
+      if (!this.rematchResult) return {};
+      return this.room?.rematchChoices?.[this.liveMatch.activeRoundId] ?? {};
+    },
+
+    get rematchChoice() { return this.currentRematchChoices[this.user?.uid]?.choice ?? null; },
+
+    // The podium's "Play again?" rows: who picked each option, and who is still deciding. A player who leaves
+    // their team drops out of both lists.
+    get rematchDisplay() {
+      if (!this.rematchResult) return null;
+      const choices = this.currentRematchChoices;
+      const players = [...this.teams.a, ...this.teams.b].map(function rematchPlayerCB(player) {
+        return { id: player.id, name: player.name, team: player.side, choice: choices[player.id]?.choice };
+      });
+      return {
+        options: REMATCH_OPTIONS.map(function optionVotersCB(option) {
+          return { ...option, voters: players.filter(function pickedCB(player) { return player.choice === option.id; }) };
+        }),
+        waiting: players.filter(function undecidedCB(player) { return !player.choice; }),
+      };
+    },
+
+    get canChooseRematch() {
+      if (!this.joined || this.reconnectingHost || !this.rematchResult || this.rematchSubmission?.pending) return false;
+      const { seat, side } = this.room.players[this.user.uid];
+      return (side === "a" || side === "b") && this.room.seats?.[seat] === this.user.uid;
+    },
+
+    // What the phone shows: the same rows as the TV plus this player's own choice and how saving it went.
+    get playerRematch() {
+      const display = this.rematchDisplay;
+      if (!display || !this.joined) return null;
+      const roundId = this.liveMatch.activeRoundId;
+      const submission = this.rematchSubmission?.roundId === roundId ? this.rematchSubmission : null;
+      const chosen = REMATCH_OPTIONS.find(option => option.id === this.rematchChoice);
+      return {
+        ...display,
+        savedChoice: chosen?.label,
+        pending: Boolean(submission?.pending),
+        error: submission?.error ?? null,
+        canChoose: this.canChooseRematch,
+      };
+    },
+
+    // One tap on the phone: save this player's answer. Tapping another option changes it.
+    async chooseRematch(choice) {
+      const known = REMATCH_OPTIONS.some(option => option.id === choice);
+      if (!known || !this.canChooseRematch || this.rematchChoice === choice) return false;
+      const { code, requestId } = this;
+      const { uid } = this.user;
+      const roundId = this.liveMatch.activeRoundId;
+      this.rematchSubmission = { roundId, pending: true };
+      try {
+        await sync.setRematchChoice(code, roundId, uid, choice);
+        return true;
+      } catch {
+        runInAction(function reportRematchErrorACB() {
+          if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId) {
+            model.rematchSubmission = { roundId, error: "Couldn't save your choice. Try again." };
+          }
+        });
+        return false;
+      } finally {
+        runInAction(function clearRematchSubmissionACB() {
+          if (model.requestId === requestId && model.rematchSubmission?.roundId === roundId && model.rematchSubmission.pending) {
+            model.rematchSubmission = null;
+          }
+        });
+      }
     },
 
     async openRoundVote(forecast, preferredModeId, rematchOf = null, notice = null, bestOf = null) {

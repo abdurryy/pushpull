@@ -122,6 +122,27 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
   );
 }
 
+// "Play again?" after a match (#308): the same option cards as the mode vote. The chosen card takes the team colour
+// with a "You" avatar, and the others' avatars show who picked what. Tapping another card changes the choice.
+function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, onChoose }) {
+  let status = "Pick one. The TV shows everyone's choice.";
+  if (rematch.savedChoice) status = "You picked " + rematch.savedChoice + ".";
+  if (rematch.pending) status = "Saving your choice…";
+  if (reconnecting) status = "Reconnecting…";
+
+  return (
+    <section className="controller-ballot controller-rematch" aria-labelledby="controller-rematch-title">
+      <h1 id="controller-rematch-title">Play again?</h1>
+      <StatusMessage kind="waiting">{status}</StatusMessage>
+      {rematch.error && <StatusMessage kind="error">{rematch.error}</StatusMessage>}
+      <VoteOptions choices={rematch.options} waiting={rematch.waiting} waitingTitle="Still deciding"
+        savedMode={rematch.savedChoice} canVote={rematch.canChoose && !reconnecting} onVote={onChoose}
+        voterId={voterId} team={team} />
+      {hostStatus && <p className="controller-match-format">{hostStatus}</p>}
+    </section>
+  );
+}
+
 function ControllerStickPreview() {
   return (
     <div className="controller-landscape controller-stick-preview" role="group" aria-label="Joystick: idle" aria-disabled="true">
@@ -287,7 +308,7 @@ export function ControllerView({
   authChecked, seatRestore, onRestoreSeat,
   live, seatingOpen, openSeats, roster, matchFormat, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
-  rematchStatus,
+  rematchStatus, rematch, onChooseRematch,
   ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady,
   leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
@@ -604,6 +625,13 @@ export function ControllerView({
           <Link className={seatRestore === "retry" ? "button button-text" : "button"} to="/play/join">{recovery.action}</Link>
         </RecoveryMessage>
       </main>
+    );
+  }
+
+  if (live && team && rematch && !practicing) {
+    return roomController(
+      <ControllerRematch rematch={rematch} team={team} voterId={voterId} hostStatus={rematchStatus}
+        reconnecting={reconnecting || hostAway} onChoose={onChooseRematch} />,
     );
   }
 

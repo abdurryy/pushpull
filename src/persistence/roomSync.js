@@ -207,6 +207,11 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return true;
     },
 
+    // A player's answer to "Play again?" (#308). The rules accept it only while the finished match is on the podium.
+    setRematchChoice(code, roundId, uid, choice) {
+      return set(roomRef(code, "/rematchChoices/" + roundId + "/" + uid), { choice });
+    },
+
     async readBallots(code, roundId) {
       const snapshot = await get(roomRef(code, "/ballots/" + roundId));
       return snapshot.val() ?? {};

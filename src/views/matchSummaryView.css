@@ -1,20 +1,42 @@
 /* TV View styles: the podium at the end of a best-of match, read from the sofa. Tokens only. */
+/* The result across the top, then two columns (#308): the podium and host buttons on the left, "Play again?" on
+   the right. The rounds run along the bottom. */
 .summary {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "result result"
+    "podium play"
+    "actions play"
+    "rounds rounds";
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
   gap: var(--space-6);
   padding: var(--space-7);
   background: var(--color-surface);
   border-radius: var(--radius);
 }
 
+/* Without a room there are no phones to ask, so the podium keeps one column and the host's buttons answer. */
+.summary[data-phones="false"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "result"
+    "podium"
+    "actions"
+    "rounds";
+}
+
 .summary-result {
+  grid-area: result;
   display: grid;
   gap: var(--space-2);
 }
 
-/* The result is the loudest thing on the screen: the lobby's room code size, one step above the scores. */
-.summary h1 {
-  font-size: calc(var(--tv-score) * 1.5);
+/* The result is the loudest thing on the screen, one step above "Play again?". `.results` in the selector wins over
+   the results screen's own h1 size, which loads later and used to shrink this heading. */
+.results .summary h1 {
+  font-size: var(--tv-score);
   line-height: 1.1;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -26,9 +48,10 @@
 }
 
 .summary-podium {
+  grid-area: podium;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .summary-team {
@@ -55,13 +78,16 @@
   }
 }
 
+/* The chip and score share the first line. The winner's "Winner" label gets its own line, so both fit in half the screen. */
 .summary-team-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
 }
 
 .summary-winner-label {
+  grid-row: 2;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -69,7 +95,9 @@
 }
 
 .summary-score {
-  margin-inline-start: auto;
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
   font-family: var(--font-display);
   font-size: var(--tv-score);
   font-weight: var(--weight-display);
@@ -97,6 +125,7 @@
 /* The modes played as one row of small cells that share the width, so drawn rounds that add cells
    never push Rematch off the screen. */
 .summary-rounds {
+  grid-area: rounds;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -131,6 +160,8 @@
 }
 
 .summary-actions {
+  grid-area: actions;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -139,6 +170,86 @@
 
 .summary .button { font-size: inherit; }
 
+/* "Play again?" is the largest thing after the winner: the one dark panel on the screen, with its question at title size. */
+.summary-play {
+  grid-area: play;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: var(--tv-text);
+}
+
+/* The hint stays beside the question and wraps within its own space, so it never adds a line to the panel. */
+.summary-play-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.summary-play-heading h2 {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: var(--tv-title);
+  line-height: 1.1;
+}
+
+.summary-play-heading p {
+  min-inline-size: 0;
+  margin: 0;
+  text-align: end;
+  font-weight: var(--weight-bold);
+}
+
+/* One option per row, so each row has room for all four avatars. */
+.summary-play .vote-options { grid-template-columns: minmax(0, 1fr); }
+
+/* Each row is one line: the option, its detail, then the avatars of the players who picked it on the right.
+   The words keep their width and the avatars wrap in the space that is left. */
+.summary-play .vote-option {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-ink);
+}
+
+.summary-play .vote-option .vote-voters {
+  grid-column: 3;
+  justify-content: end;
+}
+
+.summary-play .vote-option h2 {
+  font-family: var(--font-display);
+  line-height: 1.1;
+}
+
+.summary-play .vote-option-detail {
+  grid-column: 2;
+  margin: 0;
+  white-space: nowrap;
+  color: var(--color-muted);
+}
+
+.summary-play .vote-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.summary-play .vote-avatar {
+  inline-size: var(--space-7);
+  block-size: var(--space-7);
+  padding: 0;
+}
+
 /* Laptop hosts: a shorter window tightens the spacing so the podium still fits (design.md, Laptop hosts). */
 @media (min-width: 48rem) and (max-height: 48rem) {
   .summary {
@@ -146,5 +257,12 @@
     padding: var(--space-5);
   }
   .summary-team { padding-block: var(--space-3); }
+  .summary-play { padding: var(--space-4); gap: var(--space-2); }
+  .summary-play .vote-options { gap: var(--space-2); }
+  .summary-play .vote-option { padding-block: var(--space-2); }
+  .summary-play .vote-avatar {
+    inline-size: var(--space-6);
+    block-size: var(--space-6);
+  }
   .summary-round { padding: var(--space-2); }
 }
