@@ -596,7 +596,7 @@ export function GalleryView(props) {
           <span className="gallery-action-mode" id="gallery-buttons-waiting">Waiting</span>
           <div className="gallery-row">
             <button className="button" type="button" onClick={pendingButtonACB} disabled={buttonPending} aria-busy={buttonPending}>
-              {buttonPending ? "Joining room…" : "Join room"}
+              {buttonPending ? "Creating room…" : "Create room"}
             </button>
             <button className="button button-text" type="button" onClick={resetPendingButtonACB} disabled={!buttonPending}>Reset</button>
           </div>
