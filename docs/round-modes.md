@@ -89,6 +89,8 @@ Each action starts with one charge and a two-tick request window. An expired req
 3. Try Corner cut with a clear exit and again into a snake. Try again with only one stick on the exit direction and check that the action stays pending.
 4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
 
+With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode checkpoint-chase --seed 42` to check a rejected Tag, both successful calls, an ordered finish and replay with four browser controllers.
+
 ## Hot Apple
 
 One apple starts in the middle. Steer onto its cell to pick it up, then hold it for eight ticks to win the round. The pickup tick starts the hold at zero. The board shows a ring beside the carrier, and the score bar names the team and its progress. A crash sends the snake back to its side. A crashed carrier drops the apple on a nearby open cell and loses its hold. A head-on contest for the neutral apple leaves it free. If no team finishes a hold before time runs out, the round is a tie.

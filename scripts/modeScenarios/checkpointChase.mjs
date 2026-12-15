@@ -1,0 +1,123 @@
+// Browser regression: clear the Checkpoint Chase course, exercise its calls and replay in the same room.
+import assert from "node:assert/strict";
+import { CHECKPOINT_CHASE } from "../../src/model/roundModes.js";
+
+const neutral = [null, null, null, null];
+
+export async function playCheckpointChase({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture }) {
+  const [first, second, third, fourth] = phones;
+  const tag = first.getByRole("button", { name: "Tag from here", exact: true });
+  const corner = third.getByRole("button", { name: "Corner cut", exact: true });
+  const feed = host.getByRole("list", { name: "Latest events" });
+  let firstRoundId;
+
+  function waitForSlot(team, index, state) {
+    return host.waitForFunction(function slotACB(expected) {
+      return window.roomModel.liveRoundActions?.[expected.team]?.[expected.index]?.state === expected.state;
+    }, { team, index, state });
+  }
+
+  function progress(team, count) {
+    return host.locator(".tv-game-team-" + team).getByText(count + " of 3 checkpoints", { exact: true });
+  }
+
+  async function steerTo(team, direction, x, y) {
+    const pair = team === "a" ? [first, second] : [third, fourth];
+    const sticks = team === "a" ? [direction, direction, null, null] : [null, null, direction, direction];
+    try {
+      await Promise.all(pair.map(phone => holdStick(phone, direction)));
+      await waitForRoomSticks(host, sticks);
+      await host.waitForFunction(function reachedACB(target) {
+        const head = window.readCheckpointChase().heads[target.team];
+        return head.x === target.x && head.y === target.y;
+      }, { team, x, y });
+    } finally {
+      await Promise.all(pair.map(phone => phone.mouse.up()));
+    }
+    await waitForRoomSticks(host, neutral);
+  }
+
+  await step("Reject a Tag call before reaching the first checkpoint", async function deniedTagACB() {
+    await startRound();
+    await expectScore(host, 0, 0);
+    firstRoundId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
+    await host.evaluate(async function observeCheckpointChaseACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { reaction } = await import("/node_modules/.vite/deps/mobx.js");
+      window.readCheckpointChase = function readCourseACB() {
+        const { a, b, progress, endCause } = demoModel.round;
+        return { heads: { a: { ...a.body[0] }, b: { ...b.body[0] } }, progress: { ...progress }, endCause };
+      };
+      // Keep the landing of the action tick even if a phone is released after the next tick.
+      window.checkpointActionLandings = {};
+      window.stopCheckpointWatch = reaction(() => demoModel.ticks, function noteLandingACB() {
+        for (const { actionId, team } of demoModel.events) {
+          if (!["checkpoint-tag", "checkpoint-corner-cut"].includes(actionId)
+            || Object.hasOwn(window.checkpointActionLandings, actionId)) continue;
+          const state = window.readCheckpointChase();
+          window.checkpointActionLandings[actionId] = { head: state.heads[team], checkpoints: state.progress[team] };
+        }
+      });
+    });
+
+    await tag.press("Enter");
+    await tag.locator('[data-feedback="denied"]').waitFor();
+    assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
+    await Promise.all([progress("a", 0).waitFor(), progress("b", 0).waitFor()]);
+  });
+
+  await step("Tag the first checkpoint without moving the snake", async function tagACB() {
+    await steerTo("a", "right", 6, 6);
+    try {
+      await tag.press("Enter");
+      await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
+      await waitForSlot("a", 0, "spent");
+    } finally {
+      await Promise.all([first.mouse.up(), second.mouse.up()]);
+    }
+    await waitForRoomSticks(host, neutral);
+    await feed.getByText("A · Tag from here", { exact: true }).waitFor();
+    await progress("a", 1).waitFor();
+    assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-tag"]),
+      { head: { x: 6, y: 6 }, checkpoints: 1 });
+  });
+
+  await step("Corner cut into the first marker, then clear the remaining checkpoints in order", async function finishCourseACB() {
+    await steerTo("b", "left", 17, 6);
+    try {
+      await corner.press("Enter");
+      await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
+      await waitForSlot("b", 1, "spent");
+    } finally {
+      await Promise.all([third.mouse.up(), fourth.mouse.up()]);
+    }
+    await waitForRoomSticks(host, neutral);
+    await feed.getByText("B · Corner cut", { exact: true }).waitFor();
+    await progress("b", 1).waitFor();
+    assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),
+      { head: { x: 16, y: 5 }, checkpoints: 1 });
+
+    await steerTo("b", "up", 16, 3);
+    await progress("b", 2).waitFor();
+    await steerTo("b", "left", 13, 3);
+    await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
+    await expectScore(host, 0, 1);
+    assert.deepEqual(await host.evaluate(() => window.readCheckpointChase().endCause),
+      { kind: "checkpointFinish", progress: { a: 1, b: 3 } });
+    await host.evaluate(() => window.stopCheckpointWatch());
+    await capture(host, "course-result");
+  });
+
+  await step("Keep the score and reset the markers and charges for the next round", async function replayACB() {
+    await host.getByRole("button", { name: "Continue now" }).click();
+    await voteForMode(phones, "Checkpoint Chase");
+    await host.getByText(/^Round 2( of \d+)?$/).waitFor();
+    await expectScore(host, 0, 1);
+    await Promise.all([waitForSlot("a", 0, "ready"), waitForSlot("b", 1, "ready"),
+      progress("a", 0).waitFor(), progress("b", 0).waitFor()]);
+    const snapshot = await host.evaluate(() => window.roomModel.liveRoundActions);
+    assert.equal(snapshot.modeId, CHECKPOINT_CHASE);
+    assert.notEqual(snapshot.id, firstRoundId);
+    assert.deepEqual([snapshot.a[0].charges, snapshot.b[1].charges], [1, 1]);
+  });
+}
