@@ -1,5 +1,5 @@
 // View: displays the Lucky Box pickup and illustrates each possible outcome.
-import { CRATE_ART, pickupColors } from "./pickupArt.js";
+import { CRATE_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
 import "./luckyBoxNotice.css";
 
 export const luckyResults = {
@@ -18,7 +18,7 @@ function paintPathCB({ d, fill, stroke, width }) {
     stroke={stroke && "var(" + pickupColors[stroke] + ")"} strokeWidth={width} />;
 }
 
-export function LuckyBoxIcon({ outcome }) {
+export function LuckyBoxIcon({ outcome, refill = false }) {
   const result = luckyResults[outcome];
   return (
     <svg className="lucky-box-icon" viewBox="0 0 32 32" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
@@ -27,7 +27,7 @@ export function LuckyBoxIcon({ outcome }) {
           <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="var(--color-bg)" stroke="var(--color-ink)" strokeWidth="1.5" />
           <path d={result.art} fill="none" stroke="var(--color-ink)" strokeWidth="2" />
         </>
-      ) : CRATE_ART.map(paintPathCB)}
+      ) : (refill ? REFILL_CRATE_ART : CRATE_ART).map(paintPathCB)}
     </svg>
   );
 }
@@ -49,7 +49,7 @@ export function LuckyBoxNotice({ event, box, playing, refill = false }) {
   return (
     <div className="lucky-box-notice" role="status" aria-live="polite" aria-atomic="true">
       <div className="lucky-box-notice-content" key={event?.id ?? "closed"}>
-        <LuckyBoxIcon outcome={event?.outcome} />
+        <LuckyBoxIcon outcome={event?.outcome} refill={refill} />
         <div className="lucky-box-copy">
           {refillCopy ? (
             <>

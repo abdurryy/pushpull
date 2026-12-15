@@ -20,6 +20,18 @@ export function nextCheckpoint(round, team) {
   return course[team][round.progress[team]] ?? null;
 }
 
+// What the board shows (#148): every checkpoint a team still has to clear, labelled "A1", "A2"…
+// Only the next one is active, so the painter never works out the order itself.
+export function checkpointMarkers(round) {
+  return TEAMS.flatMap(function teamMarkersCB(team) {
+    const cleared = round.progress[team];
+    return course[team].slice(cleared).map(function markerCB(cell, index) {
+      const number = cleared + index + 1;
+      return { ...cell, team, number, label: team.toUpperCase() + number, active: index === 0 };
+    });
+  });
+}
+
 export function createCheckpointRound(score = { a: 0, b: 0 }) {
   return {
     ...startingSnakes(),

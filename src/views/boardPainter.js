@@ -2,7 +2,7 @@
 // It only decides how the board looks. Where everything is comes from the model through GameBoard's props.
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
-import { APPLE_ART, CRATE_ART, pickupColors } from "./pickupArt.js";
+import { APPLE_ART, CRATE_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
 
 const pickupPaths = new WeakMap();
 const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -405,30 +405,73 @@ function wallRectangle(area, cell) {
   ];
 }
 
+// Diagonal lines across the whole board. The caller clips them to the cells they mark.
+// Closed and closing cells lean opposite ways and have different spacing, so they differ without colour (#148).
+function paintHatch(frame, lean, gap) {
+  const { context, boardWidth, boardHeight } = frame;
+  context.beginPath();
+  for (let start = -boardHeight; start < boardWidth; start += gap) {
+    const top = lean > 0 ? start + boardHeight : start;
+    const bottom = lean > 0 ? start : start + boardHeight;
+    context.moveTo(top, 0);
+    context.lineTo(bottom, boardHeight);
+  }
+  context.stroke();
+}
+
+// Clips to the cells inside one rectangle but outside another (the "evenodd" rule cuts the inner one out).
+function clipBetween(frame, outer, inner) {
+  const { context } = frame;
+  context.beginPath();
+  context.rect(...outer);
+  context.rect(...inner);
+  context.clip("evenodd");
+}
+
+// Closed cells: a dim floor with dense ink hatching, inside a solid ink wall line.
+function paintClosedCells(frame, safe) {
+  const { context, cell, palette, boardWidth, boardHeight } = frame;
+  context.save();
+  clipBetween(frame, [0, 0, boardWidth, boardHeight], safe);
+  context.fillStyle = palette.ink;
+  context.globalAlpha = 0.16;
+  context.fillRect(0, 0, boardWidth, boardHeight);
+  context.globalAlpha = 0.4;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.05;
+  paintHatch(frame, 1, cell * 0.3);
+  context.restore();
+  context.lineWidth = cell * 0.06;
+  context.strokeStyle = palette.ink;
+  context.strokeRect(...safe);
+}
+
+// Cells that close when the warning ends: sparse hatching the other way, inside the dashed warning line.
+function paintClosingCells(frame, safe, next) {
+  const { context, cell, palette } = frame;
+  context.save();
+  clipBetween(frame, safe, next);
+  context.globalAlpha = 0.28;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.04;
+  paintHatch(frame, -1, cell * 0.5);
+  context.restore();
+  context.setLineDash([cell * 0.36, cell * 0.22]);
+  context.lineWidth = cell * 0.08;
+  context.strokeStyle = palette.warning;
+  context.strokeRect(...next);
+  context.setLineDash([]);
+}
+
 function paintWalls(frame, board) {
   const { safeArea, nextSafeArea } = board;
   if (!safeArea) return;
-  const { context, cell, palette, boardWidth, boardHeight } = frame;
-  const [x, y, width, height] = wallRectangle(safeArea, cell);
+  const { context, cell, boardWidth, boardHeight } = frame;
+  const safe = wallRectangle(safeArea, cell);
+  const [x, y, width, height] = safe;
   context.save();
-  if (x || y || width < boardWidth || height < boardHeight) {
-    context.fillStyle = palette.ink;
-    context.globalAlpha = 0.16;
-    context.fillRect(0, 0, boardWidth, y);
-    context.fillRect(0, y + height, boardWidth, boardHeight - y - height);
-    context.fillRect(0, y, x, height);
-    context.fillRect(x + width, y, boardWidth - x - width, height);
-    context.globalAlpha = 1;
-    context.lineWidth = cell * 0.06;
-    context.strokeStyle = palette.ink;
-    context.strokeRect(x, y, width, height);
-  }
-  if (nextSafeArea) {
-    context.setLineDash([cell * 0.36, cell * 0.22]);
-    context.lineWidth = cell * 0.08;
-    context.strokeStyle = palette.warning;
-    context.strokeRect(...wallRectangle(nextSafeArea, cell));
-  }
+  if (x || y || width < boardWidth || height < boardHeight) paintClosedCells(frame, safe);
+  if (nextSafeArea) paintClosingCells(frame, safe, wallRectangle(nextSafeArea, cell));
   context.restore();
 }
 
@@ -466,20 +509,76 @@ function paintFloor(frame, board) {
   context.fill();
 }
 
-function paintCheckpoint(frame, marker) {
+// --- Mode objectives (#148): each one has its own shape, so none relies on colour alone ---
+
+// Four ink corner brackets around a cell: a square "aim here" frame no snake or apple has.
+function paintAimBrackets(frame, centre) {
   const { context, cell, palette } = frame;
-  const { x, y } = toPixels(frame, marker);
-  context.save();
-  circle(context, x, y, cell * 0.41, palette.teamSoft[marker.team]);
+  const reach = cell * 0.5;
+  const arm = cell * 0.2;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.07;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function bracketCB([sx, sy]) {
+    const corner = { x: centre.x + sx * reach, y: centre.y + sy * reach };
+    context.moveTo(corner.x - sx * arm, corner.y);
+    context.lineTo(corner.x, corner.y);
+    context.lineTo(corner.x, corner.y - sy * arm);
+  });
+  context.stroke();
+}
+
+function paintCheckpointLabel(frame, centre, label, size) {
+  const { context, palette } = frame;
+  context.fillStyle = palette.ink;
+  context.font = "700 " + size + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, centre.x, centre.y);
+}
+
+// The next checkpoint: a filled ring in the team colour inside the aim brackets, with its label.
+function paintActiveCheckpoint(frame, marker, centre) {
+  const { context, cell, palette } = frame;
+  circle(context, centre.x, centre.y, cell * 0.38, palette.teamSoft[marker.team]);
   context.strokeStyle = palette.team[marker.team];
   context.lineWidth = cell * 0.08;
   context.stroke();
-  context.fillStyle = palette.ink;
-  context.font = "700 " + cell * 0.38 + "px " + palette.numbers;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(marker.team.toUpperCase() + marker.number, x, y);
-  context.restore();
+  paintAimBrackets(frame, centre);
+  paintCheckpointLabel(frame, centre, marker.label, cell * 0.36);
+}
+
+// A later checkpoint: a smaller dashed outline with a quieter label, so it reads as "not yet".
+function paintUpcomingCheckpoint(frame, marker, centre) {
+  const { context, cell, palette } = frame;
+  context.setLineDash([cell * 0.12, cell * 0.09]);
+  context.strokeStyle = palette.team[marker.team];
+  context.lineWidth = cell * 0.07;
+  context.beginPath();
+  context.arc(centre.x, centre.y, cell * 0.34, 0, Math.PI * 2);
+  context.stroke();
+  context.setLineDash([]);
+  context.globalAlpha = 0.75;
+  paintCheckpointLabel(frame, centre, marker.label, cell * 0.3);
+  context.globalAlpha = 1;
+}
+
+function paintCheckpoint(frame, marker) {
+  const centre = toPixels(frame, marker);
+  frame.context.save();
+  if (marker.active) paintActiveCheckpoint(frame, marker, centre);
+  else paintUpcomingCheckpoint(frame, marker, centre);
+  frame.context.restore();
+}
+
+// Later checkpoints first, so an active one always sits on top.
+function paintCheckpoints(frame, markers) {
+  const ordered = [...markers].sort(function activeLastCB(first, second) {
+    return Number(first.active) - Number(second.active);
+  });
+  ordered.forEach(function paintCheckpointCB(marker) { paintCheckpoint(frame, marker); });
 }
 
 function paintPickup(frame, position, bornAt, art, bob = 0) {
@@ -510,6 +609,28 @@ function paintPickupArt({ context, palette }, centre, scale, art) {
       context.stroke(path);
     }
   });
+  context.restore();
+}
+
+// Hot Apple's loose apple: a wavy heat line on each side, so "grab this one" shows without colour.
+// The lines stay still, so they look the same with reduced motion.
+function paintHeatWaves(frame, apple, bob) {
+  const { context, cell, palette } = frame;
+  const centre = toPixels(frame, apple);
+  const wave = cell * 0.07;
+  context.save();
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.06;
+  context.lineCap = "round";
+  context.beginPath();
+  [-1, 1].forEach(function paintSideCB(side) {
+    const x = centre.x + side * cell * 0.5;
+    const top = centre.y + bob - cell * 0.27;
+    context.moveTo(x, top);
+    context.quadraticCurveTo(x + wave, top + cell * 0.135, x, top + cell * 0.27);
+    context.quadraticCurveTo(x - wave, top + cell * 0.405, x, top + cell * 0.54);
+  });
+  context.stroke();
   context.restore();
 }
 
@@ -866,13 +987,14 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
-  board.checkpoints.forEach(function paintCheckpointCB(marker) { paintCheckpoint(frame, marker); });
+  paintCheckpoints(frame, board.checkpoints);
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
+    if (apple.kind === "hot") paintHeatWaves(frame, apple, bob);
     paintPickup(frame, apple, bornAt, APPLE_ART, bob);
   });
-  if (board.box) paintPickup(frame, board.box, memory.boxBornAt, CRATE_ART);
+  if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
   snakes.forEach(function paintSnakeCB(snake) { paintSnake(frame, snake); });
   paintAppleHold(frame, board.appleHold, snakes);
   snakes.forEach(function paintInputsCB(snake) {

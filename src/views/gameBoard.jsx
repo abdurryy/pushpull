@@ -107,8 +107,9 @@ export function GameBoard(props) {
     const distance = cells.length + (cells.length === 1 ? " cell" : " cells");
     return "Team " + team.toUpperCase() + " Ping points " + direction + " for " + distance;
   });
-  const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, number, x, y }) {
-    return "Team " + team.toUpperCase() + " checkpoint " + number + " at column " + (x + 1) + ", row " + (y + 1);
+  const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, label, active, x, y }) {
+    const which = active ? " next checkpoint " : " later checkpoint ";
+    return "Team " + team.toUpperCase() + which + label + " at column " + (x + 1) + ", row " + (y + 1);
   });
   const boardLabel = [props.label || "Game board", ...weatherLabel, ...pingLabels, ...checkpointLabels].join(". ");
 
