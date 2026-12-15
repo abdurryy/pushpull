@@ -1,4 +1,4 @@
-// Rules regressions for Orchard Sprint (#83): pickups, crash resets, the five-apple win and the timeout.
+// Rules regressions for Orchard Sprint (#83): pickups, crash resets (#428), the five-apple win and the timeout.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
@@ -30,14 +30,14 @@ test("a pickup counts apart from length and spawns the next apple", () => {
   assert.equal(next.outcome, null);
 });
 
-test("a solo crash resets that snake to its start, keeps both counts and scores nothing", () => {
+test("a solo crash resets that snake to its start, clears only its apples and keeps the match wins", () => {
   const b = snake("left", [{ x: 12, y: 3 }, { x: 13, y: 3 }, { x: 14, y: 3 }]);
   const a = snake("up", [{ x: 9, y: 0 }, { x: 9, y: 1 }, { x: 9, y: 2 }]);
-  const round = setup({ a, b, pickups: { a: 2, b: 3 }, apple: { x: 20, y: 10 } });
+  const round = setup({ a, b, pickups: { a: 2, b: 3 }, score: { a: 1, b: 2 }, apple: { x: 20, y: 10 } });
   const next = stepOrchardRound(round, ["up", "up", null, null], random);
   assert.equal(next.outcome, null);
-  assert.deepEqual(next.pickups, { a: 2, b: 3 });
-  assert.deepEqual(next.score, { a: 0, b: 0 });
+  assert.deepEqual(next.pickups, { a: 0, b: 3 });
+  assert.deepEqual(next.score, { a: 1, b: 2 });
   assert.deepEqual(next.apple, round.apple);
   assert.deepEqual(next.a.body[0], { x: TEAM_A_START_X, y: 6 });
   assert.equal(next.a.heading, "right");
@@ -71,16 +71,44 @@ test("a respawn never lands on the other snake or the apple", () => {
   assert.deepEqual(next.a.body[0], { x: TEAM_A_START_X, y: 7 });
 });
 
-test("simultaneous crashes reset both snakes without a winner", () => {
+test("simultaneous crashes reset both snakes and both apple counts without a winner", () => {
   const a = snake("right", [{ x: 10, y: 2 }, { x: 9, y: 2 }, { x: 8, y: 2 }]);
   const b = snake("left", [{ x: 12, y: 2 }, { x: 13, y: 2 }, { x: 14, y: 2 }]);
-  const round = setup({ a, b, pickups: { a: 4, b: 4 } });
+  const round = setup({ a, b, pickups: { a: 4, b: 4 }, score: { a: 1, b: 1 } });
   const next = stepOrchardRound(round, ["right", "right", "left", "left"], random);
   assert.equal(next.outcome, null);
-  assert.deepEqual(next.pickups, { a: 4, b: 4 });
+  assert.deepEqual(next.pickups, { a: 0, b: 0 });
+  assert.deepEqual(next.score, { a: 1, b: 1 });
   assert.deepEqual(next.a.body[0], { x: TEAM_A_START_X, y: 6 });
   assert.deepEqual(next.b.body[0], { x: TEAM_B_START_X, y: 6 });
   assert.deepEqual(next.stepEvents.map(({ kind, team }) => [kind, team]), [["crash", "a"], ["crash", "b"]]);
+});
+
+test("a surviving snake still counts an apple it eats on the other team's crash step", () => {
+  const a = snake("up", [{ x: 9, y: 0 }, { x: 9, y: 1 }, { x: 9, y: 2 }]);
+  const b = snake("left", [{ x: 12, y: 3 }, { x: 13, y: 3 }, { x: 14, y: 3 }]);
+  const round = setup({ a, b, pickups: { a: 3, b: 1 }, apple: { x: 11, y: 3 } });
+  const next = stepOrchardRound(round, ["up", "up", "left", "left"], random);
+  assert.equal(next.outcome, null);
+  assert.deepEqual(next.pickups, { a: 0, b: 2 });
+  assert.deepEqual(next.stepEvents.map(({ kind, team }) => [kind, team]), [["crash", "a"], ["eat", "b"]]);
+});
+
+test("the fifth apple on the other team's crash step wins with the reset count", () => {
+  const a = snake("up", [{ x: 9, y: 0 }, { x: 9, y: 1 }, { x: 9, y: 2 }]);
+  const b = snake("left", [{ x: 12, y: 3 }, { x: 13, y: 3 }, { x: 14, y: 3 }]);
+  const round = setup({ a, b, pickups: { a: 4, b: WINNING_PICKUPS - 1 }, apple: { x: 11, y: 3 } });
+  const next = stepOrchardRound(round, ["up", "up", "left", "left"], random);
+  assert.equal(next.outcome, "b");
+  assert.deepEqual(next.endCause, { kind: "orchardFive", pickups: { a: 0, b: 5 } });
+});
+
+test("the timeout compares the apple counts left after a crash", () => {
+  const a = snake("up", [{ x: 9, y: 0 }, { x: 9, y: 1 }, { x: 9, y: 2 }]);
+  const crashed = stepOrchardRound(setup({ a, pickups: { a: 3, b: 1 } }), ["up", "up", null, null], random);
+  const ended = timeOutOrchardRound(crashed);
+  assert.equal(ended.outcome, "b");
+  assert.deepEqual(ended.endCause, { kind: "orchardTimeout", pickups: { a: 0, b: 1 } });
 });
 
 test("the fifth apple wins the round and one match point", () => {

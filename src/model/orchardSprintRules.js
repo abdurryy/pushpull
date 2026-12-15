@@ -143,8 +143,9 @@ function moveRound(round, inputs, random, moving) {
     return headOn || crashes(moves[team], moves[otherTeam(team)]);
   });
 
-  const next = { ...round, a: moves.a.snake, b: moves.b.snake, stepEvents: [] };
+  const next = { ...round, a: moves.a.snake, b: moves.b.snake, pickups: { ...round.pickups }, stepEvents: [] };
   // A crash never scores: the crashed snake goes back to its start and the apple stays where it is.
+  // Its team also loses the apples it had this round (#428), so a crash costs progress towards the goal.
   // Put each crashed snake back where it was first, so a second respawn can't land on its crashed move.
   for (const team of crashed) {
     next.stepEvents.push({ kind: "crash", team, ...round[team].body[0] });
@@ -154,6 +155,7 @@ function moveRound(round, inputs, random, moving) {
     const rival = otherTeam(team);
     const blocked = [...next[rival].body, round.apple, round.box].filter(Boolean);
     next[team] = respawn(team, blocked);
+    next.pickups[team] = 0;
   }
 
   const opener = TEAMS.find(function onCrateCB(team) {
@@ -163,7 +165,8 @@ function moveRound(round, inputs, random, moving) {
 
   const eater = TEAMS.find(function ateCB(team) { return moves[team].ate && !crashed.includes(team); });
   if (eater) {
-    next.pickups = { ...round.pickups, [eater]: round.pickups[eater] + 1 };
+    // Count from next.pickups, which already has the crashed team's apples reset.
+    next.pickups[eater] += 1;
     next.stepEvents.push({ kind: "eat", team: eater, ...next[eater].body[0] });
     if (next.pickups[eater] >= WINNING_PICKUPS) {
       return finishRound(next, eater, { kind: "orchardFive", pickups: next.pickups });
