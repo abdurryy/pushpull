@@ -866,6 +866,18 @@ async function checkHostedRematch() {
   await eventually(() => host.model.canRematch);
   const seats = { ...host.model.room.seats };
 
+  // #308: each seated phone saves its own "Play again?" answer while the podium shows, and can change it.
+  const choicesPath = "rooms/" + code + "/rematchChoices/";
+  const thirdUid = phones[2].session.user.uid;
+  await eventually(() => phones.every(phone => phone.model.canChooseRematch));
+  assert.equal(await phones[0].model.chooseRematch("rematch"), true);
+  assert.equal(await phones[1].model.chooseRematch("shuffle"), true);
+  assert.equal(await phones[1].model.chooseRematch("rematch"), true);
+  await assert.rejects(set(ref(phones[0].db, choicesPath + completedId + "/" + thirdUid), { choice: "leave" }), /permission.denied/i);
+  await assert.rejects(set(ref(phones[2].db, choicesPath + completedId + "/" + thirdUid), { choice: "stay" }), /permission.denied/i);
+  await assert.rejects(set(ref(phones[2].db, choicesPath + crypto.randomUUID() + "/" + thirdUid), { choice: "leave" }), /permission.denied/i);
+  await eventually(() => host.model.rematchDisplay.options[0].voters.length === 2 && host.model.rematchDisplay.waiting.length === 2);
+
   // #30: each phone gets a row for its own team, and only the TV can share a result, once.
   await eventually(() => phones.every(phone => phone.model.room.roundResults?.[completedId]));
   const rows = phones.map(phone => finishedRoundsFor(phone.model.room, phone.session.user.uid));
@@ -889,6 +901,9 @@ async function checkHostedRematch() {
   assert.equal(await first, true);
   await eventually(() => host.model.votedRound?.rematchOf === completedId);
   const cancelledId = host.model.liveMatch.activeRoundId;
+  // Once the next match is starting, the podium's question is closed.
+  await assert.rejects(set(ref(phones[2].db, choicesPath + completedId + "/" + thirdUid), { choice: "leave" }), /permission.denied/i);
+  assert.equal(host.model.rematchDisplay, null);
   const departing = phones[3];
   await departing.model.departRoom();
   await eventually(() => host.model.liveMatch?.activeRoundId === completedId && !host.model.canRematch

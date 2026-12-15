@@ -164,6 +164,20 @@
             }
           }
         },
+        "rematchChoices": {
+          "$roundId": {
+            "$uid": {
+              ".write": "auth != null && auth.uid == $uid && newData.exists() && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && root.child('rooms').child($code).child('match').child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val() && root.child('rooms').child($code).child('match').child('phase').val() == 'results' && root.child('rooms').child($code).child('match').child('activeRoundId').val() == $roundId && root.child('rooms').child($code).child('match').child('rounds').child($roundId).child('matchComplete').val() == true && root.child('rooms').child($code).child('players').child($uid).child('seat').exists() && root.child('rooms').child($code).child('seats').child(root.child('rooms').child($code).child('players').child($uid).child('seat').val()).val() == $uid && (root.child('rooms').child($code).child('players').child($uid).child('side').val() == 'a' || root.child('rooms').child($code).child('players').child($uid).child('side').val() == 'b')",
+              ".validate": "newData.hasChild('choice')",
+              "choice": {
+                ".validate": "newData.val() == 'rematch' || newData.val() == 'shuffle' || newData.val() == 'leave'"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "roundActions": {
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now",
           ".validate": "newData.hasChildren(['id', 'modeId', 'hostInputEpoch', 'active']) && root.child('rooms').child($code).child('hostOnline').val() == true && newData.child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val()",
