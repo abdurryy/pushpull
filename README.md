@@ -263,6 +263,7 @@ _Required in the mid-project review._
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV scoreboard between rounds shows each team's race to the match win as circles and which players are ready.
 - A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
+- After a match, "Play again?" leads the TV podium. Each player picks Rematch, Shuffle teams or Leave on their phone, the TV shows each choice as the player's avatar on its row, and the players still deciding are listed below. The phone shows the chosen option in the player's team colour with a "You" avatar.
 - Orchard Sprint, Switcheroo, In Sync, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
 
 **Planned**
