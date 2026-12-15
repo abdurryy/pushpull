@@ -2,7 +2,7 @@
 // It only decides how the board looks. Where everything is comes from the model through GameBoard's props.
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
-import { APPLE_ART, CRATE_ART, pickupColors } from "./pickupArt.js";
+import { APPLE_ART, CRATE_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
 
 const pickupPaths = new WeakMap();
 const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -405,30 +405,73 @@ function wallRectangle(area, cell) {
   ];
 }
 
+// Diagonal lines across the whole board. The caller clips them to the cells they mark.
+// Closed and closing cells lean opposite ways and have different spacing, so they differ without colour (#148).
+function paintHatch(frame, lean, gap) {
+  const { context, boardWidth, boardHeight } = frame;
+  context.beginPath();
+  for (let start = -boardHeight; start < boardWidth; start += gap) {
+    const top = lean > 0 ? start + boardHeight : start;
+    const bottom = lean > 0 ? start : start + boardHeight;
+    context.moveTo(top, 0);
+    context.lineTo(bottom, boardHeight);
+  }
+  context.stroke();
+}
+
+// Clips to the cells inside one rectangle but outside another (the "evenodd" rule cuts the inner one out).
+function clipBetween(frame, outer, inner) {
+  const { context } = frame;
+  context.beginPath();
+  context.rect(...outer);
+  context.rect(...inner);
+  context.clip("evenodd");
+}
+
+// Closed cells: a dim floor with dense ink hatching, inside a solid ink wall line.
+function paintClosedCells(frame, safe) {
+  const { context, cell, palette, boardWidth, boardHeight } = frame;
+  context.save();
+  clipBetween(frame, [0, 0, boardWidth, boardHeight], safe);
+  context.fillStyle = palette.ink;
+  context.globalAlpha = 0.16;
+  context.fillRect(0, 0, boardWidth, boardHeight);
+  context.globalAlpha = 0.4;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.05;
+  paintHatch(frame, 1, cell * 0.3);
+  context.restore();
+  context.lineWidth = cell * 0.06;
+  context.strokeStyle = palette.ink;
+  context.strokeRect(...safe);
+}
+
+// Cells that close when the warning ends: sparse hatching the other way, inside the dashed warning line.
+function paintClosingCells(frame, safe, next) {
+  const { context, cell, palette } = frame;
+  context.save();
+  clipBetween(frame, safe, next);
+  context.globalAlpha = 0.28;
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.04;
+  paintHatch(frame, -1, cell * 0.5);
+  context.restore();
+  context.setLineDash([cell * 0.36, cell * 0.22]);
+  context.lineWidth = cell * 0.08;
+  context.strokeStyle = palette.warning;
+  context.strokeRect(...next);
+  context.setLineDash([]);
+}
+
 function paintWalls(frame, board) {
   const { safeArea, nextSafeArea } = board;
   if (!safeArea) return;
-  const { context, cell, palette, boardWidth, boardHeight } = frame;
-  const [x, y, width, height] = wallRectangle(safeArea, cell);
+  const { context, cell, boardWidth, boardHeight } = frame;
+  const safe = wallRectangle(safeArea, cell);
+  const [x, y, width, height] = safe;
   context.save();
-  if (x || y || width < boardWidth || height < boardHeight) {
-    context.fillStyle = palette.ink;
-    context.globalAlpha = 0.16;
-    context.fillRect(0, 0, boardWidth, y);
-    context.fillRect(0, y + height, boardWidth, boardHeight - y - height);
-    context.fillRect(0, y, x, height);
-    context.fillRect(x + width, y, boardWidth - x - width, height);
-    context.globalAlpha = 1;
-    context.lineWidth = cell * 0.06;
-    context.strokeStyle = palette.ink;
-    context.strokeRect(x, y, width, height);
-  }
-  if (nextSafeArea) {
-    context.setLineDash([cell * 0.36, cell * 0.22]);
-    context.lineWidth = cell * 0.08;
-    context.strokeStyle = palette.warning;
-    context.strokeRect(...wallRectangle(nextSafeArea, cell));
-  }
+  if (x || y || width < boardWidth || height < boardHeight) paintClosedCells(frame, safe);
+  if (nextSafeArea) paintClosingCells(frame, safe, wallRectangle(nextSafeArea, cell));
   context.restore();
 }
 
@@ -566,6 +609,26 @@ function paintPickupArt({ context, palette }, centre, scale, art) {
       context.stroke(path);
     }
   });
+  context.restore();
+}
+
+// Hot Apple's loose apple: eight short ink rays around it, so "grab this one" shows without colour.
+// The rays stay still, so they look the same with reduced motion.
+function paintHeatRays(frame, apple, bob) {
+  const { context, cell, palette } = frame;
+  const centre = toPixels(frame, apple);
+  context.save();
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.06;
+  context.lineCap = "round";
+  context.beginPath();
+  for (let index = 0; index < 8; index += 1) {
+    const angle = (index / 8) * Math.PI * 2 + Math.PI / 8;
+    const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+    context.moveTo(centre.x + direction.x * cell * 0.46, centre.y + bob + direction.y * cell * 0.46);
+    context.lineTo(centre.x + direction.x * cell * 0.58, centre.y + bob + direction.y * cell * 0.58);
+  }
+  context.stroke();
   context.restore();
 }
 
@@ -926,9 +989,10 @@ export function paintBoard(context, memory, palette, now, calm) {
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
+    if (apple.kind === "hot") paintHeatRays(frame, apple, bob);
     paintPickup(frame, apple, bornAt, APPLE_ART, bob);
   });
-  if (board.box) paintPickup(frame, board.box, memory.boxBornAt, CRATE_ART);
+  if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
   snakes.forEach(function paintSnakeCB(snake) { paintSnake(frame, snake); });
   paintAppleHold(frame, board.appleHold, snakes);
   snakes.forEach(function paintInputsCB(snake) {

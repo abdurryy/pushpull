@@ -27,3 +27,12 @@ export const CRATE_ART = [
   { d: "M26.2 14.1v7.7", stroke: "paper", width: 1.25 },
   { d: "M5.9 11h2.8v2.2H5.9Zm12.1 0h2.8v2.2H18Z", fill: "ink" },
 ];
+
+// Orchard Sprint's action crate (#148): the same crate with a "comes back" arrow instead of the question mark,
+// so a refill crate never looks like a Lucky Box.
+const QUESTION_MARK = CRATE_ART[4];
+export const REFILL_CRATE_ART = CRATE_ART.map(function swapGlyphCB(shape) {
+  return shape === QUESTION_MARK
+    ? { d: "M15.8 17.6A3.4 3.4 0 1 0 16.4 21M14.9 21l1.9-1.2.7 2.2", stroke: "ink", width: 2 }
+    : shape;
+});
