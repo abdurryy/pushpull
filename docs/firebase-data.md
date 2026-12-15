@@ -55,6 +55,20 @@ Example value at `users/player-ada` after a completed round
 }
 ```
 
+### Account switch check
+
+Checked on 15 December 2026 for [#100](https://github.com/abdurryy/pushpull/issues/100) with two test accounts, Ada and Bo, in one browser on the local Auth and Realtime Database emulators.
+
+| Case | Result |
+| --- | --- |
+| Ada signs out and Bo signs in for the first time | Bo gets the default settings and an empty history. Nothing is written to Bo's account until Bo changes something. |
+| Ada's first read is delayed and Bo signs in before it answers | Only Bo's data appears. Both accounts keep their saved data. |
+| Bo edits and finishes a round without a connection, then Ada signs in | Nothing from Bo reaches Ada's account. Bo's unsent edit and round are lost. |
+| Ada signs in again or reloads the page | Ada's name, settings and history come back. |
+| Ada changes the name and signs out at once | This failed: the new name was lost, because Firebase refuses the write after sign-out. Sign-out now waits up to 3 seconds for the save. |
+
+Repeat it with `node test/profileSync.emulator.mjs`, and in Chromium with slowed database answers using `node scripts/profilePlaytest.mjs`. [How to start the emulators](../README.md)
+
 ## Shared rounds and votes
 
 The TV remains authoritative for the clock's decisions, game ticks, board positions, weather effects and game results. Store only the phase, deadlines, vote and completed summary for the phones. Use Firebase push IDs for globally distinct round IDs. These IDs also key private history, so a retry reuses the same key and a fresh round always has a new one.

@@ -67,7 +67,7 @@ On the host screen, choose **Host a room playtest**, sign in with Google, and cr
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
-With the emulators running, use `node test/profileSync.emulator.mjs` to check profile persistence and owner-only access. Run `node scripts/profilePlaytest.mjs` after installing Playwright's Chromium to check profile editing, recovery and both controller routes in separate browser sessions. The browser check prints the path to its phone screenshots. The live app needs the matching Realtime Database rules published to Firebase.
+With the emulators running, use `node test/profileSync.emulator.mjs` to check profile persistence, account switches and owner-only access. Run `node scripts/profilePlaytest.mjs` after installing Playwright's Chromium to check profile editing, recovery and both controller routes in separate browser sessions. The browser check prints the path to its phone screenshots. The live app needs the matching Realtime Database rules published to Firebase.
 
 When a phone drops offline, its last direction becomes idle once Firebase detects the disconnect. A player can leave the room to free their seat. To end the session, choose **Close room** in the host lobby and confirm. Phones return to room-code entry or show a **Join another room** link from the controller.
 
@@ -186,7 +186,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   ├── demoModel.test.mjs        # an interrupted room round keeps its score
 │   ├── roomModel.test.mjs        # lobby teams and Start round rules, with a fake room service
 │   ├── profileName.test.mjs      # shortening a profile name keeps whole characters
-│   ├── profileSync.emulator.mjs  # profile saving and access rules on the database emulator
+│   ├── profileSync.emulator.mjs  # profile saving, account switches and access rules on the emulators
 │   ├── roomSync.emulator.mjs     # room reads and writes on the database emulator
 │   └── roomTestSuite.emulator.mjs  # test-run permissions and cleanup on the database emulator
 ├── scripts/
