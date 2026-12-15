@@ -259,7 +259,10 @@ async function checkInputTiming(host, phones) {
     await voteForMode(phones, "Double Snake");
     await roundLabel(host, 1).waitFor();
 
-    for (const [seat, phone] of phones.entries()) {
+    const samples = [];
+    for (const [index, seat] of [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3].entries()) {
+      const phone = phones[seat];
+      await phone.waitForTimeout(index * PRESS_SPREAD_MS);
       await phone.getByRole("group", { name: "Joystick: idle" }).evaluate(function watchMoveACB(stick) {
         stick.addEventListener("pointermove", function captureMoveACB(event) {
           if (event.buttons !== 1) return;
@@ -275,6 +278,7 @@ async function checkInputTiming(host, phones) {
         }, { seat, pressedAt });
         const { receivedMs, appliedMs, paintedMs, visibleMs, tick } = await result.jsonValue();
         await result.dispose();
+        samples.push({ receivedMs, appliedMs, visibleMs });
         console.log(`${PLAYERS[seat].name}: press to visible ${visibleMs} ms (phone to TV ${receivedMs} ms, TV to tick ${appliedMs} ms, tick to frame ${paintedMs} ms, tick ${tick})`);
       } finally {
         await phone.mouse.up();
@@ -282,6 +286,13 @@ async function checkInputTiming(host, phones) {
       await waitForRoomSticks(host, [null, null, null, null]);
     }
 
+    console.log("Phone to TV: " + typicalAndWorst(samples.map(function receivedCB(sample) { return sample.receivedMs; })));
+    console.log("TV to tick: " + typicalAndWorst(samples.map(function appliedCB(sample) { return sample.appliedMs; })));
+    console.log("Press to visible: " + typicalAndWorst(samples.map(function visibleCB(sample) { return sample.visibleMs; })));
+
+    await step("Turn Team A with two presses at nearly the same time", function checkTurnsACB() {
+      return checkNearSimultaneousInput(host, phones);
+    });
     await step("Confirm opposite directions stop the snake when one input arrives after a tick", function checkCancelACB() {
       return checkDelayedCancellation(host, phones);
     });
@@ -299,6 +310,48 @@ async function checkInputTiming(host, phones) {
       delete window.roomInputTrace;
     });
   }
+}
+
+// Each press waits a little longer than the one before, so the presses land at different points between two ticks.
+const PRESS_SPREAD_MS = 30;
+const TEAMMATE_DELAY_MS = 80;
+
+function typicalAndWorst(times) {
+  const sorted = times.toSorted(function ascendingCB(first, second) { return first - second; });
+  return `typical ${sorted[Math.floor(sorted.length / 2)]} ms, worst ${sorted.at(-1)} ms (${sorted.length} samples)`;
+}
+
+// Two thumbs never land at exactly the same time, so a game tick can fall between the two presses (#208).
+async function checkNearSimultaneousInput(host, [first, second]) {
+  const turnTimes = [];
+  let splitTurns = 0;
+  const pairs = [["up", "up"], ["up", "down"], ["right", "right"], ["left", "right"], ["down", "down"], ["down", "up"],
+    ["right", "right"], ["right", "left"], ["up", "up"], ["up", "down"]];
+  for (const [index, [firstStick, secondStick]] of pairs.entries()) {
+    await first.waitForTimeout(index * PRESS_SPREAD_MS);
+    const lastTick = await host.evaluate(function currentTickACB() { return window.roomInputTrace.latestTick(); });
+    const pressedAt = Date.now();
+    let applied;
+    try {
+      await holdStick(first, firstStick);
+      await second.waitForTimeout(TEAMMATE_DELAY_MS);
+      await holdStick(second, secondStick);
+      applied = await waitForInputTick(host, lastTick, [firstStick, secondStick, null, null]);
+    } finally {
+      await Promise.all([first.mouse.up(), second.mouse.up()]);
+    }
+    await waitForRoomSticks(host, [null, null, null, null]);
+    const ticks = await host.evaluate(function ticksSincePressACB(previousTick) {
+      return window.roomInputTrace.ticksSince(previousTick);
+    }, lastTick);
+    assert.ok(ticks.every(function agreedCB(tick) { return !tick.teamAMoved || tick.inputs[0] === tick.inputs[1]; }),
+      "The snake moved on a tick where the teammates did not agree");
+    if (firstStick !== secondStick) continue;
+    assert.equal(applied.teamAMoved, true, "Matching presses did not turn the snake");
+    turnTimes.push(Math.round(applied.time - pressedAt));
+    if (ticks.some(function splitCB(tick) { return tick.tick < applied.tick && tick.inputs.some(Boolean); })) splitTurns += 1;
+  }
+  console.log("Both presses to the turn: " + typicalAndWorst(turnTimes) + `. A tick fell between the presses in ${splitTurns} of them.`);
 }
 
 async function waitForInputTick(host, previousTick, inputs) {

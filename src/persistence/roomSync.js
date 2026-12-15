@@ -291,6 +291,11 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return update(roomRef(code, "/inputs/" + uid), { stick, stickRoundId });
     },
 
+    // Sent repeatedly while a direction is held, so the TV can tell a held stick from a phone that went silent.
+    keepStickHeld(code, uid) {
+      return update(roomRef(code, "/inputs/" + uid), { heldAt: serverTimestamp() });
+    },
+
     // Readiness lives with this connection, so the existing disconnect handler removes it with steering.
     setReady(code, uid, readyRoundId) {
       return update(roomRef(code, "/inputs/" + uid), { readyRoundId });

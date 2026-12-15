@@ -1,6 +1,7 @@
 // Integration check: run against the local Realtime Database emulator only.
 import { CLOSING_WALLS, HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL, WARNING_TICKS } from "../src/model/closingWallsRules.js";
 import assert from "node:assert/strict";
+import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase/app";
 import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, serverTimestamp, set } from "firebase/database";
@@ -101,7 +102,7 @@ async function checkClosingWalls() {
   }
 }
 
-function client(uid, name = uid || "unsigned", modeIds) {
+function client(uid, name = uid || "unsigned", modeIds, port = 9000) {
   const projectId = "demo-pushpull";
   const app = initializeApp({
     projectId,
@@ -110,7 +111,7 @@ function client(uid, name = uid || "unsigned", modeIds) {
   apps.push(app);
   const db = getDatabase(app);
   const options = uid ? { mockUserToken: { sub: uid } } : undefined;
-  connectDatabaseEmulator(db, "127.0.0.1", 9000, options);
+  connectDatabaseEmulator(db, "127.0.0.1", port, options);
   const session = makeAutoObservable({ user: uid ? { uid, name } : null });
   // The old 1.5 s intro, so each voted round fits the waits below without a full 25 s intro.
   const room = makeRoomModel(makeRoomSync(db), session, modeIds, id => id === fixture.id ? fixture : getRoundMode(id), TEST_INTRO_MS);
@@ -638,6 +639,68 @@ async function checkRoundActions() {
   }
 }
 
+// A connection that can go silent without closing, like a phone that loses its Wi-Fi.
+// While frozen, traffic waits in the sockets and arrives late once the network is back.
+async function freezableNetwork() {
+  const sockets = [];
+  const server = net.createServer(function connectedACB(phoneSide) {
+    const databaseSide = net.connect(9000, "127.0.0.1");
+    phoneSide.pipe(databaseSide);
+    databaseSide.pipe(phoneSide);
+    for (const socket of [phoneSide, databaseSide]) socket.on("error", function ignoreACB() {});
+    sockets.push([phoneSide, databaseSide]);
+  });
+  await new Promise(function listenACB(resolve) { server.listen(0, "127.0.0.1", resolve); });
+  return {
+    port: server.address().port,
+    freeze() { for (const [phoneSide, databaseSide] of sockets) { phoneSide.unpipe(databaseSide); databaseSide.unpipe(phoneSide); } },
+    thaw() { for (const [phoneSide, databaseSide] of sockets) { phoneSide.pipe(databaseSide); databaseSide.pipe(phoneSide); } },
+    close() { sockets.flat().forEach(function destroyCB(socket) { socket.destroy(); }); server.close(); },
+  };
+}
+
+// #208: Firebase can take over a minute to notice a silent phone, so the TV has to let go of its direction itself.
+async function checkSilentPhone() {
+  const network = await freezableNetwork();
+  const host = client("silent-tv");
+  const phone = client("silent-phone", "silent-phone", undefined, network.port);
+  const steering = [];
+  const stopWatching = autorun(function recordSteeringACB() { steering.push(host.model.steering[0]); });
+  try {
+    await eventually(() => host.model.connected && phone.model.connected);
+    await host.model.createRoom();
+    await eventually(() => host.model.room?.hostOnline === true);
+    await phone.model.joinRoom(host.model.code);
+    await eventually(() => phone.model.inputReady);
+    await phone.model.pickSide("a");
+    phone.model.setStick("right");
+    await eventually(() => host.model.steering[0] === "right");
+    await delay(4000);
+    assert.equal(host.model.steering[0], "right", "Holding a direction longer than the timeout must keep steering");
+
+    network.freeze();
+    const frozenAt = Date.now();
+    await eventually(() => host.model.steering[0] === null);
+    const releasedMs = Date.now() - frozenAt;
+    assert.equal(host.model.room.inputs["silent-phone"].stick, "right", "The server still has the old direction");
+
+    steering.length = 0;
+    network.thaw();
+    await delay(2500);
+    assert.ok(!steering.includes("right"), "Late signals brought the old direction back");
+    phone.model.setStick("idle");
+    await eventually(() => host.model.room.inputs["silent-phone"].stick === "idle");
+    phone.model.setStick("up");
+    await eventually(() => host.model.steering[0] === "up");
+    await phone.model.departRoom();
+    await host.model.departRoom();
+    console.log("Silent phone passed: the TV let go after " + releasedMs + " ms and steered again only after a fresh press.");
+  } finally {
+    stopWatching();
+    network.close();
+  }
+}
+
 // #84: four authenticated clients use the actual mode's action IDs through the shared room contract.
 async function checkWraparoundActions() {
   const host = client("wrap-tv", "wrap-tv", () => [DOUBLE_SNAKE, WRAPAROUND]);
@@ -915,6 +978,7 @@ try {
   await checkHostedRematch();
   await checkHostRemoval();
   await checkClosingWalls();
+  await checkSilentPhone();
 } finally {
   for (const room of models) room.dispose();
   await Promise.all(apps.map(app => deleteApp(app)));
