@@ -313,7 +313,7 @@ export function GalleryView(props) {
   const [soundTeam, setSoundTeam] = useState("a");
   const [boardTeam, setBoardTeam] = useState("a");
   const [lastSound, setLastSound] = useState("");
-  const [lastBoardAction, setLastBoardAction] = useState("");
+  const [lastBoardAction, setLastBoardAction] = useState({ text: "", count: 0 });
   const [track, setTrack] = useState(null);
   const [lastTenLayer, setLastTenLayer] = useState(false);
   const [snakes, setSnakes] = useState(SAMPLE_SNAKES);
@@ -522,7 +522,9 @@ export function GalleryView(props) {
     teams.forEach(function playForTeamCB(team) { playAction(action, team); });
     setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
     // Written out too, as on the TV's event feed, so the preview says what happened with sound off and reduced motion.
-    setLastBoardAction(BOARD_TEAMS[boardTeam] + " used " + label + ".");
+    // The count changes on every press, so a screen reader announces a repeated action too.
+    const text = BOARD_TEAMS[boardTeam] + " used " + label + ".";
+    setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
   }
   function boardTeamClickACB(event) { setBoardTeam(event.currentTarget.dataset.team); }
 
@@ -744,7 +746,9 @@ export function GalleryView(props) {
           {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
         <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
-        <p className="gallery-note" role="status">{lastBoardAction}</p>
+        <p className="gallery-note" role="status">
+          {lastBoardAction.count > 0 && lastBoardAction.text + " Preview " + lastBoardAction.count + "."}
+        </p>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
