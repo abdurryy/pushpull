@@ -1,4 +1,4 @@
-/* View styles: a team's score cell and the round markers (#126). Tokens only.
+/* View styles: a team's score cell (#126). Tokens only.
    The score uses the display font with tabular numbers (.numbers), so the digits don't jump. */
 .score-cell {
   display: inline-grid;
@@ -28,28 +28,4 @@
   font-size: var(--tv-text);
   font-weight: var(--weight-bold);
   white-space: nowrap;
-}
-
-/* One small cell per round, in a row, like the match summary's round strip. */
-.round-markers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.round-marker {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-small);
-  background: var(--color-sunken);
-}
-
-.round-marker-number {
-  color: var(--color-muted);
-  font-weight: var(--weight-bold);
 }

@@ -1,58 +1,92 @@
 // View: the TV scorecard between two rounds of a best-of match (#123).
 import { StatusMessage } from "./statusMessage.jsx";
-import { RoundMarkers, ScoreCell, scoreState } from "./scoreCell.jsx";
+import { ScoreCell } from "./scoreCell.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
 
-const teams = ["a", "b"];
-
 function teamName(team) { return "Team " + team.toUpperCase(); }
-
-function winsLeft(series, score, team) { return series.winsNeeded - score[team]; }
-
-function plural(count, word) { return count + " " + word + (count === 1 ? "" : "s"); }
 
 function headline(winner, roundNumber) {
   if (winner) return teamName(winner) + " wins round " + roundNumber;
   return "Round " + roundNumber + " is a draw";
 }
 
-// One line on what the last round changed. A draw gets its own copy because nobody scored.
-function lastRoundText(winner, score) {
-  if (!winner) return "A draw gives no point, so the score stays " + score.a + "–" + score.b + ".";
-  return teamName(winner) + " now has " + plural(score[winner], "win") + ".";
+// How far a team is from the match, in words next to its circles: "3 to win" before its first win,
+// then "2 more to win" and "1 more to win" (match point), as in the tested prototype (#307).
+function raceText(wins, winsNeeded) {
+  if (wins === 0) return winsNeeded + " to win";
+  return winsNeeded - wins + " more to win";
 }
 
-function highlightText({ kind, teams }) {
-  const name = teams.length === 2 ? "Both teams" : teamName(teams[0]);
-  return kind === "lateTug"
-    ? name + " pulled apart in the last three seconds."
-    : name + " found a rhythm. Both sticks kept pointing the same way.";
-}
-
-// The path to winning, in words: match point first, since it is the loudest news.
-function pathText(series, score) {
-  const left = teams.map(function leftCB(team) { return winsLeft(series, score, team); });
-  if (left[0] === 1 && left[1] === 1) return "Match point for both teams. The next round decides the match.";
-  const onMatchPoint = teams.filter(function pointCB(team) { return winsLeft(series, score, team) === 1; });
-  if (onMatchPoint.length) {
-    return "Match point for " + teamName(onMatchPoint[0]) + ". One more win takes the match.";
+// One circle per round the team needs, filled for each round won. Screen readers get the count in words,
+// since the circles are only a picture of it.
+function RaceCircles({ team, wins, winsNeeded }) {
+  const circles = [];
+  for (let index = 0; index < winsNeeded; index++) {
+    circles.push(<span key={index} className={"between-circle" + (index < wins ? " between-circle-won" : "")} />);
   }
-  return teamName("a") + " needs " + plural(left[0], "more win") + ". " + teamName("b") + " needs " + plural(left[1], "more win") + ".";
+  return (
+    <span className={"between-circles between-circles-" + team} role="img"
+      aria-label={teamName(team) + " has won " + wins + " of " + winsNeeded + " rounds needed"}>
+      {circles}
+    </span>
+  );
 }
 
-function Tally({ score, winner, winsNeeded }) {
+function RaceCard({ team, wins, winsNeeded, pop }) {
+  const matchPoint = winsNeeded - wins === 1;
   return (
-    <div className="between-tally">
-      {teams.map(function teamCB(team) {
-        // Only the team that just won the round pops. The other score did not change.
-        return (
-          <div key={team} className={"between-team between-team-" + team}>
-            <TeamChip team={team} />
-            <ScoreCell team={team} score={score[team]} state={scoreState(score, team, winsNeeded)} pop={team === winner} />
-          </div>
-        );
-      })}
+    <div className={"between-team between-team-" + team}>
+      <div className="between-team-top">
+        <TeamChip team={team} />
+        <ScoreCell team={team} score={wins} pop={pop} />
+      </div>
+      <div className="between-team-race">
+        <RaceCircles team={team} wins={wins} winsNeeded={winsNeeded} />
+        <span className={"between-race-text" + (matchPoint ? " between-race-text-point" : "")}>{raceText(wins, winsNeeded)}</span>
+      </div>
+    </div>
+  );
+}
+
+// The race to the match win: each team's card, with the goal between them.
+function Race({ score, winner, winsNeeded }) {
+  return (
+    <div className="between-race">
+      {/* Only the team that just won the round pops. The other score did not change. */}
+      <RaceCard team="a" wins={score.a} winsNeeded={winsNeeded} pop={winner === "a"} />
+      <p className="between-goal">
+        <span className="icon" aria-hidden="true">emoji_events</span>
+        First to {winsNeeded} wins
+      </p>
+      <RaceCard team="b" wins={score.b} winsNeeded={winsNeeded} pop={winner === "b"} />
+    </div>
+  );
+}
+
+// Who is ready for the next round, as on their phones: green with ✓ when ready, beige with … when not.
+// The keyboard demo has no room and no phones, so it shows no ready row.
+function ReadyRow({ teams, readyPlayerIds }) {
+  if (!teams || !readyPlayerIds) return null;
+  const players = [...teams.a, ...teams.b];
+  if (!players.length) return null;
+  function isReadyCB(player) { return readyPlayerIds.includes(player.id); }
+  const readyCount = players.filter(isReadyCB).length;
+  return (
+    <div className="between-ready">
+      <p><strong className="numbers">{readyCount} of {players.length}</strong> players ready</p>
+      <ul className="between-seats" aria-label="Players">
+        {players.map(function seatCB(player) {
+          const ready = isReadyCB(player);
+          return (
+            <li key={player.id} className={"between-seat" + (ready ? " between-seat-ready" : "")}>
+              <span aria-hidden="true">{ready ? "✓" : "…"}</span>
+              <span className="between-seat-name">{player.name}</span>
+              <span className="visually-hidden">{ready ? "ready" : "not ready yet"}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -72,8 +106,8 @@ function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay 
 }
 
 // headingLevel lets a page that embeds the scorecard (the /components gallery) keep its heading order.
-export function BetweenRoundsView({ result, series, roundNumber, seconds, waitingForPlayers, roomError, replayDisabled, onReplay, headingRef,
-  headingLevel = 1 }) {
+export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, seconds, waitingForPlayers, roomError,
+  replayDisabled, onReplay, headingRef, headingLevel = 1 }) {
   const { winner } = result;
   const Heading = "h" + headingLevel;
   const score = series.score;
@@ -81,15 +115,14 @@ export function BetweenRoundsView({ result, series, roundNumber, seconds, waitin
     <section className="between" aria-labelledby="results-title">
       <Heading id="results-title" className="between-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</Heading>
       <p className="between-played">
-        Round {roundNumber} played · first to {series.winsNeeded} wins (best of {series.bestOf})
+        Round {roundNumber} played · best of {series.bestOf}
       </p>
-      <Tally score={score} winner={winner} winsNeeded={series.winsNeeded} />
-      <RoundMarkers results={series.results} />
-      <p>{lastRoundText(winner, score)}</p>
-      <p className="between-path">{pathText(series, score)}</p>
-      {result.highlight && <p className="between-highlight">{highlightText(result.highlight)}</p>}
-      <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
-        onReplay={onReplay} />
+      <Race score={score} winner={winner} winsNeeded={series.winsNeeded} />
+      <div className="between-bottom">
+        <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
+          onReplay={onReplay} />
+        <ReadyRow teams={teams} readyPlayerIds={readyPlayerIds} />
+      </div>
     </section>
   );
 }
