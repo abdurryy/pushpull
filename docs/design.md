@@ -93,6 +93,7 @@ Load the fonts and icons once, in `index.html`:
 | Team B blue as text on bg | 4.8 |
 | Orange snake on the board (graphic, needs 3:1) | 3.05 |
 | Success / warning / error on bg | 5.7 / 5.7 / 5.3 |
+| White on success (ready seats on the TV scoreboard) | 6.1 |
 
 Rules:
 - **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
