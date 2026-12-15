@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
+import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { playerRoomStatus } from "../src/persistence/roomSync.js";
 import { makeDemoModel } from "../src/model/DemoModel.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
@@ -817,6 +818,30 @@ test("between-round phases release the old stick and ignore new input until the 
   assert.equal(phone.stick, "idle");
   phone.setStick("left");
   assert.deepEqual(presses.at(-1), ["left", "second-round"]);
+});
+
+test("an interrupted touch returns the phone and the room to neutral, and a fresh press works", async function (t) {
+  // The controller view calls clearInput on touch cancel, a hidden tab, blur and rotation (#95).
+  const presses = [];
+  const room = await countdownPhone(t, presses);
+  const controller = makeControllerModel(room);
+  controller.setStick("right");
+  assert.equal(controller.setActionHeld("dash", true), true);
+
+  controller.clearInput();
+  assert.equal(controller.stick, "idle");
+  assert.deepEqual(controller.heldActions, {});
+  assert.equal(room.stick, "idle");
+  assert.deepEqual(presses, [["right", null], "dash", ["idle", null]]);
+
+  // A second interruption, such as blur right after visibilitychange, must not write again.
+  controller.clearInput();
+  assert.equal(presses.length, 3);
+
+  // Dash was still marked as held before the interruption. After it, a new press must reach the room.
+  assert.equal(controller.setActionHeld("dash", true), true);
+  controller.setStick("up");
+  assert.deepEqual(presses.slice(3), ["dash", ["up", null]]);
 });
 
 test("the scorecard uses each player's synced readiness and the next ballot clears it", async function (t) {
