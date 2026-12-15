@@ -1,6 +1,5 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { action, makeAutoObservable, reaction } from "mobx";
-import { nextCheckpoint } from "./checkpointChaseRules.js";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
@@ -227,8 +226,18 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       });
     },
 
+    // A mode with a special apple names its kind, so the board draws it differently (#148).
     get boardApples() {
-      return this.round?.apple ? [this.round.apple] : [];
+      const apple = this.round?.apple;
+      if (!apple) return [];
+      const kind = this.mode?.appleKind;
+      return [kind ? { ...apple, kind } : apple];
+    },
+
+    // The crate carries the mode's kind: a Lucky Box or the Orchard Sprint refill crate.
+    get boardBox() {
+      const box = this.round?.box;
+      return box ? { ...box, kind: this.mode?.crate } : null;
     },
 
     get boardAppleHold() {
@@ -237,13 +246,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return { team: this.round.carrier, ticks: this.round.holdTicks, goal };
     },
 
+    // Every checkpoint still to clear, with its label and whether it is next, from the mode's rules.
     get boardCheckpoints() {
-      const round = this.round;
-      if (!round?.progress || !this.mode?.checkpointGoal) return [];
-      return ["a", "b"].flatMap(function checkpointCB(team) {
-        const marker = nextCheckpoint(round, team);
-        return marker ? [{ ...marker, team, number: round.progress[team] + 1 }] : [];
-      });
+      const markers = this.mode?.checkpointMarkers;
+      return markers && this.round?.progress ? markers(this.round) : [];
     },
 
     // Show effective board directions while playing. Trivia still reads the physical sticks.

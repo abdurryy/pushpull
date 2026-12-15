@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  CHECKPOINT_COUNT, createCheckpointRound, nextCheckpoint, stepCheckpointRound, timeOutCheckpointRound,
+  CHECKPOINT_COUNT, checkpointMarkers, createCheckpointRound, nextCheckpoint, stepCheckpointRound, timeOutCheckpointRound,
 } from "../src/model/checkpointChaseRules.js";
 import { COLUMNS, createRound } from "../src/model/doubleSnakeRules.js";
 
@@ -84,4 +84,16 @@ test("time out compares progress, clears old events and awards only a winning te
   assert.deepEqual(result.score, { a: 1, b: 3 });
   assert.deepEqual(result.stepEvents, []);
   assert.equal(timeOutCheckpointRound(round).outcome, "tie");
+});
+
+test("the board gets every checkpoint still to clear, with its label and only the next one active", function () {
+  const round = { ...createCheckpointRound(), progress: { a: 1, b: 0 } };
+  const markers = checkpointMarkers(round);
+  const teamA = markers.filter(function teamACB(marker) { return marker.team === "a"; });
+  const teamB = markers.filter(function teamBCB(marker) { return marker.team === "b"; });
+  assert.deepEqual(teamA.map(function labelCB(marker) { return marker.label; }), ["A2", "A3"]);
+  assert.deepEqual(teamB.map(function labelCB(marker) { return marker.label; }), ["B1", "B2", "B3"]);
+  assert.deepEqual(teamA.map(function activeCB(marker) { return marker.active; }), [true, false]);
+  assert.deepEqual({ x: teamA[0].x, y: teamA[0].y }, nextCheckpoint(round, "a"));
+  assert.deepEqual(checkpointMarkers({ ...round, progress: { a: CHECKPOINT_COUNT, b: CHECKPOINT_COUNT } }), []);
 });

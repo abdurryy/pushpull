@@ -5,7 +5,9 @@ import { combineInSyncSticks, createInSyncRound, IN_SYNC, inSyncStopReason, step
 import { checkpointChaseActions } from "./checkpointChaseActions.js";
 import { hotAppleActions } from "./hotAppleActions.js";
 import { createHotAppleRound, HOT_APPLE_HOLD_TICKS, stepHotAppleRound, timeOutHotAppleRound } from "./hotAppleRules.js";
-import { CHECKPOINT_COUNT, createCheckpointRound, stepCheckpointRound, timeOutCheckpointRound } from "./checkpointChaseRules.js";
+import {
+  CHECKPOINT_COUNT, checkpointMarkers, createCheckpointRound, stepCheckpointRound, timeOutCheckpointRound,
+} from "./checkpointChaseRules.js";
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
@@ -165,6 +167,8 @@ const checkpointChase = {
   timeout: timeOutCheckpointRound,
   actions: checkpointChaseActions,
   checkpointGoal: CHECKPOINT_COUNT,
+  // The board's checkpoint symbols, with their labels and which one is next (#148).
+  checkpointMarkers,
   crate: null,
 };
 
@@ -186,6 +190,8 @@ const hotApple = {
   timeout: timeOutHotAppleRound,
   actions: hotAppleActions,
   holdGoal: HOT_APPLE_HOLD_TICKS,
+  // The loose apple is the one to grab and hold, so the board marks it as hot (#148).
+  appleKind: "hot",
   crate: null,
 };
 
