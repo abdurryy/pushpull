@@ -4,6 +4,7 @@ import { activeRoomTest, normalizeRoomCode, playerRoomStatus, validRoomCode } fr
 import { TEST_TEAMS } from "./roomTestScenario.js";
 import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
+import { MATCH_LENGTHS } from "./matchRules.js";
 import {
   acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
 } from "./roomVoting.js";
@@ -169,6 +170,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get liveMatch() { return currentMatch(this.room); },
+
+    // The match length the host chose on the TV, for the phones: { bestOf, winsNeeded }.
+    // Null when the room has no format yet, such as a room opened before this was saved.
+    get matchFormat() {
+      const bestOf = this.room?.matchFormat?.bestOf;
+      if (!MATCH_LENGTHS.includes(bestOf)) return null;
+      return { bestOf, winsNeeded: (bestOf + 1) / 2 };
+    },
 
     get votedRound() { return activeVote(this.liveMatch); },
 
@@ -1007,6 +1016,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
           model.denyAction(button);
         });
       }
+    },
+
+    // Only the host saves the match format. A side effect in DemoModel.js calls this when the TV's choice changes.
+    publishMatchFormat(bestOf, locked) {
+      if (this.role !== "host" || !this.code) return;
+      sync.setMatchFormat(this.code, bestOf, locked).catch(reportRoomError());
     },
 
     publishRoundActions(snapshot, epoch) {
