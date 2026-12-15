@@ -1,7 +1,11 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { resolvePromise } from "./resolvePromise.js";
+import { getRoundMode } from "./roundModes.js";
 import { getLocalWeather, getWeatherForCity } from "../api/weatherSource.js";
+
+// How many of the latest games the profile lists.
+const RECENT_MATCHES = 5;
 
 function profileName(value) {
   if (typeof value !== "string") return "";
@@ -107,6 +111,31 @@ export const model = {
     this.matchHistory = Object.entries(savedRows).map(function toMatchCB([id, row]) { return { ...row, id }; });
     addedWhileLoading.forEach(this.addMatch, this);
     this.matchHistoryStatus = "loaded";
+  },
+
+  // The totals are counted from the history every time, so the two always agree.
+  get matchStats() {
+    const stats = { wins: 0, apples: 0, cancels: 0 };
+    for (const match of this.matchHistory) {
+      if (match.outcome === match.team) stats.wins += 1;
+      stats.apples += match.teamApples;
+      stats.cancels += match.teamCancellations;
+    }
+    return stats;
+  },
+
+  // The latest games first, with the mode's name and the result from this player's side.
+  get recentMatches() {
+    function newestFirstCB(first, second) { return second.finishedAt - first.finishedAt; }
+    function describeCB(match) {
+      const lostOrWon = match.outcome === match.team ? "win" : "loss";
+      return {
+        ...match,
+        modeLabel: getRoundMode(match.modeId)?.label ?? match.modeId,
+        result: match.outcome === "tie" ? "tie" : lostOrWon,
+      };
+    }
+    return this.matchHistory.slice().sort(newestFirstCB).slice(0, RECENT_MATCHES).map(describeCB);
   },
 
   setMatchHistoryStatus(status) {
