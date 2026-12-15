@@ -244,6 +244,7 @@ _Required in the mid-project review._
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
 - TV game screen for sofa distance: during a round only a one-row rail (scores, action charges, event feed, round and timer, weather that changes play, sound) and a board that fills the rest of the screen
+- The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
 - In Sync rules for keyboard and hosted boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)

@@ -8,12 +8,12 @@ import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
-import { connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
+import { connectMatchPause, connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
 import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, WRAPAROUND } from "../src/model/roundModes.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { openVote } from "../src/model/roomVoting.js";
-import { fixture, fixtureDuo } from "./fixtures/roundMode.js";
+import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
 import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
 
 const apps = [];
@@ -387,6 +387,7 @@ async function checkRoundActions() {
   const question = { question: "How many teams are playing?", answers: ["Two", "Four", "One", "Three"], correctAnswer: "Two" };
   const game = makeDemoModel(id => id === fixture.id ? fixture : fixedDoubleSnake, async () => question);
   const disconnectActions = connectRoundActionSync(game);
+  const disconnectPause = connectMatchPause(game);
 
   async function waitForVote(modeId) {
     await eventually(() => host.model.liveMatch?.phase === "voting");
@@ -463,6 +464,36 @@ async function checkRoundActions() {
     assert.equal(await host.model.openRoundVote(null), true, host.model.error);
     const firstVoteId = await waitForVote(fixture.id);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.modeId === fixture.id));
+
+    const pausePhone = phones[0];
+    const pauseCode = host.model.code;
+    const pauseUid = pausePhone.session.user.uid;
+    const inputsPath = "rooms/" + pauseCode + "/inputs/" + pauseUid;
+    const pauseSync = makeRoomSync(pausePhone.db);
+    pausePhone.model.setStick("right");
+    assert.equal(pausePhone.model.pressButton(fixtureSolo.id), true);
+    await eventually(() => host.model.steering[0] === "right" && host.model.roundActionPresses.length === 1);
+    const storedPress = host.model.room.inputs[pauseUid].actionPresses[fixtureSolo.id];
+    const replay = { ...storedPress, id: crypto.randomUUID() };
+
+    await assert.rejects(set(ref(pausePhone.db, "rooms/" + pauseCode + "/match/phase"), "paused"), /permission.denied/i);
+    assert.equal(await game.pauseMatch(), true, host.model.error);
+    await eventually(() => phones.every(phone => phone.model.roundPaused)
+      && host.model.room.inputs[pauseUid]?.stick === "idle");
+    assert.deepEqual(host.model.steering, [null, null, null, null]);
+    assert.deepEqual(host.model.roundActionPresses, []);
+    assert.equal(pausePhone.model.pressButton(fixtureSolo.id), false);
+    await assert.rejects(pauseSync.setStick(pauseCode, pauseUid, "up", host.model.votedRound.inputId), /permission.denied/i);
+    await assert.rejects(set(ref(pausePhone.db, inputsPath + "/actionPresses/" + fixtureSolo.id), replay), /permission.denied/i);
+
+    assert.equal(await game.resumeMatch(), true, host.model.error);
+    await eventually(() => phones.every(phone => !phone.model.roundPaused && phone.model.liveMatch?.phase === "playing"));
+    assert.equal(host.model.liveMatch.activeRoundId, firstVoteId);
+    assert.deepEqual(host.model.steering, [null, null, null, null]);
+    assert.deepEqual(host.model.roundActionPresses, []);
+    await assert.rejects(pauseSync.setStick(pauseCode, pauseUid, "up", firstVoteId), /permission.denied/i);
+    await assert.rejects(set(ref(pausePhone.db, inputsPath + "/actionPresses/" + fixtureSolo.id), replay), /permission.denied/i);
+
     const controllers = phones.map(phone => makeControllerModel(phone.model));
     for (const controller of controllers) controller.setActionHeld(fixtureDuo.id, true);
     await eventually(() => host.model.roundActionPresses.length === 4);
@@ -497,6 +528,7 @@ async function checkRoundActions() {
     game.tick();
     assert.equal(game.events.filter(event => event.actionId === fixtureDuo.id).length, 2);
 
+    assert.equal(await game.pauseMatch(), true, host.model.error);
     game.interruptRound();
     await eventually(() => !host.model.room.roundActions);
     await eventually(() => host.model.liveMatch?.phase === "results" && first.model.phoneBetweenRounds?.phase === "results");
@@ -597,9 +629,10 @@ async function checkRoundActions() {
 
     game.leaveDemo();
     await host.model.departRoom();
-    console.log("Room gameplay passed: voting, countdown, frozen mode, reconnect, action sync, round resets and four-phone trivia.");
+    console.log("Room gameplay passed: voting, countdown, pause, stale input, reconnect, action sync, round resets and four-phone trivia.");
   } finally {
     game.leaveDemo();
+    disconnectPause();
     disconnectActions();
   }
 }

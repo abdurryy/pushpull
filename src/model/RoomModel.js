@@ -79,6 +79,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     lobbyEvents: [],
     lobbyEventCount: 0,
     voteRequest: null,
+    pauseRequest: null,
+    resumedUntil: null,
     voteSubmission: null,
     votedRoundStarted: null,
     voteClockOffset: 0,
@@ -161,9 +163,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     get liveMatch() { return currentMatch(this.room); },
 
     get votedRound() { return activeVote(this.liveMatch); },
+
+    get roundPaused() { return this.liveMatch?.phase === "paused"; },
+
+    get roundResumed() {
+      return this.liveMatch?.phase === "playing" && this.resumedUntil > this.countdownTime;
+    },
+
     get roundInputPaused() {
       const phase = this.liveMatch?.phase;
-      return phase === "results" || VOTE_PHASES.includes(phase);
+      return this.roundPaused || phase === "results" || VOTE_PHASES.includes(phase);
     },
 
     get countdownInputPaused() { return this.liveMatch?.phase === "countdown"; },
@@ -218,7 +227,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get steeringRoundId() {
-      if (this.liveMatch?.phase === "playing") return this.liveMatch.activeRoundId;
+      if (this.liveMatch?.phase === "playing") return this.votedRound?.inputId ?? this.liveMatch.activeRoundId;
       return null;
     },
 
@@ -473,11 +482,43 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return true;
     },
 
+    async setRoundPaused(paused) {
+      const match = this.liveMatch;
+      const from = paused ? "playing" : "paused";
+      const next = paused ? "paused" : "playing";
+      if (!this.actionHostEpoch || this.pauseRequest || match?.phase !== from) return false;
+
+      const { activeRoundId: id } = match;
+      const { requestId } = this;
+      // Use a new input ID on every pause so queued input cannot become live again after resume.
+      const fields = paused ? { inputId: crypto.randomUUID() } : undefined;
+      this.error = null;
+      this.pauseRequest = next;
+      try {
+        const committed = await changeMatch(function changePauseACB(current, epoch) {
+          return updateVote(current, epoch, id, from, next, fields);
+        });
+        if (!committed) return false;
+        // A transaction can commit before the room listener sees its new phase.
+        await when(() => model.requestId !== requestId || !model.actionHostEpoch
+          || model.liveMatch?.activeRoundId !== id || model.liveMatch?.phase === next, { timeout: 5000 });
+        return true;
+      } catch (error) {
+        if (this.requestId === requestId) this.setError(error);
+        return false;
+      } finally {
+        runInAction(function finishPauseACB() {
+          if (model.requestId === requestId) model.pauseRequest = null;
+        });
+      }
+    },
+
     finishVotedRound(id, matchComplete = false) {
       if (!id) return;
       return changeMatch(function finishVoteRoundACB(match, epoch) {
         const fields = matchComplete ? { matchComplete: true } : undefined;
-        return updateVote(match, epoch, id, "playing", "results", fields);
+        const phase = !matchComplete && match?.phase === "paused" ? "paused" : "playing";
+        return updateVote(match, epoch, id, phase, "results", fields);
       });
     },
 
@@ -514,14 +555,15 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get roundActionPresses() {
-      if (!this.actionHostEpoch || !this.liveRoundActions?.active) return [];
+      if (!this.actionHostEpoch || this.roundPaused || this.pauseRequest || !this.liveRoundActions?.active) return [];
+      const inputId = this.votedRound?.inputId;
       const presses = [];
       const { players, inputs, seats } = this.room;
       for (const [uid, player] of Object.entries(players ?? {})) {
         const input = inputs?.[uid];
         if (seats?.[player.seat] !== uid || input?.hostInputEpoch !== this.actionHostEpoch) continue;
         for (const press of Object.values(input.actionPresses ?? {})) {
-          if (press.hostInputEpoch !== this.actionHostEpoch) continue;
+          if (press.hostInputEpoch !== this.actionHostEpoch || press.inputId !== inputId) continue;
           presses.push({ ...press, team: player.side, seat: player.seat, seatKey: player.seat + ":" + uid });
         }
       }
@@ -685,6 +727,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.clearSteering();
       this.hostRecovery = null;
       this.voteRequest = null;
+      this.pauseRequest = null;
+      this.resumedUntil = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
       this.goUntil = null;
@@ -748,6 +792,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (this.role === "player") {
         if (previousReadyWindow !== this.readyWindowRoundId || previousSide !== this.side) this.setReady(false);
         if (this.roundInputPaused || this.steeringRoundId !== previousSteeringRoundId) this.setStick("idle");
+        if (this.roundPaused) this.clearActionFeedback();
+      }
+      if (previousMatch?.phase === "paused" && this.liveMatch?.phase === "playing"
+        && previousMatch.activeRoundId === this.liveMatch.activeRoundId) {
+        this.resumedUntil = Date.now() + 1500;
       }
       if (previousCountdown && this.liveMatch?.phase === "playing"
         && previousMatch.activeRoundId === this.liveMatch.activeRoundId) {
@@ -905,6 +954,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const request = {
         id: crypto.randomUUID(), actionId: slot.id, slot: String(slot.slot),
         roundId: round.id, modeId: round.modeId, hostInputEpoch: round.hostInputEpoch,
+        ...(this.votedRound?.inputId && { inputId: this.votedRound.inputId }),
       };
       this.actionRequests[button] = request;
       sync.sendRoundAction(this.code, this.user.uid, request).catch(actionRefusedACB);
@@ -938,6 +988,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.removedRoomCode = null;
       this.removingUid = null;
       this.voteRequest = null;
+      this.pauseRequest = null;
+      this.resumedUntil = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
       this.restoringCode = null;
@@ -1202,7 +1254,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   const stopCountdownClock = reaction(
     function countdownVisibleACB() {
       return !model.reconnectingHost && (model.countdownInputPaused
-        || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime));
+        || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime) || model.roundResumed);
     },
     function updateCountdownClockACB(visible) {
       clearInterval(countdownTimer);

@@ -285,7 +285,7 @@ export function ControllerView({
   live, seatingOpen, openSeats, roster, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus,
-  ballot, onVote, voterId, countdown, roundPaused, inputRoundId, betweenRounds, onReady,
+  ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady,
   leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
@@ -303,7 +303,7 @@ export function ControllerView({
   const active = live || mode === "active" || mode === "fullscreen";
   const practicing = practice && practiceAvailable;
   const connectionPaused = Boolean(unavailable || reconnecting || hostAway || leaving);
-  const inputPaused = connectionPaused || roundPaused || Boolean(ballot);
+  const inputPaused = connectionPaused || roundPaused || matchPaused || Boolean(ballot);
   const waitingForNextMatch = Boolean(rematchStatus);
   const buttonSteering = steeringStyle === "buttons";
   const directionsDisabled = inputPaused || waitingForNextMatch;
@@ -632,8 +632,18 @@ export function ControllerView({
     );
   }
 
+  if (matchPaused && !connectionPaused) {
+    return roomController(
+      <section className="controller-ballot" aria-label="Match paused">
+        <h1>Match paused</h1>
+        <StatusMessage kind="waiting">Waiting for the host to resume on the TV.</StatusMessage>
+      </section>,
+    );
+  }
+
   const roomStatus = error || (hostAway ? "TV disconnected. Stay here to reconnect." : reconnecting ? "Reconnecting…"
-    : voteStatus || switcherooStatus(switcherooCue) || playingMode || (practicing ? "Practice steering" : null));
+    : voteStatus || switcherooStatus(switcherooCue) || (roundResumed ? "Ready to steer." : playingMode)
+      || (practicing ? "Practice steering" : null));
   const statusRole = error ? "alert" : "status";
   const latestCue = shownFeedback.denial || shownFeedback.confirmations.at(-1);
   const latestAction = buttons.find(function cueButtonCB(button) { return button.id === latestCue?.actionId; });

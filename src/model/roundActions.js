@@ -11,6 +11,13 @@ export function startRoundActions(id, mode) {
   return { id, modeId: mode.id, a: actions.map(newSlot), b: actions.map(newSlot), seen: {}, denied: {} };
 }
 
+export function clearPendingRoundActions(state) {
+  function clearSlotCB(slot) {
+    return slot.pending.length ? { ...slot, pending: [] } : slot;
+  }
+  return { ...state, a: state.a.map(clearSlotCB), b: state.b.map(clearSlotCB) };
+}
+
 export function keyboardTeamSeats() {
   return { a: KEYBOARD_SEATS[0], b: KEYBOARD_SEATS[1] };
 }

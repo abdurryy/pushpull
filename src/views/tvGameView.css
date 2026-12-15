@@ -33,6 +33,13 @@
   background: var(--color-surface);
 }
 
+.tv-game-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
 .tv-game-team {
   display: flex;
   align-items: center;
@@ -226,6 +233,12 @@
   padding: var(--space-4);
   text-align: center;
   font-weight: var(--weight-bold);
+}
+
+.tv-game-pause .status-message {
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-surface);
 }
 
 .tv-game-outcome {
