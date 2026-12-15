@@ -70,11 +70,12 @@ Use the same local Auth and Database emulators as above. The original smoke test
 npm run test:room -- --list-modes
 npm run test:room -- --mode all --seed 42
 npm run test:room -- --mode double-snake --seed 42
+npm run test:room -- --mode wraparound --seed 42
 ```
 
 The runner reads the game catalogue and reports registered modes with no scenario. A missing scenario makes an `all` run fail after trying the scenarios it has. Add `--include-pilots` to list or run with opt-in modes included. A particular opt-in mode can also be named directly. The seed sets the random sequence on the test TV; the room code, player accounts and network timing vary between runs.
 
-Current scenarios cover a missed Dash window, a successful Dash, a repeat after spending its charge, a decisive result and replay in Double Snake. Orchard Sprint checks that a crash preserves apple counts and keeps the race running. Add the remaining scenarios alongside the modes as they land. Two-action modes need the phone buttons from #141 for button-level browser checks, and the voted handoff is tracked in #122 and #130.
+Current scenarios cover a missed Dash window, a successful Dash, a repeat after spending its charge, a decisive result and replay in Double Snake. Orchard Sprint checks that a crash preserves apple counts and keeps the race running. Wraparound checks a normal seam crossing, a missed Edge hook, both successful actions, a timeout win and fresh charges on replay. Add the remaining scenarios alongside the modes as they land. Two-action modes need the phone buttons from #141 for button-level browser checks, and the voted handoff is tracked in #122 and #130.
 
 A failure prints its mode, seed and failing step, followed by a temporary folder with the TV and seated controllers' screenshots and Playwright traces. Rerun a scenario using its reported mode and seed and open the relevant trace with `npx playwright show-trace <path-to-zip>`.
 
