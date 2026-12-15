@@ -1,4 +1,4 @@
-// Browser QA: check profile persistence and profile preferences on both controller routes.
+// Browser QA: check profile persistence, account switches and profile preferences on both controller routes.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
@@ -142,6 +142,50 @@ async function checkProfiles(browser, url, captures) {
   await checkProfileRecovery(first);
 }
 
+// #100: two accounts take turns on one phone, with every database answer held back so the loading state shows.
+async function checkAccountSwitch(browser, url) {
+  const phone = await openPhone(browser);
+  await phone.routeWebSocket(/127\.0\.0\.1:9000/, function slowDatabaseACB(socket) {
+    const server = socket.connectToServer();
+    server.onMessage(function delayAnswerACB(message) {
+      setTimeout(function answerACB() { socket.send(message); }, 500);
+    });
+  });
+  const name = phone.getByRole("textbox", { name: "Display name" });
+  const leftHanded = phone.getByRole("checkbox", { name: "Left-handed layout" });
+  const signOut = phone.getByRole("button", { name: "Sign out" });
+  const loading = phone.getByText("Loading your profile…", { exact: true });
+  const adaEmail = "switch-ada-" + randomUUID() + "@example.test";
+  const boEmail = "switch-bo-" + randomUUID() + "@example.test";
+
+  await phone.goto(url + "profile");
+  await signIn(phone, adaEmail, "Ada");
+  await leftHanded.check();
+  await phone.getByText("Profile saved.", { exact: true }).waitFor();
+  // Sign out while the new name is still on its way to Firebase.
+  await name.fill("Ada Last");
+  await phone.getByRole("button", { name: "Save name" }).tap();
+  await signOut.tap();
+
+  await signIn(phone, boEmail, "Bo");
+  await loading.waitFor();
+  assert.equal(await phone.getByText(/Ada/).count(), 0);
+  await name.waitFor();
+  assert.equal(await name.inputValue(), "Bo");
+  assert.equal(await leftHanded.isChecked(), false);
+  await phone.getByText("No games yet. Join a room to play your first one.").waitFor();
+  await signOut.tap();
+
+  await signIn(phone, adaEmail);
+  await name.waitFor();
+  await phone.reload();
+  await loading.waitFor();
+  assert.equal(await phone.getByText(/Bo/).count(), 0);
+  await name.waitFor();
+  assert.equal(await name.inputValue(), "Ada Last");
+  assert.equal(await leftHanded.isChecked(), true);
+}
+
 process.env.VITE_USE_FIREBASE_EMULATORS = "true";
 const server = await createServer({ envDir: false, server: { host: "127.0.0.1", port: 0 } });
 let browser;
@@ -150,7 +194,8 @@ try {
   browser = await chromium.launch();
   const captures = await mkdtemp(join(tmpdir(), "pushpull-profile-"));
   await checkProfiles(browser, server.resolvedUrls.local[0], captures);
-  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out and retry passed.");
+  await checkAccountSwitch(browser, server.resolvedUrls.local[0]);
+  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry and account switch passed.");
   console.log("Screenshots saved to " + captures);
 } finally {
   await browser?.close();

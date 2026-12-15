@@ -113,7 +113,7 @@ jobs:
         if: steps.app.outputs.exists == 'true' && github.event_name == 'pull_request'
         timeout-minutes: 8
         run: >-
-          npx --yes firebase-tools@15.37.0 emulators:exec --project demo-pushpull --only database
+          npx --yes firebase-tools@15.37.0 emulators:exec --project demo-pushpull --only auth,database
           "npm run test:room:rules && node test/profileSync.emulator.mjs"
 
       # The course forbids deploying minified code. Ask Vite for the build setting it will

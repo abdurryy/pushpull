@@ -1,29 +1,66 @@
-// Integration check: run profile persistence and access checks against the local Realtime Database emulator.
+// Integration check: run profile persistence, access and account switch checks against the local Auth and Realtime Database emulators.
 import assert from "node:assert/strict";
 import { deleteApp, initializeApp } from "firebase/app";
-import { connectDatabaseEmulator, get, getDatabase, ref, set } from "firebase/database";
-import { makeAutoObservable, when } from "mobx";
+import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signOut } from "firebase/auth";
+import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, set } from "firebase/database";
+import { autorun, makeAutoObservable, when } from "mobx";
 import { model as appModel } from "../src/model/PushPullModel.js";
-import { connectMatchHistoryToModel, connectProfileToModel } from "../src/persistence/firebaseModel.js";
+import { connectMatchHistoryToModel, connectProfileToModel, waitForProfileSave } from "../src/persistence/firebaseModel.js";
 
 const clients = [];
 
-function client(uid) {
+function makeApp() {
   const projectId = "demo-pushpull";
-  const app = initializeApp({
+  return initializeApp({
+    apiKey: "demo",
     projectId,
     databaseURL: "https://" + projectId + "-default-rtdb.firebaseio.com",
   }, crypto.randomUUID());
-  const db = getDatabase(app);
-  const token = uid ? { mockUserToken: { sub: uid } } : undefined;
-  connectDatabaseEmulator(db, "127.0.0.1", 9000, token);
+}
+
+function connectModel(app, db) {
   // Copy the getters too, so the stats follow this client's own history.
   const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(appModel));
   const model = makeAutoObservable(copy, {}, { autoBind: true });
   const disposeProfile = connectProfileToModel(model, db);
   const disposeHistory = connectMatchHistoryToModel(model, db);
   clients.push({ app, dispose() { disposeProfile(); disposeHistory(); } });
-  return { db, model };
+  return model;
+}
+
+// A device that the database always sees as the same account.
+function client(uid) {
+  const app = makeApp();
+  const db = getDatabase(app);
+  const token = uid ? { mockUserToken: { sub: uid } } : undefined;
+  connectDatabaseEmulator(db, "127.0.0.1", 9000, token);
+  return { db, model: connectModel(app, db) };
+}
+
+// A browser where players really sign in and out, so the database sees the account change too.
+function browser() {
+  const app = makeApp();
+  const db = getDatabase(app);
+  connectDatabaseEmulator(db, "127.0.0.1", 9000);
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  const model = connectModel(app, db);
+  // The same listener as connectAuthToModel, which can't run here because its config needs Vite.
+  onAuthStateChanged(auth, function authChangedACB(user) {
+    model.setUser(user && { uid: user.uid, name: user.displayName, photoUrl: user.photoURL });
+  });
+  return { db, auth, model };
+}
+
+async function signIn({ auth, model }, account) {
+  const token = JSON.stringify({ sub: account.id, email: account.id + "@example.test", email_verified: true, name: account.name });
+  const { user } = await signInWithCredential(auth, GoogleAuthProvider.credential(token));
+  await eventually(() => model.user?.uid === user.uid);
+  return user.uid;
+}
+
+function accountLoaded(model) {
+  return eventually(() => model.profileLoadStatus === "loaded" && model.matchHistoryStatus === "loaded");
 }
 
 function eventually(predicate) {
@@ -220,11 +257,121 @@ async function checkMatchHistory() {
   await eventually(() => reloaded.model.matchHistoryStatus === "error");
 }
 
+// #100: two players share one browser. Each gets their own data back and never sees the other's.
+async function checkAccountSwitch() {
+  const run = crypto.randomUUID();
+  const ada = { id: "ada-" + run, name: "Ada" };
+  const bo = { id: "bo-" + run, name: "Bo" };
+  const shared = browser();
+  const { db, auth, model } = shared;
+  function round(modeId) {
+    return { id: crypto.randomUUID(), modeId, team: "a", outcome: "a", finishedAt: Date.now() - 1000, teamApples: 3, teamCancellations: 2 };
+  }
+  function shownData(shownModel) {
+    return { ...shownModel.profile, games: shownModel.matchHistory.map(match => match.modeId) };
+  }
+  async function savedData(uid) {
+    return (await get(ref(db, "users/" + uid))).val();
+  }
+
+  // Write down everything the model ever shows, so data that flashes by while loading is caught too.
+  const shown = [];
+  const stopWatching = autorun(function rememberACB() {
+    shown.push({ uid: model.user?.uid, text: JSON.stringify(shownData(model)) });
+  });
+
+  const adaUid = await signIn(shared, ada);
+  await accountLoaded(model);
+  model.setDisplayName("Ada Pilot");
+  model.setLeftHanded(true);
+  model.setSteeringStyle("buttons");
+  model.addMatch(round("double-snake"));
+  await eventually(() => model.profileSaveStatus === "saved");
+  const adaShown = shownData(model);
+
+  await signOut(auth);
+  await eventually(() => model.user === null);
+  assert.equal(model.profile, null);
+  assert.equal(model.matchHistory.length, 0);
+
+  // Bo is new: defaults and an empty history, and nothing is written before Bo changes something.
+  const boUid = await signIn(shared, bo);
+  await accountLoaded(model);
+  assert.deepEqual(shownData(model), {
+    displayName: "Bo", avatar: null, leftHanded: false, vibration: true, steeringStyle: "drag", games: [],
+  });
+  assert.equal(await savedData(boUid), null);
+  model.setDisplayName("Bo Racer");
+  model.setVibration(false);
+  model.addMatch(round("hot-apple"));
+  await eventually(() => model.profileSaveStatus === "saved");
+  const boShown = shownData(model);
+  const boSaved = await savedData(boUid);
+  assert.equal(Object.keys(boSaved.matchHistory).length, 1);
+
+  // Ada's first read is held back by a lost connection. Bo takes over before it can answer.
+  goOffline(db);
+  await signIn(shared, ada);
+  assert.equal(model.profileLoadStatus, "loading");
+  assert.equal(model.matchHistoryStatus, "loading");
+  model.setDisplayName("Edit before load");
+  await signIn(shared, bo);
+  assert.equal(model.profile, null);
+  assert.equal(model.matchHistory.length, 0);
+  goOnline(db);
+  await accountLoaded(model);
+  assert.deepEqual(shownData(model), boShown);
+  assert.deepEqual(await savedData(boUid), boSaved);
+
+  // Bo's unsent edit and round must not end up in Ada's account.
+  goOffline(db);
+  model.setDisplayName("Bo Offline");
+  model.addMatch(round("in-sync"));
+  await signIn(shared, ada);
+  goOnline(db);
+  await accountLoaded(model);
+  assert.deepEqual(shownData(model), adaShown);
+  const adaSaved = await savedData(adaUid);
+  assert.equal(adaSaved.profile.displayName, "Ada Pilot");
+  assert.equal(Object.keys(adaSaved.matchHistory).length, 1);
+
+  // A reload starts with an empty model and reads the same data back.
+  const reloaded = browser();
+  await signIn(reloaded, ada);
+  await accountLoaded(reloaded.model);
+  assert.deepEqual(shownData(reloaded.model), adaShown);
+  assert.equal(reloaded.model.profileSaveStatus, "idle");
+
+  // An edit right before signing out is saved first, as in signOutUser.
+  reloaded.model.setDisplayName("Ada Last");
+  await waitForProfileSave(reloaded.model);
+  await signOut(reloaded.auth);
+  await signIn(reloaded, ada);
+  await accountLoaded(reloaded.model);
+  assert.equal(reloaded.model.profile.displayName, "Ada Last");
+
+  // Without a connection the wait gives up, so the player can still sign out.
+  goOffline(reloaded.db);
+  reloaded.model.setDisplayName("Ada Offline");
+  await waitForProfileSave(reloaded.model);
+  assert.equal(reloaded.model.profileSaveStatus, "saving");
+
+  // Signing out also stops the timers that renew the sign-in, which would keep this script running.
+  await signOut(auth);
+  await signOut(reloaded.auth);
+  stopWatching();
+  for (const { uid, text } of shown) {
+    if (uid !== adaUid) assert.doesNotMatch(text, /Ada|double-snake/);
+    if (uid !== boUid) assert.doesNotMatch(text, /Bo|hot-apple|in-sync/);
+  }
+}
+
 try {
   await checkProfile();
   await checkSteeringPreference();
   await checkMatchHistory();
-  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account isolation and database rules passed.");
+  await checkAccountSwitch();
+  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account switches, account isolation and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();
