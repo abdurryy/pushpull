@@ -118,6 +118,71 @@ function renderModeStillCB(mode) {
   );
 }
 
+// One still board per mode objective (#148), with the display data the model passes in a round.
+// Each symbol has its own shape, so cover the colours and every one should still be clear.
+const START_SNAKES = [
+  { team: "a", heading: "right", body: [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }] },
+  { team: "b", heading: "left", body: [{ x: 19, y: 6 }, { x: 20, y: 6 }, { x: 21, y: 6 }] },
+];
+const OBJECTIVE_STILLS = [
+  {
+    id: "checkpoints",
+    name: "Checkpoint Chase",
+    symbol: "Next checkpoint: filled ring in aim brackets. Later ones: small dashed rings.",
+    board: {
+      snakes: [
+        { team: "a", heading: "up", body: [{ x: 7, y: 5 }, { x: 7, y: 6 }, { x: 6, y: 6 }, { x: 5, y: 6 }] },
+        START_SNAKES[1],
+      ],
+      checkpoints: [
+        { team: "a", number: 2, label: "A2", active: true, x: 7, y: 3 },
+        { team: "a", number: 3, label: "A3", active: false, x: 10, y: 3 },
+        { team: "b", number: 1, label: "B1", active: true, x: 16, y: 6 },
+        { team: "b", number: 2, label: "B2", active: false, x: 16, y: 3 },
+        { team: "b", number: 3, label: "B3", active: false, x: 13, y: 3 },
+      ],
+    },
+  },
+  {
+    id: "walls",
+    name: "Closing Walls",
+    symbol: "Closed cells: dense hatching. Closing next: light hatching inside the dashed line.",
+    board: {
+      snakes: [
+        { team: "a", heading: "right", body: [{ x: 6, y: 5 }, { x: 5, y: 5 }, { x: 4, y: 5 }] },
+        { team: "b", heading: "left", body: [{ x: 17, y: 7 }, { x: 18, y: 7 }, { x: 19, y: 7 }] },
+      ],
+      apples: [{ x: 12, y: 4 }],
+      safeArea: { left: 1, top: 1, right: 22, bottom: 10 },
+      nextSafeArea: { left: 2, top: 2, right: 21, bottom: 9 },
+    },
+  },
+  {
+    id: "hot-loose",
+    name: "Hot Apple, loose",
+    symbol: "The apple to grab has a wavy heat line on each side.",
+    board: { snakes: START_SNAKES, apples: [{ x: 11, y: 6, kind: "hot" }] },
+  },
+  {
+    id: "hot-carried",
+    name: "Hot Apple, carried",
+    symbol: "A white badge by the carrier's head fills a ring as the hold clock runs.",
+    board: {
+      snakes: [
+        { team: "a", heading: "right", body: [{ x: 9, y: 6 }, { x: 8, y: 6 }, { x: 7, y: 6 }, { x: 6, y: 6 }] },
+        START_SNAKES[1],
+      ],
+      appleHold: { team: "a", ticks: 10, goal: 16 },
+    },
+  },
+  {
+    id: "crate",
+    name: "Orchard Sprint crate",
+    symbol: "The action crate shows a return arrow, the Lucky Box a question mark.",
+    board: { snakes: START_SNAKES, apples: [{ x: 14, y: 4 }], box: { x: 11, y: 8, kind: "refill" } },
+  },
+];
+
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 // One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
 const SAMPLE_INTRO_ACTIONS = [
@@ -268,6 +333,20 @@ export function GalleryView(props) {
   function stepSnakesACB() { setSnakes(snakes.map(stepSnakeCB)); }
   function weatherClickACB(event) { setWeatherName(event.currentTarget.dataset.weather); }
 
+  function renderObjectiveStillCB(still) {
+    return (
+      <li key={still.id}>
+        <figure className="gallery-mode">
+          <GameBoard columns={props.columns} rows={props.rows} tickMs={props.tickMs} {...still.board}
+            label={still.name + ". " + still.symbol} />
+          <figcaption>
+            {still.name}
+            <span className="gallery-objective-symbol">{still.symbol}</span>
+          </figcaption>
+        </figure>
+      </li>
+    );
+  }
   function renderWeatherButtonCB(name) {
     return <button className="button button-secondary" key={name} type="button" data-weather={name} aria-pressed={weatherName === name} onClick={weatherClickACB}>{name}</button>;
   }
@@ -446,6 +525,12 @@ export function GalleryView(props) {
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
         </div>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-objectives">
+        <h2 id="gallery-objectives">Mode objectives on the board</h2>
+        <p className="gallery-note">Each objective has its own shape. Cover the colours: you should still know which cell to aim for.</p>
+        <ul className="gallery-modes gallery-objectives">{OBJECTIVE_STILLS.map(renderObjectiveStillCB)}</ul>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-mode-art">

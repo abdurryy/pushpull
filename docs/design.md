@@ -268,6 +268,18 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 - **Reduced motion:** snakes jump cell to cell. Rain uses still strokes, wind uses still arrows, and night keeps the dim floor. The canvas label lists the active weather in both settings.
 - **Weather support belongs to the mode.** The model enables only its declared effects at round start. Double Snake supports rain, wind and night. Modes with no weather support use the clear board and ordinary movement.
 
+- **Mode objectives** (#148) each have their own shape, so none relies on colour alone, and they look the same with reduced motion. The model passes their labels and state (`checkpoints[].label` and `.active`, `apples[].kind`, `box.kind`). The painter never works them out itself. See them all under **Mode objectives on the board** on `/components`.
+
+| Mode | Objective | On the board |
+|---|---|---|
+| Checkpoint Chase | Next checkpoint | Team-coloured filled ring with its label (`A2`) inside four ink corner brackets |
+| Checkpoint Chase | Later checkpoints | Smaller dashed ring in the team colour, quieter label, no brackets |
+| Closing Walls | Closed cells | Dimmed floor with dense ink hatching, inside a solid ink wall line |
+| Closing Walls | Cells closing next | Sparse ink hatching leaning the other way, inside the dashed `--color-warning` line |
+| Hot Apple | Loose apple | The apple with a wavy ink heat line on each side |
+| Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring fills as the hold clock runs |
+| Orchard Sprint (crates) | Action crate | The crate with a return arrow on its front instead of the Lucky Box question mark |
+
 **Score bar (TV).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
 
 **Status messages** use plain text for loading, waiting, searching, empty, success and error states. Write what is happening or what the player can do. Keep the rest of the screen usable while a request is pending.

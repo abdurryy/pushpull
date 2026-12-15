@@ -88,6 +88,17 @@
   font-weight: var(--weight-bold);
 }
 
+/* The objective boards need room for their symbols to read, so they get wider tiles than the mode art. */
+.gallery-objectives {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-8) * 6)), 1fr));
+}
+
+.gallery-objective-symbol {
+  display: block;
+  font-weight: var(--weight-regular);
+  color: var(--color-muted);
+}
+
 .gallery-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
