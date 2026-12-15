@@ -16,11 +16,13 @@ export function scoreState(score, team, winsNeeded) {
   return null;
 }
 
-export function ScoreCell({ team, score, state }) {
+// pop: whether this number may pop. The key is the score, so only the number that changed replays it,
+// never the state text or the other team (design.md, Game feel).
+export function ScoreCell({ team, score, state, pop = true }) {
   return (
     <span className={"score-cell score-cell-" + team}>
       <span className="visually-hidden">{teamName(team)} </span>
-      <span className="score-cell-number numbers">{score}</span>
+      <span key={score} className={"score-cell-number numbers" + (pop ? " score-cell-pop" : "")}>{score}</span>
       {state && <span className="score-cell-state">{state}</span>}
     </span>
   );

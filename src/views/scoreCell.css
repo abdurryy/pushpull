@@ -14,6 +14,15 @@
   line-height: 1;
 }
 
+/* Only the number pops, once, when it changes. */
+.score-cell-pop { animation: pop var(--duration-effect) var(--ease-out); }
+
+/* Reduced motion already sets --duration-effect to 0. Turning the animation off as well keeps the number
+   still even where a browser ignores a zero duration. The new number and its state text still show at once. */
+@media (prefers-reduced-motion: reduce) {
+  .score-cell-pop { animation: none; }
+}
+
 /* The state ("Tied", "Match point") is words, never colour alone, so it reads when muted or without motion. */
 .score-cell-state {
   font-size: var(--tv-text);
