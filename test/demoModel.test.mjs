@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
-import { demoModel, makeDemoModel } from "../src/model/DemoModel.js";
+import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
 import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
@@ -14,6 +14,62 @@ function finishAtWall(game) {
   });
   game.tick();
 }
+
+test("pausing before timeout freezes the same board, score, action state and remaining time", function (t) {
+  let now = 1000;
+  const game = makeDemoModel();
+  const room = makeAutoObservable({
+    code: "PLAY",
+    canStart: true,
+    actionHostEpoch: "host",
+    liveMatch: { activeRoundId: "round" },
+    steering: [null, null, null, null],
+    roundPaused: false,
+    pauseRequest: null,
+    setRoundPaused(paused) {
+      this.pauseRequest = paused ? "paused" : "playing";
+    },
+    completePause(paused) {
+      this.roundPaused = paused;
+      this.pauseRequest = null;
+    },
+  });
+  t.after(connectMatchPause(game, () => now));
+  game.startRound(DOUBLE_SNAKE, null, room, null, "round");
+  runInAction(function nearlyExpiredACB() {
+    game.deadline = 1080;
+    game.roundActions.a[0].pending = [{ id: "stale-press" }];
+    game.roundActions.a[1].charges = 1;
+    game.roundActions.a[1].nextTick = 8;
+  });
+  const board = game.round;
+  const score = { ...board.score };
+  game.pauseMatch();
+  assert.equal(game.matchPaused, true);
+  assert.equal(game.seconds, 1);
+  assert.deepEqual(game.roundActions.a[0].pending, []);
+  assert.equal(game.roundActions.a[1].charges, 1);
+  assert.equal(game.roundActions.a[1].nextTick, 8);
+  room.completePause(true);
+  now = 11_000;
+  game.tick(now);
+  assert.equal(game.ticks, 0);
+  assert.equal(game.round, board);
+  assert.deepEqual(game.round.score, score);
+  assert.equal(game.modeId, DOUBLE_SNAKE);
+
+  game.resumeMatch();
+  assert.equal(game.matchPaused, true, "Keep the clock frozen until the room confirms the resume");
+  room.completePause(false);
+  assert.equal(game.matchPaused, false);
+  assert.equal(game.deadline, 11_080);
+  assert.equal(game.roundActions.id, "round");
+  game.tick(11_079);
+  assert.equal(game.seconds, 1);
+  assert.equal(game.ticks, 1);
+  game.tick(11_080);
+  assert.equal(game.seconds, 0);
+});
 
 test("the scripted room verifies shared steering and finishes with a wall collision", function () {
   const game = makeDemoModel();

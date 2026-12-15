@@ -11,7 +11,7 @@ import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
 import {
-  advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
+  advanceRoundActions, clearPendingRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
 import { checkTestRound, testSticks } from "./roomTestScenario.js";
 import { startTeamwork, teamworkEvents } from "./teamworkEvents.js";
@@ -85,6 +85,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     pressed: [],
     seconds: ROUND_SECONDS,
     deadline: 0,
+    pausedAt: null,
     roundNumber: 0,
     remoteRoom: null,
     interruptedRoomRound: null,
@@ -118,6 +119,36 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get playing() {
       return Boolean(this.round && !this.round.outcome);
+    },
+
+    get canPauseMatch() {
+      const room = this.remoteRoom;
+      return Boolean(this.playing && !this.testId && room?.actionHostEpoch
+        && room.liveMatch?.activeRoundId === this.roundActions?.id);
+    },
+
+    get matchPaused() {
+      const room = this.remoteRoom;
+      return Boolean(this.playing && (room?.roundPaused || room?.pauseRequest === "paused"));
+    },
+
+    pauseMatch() {
+      if (this.canPauseMatch) return this.remoteRoom.setRoundPaused(true);
+    },
+
+    resumeMatch() {
+      if (this.canPauseMatch) return this.remoteRoom.setRoundPaused(false);
+    },
+
+    syncPauseClock(paused, now) {
+      if (paused) {
+        this.pausedAt = now;
+        this.seconds = Math.max(0, Math.ceil((this.deadline - now) / 1000));
+        this.roundActions = clearPendingRoundActions(this.roundActions);
+      } else if (this.pausedAt !== null) {
+        if (this.playing) this.deadline += now - this.pausedAt;
+        this.pausedAt = null;
+      }
     },
 
     get roundResult() {
@@ -321,6 +352,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.roundActions = startRoundActions(votedRoundId ?? crypto.randomUUID(), mode);
       this.seconds = mode.seconds;
       this.deadline = performance.now() + mode.seconds * 1000;
+      this.pausedAt = null;
       this.ticks = 0;
       const forecast = preset?.useWeather === false ? null : weatherResult;
       this.weather = test ? null : roundWeather(forecast, mode.weather);
@@ -483,6 +515,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     tick(now = performance.now()) {
+      if (this.matchPaused || this.pausedAt !== null) return;
       if (!this.playing) {
         this.tickResults(now);
         return;
@@ -690,7 +723,15 @@ export function connectRoomProgress(room) {
   };
 }
 
+export function connectMatchPause(game, now = () => performance.now()) {
+  return reaction(
+    function readPauseACB() { return game.matchPaused; },
+    function pauseClockACB(paused) { game.syncPauseClock(paused, now()); },
+  );
+}
+
 let clock;
+const stopPauseClock = connectMatchPause(demoModel);
 const stopHostRecovery = reaction(
   function readHostRecoveryACB() {
     return (demoModel.playing || demoModel.pendingTie) && Boolean(demoModel.remoteRoom?.code) && demoModel.remoteRoom.reconnectingHost;
@@ -737,6 +778,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(function stopClockACB() {
     clearInterval(clock);
     stopHostRecovery();
+    stopPauseClock();
     stopClock();
     stopActionSync();
   });
