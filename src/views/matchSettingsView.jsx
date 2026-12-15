@@ -38,8 +38,7 @@ export function MatchSettingsView(props) {
     : "First to " + props.winsNeeded + " wins.";
 
   return (
-    <section className="match-settings" aria-labelledby="match-settings-title">
-      <h2 id="match-settings-title" className="match-settings-title">Match settings</h2>
+    <section className="match-settings" aria-label="Match settings">
       <div className="match-settings-presets" role="group" aria-label="Match presets">
         {props.presets.map(renderPresetCB)}
       </div>
