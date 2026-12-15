@@ -90,7 +90,7 @@
 
 /* The objective boards need room for their symbols to read, so they get wider tiles than the mode art. */
 .gallery-objectives {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-8) * 6)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-8) * 9)), 1fr));
 }
 
 .gallery-objective-symbol {
