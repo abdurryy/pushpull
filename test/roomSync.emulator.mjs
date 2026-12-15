@@ -969,7 +969,44 @@ async function checkHostRemoval() {
   console.log("Host removal passed: guests can't remove others, the seat frees, the phone leaves, self-leave still works.");
 }
 
+// #381: the host saves the match format to the room, and every phone reads it. Only the host may write it.
+async function checkMatchFormat() {
+  const host = client("format-host", "format-host");
+  const phone = client("format-phone", "format-phone");
+  await eventually(() => host.model.connected && phone.model.connected);
+  await host.model.createRoom();
+  const code = host.model.code;
+  const path = "rooms/" + code + "/matchFormat";
+  await eventually(() => host.model.room?.hostOnline === true);
+  await phone.model.joinRoom(code);
+  await eventually(() => phone.model.inputReady);
+  // A room without the node, like an older room, has no format to show.
+  assert.equal(phone.model.matchFormat, null);
+
+  host.model.publishMatchFormat(5, false);
+  await eventually(() => phone.model.matchFormat?.bestOf === 5);
+  assert.deepEqual(phone.model.matchFormat, { bestOf: 5, winsNeeded: 3 });
+  host.model.publishMatchFormat(5, true);
+  await eventually(() => phone.model.room?.matchFormat?.locked === true);
+  assert.deepEqual(phone.model.matchFormat, { bestOf: 5, winsNeeded: 3 });
+
+  // A phone can't change or remove the format, and the host can't save an invalid one.
+  await assert.rejects(set(ref(phone.db, path), { bestOf: 3, locked: false }), /permission.denied/i);
+  await assert.rejects(set(ref(phone.db, path + "/bestOf"), 1), /permission.denied/i);
+  await assert.rejects(set(ref(phone.db, path), null), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, path), { bestOf: 4, locked: false }), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, path), { bestOf: "5", locked: false }), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, path), { bestOf: 5 }), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, path), { bestOf: 5, locked: false, extra: 1 }), /permission.denied/i);
+  assert.equal((await get(ref(phone.db, path))).val().bestOf, 5);
+
+  await phone.model.departRoom();
+  await host.model.departRoom();
+  console.log("Match format passed: phones read the host's format, only the host writes it, invalid formats are refused.");
+}
+
 try {
+  await checkMatchFormat();
   await checkInSyncActions();
   await check();
   await checkRoundActions();
