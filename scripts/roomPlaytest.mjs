@@ -43,6 +43,7 @@ const USAGE = `Usage:
   npm run test:room -- --list-modes
   npm run test:room -- --input-timing
   npm run test:room -- --action-feedback
+  npm run test:room -- --direction-buttons
   npm run test:room -- --seat-restore
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
@@ -56,17 +57,22 @@ async function step(description, runACB) {
   }
 }
 
-async function signInEmulator(page, baseUrl, route, name) {
+async function signInEmulator(page, baseUrl, route, name, existing = false) {
   await page.goto(new URL(route, baseUrl).href);
   const [popup] = await Promise.all([
     page.waitForEvent("popup"),
     page.getByRole("button", { name: "Continue with Google" }).click(),
   ]);
   await popup.waitForURL(AUTH_EMULATOR + "/**");
-  await popup.getByRole("button", { name: "Add new account" }).click();
-  await popup.locator("#email-input").fill(`${name.toLowerCase()}-${LOGIN_RUN_ID}@example.test`);
-  await popup.locator("#display-name-input").fill(name);
-  await popup.getByRole("button", { name: "Sign in with Google" }).click();
+  const email = `${name.toLowerCase()}-${LOGIN_RUN_ID}@example.test`;
+  if (existing) {
+    await popup.getByText(email, { exact: true }).click();
+  } else {
+    await popup.getByRole("button", { name: "Add new account" }).click();
+    await popup.locator("#email-input").fill(email);
+    await popup.locator("#display-name-input").fill(name);
+    await popup.getByRole("button", { name: "Sign in with Google" }).click();
+  }
   await page.getByText(`Signed in as ${name}`, { exact: true }).waitFor();
 }
 
@@ -390,10 +396,97 @@ function waitForRoomSticks(page, expected) {
   }, expected);
 }
 
-async function checkInterruptedInput(host, phone) {
+async function touchCenter(locator, id) {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: x + width / 2, y: y + height / 2, id };
+}
+
+function directionControl(phone, label) {
+  return phone.getByRole("group", { name: "Direction buttons" }).getByRole("button", { name: label, exact: true });
+}
+
+async function checkDirectionKeys(phone, host = null) {
+  for (const [label, key] of [["Up", "Space"], ["Left", "Enter"], ["Right", "Space"], ["Down", "Enter"]]) {
+    const button = directionControl(phone, label);
+    await button.focus();
+    await phone.keyboard.down(key);
+    await button.and(phone.locator('[data-held="true"]')).waitFor();
+    if (host) await waitForRoomSticks(host, [label.toLowerCase(), null, null, null]);
+    await phone.keyboard.up(key);
+    await button.and(phone.locator('[data-held="false"]')).waitFor();
+    if (host) await waitForRoomSticks(host, [null, null, null, null]);
+  }
+}
+
+async function checkDirectionProfile(phone, baseUrl, player) {
+  const profile = new URL("/profile", baseUrl).href;
+  const settings = phone.getByRole("checkbox", { name: "Use direction buttons" });
+  const signOut = phone.getByRole("button", { name: "Sign out", exact: true });
+  await phone.goto(profile);
+  await settings.waitFor();
+  assert.equal(await settings.isChecked(), false);
+  await phone.getByRole("checkbox", { name: "Left-handed layout" }).check();
+  await settings.check();
+  await phone.getByText("Profile saved.", { exact: true }).waitFor();
+  await phone.reload();
+  await settings.and(phone.locator(":checked")).waitFor();
+  await captureJoinScreen(phone, "directions-profile");
+
+  await signOut.click();
+  await signInEmulator(phone, baseUrl, "/play/login", "Rita");
+  await phone.goto(profile);
+  await settings.waitFor();
+  assert.equal(await settings.isChecked(), false);
+  await signOut.click();
+  await signInEmulator(phone, baseUrl, "/play/login", player.name, true);
+  await phone.goto(profile);
+  await settings.and(phone.locator(":checked")).waitFor();
+  await phone.getByRole("link", { name: "Try the controller" }).click();
+  await phone.setViewportSize({ width: 844, height: 390 });
+  await phone.getByRole("button", { name: "Enter controller" }).tap();
+  await phone.getByRole("button", { name: "Continue in browser" }).tap();
+
+  const pad = phone.getByRole("group", { name: "Direction buttons" });
+  const actions = phone.getByRole("group", { name: "Actions" });
+  assert.ok((await pad.boundingBox()).x > (await actions.boundingBox()).x, "Left-handed steering belongs on the right");
+  await checkDirectionKeys(phone);
+  const session = await phone.context().newCDPSession(phone);
+  try {
+    for (const label of ["Up", "Left", "Right", "Down"]) {
+      const button = directionControl(phone, label);
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await touchCenter(button, 1)] });
+      await button.and(phone.locator('[data-held="true"]')).waitFor();
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await button.and(phone.locator('[data-held="false"]')).waitFor();
+    }
+  } finally {
+    await session.detach();
+  }
+  const up = directionControl(phone, "Up");
+  await up.focus();
+  await phone.keyboard.down("Space");
+  await up.and(phone.locator('[data-held="true"]')).waitFor();
+  assert.equal(await up.evaluate(button => getComputedStyle(button).outlineStyle), "solid");
+  assert.equal(await up.evaluate(button => getComputedStyle(button).transitionProperty), "none");
+  await captureJoinScreen(phone, "directions-preview-held");
+  await phone.keyboard.up("Space");
+  await up.and(phone.locator('[data-held="false"]')).waitFor();
+  await captureJoinScreen(phone, "directions-preview-released");
+  await phone.emulateMedia({ reducedMotion: "reduce" });
+  await phone.keyboard.down("Space");
+  await up.and(phone.locator('[data-held="true"]')).waitFor();
+  assert.equal(await up.evaluate(button => getComputedStyle(button).transform), "none");
+  await captureJoinScreen(phone, "directions-preview-reduced-motion");
+  await phone.keyboard.up("Space");
+  await phone.emulateMedia({ reducedMotion: null });
+  await phone.setViewportSize({ width: 390, height: 844 });
+}
+
+async function checkInterruptedInput(host, phone, usingButtons = false) {
   const session = await phone.context().newCDPSession(phone);
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
-  const dash = phone.getByRole("button", { name: "Dash" });
+  const right = directionControl(phone, "Right");
+  const actionButton = phone.getByRole("button", { name: usingButtons ? "Hold up" : "Dash", exact: true });
   const neutral = [null, null, null, null];
   const latencies = [];
 
@@ -402,30 +495,34 @@ async function checkInterruptedInput(host, phone) {
   }
 
   async function holdControllerInputs() {
-    const { x, y, width, height } = await stick.boundingBox();
-    const center = { x: x + width / 2, y: y + height / 2, id: 1 };
-    const moved = { ...center, x: center.x + STICK_OFFSETS.right[0] };
+    const center = await touchCenter(usingButtons ? right : stick, 1);
+    const moved = usingButtons ? center : { ...center, x: center.x + STICK_OFFSETS.right[0] };
+    let started = performance.now();
     await sendTouch("touchStart", [center]);
-    const started = performance.now();
-    await sendTouch("touchMove", [moved]);
+    if (!usingButtons) {
+      started = performance.now();
+      await sendTouch("touchMove", [moved]);
+    }
     await waitForRoomSticks(host, ["right", null, null, null]);
     latencies.push(Math.round(performance.now() - started));
-    const button = await dash.boundingBox();
-    const action = { x: button.x + button.width / 2, y: button.y + button.height / 2, id: 2 };
+    const action = await touchCenter(actionButton, 2);
     await sendTouch("touchStart", [moved, action]);
-    await dash.and(phone.locator('[data-held="true"]')).waitFor();
+    await actionButton.and(phone.locator('[data-held="true"]')).waitFor();
     await waitForRoomSticks(host, ["right", null, null, null]);
     return [moved, action];
   }
 
   async function expectReleased() {
     await waitForRoomSticks(host, neutral);
-    await phone.getByRole("group", { name: "Joystick: idle" }).waitFor();
-    await dash.and(phone.locator('[data-held="false"]')).waitFor();
+    if (usingButtons) await right.and(phone.locator('[data-held="false"]')).waitFor();
+    else await stick.waitFor();
+    await actionButton.and(phone.locator('[data-held="false"]')).waitFor();
   }
 
   try {
     await holdControllerInputs();
+    // Hold up succeeds with one direction and an idle teammate, unlike Dash, which needs both players to agree.
+    if (usingButtons) await actionButton.and(phone.locator('[data-action-state="spent"]')).waitFor();
     await sendTouch("touchEnd");
     await expectReleased();
 
@@ -456,12 +553,12 @@ async function checkInterruptedInput(host, phone) {
     const [steering, action] = await holdControllerInputs();
     await phone.context().setOffline(true);
     try {
-      await phone.getByText("Reconnecting…", { exact: true }).waitFor();
+      await phone.getByText("Reconnecting…", { exact: true }).and(phone.locator(":visible")).waitFor();
       await waitForRoomSticks(host, neutral);
     } finally {
       await phone.context().setOffline(false);
     }
-    await dash.and(phone.locator(":enabled")).waitFor();
+    await actionButton.and(phone.locator(":enabled")).waitFor();
     await expectReleased();
     // The same contacts are still down after reconnect. Only fresh presses may steer.
     await sendTouch("touchMove", [{ ...steering, x: steering.x + STICK_OFFSETS.right[0] }, action]);
@@ -471,7 +568,7 @@ async function checkInterruptedInput(host, phone) {
     await sendTouch("touchEnd");
     await expectReleased();
 
-    console.log("Local touch move to TV room state (ms): " + latencies.join(", "));
+    console.log("Local steering input to TV room state (ms): " + latencies.join(", "));
   } finally {
     await session.detach();
   }
@@ -539,6 +636,11 @@ async function playRoom(browser, baseUrl, options) {
         });
       }
       await signInEmulator(phone, baseUrl, "/play/login", player.name);
+      if (options["direction-buttons"] && player === PLAYERS[0]) {
+        await step("Switch accounts and check keyboard and touch in the steering preview", function previewACB() {
+          return checkDirectionProfile(phone, baseUrl, player);
+        });
+      }
       await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
       phones.push(phone);
       const roster = player.team === "A" ? rosterA : rosterB;
@@ -547,13 +649,47 @@ async function playRoom(browser, baseUrl, options) {
         assert.equal(await boardLink.count(), 0, `The board opened with only ${phones.length} players`);
       }
     });
-    if (phones.length === 2) {
+    if (phones.length === 2 && !options["direction-buttons"]) {
       await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
         await openPractice(phones[0], PLAYERS[0]);
         await openPractice(phones[1], PLAYERS[1]);
         await checkPractice(host, phones);
       });
     }
+  }
+
+  if (options["direction-buttons"]) {
+    await step("Verify direction buttons and a simultaneous action in a live match", async function liveDirectionsACB() {
+      await Promise.all(phones.map(function rotateCB(phone, index) { return rotateController(phone, PLAYERS[index]); }));
+      await host.goto(new URL("/tv", baseUrl).href);
+      await openTestBallot(host, phones, host.getByRole("button", { name: "Start match", exact: true }));
+      await voteForMode(phones, "Double Snake");
+      await roundLabel(host, 1).waitFor();
+      const [phone] = phones;
+      const right = directionControl(phone, "Right");
+      await right.and(phone.locator(":enabled")).waitFor();
+      await phone.locator(".countdown").getByText("Go!", { exact: true }).waitFor({ state: "hidden" });
+      await captureJoinScreen(phone, "directions-live");
+      await phone.setViewportSize({ width: 568, height: 320 });
+      const down = await directionControl(phone, "Down").boundingBox();
+      assert.ok(down && down.y + down.height <= 320, "The direction pad fits a short landscape phone");
+      await captureJoinScreen(phone, "directions-live-short");
+      await phone.setViewportSize({ width: 844, height: 390 });
+      await checkDirectionKeys(phone, host);
+      await checkInterruptedInput(host, phone, true);
+
+      await right.focus();
+      await phone.keyboard.down("Enter");
+      await waitForRoomSticks(host, ["right", null, null, null]);
+      // Activate the leave control while the direction still has keyboard focus.
+      await phone.getByRole("button", { name: "Leave room", exact: true }).evaluate(button => button.click());
+      await waitForRoomSticks(host, [null, null, null, null]);
+      await phone.keyboard.up("Enter");
+      await phone.getByRole("link", { name: "Join a room", exact: true }).waitFor();
+    });
+    await host.goto(new URL("/room", baseUrl).href);
+    await closeRoom(host);
+    return;
   }
 
   await step("Open the game board and all four controllers", async function openBoardACB() {
@@ -1343,6 +1479,7 @@ async function main() {
     "include-pilots": { type: "boolean" },
     "input-timing": { type: "boolean" },
     "action-feedback": { type: "boolean" },
+    "direction-buttons": { type: "boolean" },
     "seat-restore": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
@@ -1360,6 +1497,9 @@ async function main() {
   assert.ok(!values["input-timing"] || (!code && !hosted), "--input-timing starts its own emulator room.");
   assert.ok(!values["action-feedback"] || (!code && !hosted && !values["input-timing"]),
     "--action-feedback starts its own emulator room.");
+  assert.ok(!values["direction-buttons"] || (!code && !hosted && !values.mode
+    && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"]),
+  "--direction-buttons starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");
