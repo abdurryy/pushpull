@@ -107,7 +107,7 @@ Press Ctrl+C to stop a run early. The runner releases the sticks and uses **Leav
 
 #### Measure steering through the game tick
 
-With the emulators running, use `npm run test:room -- --input-timing`. The run starts a four-player room. It prints the estimated time from the touch move to the first board frame, split into phone to TV receipt, receipt to game tick, and tick to frame. All browser sessions run on the same computer. The run also checks opposing directions, release, cancellation, rotation, backgrounding and reconnect. Record device and network details when repeating the checks with physical phones for [#95](https://github.com/abdurryy/pushpull/issues/95) and [#208](https://github.com/abdurryy/pushpull/issues/208).
+With the emulators running, use `npm run test:room -- --input-timing`. The run starts a four-player room. It prints the estimated time from the touch move to the first board frame, split into phone to TV receipt, receipt to game tick, and tick to frame, with typical and worst values. It also turns Team A with two presses 80 ms apart. Results are in [docs/input-lag.md](docs/input-lag.md). All browser sessions run on the same computer. The run also checks opposing directions, release, cancellation, rotation, backgrounding and reconnect. Record device and network details when repeating the checks with physical phones for [#95](https://github.com/abdurryy/pushpull/issues/95) and [#208](https://github.com/abdurryy/pushpull/issues/208).
 
 ### Run scripted players from the app
 
