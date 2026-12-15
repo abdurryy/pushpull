@@ -408,9 +408,86 @@ function paintReel(frame, mark) {
   strokeChevron(context, tip, back, mark.side, cell * 0.22);
 }
 
+// --- Wraparound (#84) ---
+
+// The cell an action lands on after crossing the edge, wrapped round like the snakes are.
+function wrappedCell(frame, effect, step, cells, turn = { x: 0, y: 0 }) {
+  const columns = Math.round(frame.boardWidth / frame.cell);
+  const rows = Math.round(frame.boardHeight / frame.cell);
+  return {
+    x: wrap(effect.x + step.x * cells + turn.x, columns),
+    y: wrap(effect.y + step.y * cells + turn.y, rows),
+  };
+}
+
+// An L-shaped corner: from "start" to "corner", then on along "out". Edge hook draws one at each edge.
+function strokeCorner(context, start, corner, end) {
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(corner.x, corner.y);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+}
+
+// Edge hook: matching corner marks at the exit edge and at the landing edge, one cell to the hook's side.
+// Both turn the hook's way, so the eye can join them across the board.
+function paintEdgeHook(frame, mark) {
+  const turn = DIRECTIONS[mark.effect.turn];
+  if (!turn) return;
+  const back = { x: -mark.step.x, y: -mark.step.y };
+  const exit = cellsAway(frame, mark.centre, mark.step, 0.38);
+  strokeCorner(frame.context, cellsAway(frame, exit, back, 0.45), exit, cellsAway(frame, exit, turn, 0.5));
+  const landing = cellsAway(frame, toPixels(frame, wrappedCell(frame, mark.effect, mark.step, 1, turn)), back, 0.38);
+  const away = { x: -turn.x, y: -turn.y };
+  strokeCorner(frame.context, cellsAway(frame, landing, away, 0.5), landing, cellsAway(frame, landing, mark.step, 0.45));
+}
+
+// Slipstream: two streaks along the body's sides, from the landing edge into the extra cell it gained.
+function paintSlipstream(frame, mark) {
+  const { context, cell } = frame;
+  const landing = toPixels(frame, wrappedCell(frame, mark.effect, mark.step, 1));
+  const edge = cellsAway(frame, landing, mark.step, -0.45);
+  const length = lerp(0.6, 1.45, mark.progress);
+  [-1, 1].forEach(function paintStreakCB(lane) {
+    const start = { x: edge.x + mark.side.x * cell * 0.68 * lane, y: edge.y + mark.side.y * cell * 0.68 * lane };
+    const end = cellsAway(frame, start, mark.step, length);
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.lineTo(end.x, end.y);
+    context.stroke();
+  });
+}
+
+// --- In Sync (#85): both actions add a second step, so the head is now two cells past the event's cell ---
+
+// Echo step: a faint outline of the extra step's cell, growing a little as it fades.
+function paintEchoStep(frame, mark) {
+  const { context, cell } = frame;
+  const centre = cellsAway(frame, mark.centre, mark.step, 2);
+  const size = cell * lerp(0.95, 1.2, mark.progress);
+  context.globalAlpha *= 0.6;
+  context.beginPath();
+  context.roundRect(centre.x - size / 2, centre.y - size / 2, size, size, cell * 0.2);
+  context.stroke();
+}
+
+// Unison: one chevron from each side slides in across the path and they meet just ahead of the head.
+function paintUnison(frame, mark) {
+  const { context, cell } = frame;
+  const join = Math.min(mark.progress * 2.5, 1);
+  const meet = cellsAway(frame, mark.centre, mark.step, 3);
+  [1, -1].forEach(function paintTeammateCB(sign) {
+    const inward = { x: -mark.side.x * sign, y: -mark.side.y * sign };
+    const tip = cellsAway(frame, meet, inward, -lerp(0.9, 0.3, join));
+    strokeChevron(context, tip, inward, mark.step, cell * 0.24);
+  });
+}
+
 const ACTION_PAINTERS = {
   dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
   "orchard-sprint": paintSprint, "orchard-reel": paintReel,
+  "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
+  "sync-echo-step": paintEchoStep, "sync-unison": paintUnison,
 };
 
 // Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
