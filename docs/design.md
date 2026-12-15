@@ -146,7 +146,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | None of its own: the board's heading and the vote status already name the mode, and `go` plays when the round starts | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
-| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Double Snake: Dash = two streaks along the body's sides; Ping = a ring round the head and up to three chevrons ahead; Shed = the released tail piece drifting away; Hold up = a bracket in front of the head | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event feed names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
 | Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
@@ -176,6 +176,34 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 | 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" take the middle of the board from the name. Rounds without a synced countdown (#93 owns which) keep the name until play starts | Each number enters once (Round starts above) |
 
 The next mode's name shows twice before play: in the board's heading and in the reveal. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
+
+### Mode action effects
+
+Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion the marks are skipped and the board change shows the result.
+
+| Mode | Action | On the TV board |
+|---|---|---|
+| Double Snake | Dash | Two streaks trail back along both sides of the body |
+| Double Snake | Ping | A ring round the head and up to three chevrons ahead. The route stays for two ticks |
+| Double Snake | Shed | The released tail piece drifts away, leaving a gap |
+| Double Snake | Hold up | A stop bracket pops up in front of the head |
+| Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
+| Orchard Sprint | Reel apple | A pull line from where the apple was to where it lands, with an arrow towards the head |
+| Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
+| Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
+| Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
+| In Sync | Echo step | A faint outline of the extra step's cell that grows a little and fades |
+| In Sync | Unison | Two chevrons slide in from both sides and meet ahead of the head |
+| Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
+| Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
+| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The hold mark shows the progress |
+| Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
+| Closing Walls | Tuck tail | A folded chevron at the tucked tail cell, pointing back into the body |
+| Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
+| Switcheroo | Steady stick | A straight arrow ahead of the head |
+| Switcheroo | Pass the flip | Two crossing arrows above the head, with both seats labelled (A1 and A2) |
+
+Both teams can act on the same tick: each mark sits at its own team's snake or objective, so the two never stack.
 
 ### Mode action sounds
 

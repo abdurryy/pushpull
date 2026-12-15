@@ -231,7 +231,8 @@ function paintBurst(frame, effect) {
 }
 
 // --- Mode actions (#272): a short team-coloured mark where the action happened ---
-// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side").
+// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side"),
+// plus the event itself, the acting snake, both snakes and the board, for actions that mark more than one cell.
 // Like paintBurst, the mark is fully visible for the first half of --duration-effect and then fades.
 // The marks are painted on the floor, under apples and snakes, so they never cover a head or an apple.
 
@@ -365,7 +366,311 @@ function paintSync(frame, mark) {
   });
 }
 
-const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync };
+// A point a number of cells from another point, along a direction.
+function cellsAway(frame, point, step, cells) {
+  return { x: point.x + step.x * frame.cell * cells, y: point.y + step.y * frame.cell * cells };
+}
+
+// A chevron (an open arrowhead) with its tip at "tip", pointing along "step". "size" is each arm's reach in pixels.
+function strokeChevron(context, tip, step, side, size) {
+  context.beginPath();
+  context.moveTo(tip.x - step.x * size + side.x * size, tip.y - step.y * size + side.y * size);
+  context.lineTo(tip.x, tip.y);
+  context.lineTo(tip.x - step.x * size - side.x * size, tip.y - step.y * size - side.y * size);
+  context.stroke();
+}
+
+// --- Orchard Sprint (#83) ---
+
+// Sprint: the snake ran two cells this tick. Two wide chevrons appear on the ground under those cells, one after
+// the other, wider than the body so their arms show on both sides.
+function paintSprint(frame, mark) {
+  const { context, cell } = frame;
+  [0, 1].forEach(function paintFootCB(index) {
+    if (mark.progress < index * 0.15) return;
+    strokeChevron(context, cellsAway(frame, mark.centre, mark.step, index + 0.3), mark.step, mark.side, cell * 0.62);
+  });
+}
+
+// Reel apple: a pull line from the apple's old cell to its new one, ending in an arrow just past the apple,
+// pointing towards the head that pulled it.
+function paintReel(frame, mark) {
+  const { context, cell } = frame;
+  const { apple, to } = mark.effect;
+  if (!apple || !to) return;
+  const from = toPixels(frame, apple);
+  const back = { x: -mark.step.x, y: -mark.step.y };
+  const tip = cellsAway(frame, toPixels(frame, to), back, 0.6);
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(tip.x, tip.y);
+  context.stroke();
+  strokeChevron(context, tip, back, mark.side, cell * 0.22);
+}
+
+// --- Wraparound (#84) ---
+
+// The cell an action lands on after crossing the edge, wrapped round like the snakes are.
+function wrappedCell(frame, effect, step, cells, turn = { x: 0, y: 0 }) {
+  const columns = Math.round(frame.boardWidth / frame.cell);
+  const rows = Math.round(frame.boardHeight / frame.cell);
+  return {
+    x: wrap(effect.x + step.x * cells + turn.x, columns),
+    y: wrap(effect.y + step.y * cells + turn.y, rows),
+  };
+}
+
+// An L-shaped corner: from "start" to "corner", then on along "out". Edge hook draws one at each edge.
+function strokeCorner(context, start, corner, end) {
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(corner.x, corner.y);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+}
+
+// Edge hook: matching corner marks at the exit edge and at the landing edge, one cell to the hook's side.
+// Both turn the hook's way, so the eye can join them across the board.
+function paintEdgeHook(frame, mark) {
+  const turn = DIRECTIONS[mark.effect.turn];
+  if (!turn) return;
+  const back = { x: -mark.step.x, y: -mark.step.y };
+  const exit = cellsAway(frame, mark.centre, mark.step, 0.38);
+  strokeCorner(frame.context, cellsAway(frame, exit, back, 0.45), exit, cellsAway(frame, exit, turn, 0.5));
+  const landing = cellsAway(frame, toPixels(frame, wrappedCell(frame, mark.effect, mark.step, 1, turn)), back, 0.38);
+  const away = { x: -turn.x, y: -turn.y };
+  strokeCorner(frame.context, cellsAway(frame, landing, away, 0.5), landing, cellsAway(frame, landing, mark.step, 0.45));
+}
+
+// Slipstream: two streaks along the body's sides, from the landing edge into the extra cell it gained.
+function paintSlipstream(frame, mark) {
+  const { context, cell } = frame;
+  const landing = toPixels(frame, wrappedCell(frame, mark.effect, mark.step, 1));
+  const edge = cellsAway(frame, landing, mark.step, -0.45);
+  const length = lerp(0.6, 1.45, mark.progress);
+  [-1, 1].forEach(function paintStreakCB(lane) {
+    const start = { x: edge.x + mark.side.x * cell * 0.68 * lane, y: edge.y + mark.side.y * cell * 0.68 * lane };
+    const end = cellsAway(frame, start, mark.step, length);
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.lineTo(end.x, end.y);
+    context.stroke();
+  });
+}
+
+// --- In Sync (#85): both actions add a second step. The marks follow the head, wherever that step took it ---
+
+// Echo step: a faint outline round the head's cell, the extra step it took, growing a little as it fades.
+function paintEchoStep(frame, mark) {
+  const { context, cell } = frame;
+  const centre = mark.snake.points[0];
+  const size = cell * lerp(0.95, 1.2, mark.progress);
+  context.globalAlpha *= 0.6;
+  context.beginPath();
+  context.roundRect(centre.x - size / 2, centre.y - size / 2, size, size, cell * 0.2);
+  context.stroke();
+}
+
+// Unison: one chevron from each side slides in across the path and they meet just ahead of the head.
+function paintUnison(frame, mark) {
+  const { context, cell } = frame;
+  const join = Math.min(mark.progress * 2.5, 1);
+  const meet = cellsAway(frame, mark.snake.points[0], mark.step, 1.25);
+  [1, -1].forEach(function paintTeammateCB(sign) {
+    const inward = { x: -mark.side.x * sign, y: -mark.side.y * sign };
+    const tip = cellsAway(frame, meet, inward, -lerp(0.9, 0.3, join));
+    strokeChevron(context, tip, inward, mark.step, cell * 0.24);
+  });
+}
+
+// --- Checkpoint Chase (#86): the event's cell is the checkpoint the team claimed ---
+
+// Tag from here: a square stamp drops onto the claimed checkpoint and settles round it.
+function paintTag(frame, mark) {
+  const { context, cell } = frame;
+  const size = cell * lerp(1.6, 1.1, Math.min(mark.progress * 4, 1));
+  context.lineWidth = cell * 0.12;
+  context.beginPath();
+  context.roundRect(mark.centre.x - size / 2, mark.centre.y - size / 2, size, size, cell * 0.18);
+  context.stroke();
+}
+
+// Corner cut: a right-angle trace runs in through the checkpoint and out towards the exit, then shows an arrow.
+function paintCornerCut(frame, mark) {
+  const { context, cell } = frame;
+  const entry = DIRECTIONS[mark.effect.entry];
+  const exit = DIRECTIONS[mark.effect.exit];
+  if (!entry || !exit) return;
+  // The trace is drawn within the first third of the effect: first the way in, then the way out.
+  const drawn = Math.min(mark.progress * 3, 1) * 2;
+  const start = cellsAway(frame, mark.centre, entry, -1);
+  const end = cellsAway(frame, mark.centre, exit, Math.max(drawn - 1, 0));
+  const reach = cellsAway(frame, start, entry, Math.min(drawn, 1));
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(reach.x, reach.y);
+  if (drawn > 1) context.lineTo(end.x, end.y);
+  context.stroke();
+  if (drawn === 2) strokeChevron(context, end, exit, { x: -exit.y, y: exit.x }, cell * 0.22);
+}
+
+// --- Hot Apple (#87) ---
+
+// One bracket beside a point, its back along the path and its two arms reaching in towards the point.
+function strokeBracket(context, centre, step, inward, half, arm) {
+  context.beginPath();
+  context.moveTo(centre.x - step.x * half + inward.x * arm, centre.y - step.y * half + inward.y * arm);
+  context.lineTo(centre.x - step.x * half, centre.y - step.y * half);
+  context.lineTo(centre.x + step.x * half, centre.y + step.y * half);
+  context.lineTo(centre.x + step.x * half + inward.x * arm, centre.y + step.y * half + inward.y * arm);
+  context.stroke();
+}
+
+// Steady grip: two brackets close in on both sides of the carrier's head.
+function paintSteadyGrip(frame, mark) {
+  const { context, cell } = frame;
+  const head = mark.snake.points[0];
+  const gap = lerp(0.95, 0.68, Math.min(mark.progress * 3, 1));
+  [1, -1].forEach(function paintSideCB(sign) {
+    const outward = { x: mark.side.x * sign, y: mark.side.y * sign };
+    const inward = { x: -outward.x, y: -outward.y };
+    strokeBracket(context, cellsAway(frame, head, outward, gap), mark.step, inward, cell * 0.36, cell * 0.16);
+  });
+}
+
+// Rattle: a jagged ring round the carrier's head, the other team's snake, shivering a little as it fades.
+function paintRattle(frame, mark) {
+  const { context, cell } = frame;
+  const carrier = mark.snakes.find(function isCarrierCB(snake) { return snake.team !== mark.effect.team; });
+  if (!carrier) return;
+  const centre = carrier.points[0];
+  const points = 14;
+  const shiver = Math.sin(mark.progress * Math.PI * 4) * 0.12;
+  context.beginPath();
+  for (let index = 0; index <= points; index += 1) {
+    const angle = (index / points) * Math.PI * 2 + shiver;
+    const radius = cell * (index % 2 ? 0.86 : 0.68);
+    const x = centre.x + Math.cos(angle) * radius;
+    const y = centre.y + Math.sin(angle) * radius;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.stroke();
+}
+
+// --- Closing Walls (#88) ---
+
+// Tuck tail: a folded chevron at the tucked tail cell, pointing back into the body and sliding towards the new tail.
+function paintTuckTail(frame, mark) {
+  const { context, cell } = frame;
+  const tail = mark.snake.points[mark.snake.points.length - 1];
+  const distance = Math.hypot(tail.x - mark.centre.x, tail.y - mark.centre.y);
+  const towardTail = distance > 1 ? { x: (tail.x - mark.centre.x) / distance, y: (tail.y - mark.centre.y) / distance } : mark.step;
+  const tip = { x: mark.centre.x + towardTail.x * cell * lerp(0.05, 0.3, mark.progress), y: mark.centre.y + towardTail.y * cell * lerp(0.05, 0.3, mark.progress) };
+  context.lineWidth = cell * 0.12;
+  strokeChevron(context, tip, towardTail, { x: -towardTail.y, y: towardTail.x }, cell * 0.28);
+}
+
+// The edge of the safe area nearest a cell: where on the edge (in pixels), which way is out, and which way runs along it.
+function nearestEdge(frame, area, at) {
+  const { cell } = frame;
+  const middle = toPixels(frame, at);
+  const edges = [
+    { gap: at.x - area.left, point: { x: area.left * cell, y: middle.y }, out: DIRECTIONS.left },
+    { gap: area.right - at.x, point: { x: (area.right + 1) * cell, y: middle.y }, out: DIRECTIONS.right },
+    { gap: at.y - area.top, point: { x: middle.x, y: area.top * cell }, out: DIRECTIONS.up },
+    { gap: area.bottom - at.y, point: { x: middle.x, y: (area.bottom + 1) * cell }, out: DIRECTIONS.down },
+  ];
+  const nearest = edges.reduce(function closerCB(best, edge) { return edge.gap < best.gap ? edge : best; });
+  return { ...nearest, along: { x: -nearest.out.y, y: nearest.out.x } };
+}
+
+// Hold wall: a notch on the warned edge by the head, as if the wall is held back, and a "+1" beside it says the wall
+// waits one more tick. Both sit inside the safe area, so they show even on the board's outer edge.
+function paintHoldWall(frame, mark) {
+  const { context, cell, palette } = frame;
+  const columns = Math.round(frame.boardWidth / cell);
+  const rows = Math.round(frame.boardHeight / cell);
+  const area = mark.board.safeArea || { left: 0, top: 0, right: columns - 1, bottom: rows - 1 };
+  const { point, out, along } = nearestEdge(frame, area, mark.effect);
+  const bump = -cell * 0.3 * popIn(mark.progress * 4);
+  const start = cellsAway(frame, point, along, -0.5);
+  const end = cellsAway(frame, point, along, 0.5);
+  context.lineWidth = cell * 0.12;
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(start.x + out.x * bump, start.y + out.y * bump);
+  context.lineTo(end.x + out.x * bump, end.y + out.y * bump);
+  context.lineTo(end.x, end.y);
+  context.stroke();
+  // The label sits along the edge, away from the head, and turns to the other side when it would leave the board.
+  let label = cellsAway(frame, cellsAway(frame, point, along, 1.2), out, -0.6);
+  if (label.x < cell / 2 || label.y < cell / 2 || label.x > frame.boardWidth - cell / 2 || label.y > frame.boardHeight - cell / 2) {
+    label = cellsAway(frame, cellsAway(frame, point, along, -1.2), out, -0.6);
+  }
+  context.fillStyle = palette.team[mark.effect.team];
+  context.font = "bold " + cell * 0.55 + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("+1", label.x, label.y);
+}
+
+// --- Switcheroo (#89) ---
+
+// Steady stick: a straight arrow ahead of the head, in the direction both teammates held.
+function paintSteadyStick(frame, mark) {
+  const { context, cell } = frame;
+  const head = mark.snake.points[0];
+  const start = cellsAway(frame, head, mark.step, 0.75);
+  const tip = cellsAway(frame, head, mark.step, lerp(1.5, 1.9, Math.min(mark.progress * 3, 1)));
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(tip.x, tip.y);
+  context.stroke();
+  strokeChevron(context, tip, mark.step, mark.side, cell * 0.24);
+}
+
+function strokeArrow(context, from, to, size) {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const step = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.stroke();
+  strokeChevron(context, to, step, { x: -step.y, y: step.x }, size);
+}
+
+// Pass the flip: two crossing arrows above the head, each starting at a seat label, so the swap reads at a glance.
+function paintPassTheFlip(frame, mark) {
+  const { context, cell, palette } = frame;
+  const head = mark.snake.points[0];
+  // Above the head, or below it when the head is near the top edge.
+  const lift = head.y < cell * 2 ? 1.5 : -1.5;
+  const centre = { x: head.x, y: head.y + cell * lift };
+  function at(x, y) { return { x: centre.x + x * cell, y: centre.y + y * cell }; }
+  strokeArrow(context, at(-0.5, 0.3), at(0.5, -0.3), cell * 0.18);
+  strokeArrow(context, at(0.5, 0.3), at(-0.5, -0.3), cell * 0.18);
+  const team = mark.effect.team.toUpperCase();
+  context.fillStyle = palette.team[mark.effect.team];
+  context.font = "bold " + cell * 0.38 + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const first = at(-0.95, 0.4);
+  const second = at(0.95, 0.4);
+  context.fillText(team + "1", first.x, first.y);
+  context.fillText(team + "2", second.x, second.y);
+}
+
+const ACTION_PAINTERS = {
+  dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
+  "orchard-sprint": paintSprint, "orchard-reel": paintReel,
+  "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
+  "sync-echo-step": paintEchoStep, "sync-unison": paintUnison,
+  "checkpoint-tag": paintTag, "checkpoint-corner-cut": paintCornerCut,
+  "hot-apple-steady-grip": paintSteadyGrip, "hot-apple-rattle": paintRattle,
+  "walls-tuck-tail": paintTuckTail, "walls-hold-wall": paintHoldWall,
+  "switch-steady-stick": paintSteadyStick, "switch-pass-flip": paintPassTheFlip,
+};
 
 // Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
 // Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
@@ -376,7 +681,7 @@ function tailStep(snake, effect) {
   return straight ? step : null;
 }
 
-function paintAction(frame, effect, snakes) {
+function paintAction(frame, effect, snakes, board) {
   const paint = ACTION_PAINTERS[effect.kind];
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
   const progress = effect.age / frame.palette.effectMs;
@@ -392,6 +697,7 @@ function paintAction(frame, effect, snakes) {
   context.lineJoin = "round";
   paint(frame, {
     centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress, hasRoute: Boolean(effect.cells),
+    effect, snake, snakes, board,
   });
   context.globalAlpha = 1;
 }
@@ -986,7 +1292,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
-  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
+  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
