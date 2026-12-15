@@ -483,11 +483,88 @@ function paintUnison(frame, mark) {
   });
 }
 
+// --- Checkpoint Chase (#86): the event's cell is the checkpoint the team claimed ---
+
+// Tag from here: a square stamp drops onto the claimed checkpoint and settles round it.
+function paintTag(frame, mark) {
+  const { context, cell } = frame;
+  const size = cell * lerp(1.6, 1.1, Math.min(mark.progress * 4, 1));
+  context.lineWidth = cell * 0.12;
+  context.beginPath();
+  context.roundRect(mark.centre.x - size / 2, mark.centre.y - size / 2, size, size, cell * 0.18);
+  context.stroke();
+}
+
+// Corner cut: a right-angle trace runs in through the checkpoint and out towards the exit, then shows an arrow.
+function paintCornerCut(frame, mark) {
+  const { context, cell } = frame;
+  const entry = DIRECTIONS[mark.effect.entry];
+  const exit = DIRECTIONS[mark.effect.exit];
+  if (!entry || !exit) return;
+  // The trace is drawn within the first third of the effect: first the way in, then the way out.
+  const drawn = Math.min(mark.progress * 3, 1) * 2;
+  const start = cellsAway(frame, mark.centre, entry, -1);
+  const end = cellsAway(frame, mark.centre, exit, Math.max(drawn - 1, 0));
+  const reach = cellsAway(frame, start, entry, Math.min(drawn, 1));
+  context.beginPath();
+  context.moveTo(start.x, start.y);
+  context.lineTo(reach.x, reach.y);
+  if (drawn > 1) context.lineTo(end.x, end.y);
+  context.stroke();
+  if (drawn === 2) strokeChevron(context, end, exit, { x: -exit.y, y: exit.x }, cell * 0.22);
+}
+
+// --- Hot Apple (#87) ---
+
+// One bracket beside a point, its back along the path and its two arms reaching in towards the point.
+function strokeBracket(context, centre, step, inward, half, arm) {
+  context.beginPath();
+  context.moveTo(centre.x - step.x * half + inward.x * arm, centre.y - step.y * half + inward.y * arm);
+  context.lineTo(centre.x - step.x * half, centre.y - step.y * half);
+  context.lineTo(centre.x + step.x * half, centre.y + step.y * half);
+  context.lineTo(centre.x + step.x * half + inward.x * arm, centre.y + step.y * half + inward.y * arm);
+  context.stroke();
+}
+
+// Steady grip: two brackets close in on both sides of the carrier's head, one cell on from the event, where it moved.
+function paintSteadyGrip(frame, mark) {
+  const { context, cell } = frame;
+  const head = cellsAway(frame, mark.centre, mark.step, 1);
+  const gap = lerp(0.95, 0.68, Math.min(mark.progress * 3, 1));
+  [1, -1].forEach(function paintSideCB(sign) {
+    const outward = { x: mark.side.x * sign, y: mark.side.y * sign };
+    const inward = { x: -outward.x, y: -outward.y };
+    strokeBracket(context, cellsAway(frame, head, outward, gap), mark.step, inward, cell * 0.36, cell * 0.16);
+  });
+}
+
+// Rattle: a jagged ring round the carrier's head, the other team's snake, shivering a little as it fades.
+function paintRattle(frame, mark) {
+  const { context, cell } = frame;
+  const carrier = mark.snakes.find(function isCarrierCB(snake) { return snake.team !== mark.effect.team; });
+  if (!carrier) return;
+  const centre = carrier.points[0];
+  const points = 14;
+  const shiver = Math.sin(mark.progress * Math.PI * 4) * 0.12;
+  context.beginPath();
+  for (let index = 0; index <= points; index += 1) {
+    const angle = (index / points) * Math.PI * 2 + shiver;
+    const radius = cell * (index % 2 ? 0.86 : 0.68);
+    const x = centre.x + Math.cos(angle) * radius;
+    const y = centre.y + Math.sin(angle) * radius;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.stroke();
+}
+
 const ACTION_PAINTERS = {
   dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
   "orchard-sprint": paintSprint, "orchard-reel": paintReel,
   "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
   "sync-echo-step": paintEchoStep, "sync-unison": paintUnison,
+  "checkpoint-tag": paintTag, "checkpoint-corner-cut": paintCornerCut,
+  "hot-apple-steady-grip": paintSteadyGrip, "hot-apple-rattle": paintRattle,
 };
 
 // Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
