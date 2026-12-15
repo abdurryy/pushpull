@@ -21,15 +21,6 @@
   justify-content: end;
 }
 
-.score-bar-score {
-  display: inline-block;
-  font-family: var(--font-display);
-  font-size: var(--tv-score);
-  font-weight: var(--weight-display);
-  line-height: 1;
-  animation: pop var(--duration-effect) var(--ease-out);
-}
-
 .score-bar-middle {
   display: grid;
   justify-items: center;
