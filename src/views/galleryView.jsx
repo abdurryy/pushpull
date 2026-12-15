@@ -10,6 +10,7 @@ import { TeamRoster } from "./teamRoster.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
+import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx";
@@ -196,6 +197,30 @@ const BO = { id: "u2", name: "Bo" };
 const LONG_NAME = { id: "u3", name: "Maximiliana Oxenstierna" };
 const IMAGE_PREVIEW_DELAY_MS = 350;
 
+// The between-rounds scorecard in the states a seated player must read at a glance (#126).
+function sampleRound(index, outcome) { return { id: "r" + index, index, outcome }; }
+const SCORECARD_SAMPLES = {
+  Leading: {
+    roundNumber: 1, winner: "a",
+    series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 0 }, results: [sampleRound(1, "a")] },
+  },
+  Tied: {
+    roundNumber: 2, winner: "b",
+    series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
+  },
+  "Match point": {
+    roundNumber: 4, winner: "a",
+    series: {
+      bestOf: 5, winsNeeded: 3, score: { a: 2, b: 1 },
+      results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie"), sampleRound(4, "a")],
+    },
+  },
+  "Both on match point": {
+    roundNumber: 2, winner: "b",
+    series: { bestOf: 3, winsNeeded: 2, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
+  },
+};
+
 export function GalleryView(props) {
   const soundHeading = useRef(null);
   const lastEventId = useRef(0);
@@ -203,6 +228,7 @@ export function GalleryView(props) {
   const [typedCode, setTypedCode] = useState("");
   const [score, setScore] = useState({ a: 2, b: 1 });
   const [secondsLeft, setSecondsLeft] = useState(42);
+  const [scorecardName, setScorecardName] = useState("Match point");
   const [countdownStep, setCountdownStep] = useState(4);
   const [introRun, setIntroRun] = useState(0);
   const [revealRun, setRevealRun] = useState(0);
@@ -349,6 +375,10 @@ export function GalleryView(props) {
   }
   function renderWeatherButtonCB(name) {
     return <button className="button button-secondary" key={name} type="button" data-weather={name} aria-pressed={weatherName === name} onClick={weatherClickACB}>{name}</button>;
+  }
+  function scorecardClickACB(event) { setScorecardName(event.currentTarget.dataset.scorecard); }
+  function renderScorecardButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-scorecard={name} aria-pressed={scorecardName === name} onClick={scorecardClickACB}>{name}</button>;
   }
   function trackClickACB(event) { setTrack(event.currentTarget.dataset.track); }
   function stopMusicACB() { setTrack(null); }
@@ -525,6 +555,17 @@ export function GalleryView(props) {
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
           {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
         </div>
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
+        <h2 id="gallery-scorecard">Between-rounds scorecard (TV)</h2>
+        <p className="gallery-note">The same score cells as the score bar. Point to the team that needs one more win.</p>
+        <div className="gallery-row" role="group" aria-label="Scorecard state">
+          {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
+        </div>
+        <BetweenRoundsView key={scorecardName} result={{ winner: SCORECARD_SAMPLES[scorecardName].winner }}
+          series={SCORECARD_SAMPLES[scorecardName].series} roundNumber={SCORECARD_SAMPLES[scorecardName].roundNumber}
+          seconds={8} onReplay={function noReplayACB() {}} />
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
