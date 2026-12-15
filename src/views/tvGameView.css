@@ -69,7 +69,35 @@
   white-space: nowrap;
 }
 
-/* A long name gives way first, so "flipped" after it always shows and the rail keeps its width. */
+/* Keep a row for each team's steering status outside the canvas throughout Switcheroo. */
+.tv-game-flips {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.tv-game-flip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-team-a-soft);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.tv-game-flip-b {
+  background: var(--color-team-b-soft);
+}
+
+.tv-game-flip-warning {
+  color: var(--color-warning);
+}
+
+/* A long name gives way first, so both steering states fit in the team panel. */
 .tv-game-flipped-name {
   display: inline-block;
   max-width: 12ch;

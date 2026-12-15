@@ -94,8 +94,8 @@ function renderActionStateCB(actionState) {
   );
 }
 
-// Under the team chip: the action charges, then a race count, who is flipped, why the snake stopped and lasting actions.
-function TeamCell({ team, score, state, slots, progress, flipped, stopped, actionStates }) {
+// Under the team chip: action charges, race progress, steering stops and lasting actions.
+function TeamCell({ team, score, state, slots, progress, stopped, actionStates }) {
   return (
     <div className={"tv-game-team tv-game-team-" + team}>
       <div className="tv-game-team-name">
@@ -103,7 +103,6 @@ function TeamCell({ team, score, state, slots, progress, flipped, stopped, actio
         <div className="tv-game-team-detail">
           {slots?.length > 0 && <ul className="tv-game-charges" aria-label={"Team " + team.toUpperCase() + " actions"}>{slots.map(renderChargeCB)}</ul>}
           {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
-          {flipped && <span className="tv-game-progress"><span className="tv-game-flipped-name">{flipped}</span> flipped</span>}
           {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
           {actionStates?.map(renderActionStateCB)}
         </div>
@@ -120,11 +119,32 @@ function raceProgress(props, team) {
   return counts[team] + " of " + goal + (props.checkpointProgress ? " checkpoints" : " apples");
 }
 
-// Switcheroo (#86): the name of the teammate whose stick is flipped right now, or null.
-function flippedPlayer(cue, players, team) {
-  const seat = cue?.[team]?.activeSeat;
-  if (seat === null || seat === undefined) return null;
-  return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
+function SwitcherooStatus({ cue, players }) {
+  function nameFor(team, seat) {
+    return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
+  }
+
+  return (
+    <div className="tv-game-flips">
+      {Object.entries(cue).map(function teamCueCB([team, { activeSeat, warningSeat, warningSeconds }]) {
+        return (
+          <div key={team} className={"tv-game-flip tv-game-flip-" + team}
+            role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>
+            <span className="tv-game-flip-active">
+              {activeSeat === null ? "Normal steering" : (
+                <><span className="tv-game-flipped-name">{nameFor(team, activeSeat)}</span> reversed ↔</>
+              )}
+            </span>
+            {warningSeat !== null && (
+              <span className="tv-game-flip-warning">
+                <span className="tv-game-flipped-name">{nameFor(team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function roundText(roundNumber, bestOf) {
@@ -194,7 +214,6 @@ export function TvGameView(props) {
       <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
       <header className="tv-game-rail">
         <TeamCell team="a" score={score.a} state={scoreState(score, "a")} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
-          flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "a")}
           stopped={playing && stopCopy[props.teamStopReasons?.a]}
           actionStates={playing ? teamActionStates(round, props.switcherooCue, "a") : []} />
         <div className="tv-game-news">
@@ -215,7 +234,6 @@ export function TvGameView(props) {
           {holdLabel && <span className="tv-game-condition">{holdLabel}</span>}
         </div>
         <TeamCell team="b" score={score.b} state={scoreState(score, "b")} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
-          flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "b")}
           stopped={playing && stopCopy[props.teamStopReasons?.b]}
           actionStates={playing ? teamActionStates(round, props.switcherooCue, "b") : []} />
         <div className="tv-game-controls">
@@ -228,6 +246,7 @@ export function TvGameView(props) {
           )}
           <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
         </div>
+        {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
       </header>
       {/* The space the board may fill: the board takes the largest size of its shape that fits (tvGameView.css). */}
       <div className="tv-game-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
