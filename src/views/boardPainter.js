@@ -231,7 +231,8 @@ function paintBurst(frame, effect) {
 }
 
 // --- Mode actions (#272): a short team-coloured mark where the action happened ---
-// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side").
+// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side"),
+// plus the event itself, the acting snake, both snakes and the board, for actions that mark more than one cell.
 // Like paintBurst, the mark is fully visible for the first half of --duration-effect and then fades.
 // The marks are painted on the floor, under apples and snakes, so they never cover a head or an apple.
 
@@ -365,7 +366,52 @@ function paintSync(frame, mark) {
   });
 }
 
-const ACTION_PAINTERS = { dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync };
+// A point a number of cells from another point, along a direction.
+function cellsAway(frame, point, step, cells) {
+  return { x: point.x + step.x * frame.cell * cells, y: point.y + step.y * frame.cell * cells };
+}
+
+// A chevron (an open arrowhead) with its tip at "tip", pointing along "step". "size" is each arm's reach in pixels.
+function strokeChevron(context, tip, step, side, size) {
+  context.beginPath();
+  context.moveTo(tip.x - step.x * size + side.x * size, tip.y - step.y * size + side.y * size);
+  context.lineTo(tip.x, tip.y);
+  context.lineTo(tip.x - step.x * size - side.x * size, tip.y - step.y * size - side.y * size);
+  context.stroke();
+}
+
+// --- Orchard Sprint (#83) ---
+
+// Sprint: the snake ran two cells this tick. Two wide chevrons appear on the ground under those cells, one after
+// the other, wider than the body so their arms show on both sides.
+function paintSprint(frame, mark) {
+  const { context, cell } = frame;
+  [0, 1].forEach(function paintFootCB(index) {
+    if (mark.progress < index * 0.15) return;
+    strokeChevron(context, cellsAway(frame, mark.centre, mark.step, index + 0.3), mark.step, mark.side, cell * 0.62);
+  });
+}
+
+// Reel apple: a pull line from the apple's old cell to its new one, ending in an arrow just past the apple,
+// pointing towards the head that pulled it.
+function paintReel(frame, mark) {
+  const { context, cell } = frame;
+  const { apple, to } = mark.effect;
+  if (!apple || !to) return;
+  const from = toPixels(frame, apple);
+  const back = { x: -mark.step.x, y: -mark.step.y };
+  const tip = cellsAway(frame, toPixels(frame, to), back, 0.6);
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(tip.x, tip.y);
+  context.stroke();
+  strokeChevron(context, tip, back, mark.side, cell * 0.22);
+}
+
+const ACTION_PAINTERS = {
+  dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
+  "orchard-sprint": paintSprint, "orchard-reel": paintReel,
+};
 
 // Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
 // Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
@@ -376,7 +422,7 @@ function tailStep(snake, effect) {
   return straight ? step : null;
 }
 
-function paintAction(frame, effect, snakes) {
+function paintAction(frame, effect, snakes, board) {
   const paint = ACTION_PAINTERS[effect.kind];
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
   const progress = effect.age / frame.palette.effectMs;
@@ -392,6 +438,7 @@ function paintAction(frame, effect, snakes) {
   context.lineJoin = "round";
   paint(frame, {
     centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress, hasRoute: Boolean(effect.cells),
+    effect, snake, snakes, board,
   });
   context.globalAlpha = 1;
 }
@@ -986,7 +1033,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
-  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
+  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
