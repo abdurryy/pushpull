@@ -14,7 +14,7 @@ import { TvBallotView } from "./tvBallotView.jsx";
 import { formatTime } from "./scoreBar.jsx";
 import { ScoreCell, scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
-import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, boardLabel, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -85,8 +85,17 @@ const stopCopy = {
   "different-directions": "Sticks point different ways.",
 };
 
-// Under the team chip: the action charges, then a race count, who is flipped or why the snake stopped.
-function TeamCell({ team, score, state, slots, progress, flipped, stopped }) {
+// A lasting action state (#272): its icon and a word or two, beside the team's charges.
+function renderActionStateCB(actionState) {
+  return (
+    <span key={actionState.text} className="tv-game-progress tv-game-action-state">
+      <span className="icon" aria-hidden="true">{actionState.icon}</span>{actionState.text}
+    </span>
+  );
+}
+
+// Under the team chip: the action charges, then a race count, who is flipped, why the snake stopped and lasting actions.
+function TeamCell({ team, score, state, slots, progress, flipped, stopped, actionStates }) {
   return (
     <div className={"tv-game-team tv-game-team-" + team}>
       <div className="tv-game-team-name">
@@ -96,6 +105,7 @@ function TeamCell({ team, score, state, slots, progress, flipped, stopped }) {
           {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
           {flipped && <span className="tv-game-progress"><span className="tv-game-flipped-name">{flipped}</span> flipped</span>}
           {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
+          {actionStates?.map(renderActionStateCB)}
         </div>
       </div>
       <ScoreCell team={team} score={score} state={state} />
@@ -185,7 +195,8 @@ export function TvGameView(props) {
       <header className="tv-game-rail">
         <TeamCell team="a" score={score.a} state={scoreState(score, "a")} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
           flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "a")}
-          stopped={playing && stopCopy[props.teamStopReasons?.a]} />
+          stopped={playing && stopCopy[props.teamStopReasons?.a]}
+          actionStates={playing ? teamActionStates(round, props.switcherooCue, "a") : []} />
         <div className="tv-game-news">
           {message ?? (feed.length > 0 && <ol className="tv-game-feed" aria-label="Latest events">{feed.map(renderFeedItemCB)}</ol>)}
         </div>
@@ -205,7 +216,8 @@ export function TvGameView(props) {
         </div>
         <TeamCell team="b" score={score.b} state={scoreState(score, "b")} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
           flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "b")}
-          stopped={playing && stopCopy[props.teamStopReasons?.b]} />
+          stopped={playing && stopCopy[props.teamStopReasons?.b]}
+          actionStates={playing ? teamActionStates(round, props.switcherooCue, "b") : []} />
         <div className="tv-game-controls">
           {props.canPause && (
             <button type="button" className={props.matchPaused ? "button" : "button button-secondary"}
