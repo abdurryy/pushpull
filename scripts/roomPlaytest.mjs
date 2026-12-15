@@ -286,7 +286,10 @@ async function checkInputTiming(host, phones) {
       return checkDelayedCancellation(host, phones);
     });
     await step("Verify in-round disconnect clears steering and reconnect needs fresh input", function checkReconnectACB() {
-      return checkInRoundReconnect(host, phones[0]);
+      return checkInRoundReconnect(host, phones[0], phones[1]);
+    });
+    await step("Verify touch release, cancellation, rotation and backgrounding with steering and Dash held", function checkRecoveryACB() {
+      return checkInterruptedInput(host, phones[0]);
     });
     assert.equal(await host.getByRole("button", { name: "Play another round" }).count(), 0);
     await expectScore(host, 0, 0);
@@ -308,43 +311,46 @@ async function waitForInputTick(host, previousTick, inputs) {
 }
 
 async function checkDelayedCancellation(host, [first, second]) {
+  const lastTick = await host.evaluate(function currentTickACB() { return window.roomInputTrace.latestTick(); });
   await holdStick(first, "right");
   try {
-    const solo = await waitForInputTick(host, 0, ["right", null, null, null]);
-    assert.equal(solo.teamAMoved, true, "The first direction should steer while its teammate is idle");
+    const solo = await waitForInputTick(host, lastTick, ["right", null, null, null]);
+    assert.equal(solo.teamAMoved, false, "Double Snake waits for both players to agree");
 
-    // Send the other controller's direction only after the TV has applied the first one.
+    await holdStick(second, "right");
+    const agreed = await waitForInputTick(host, solo.tick, ["right", "right", null, null]);
+    assert.equal(agreed.teamAMoved, true, "Matching directions should move the snake");
+
+    // Keep the first stick down while the second phone changes to the opposite direction.
+    await second.mouse.up();
     await holdStick(second, "left");
-    try {
-      const opposing = ["right", "left", null, null];
-      const cancelled = await waitForInputTick(host, solo.tick, opposing);
-      assert.equal(cancelled.teamAMoved, false, "The snake moved after the TV received both directions");
-      const stillCancelled = await waitForInputTick(host, cancelled.tick, opposing);
-      assert.equal(stillCancelled.teamAMoved, false, "The snake moved while both directions remained opposed");
-      console.log(`First direction applied on tick ${solo.tick}. Both directions held the snake still on ticks ${cancelled.tick} and ${stillCancelled.tick}.`);
-    } finally {
-      await second.mouse.up();
-    }
+    const opposing = ["right", "left", null, null];
+    const cancelled = await waitForInputTick(host, agreed.tick, opposing);
+    assert.equal(cancelled.teamAMoved, false, "The snake moved with opposed directions");
+    const stillCancelled = await waitForInputTick(host, cancelled.tick, opposing);
+    assert.equal(stillCancelled.teamAMoved, false, "The snake kept moving while the directions remained opposed");
+    console.log(`Matching input moved the snake on tick ${agreed.tick}. Opposed directions stopped it on ticks ${cancelled.tick} and ${stillCancelled.tick}.`);
   } finally {
-    await first.mouse.up();
+    await Promise.all([first.mouse.up(), second.mouse.up()]);
   }
   await waitForRoomSticks(host, [null, null, null, null]);
 }
 
-async function checkInRoundReconnect(host, phone) {
+async function checkInRoundReconnect(host, phone, teammate) {
   const neutral = [null, null, null, null];
-  const right = ["right", null, null, null];
-  // Wait for a neutral tick after the previous test so its earlier input cannot satisfy this check.
+  const matching = ["right", "right", null, null];
+  const teammateOnly = [null, "right", null, null];
   const lastTick = await host.evaluate(function currentTickACB() { return window.roomInputTrace.latestTick(); });
-  const ready = await waitForInputTick(host, lastTick, neutral);
-  await holdStick(phone, "right");
-  let stopped;
   try {
-    const moving = await waitForInputTick(host, ready.tick, right);
+    await holdStick(teammate, "right");
+    await holdStick(phone, "right");
+    const moving = await waitForInputTick(host, lastTick, matching);
+    assert.equal(moving.teamAMoved, true, "Both phones must be steering before disconnecting");
     await phone.context().setOffline(true);
+    let stopped;
     try {
-      await phone.getByText("Reconnecting…", { exact: true }).waitFor();
-      stopped = await waitForInputTick(host, moving.tick, neutral);
+      await phone.getByText("Reconnecting…", { exact: true }).and(phone.locator(":visible")).waitFor();
+      stopped = await waitForInputTick(host, moving.tick, teammateOnly);
       assert.equal(stopped.teamAMoved, false, "The TV kept moving with the disconnected phone's input");
     } finally {
       await phone.context().setOffline(false);
@@ -352,24 +358,20 @@ async function checkInRoundReconnect(host, phone) {
 
     await phone.getByRole("button", { name: "Dash" }).and(phone.locator(":enabled")).waitFor();
     const reconnectedAt = await host.evaluate(function currentTickACB() { return window.roomInputTrace.latestTick(); });
+    const next = await waitForInputTick(host, reconnectedAt, teammateOnly);
     // Keep the original contact down and check every tick from the first idle tick through reconnect.
-    const next = await waitForInputTick(host, reconnectedAt, neutral);
     const ticks = await host.evaluate(function ticksSinceDisconnectACB(previousTick) {
       return window.roomInputTrace.ticksSince(previousTick);
     }, stopped.tick);
     assert.ok(ticks.every(function stayedIdleCB(tick) { return tick.inputs[0] === null && !tick.teamAMoved; }),
       "The reconnect replayed steering before a fresh press");
-    stopped = next;
-  } finally {
-    await phone.mouse.up();
-  }
 
-  await holdStick(phone, "right");
-  try {
-    const fresh = await waitForInputTick(host, stopped.tick, right);
-    assert.equal(fresh.teamAMoved, true, "Fresh input did not steer after reconnect");
-  } finally {
     await phone.mouse.up();
+    await holdStick(phone, "right");
+    const fresh = await waitForInputTick(host, next.tick, matching);
+    assert.equal(fresh.teamAMoved, true, "Fresh matching input did not steer after reconnect");
+  } finally {
+    await Promise.all([phone.mouse.up(), teammate.mouse.up()]);
   }
   await waitForRoomSticks(host, neutral);
 }
@@ -807,7 +809,7 @@ async function playRoom(browser, baseUrl, options) {
 
   let finishForecast;
   if (options["input-timing"]) {
-    await step("Measure steering from four phones to the TV and from the TV to the game tick", function measureACB() {
+    await step("Measure steering from four phone sessions to the first board frame", function measureACB() {
       return checkInputTiming(host, phones);
     });
     await host.goto(new URL("/room", baseUrl).href);
