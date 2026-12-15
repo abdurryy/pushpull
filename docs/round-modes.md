@@ -42,7 +42,7 @@ In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one
 
 **Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
 
-Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room` checks agreement through the phone joysticks.
+Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room -- --mode in-sync --seed 42` checks solo and conflicting inputs, both actions, and a voted handoff to Double Snake with four browser controllers. The handoff keeps the teams and score and loads fresh Double Snake controls.
 
 ## Orchard Sprint
 

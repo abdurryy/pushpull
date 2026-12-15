@@ -1,0 +1,135 @@
+// Browser regression: In Sync's steering and actions, followed by a voted change of mode in the same room.
+import assert from "node:assert/strict";
+import { DOUBLE_SNAKE } from "../../src/model/roundModes.js";
+import { ECHO_STEP, UNISON } from "../../src/model/inSyncRules.js";
+
+const neutral = [null, null, null, null];
+
+export async function playInSync({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, openTestBallot }) {
+  const [first, second, third, fourth] = phones;
+  const echo = first.getByRole("button", { name: "Echo step", exact: true });
+  const unison = phone => phone.getByRole("button", { name: "Unison", exact: true });
+  const feed = host.getByRole("list", { name: "Latest events" });
+  let firstRoundId;
+  let roster;
+
+  function waitForSlot(team, index, state) {
+    return host.waitForFunction(function slotACB(expected) {
+      return window.roomModel.liveRoundActions?.[expected.team]?.[expected.index]?.state === expected.state;
+    }, { team, index, state });
+  }
+
+  async function checkStopped() {
+    const before = await host.evaluate(() => window.readInSync().a);
+    const tick = await host.evaluate(() => window.readInSync().tick);
+    await host.waitForFunction(previousTick => window.readInSync().tick > previousTick, tick);
+    assert.deepEqual(await host.evaluate(() => window.readInSync().a), before);
+  }
+
+  await step("Check solo and conflicting inputs before agreeing on Echo step", async function echoACB() {
+    await startRound();
+    await expectScore(host, 0, 0);
+    firstRoundId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
+    roster = await host.evaluate(() => ({ code: window.roomModel.code, seats: window.roomModel.roundActionSeats }));
+
+    await host.evaluate(async function observeMovesACB(actionIds) {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { reaction } = await import("/node_modules/.vite/deps/mobx.js");
+      window.readInSync = function boardACB() {
+        return { tick: demoModel.ticks, a: { ...demoModel.round.a.body[0] }, b: { ...demoModel.round.b.body[0] } };
+      };
+      window.inSyncMoves = {};
+      let previous = window.readInSync();
+      // Record the move of the action tick itself, before the next ordinary step can change the position.
+      window.stopInSyncWatch = reaction(() => demoModel.ticks, function recordMoveACB() {
+        if (!demoModel.playing) return;
+        const current = window.readInSync();
+        for (const { actionId, team } of demoModel.events) {
+          if (!actionIds.includes(actionId) || Object.hasOwn(window.inSyncMoves, actionId)) continue;
+          window.inSyncMoves[actionId] = { team, cells: Math.abs(current[team].x - previous[team].x)
+            + Math.abs(current[team].y - previous[team].y) };
+        }
+        previous = current;
+      });
+    }, [ECHO_STEP, UNISON]);
+
+    try {
+      await holdStick(first, "right");
+      await waitForRoomSticks(host, ["right", null, null, null]);
+      await host.getByText("One player is idle.", { exact: true }).waitFor();
+      await checkStopped();
+
+      await echo.press("Enter");
+      await echo.locator('[data-feedback="denied"]').waitFor();
+      assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
+
+      await holdStick(second, "up");
+      await waitForRoomSticks(host, ["right", "up", null, null]);
+      await host.getByText("Sticks point different ways.", { exact: true }).waitFor();
+      await checkStopped();
+
+      await second.mouse.up();
+      await holdStick(second, "right");
+      await waitForRoomSticks(host, ["right", "right", null, null]);
+      const startX = await host.evaluate(() => window.readInSync().a.x);
+      await host.waitForFunction(x => window.readInSync().a.x > x, startX);
+      await echo.press("Enter");
+      await waitForSlot("a", 0, "spent");
+      await feed.getByText("A · Echo step", { exact: true }).waitFor();
+    } finally {
+      await Promise.all([first.mouse.up(), second.mouse.up()]);
+    }
+    await waitForRoomSticks(host, neutral);
+    await checkStopped();
+  });
+
+  await step("Confirm Unison with the two Team B phones", async function unisonACB() {
+    try {
+      await Promise.all([holdStick(third, "left"), holdStick(fourth, "left")]);
+      await waitForRoomSticks(host, [null, null, "left", "left"]);
+      await Promise.all([unison(third).press("Enter"), unison(fourth).press("Enter")]);
+      await waitForSlot("b", 1, "spent");
+      await feed.getByText("B · Unison", { exact: true }).waitFor();
+    } finally {
+      await Promise.all([third.mouse.up(), fourth.mouse.up()]);
+    }
+    await waitForRoomSticks(host, neutral);
+    const moves = await host.evaluate(() => window.inSyncMoves);
+    assert.deepEqual(moves, {
+      [ECHO_STEP]: { team: "a", cells: 2 },
+      [UNISON]: { team: "b", cells: 2 },
+    });
+    await host.evaluate(() => window.stopInSyncWatch());
+  });
+
+  await step("Carry the win and all four seats into Double Snake", async function handoffACB() {
+    try {
+      await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
+      await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
+      await expectScore(host, 1, 0);
+    } finally {
+      await Promise.all([third.mouse.up(), fourth.mouse.up()]);
+    }
+
+    // Draw Double Snake as the other option on the next ballot and vote through the phone UI.
+    await openTestBallot(host, phones, host.getByRole("button", { name: "Continue now" }), 0);
+    await voteForMode(phones, "Double Snake");
+    await host.getByText(/^Round 2( of \d+)?$/).waitFor();
+    await expectScore(host, 1, 0);
+    await Promise.all(phones.map(phone => phone.getByRole("button", { name: "Dash", exact: true }).waitFor()));
+    await waitForSlot("a", 0, "ready");
+    await waitForSlot("b", 0, "ready");
+    await waitForRoomSticks(host, neutral);
+    const next = await host.evaluate(() => ({
+      snapshot: window.roomModel.liveRoundActions,
+      roster: { code: window.roomModel.code, seats: window.roomModel.roundActionSeats },
+    }));
+    assert.deepEqual(next.roster, roster);
+    assert.notEqual(next.snapshot.id, firstRoundId);
+    assert.equal(next.snapshot.modeId, DOUBLE_SNAKE);
+    for (const team of ["a", "b"]) {
+      assert.deepEqual(Object.values(next.snapshot[team]).map(({ label }) => label), ["Dash", "Ping", "Shed", "Hold up"]);
+      assert.equal(next.snapshot[team][0].charges, 1);
+    }
+  });
+}

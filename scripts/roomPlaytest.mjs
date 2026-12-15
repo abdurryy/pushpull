@@ -15,6 +15,8 @@ import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js
 import { DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
+import { playInSync } from "./modeScenarios/inSync.mjs";
+import { IN_SYNC } from "../src/model/inSyncRules.js";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
 import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 import { playSwitcheroo } from "./modeScenarios/switcheroo.mjs";
@@ -27,6 +29,7 @@ const modeScenarios = new Map([
   [WRAPAROUND, playWraparound],
   [DOUBLE_SNAKE, playDoubleSnake],
   [HOT_APPLE, playHotApple],
+  [IN_SYNC, playInSync],
   [ORCHARD_SPRINT, playOrchardSprint],
   [SWITCHEROO, playSwitcheroo],
   [CLOSING_WALLS, playClosingWalls],
