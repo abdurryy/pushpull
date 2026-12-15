@@ -149,7 +149,7 @@ export function TvGameView(props) {
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   const holdLabel = appleHoldLabel(props.appleHold);
   const seconds = props.interrupted ? null : props.seconds;
-  const warning = seconds !== null && seconds <= WARNING_SECONDS && playing;
+  const warning = seconds !== null && seconds <= WARNING_SECONDS && playing && !props.matchPaused;
   const feed = playing ? feedItems(props.events, props.modeActions) : [];
 
   if (props.ballot && !props.reconnecting) {
@@ -165,6 +165,7 @@ export function TvGameView(props) {
     if (props.reconnecting && !props.interrupted) return <StatusMessage kind="waiting">Reconnecting to the room…</StatusMessage>;
     if (props.roomError) return <StatusMessage kind="error">{props.roomError}</StatusMessage>;
     if (props.voteStatus) return <StatusMessage kind="waiting">{props.voteStatus}</StatusMessage>;
+    if (props.roundResumed) return <StatusMessage kind="success">Ready to steer.</StatusMessage>;
     if (playing || round || props.interrupted || props.revealKey) return null;
     // Rounds normally start from the TV lobby. A board opened from /room before any round can still start one;
     // the button is gone as soon as the vote opens, so it never shows during play.
@@ -205,7 +206,16 @@ export function TvGameView(props) {
         <TeamCell team="b" score={score.b} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
           flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "b")}
           stopped={playing && stopCopy[props.teamStopReasons?.b]} />
-        <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
+        <div className="tv-game-controls">
+          {props.canPause && (
+            <button type="button" className={props.matchPaused ? "button" : "button button-secondary"}
+              disabled={Boolean(props.pauseRequest)} aria-busy={Boolean(props.pauseRequest)}
+              onClick={props.matchPaused ? props.onResume : props.onPause}>
+              {props.matchPaused ? "Resume match" : "Pause match"}
+            </button>
+          )}
+          <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
+        </div>
       </header>
       {/* The space the board may fill: the board takes the largest size of its shape that fits (tvGameView.css). */}
       <div className="tv-game-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
@@ -241,7 +251,14 @@ export function TvGameView(props) {
             </div>
           )}
           {round?.outcome && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
-          <Countdown value={props.countdown} />
+          {props.matchPaused && !props.reconnecting ? (
+            <div className="tv-game-overlay tv-game-pause">
+              <StatusMessage kind="waiting">
+                {props.pauseRequest === "paused" ? "Pausing match…" :
+                  props.pauseRequest === "playing" ? "Resuming match…" : "Match paused"}
+              </StatusMessage>
+            </div>
+          ) : <Countdown value={props.countdown} />}
         </div>
       </div>
     </main>
