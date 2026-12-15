@@ -435,11 +435,16 @@ function roundLabel(host, round) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  // Each score screen shows Team A's score first and Team B's last.
+  // Each score screen shows Team A's score first and Team B's last. After a round the TV shows the round's result
+  // and the between-rounds scorecard together, so every Team A, Team B pair on screen must match.
   await host.waitForFunction(function scoresShownACB(expected) {
     const scores = document.querySelectorAll(".score-bar-score, .score-cell-number, .results-score-number, .summary-score");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
-    return shown.join(",") === expected;
+    if (shown.length === 0 || shown.length % 2 !== 0) return false;
+    for (let index = 0; index < shown.length; index += 2) {
+      if (shown[index] + "," + shown[index + 1] !== expected) return false;
+    }
+    return true;
   }, `${scoreA},${scoreB}`);
 }
 
