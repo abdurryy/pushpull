@@ -86,8 +86,17 @@ const MODE_ACTIONS = [
   { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
   { mode: "Switcheroo", actions: [{ id: "switch-steady-stick", label: "Steady stick" }, { id: "switch-pass-flip", label: "Pass the flip" }] },
 ];
-// The actions the board can draw so far (#272). The other modes follow as their rules land.
-const DOUBLE_SNAKE_ACTIONS = MODE_ACTIONS[0].actions;
+// The actions the board draws (#272). Quick turn hasn't shipped, and the action crate shows the Lucky Box ring and
+// notice, so those three only have sound buttons.
+const SOUND_ONLY_ACTIONS = ["orchard-quick-turn", "orchard-crate-refill", "orchard-crate-replace"];
+const BOARD_ACTIONS = MODE_ACTIONS.map(function boardActionsCB(group) {
+  return {
+    mode: group.mode,
+    actions: group.actions.filter(function isDrawnCB(action) { return !SOUND_ONLY_ACTIONS.includes(action.id); }),
+  };
+});
+// Who acts when a board action button is pressed. "Both teams" shows two effects on one tick, as in a busy round.
+const BOARD_TEAMS = { a: "Team A", b: "Team B", both: "Both teams" };
 
 const ACTION_IDS = MODE_ACTIONS.flatMap(function actionIdsCB(group) {
   return group.actions.map(function actionIdCB(action) { return action.id; });
@@ -302,6 +311,7 @@ export function GalleryView(props) {
   const [luckyPreview, setLuckyPreview] = useState(null);
   const [soundOff, setSoundOff] = useState(false);
   const [soundTeam, setSoundTeam] = useState("a");
+  const [boardTeam, setBoardTeam] = useState("a");
   const [lastSound, setLastSound] = useState("");
   const [track, setTrack] = useState(null);
   const [lastTenLayer, setLastTenLayer] = useState(false);
@@ -494,25 +504,47 @@ export function GalleryView(props) {
     setLastSound(kind + " · Team " + soundTeam.toUpperCase());
   }
 
-  // The model works out where the action happens (the head, or for Shed the released tail cell), and the board draws it (#272).
-  // The board's own action buttons name their team. The sound test buttons use the chosen team voice.
-  function actionClickACB(event) {
-    const { action, label } = event.currentTarget.dataset;
-    const team = event.currentTarget.dataset.team || soundTeam;
+  // The model works out where the action happens (the head, the released tail cell, a checkpoint...), and the board
+  // draws it (#272). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
+  function playAction(action, team) {
     const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
     addEvent(props.actionEvent(action, team, body));
-    setLastSound("Team " + team.toUpperCase() + " used " + label);
   }
+  function actionClickACB(event) {
+    const { action, label } = event.currentTarget.dataset;
+    playAction(action, soundTeam);
+    setLastSound("Team " + soundTeam.toUpperCase() + " used " + label);
+  }
+  function boardActionClickACB(event) {
+    const { action, label } = event.currentTarget.dataset;
+    const teams = boardTeam === "both" ? ["a", "b"] : [boardTeam];
+    teams.forEach(function playForTeamCB(team) { playAction(action, team); });
+    setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
+  }
+  function boardTeamClickACB(event) { setBoardTeam(event.currentTarget.dataset.team); }
 
-  function renderBoardActionButtonCB(team) {
-    return function renderButtonCB(action) {
-      return (
-        <button className="button button-secondary" key={team + action.id} type="button" data-action={action.id}
-          data-label={action.label} data-team={team} onClick={actionClickACB}>
-          {"Team " + team.toUpperCase() + " " + action.label}
-        </button>
-      );
-    };
+  function renderBoardTeamButtonCB([team, name]) {
+    return (
+      <button className="button button-secondary" key={team} type="button" data-team={team} aria-pressed={boardTeam === team}
+        onClick={boardTeamClickACB}>{name}</button>
+    );
+  }
+  function renderBoardActionButtonCB(action) {
+    return (
+      <button className="button button-secondary" key={action.id} type="button" data-action={action.id}
+        data-label={action.label} onClick={boardActionClickACB}>
+        {"Show " + action.label}
+      </button>
+    );
+  }
+  function renderBoardActionsCB(group, index) {
+    const labelId = "gallery-board-actions-" + index;
+    return (
+      <div className="gallery-action-group" key={group.mode} role="group" aria-labelledby={labelId}>
+        <span className="gallery-action-mode" id={labelId}>{group.mode}</span>
+        <div className="gallery-row">{group.actions.map(renderBoardActionButtonCB)}</div>
+      </div>
+    );
   }
 
   function renderActionButtonCB(action) {
@@ -703,10 +735,12 @@ export function GalleryView(props) {
         <div className="gallery-row" role="group" aria-label="Weather">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
-        <div className="gallery-row" role="group" aria-label="Preview Double Snake actions on the board">
-          {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("a"))}
-          {DOUBLE_SNAKE_ACTIONS.map(renderBoardActionButtonCB("b"))}
+        <h4>Mode actions on the board</h4>
+        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the event feed names the action.</p>
+        <div className="gallery-row" role="group" aria-label="Acting team">
+          {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
+        <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">

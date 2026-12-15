@@ -20,11 +20,25 @@ function directionName(step) {
   return "up";
 }
 
-// An action happens at the team's snake head. Shed happens at the cell just behind the tail, which it lets go of,
-// and carries the direction from there back to the tail. That direction is fixed now, so the drifting piece keeps
-// its line even if the snake moves on during the effect.
-export function actionEvent(kind, team, body, columns = COLUMNS, rows = ROWS) {
-  if (kind !== "shed") return { kind, team, x: body[0].x, y: body[0].y };
+// The direction the snake is heading: from the cell behind the head to the head.
+function headingOf(body) {
+  const neck = body[1] || body[0];
+  return directionName({ x: wrapStep(body[0].x - neck.x), y: wrapStep(body[0].y - neck.y) });
+}
+
+const STEPS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+// A quarter turn clockwise, used as the sample turn for Corner cut and Edge hook.
+const CLOCKWISE = { up: "right", right: "down", down: "left", left: "up" };
+
+function cellAhead(cell, direction, distance, columns, rows) {
+  const step = STEPS[direction];
+  return { x: wrapCell(cell.x + step.x * distance, columns), y: wrapCell(cell.y + step.y * distance, rows) };
+}
+
+// Shed (and Tuck tail) happens at the cell just behind the tail, which it lets go of, and carries the direction
+// from there back to the tail. That direction is fixed now, so the drifting piece keeps its line even if the snake
+// moves on during the effect.
+function tailEvent(kind, team, body, columns, rows) {
   const tail = body[body.length - 1];
   const beforeTail = body[body.length - 2] || tail;
   const step = { x: wrapStep(tail.x - beforeTail.x), y: wrapStep(tail.y - beforeTail.y) };
@@ -35,4 +49,33 @@ export function actionEvent(kind, team, body, columns = COLUMNS, rows = ROWS) {
     y: wrapCell(tail.y + step.y, rows),
     direction: directionName({ x: -step.x, y: -step.y }),
   };
+}
+
+// The cell on the board's edge that the snake is heading for, in the head's row or column.
+function edgeAhead(head, direction, columns, rows) {
+  if (direction === "right") return { x: columns - 1, y: head.y };
+  if (direction === "left") return { x: 0, y: head.y };
+  if (direction === "down") return { x: head.x, y: rows - 1 };
+  return { x: head.x, y: 0 };
+}
+
+// Where a team's action happens on the board, as the event the TV board draws. Most actions happen at the head.
+// The rest carry what their mode's confirm adds (an apple, a checkpoint, a turn), placed round the snake, so the
+// component preview (/components) can show every action on its sample board.
+export function actionEvent(kind, team, body, columns = COLUMNS, rows = ROWS) {
+  const head = body[0];
+  const direction = headingOf(body);
+  if (kind === "shed" || kind === "walls-tuck-tail") return tailEvent(kind, team, body, columns, rows);
+  if (kind === "orchard-reel") {
+    const apple = cellAhead(head, direction, 3, columns, rows);
+    return { kind, team, x: head.x, y: head.y, direction, apple, to: cellAhead(head, direction, 2, columns, rows) };
+  }
+  if (kind === "checkpoint-tag") return { kind, team, ...cellAhead(head, direction, 1, columns, rows) };
+  if (kind === "checkpoint-corner-cut") {
+    return { kind, team, ...cellAhead(head, direction, 1, columns, rows), entry: direction, exit: CLOCKWISE[direction] };
+  }
+  // The Wraparound actions happen as the head crosses the edge, so the sample sits on the edge ahead.
+  if (kind === "wrap-edge-hook") return { kind, team, ...edgeAhead(head, direction, columns, rows), direction, turn: CLOCKWISE[direction] };
+  if (kind === "wrap-slipstream") return { kind, team, ...edgeAhead(head, direction, columns, rows), direction };
+  return { kind, team, x: head.x, y: head.y };
 }
