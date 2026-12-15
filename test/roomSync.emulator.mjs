@@ -3,7 +3,7 @@ import { CLOSING_WALLS, HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL, WARNING_TICKS } f
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase/app";
-import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, set } from "firebase/database";
+import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, serverTimestamp, set } from "firebase/database";
 import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
@@ -13,6 +13,7 @@ import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doub
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, WRAPAROUND } from "../src/model/roundModes.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { openVote } from "../src/model/roomVoting.js";
+import { finishedRoundsFor } from "../src/model/matchHistory.js";
 import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
 import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
 
@@ -801,6 +802,17 @@ async function checkHostedRematch() {
   game.tick();
   await eventually(() => host.model.canRematch);
   const seats = { ...host.model.room.seats };
+
+  // #30: each phone gets a row for its own team, and only the TV can share a result, once.
+  await eventually(() => phones.every(phone => phone.model.room.roundResults?.[completedId]));
+  const rows = phones.map(phone => finishedRoundsFor(phone.model.room, phone.session.user.uid));
+  assert.deepEqual(rows.map(([row]) => [row.modeId, row.team, row.outcome]),
+    ["a", "a", "b", "b"].map(team => [ORCHARD_SPRINT, team, "b"]));
+  const resultPath = "rooms/" + code + "/roundResults/";
+  const result = { outcome: "a", finishedAt: serverTimestamp(), teams: { a: { apples: 1, cancellations: 0 }, b: { apples: 0, cancellations: 0 } } };
+  await assert.rejects(set(ref(host.db, resultPath + completedId), result), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, resultPath + crypto.randomUUID()), result), /permission.denied/i);
+  await assert.rejects(set(ref(phones[0].db, resultPath + completedId), result), /permission.denied/i);
 
   const forged = openVote(host.model.liveMatch, {
     epoch: host.model.actionHostEpoch, id: crypto.randomUUID(), eligible: host.model.voteEligibleSeats,
