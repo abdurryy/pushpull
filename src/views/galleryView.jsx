@@ -19,6 +19,7 @@ import { MusicTrack } from "./musicTrack.jsx";
 import { SoundCues } from "./soundCues.jsx";
 import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
+import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { modeArt } from "./modeArt.js";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
@@ -205,6 +206,20 @@ const SCORECARD_TEAMS = {
   b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
 };
 
+// The round scoreboard on the TV in each state it reads differently (#144): a lead, a tie, the warning clock,
+// the race modes' counts, a hold, and a round that stopped without a clock.
+const SCOREBOARD_SAMPLES = {
+  Leading: { scoreA: 3, scoreB: 1, title: "Double Snake · Round 2", secondsLeft: 42 },
+  Tied: { scoreA: 2, scoreB: 2, title: "Double Snake · Round 2", secondsLeft: 42 },
+  "Last 10 seconds": { scoreA: 2, scoreB: 2, title: "Double Snake · Round 3", secondsLeft: 7 },
+  "Apple race": { scoreA: 1, scoreB: 0, title: "Orchard Sprint · Round 2", secondsLeft: 55, pickups: { a: 3, b: 4 }, pickupGoal: 5 },
+  "Checkpoint race": {
+    scoreA: 1, scoreB: 1, title: "Checkpoint Chase · Round 3", secondsLeft: 38, checkpointProgress: { a: 1, b: 2 }, checkpointGoal: 3,
+  },
+  "Apple held": { scoreA: 0, scoreB: 1, title: "Hot Apple · Round 2", secondsLeft: 61, status: "Team A holds the apple · 10 of 16" },
+  "Round ended": { scoreA: 1, scoreB: 1, title: "Double Snake · Round ended", secondsLeft: null },
+};
+
 const SCORECARD_SAMPLES = {
   Leading: {
     roundNumber: 1, winner: "a", readyPlayerIds: [],
@@ -225,16 +240,60 @@ const SCORECARD_SAMPLES = {
     roundNumber: 2, winner: "b", readyPlayerIds: ["ada", "max", "bo", "cy"],
     series: { bestOf: 3, winsNeeded: 2, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
   },
+  // A drawn round gives no point, so the score stays and the headline says so.
+  "Round drawn": {
+    roundNumber: 3, winner: null, readyPlayerIds: ["bo"],
+    series: {
+      bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 },
+      results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie")],
+    },
+  },
 };
 
+// The podium at the end of a match (#99, #308). A drawn round has no winner, and the long match shows only its last ten rounds.
+function sampleMatchRound(index, winner, modeId) { return { index, winner, modeId }; }
+const MATCH_SAMPLES = {
+  "Match won": {
+    phones: true,
+    summary: {
+      winner: "a", score: { a: 3, b: 1 }, bestOf: 5,
+      rounds: [
+        sampleMatchRound(1, "a", "double-snake"), sampleMatchRound(2, "b", "orchard-sprint"), sampleMatchRound(3, null, "hot-apple"),
+        sampleMatchRound(4, "a", "checkpoint-chase"), sampleMatchRound(5, "a", "in-sync"),
+      ],
+    },
+  },
+  "Long match, no phones": {
+    phones: false,
+    summary: {
+      winner: "b", score: { a: 4, b: 5 }, bestOf: 9,
+      rounds: [
+        "a", "b", null, "b", "a", null, "a", "b", "b", "a", null, "b",
+      ].map(function longRoundCB(winner, index) { return sampleMatchRound(index + 1, winner, "double-snake"); }),
+    },
+  },
+};
+// Who picked what on "Play again?": one option each, and Cy still deciding.
+const SAMPLE_REMATCH_VOTES = {
+  rematch: [{ id: "ada", name: "Ada", team: "a" }, { id: "bo", name: "Bo", team: "b" }],
+  shuffle: [{ id: "max", name: "Maximiliana Oxenstierna", team: "a" }],
+};
+const SAMPLE_REMATCH_WAITING = [{ id: "cy", name: "Cy", team: "b" }];
+
+// The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
+const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
+
 export function GalleryView(props) {
-  const soundHeading = useRef(null);
   const lastEventId = useRef(0);
   const [retryKind, setRetryKind] = useState("error");
   const [typedCode, setTypedCode] = useState("");
   const [score, setScore] = useState({ a: 2, b: 1 });
   const [secondsLeft, setSecondsLeft] = useState(42);
+  const [scoreboardName, setScoreboardName] = useState("Tied");
   const [scorecardName, setScorecardName] = useState("Match point");
+  const [buttonPending, setButtonPending] = useState(false);
+  const [introModeId, setIntroModeId] = useState("orchard-sprint");
+  const [introReveal, setIntroReveal] = useState(false);
   const [countdownStep, setCountdownStep] = useState(4);
   const [introRun, setIntroRun] = useState(0);
   const [revealRun, setRevealRun] = useState(0);
@@ -386,10 +445,48 @@ export function GalleryView(props) {
   function renderScorecardButtonCB(name) {
     return <button className="button button-secondary" key={name} type="button" data-scorecard={name} aria-pressed={scorecardName === name} onClick={scorecardClickACB}>{name}</button>;
   }
+  function scoreboardClickACB(event) { setScoreboardName(event.currentTarget.dataset.scoreboard); }
+  function renderScoreboardButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-scoreboard={name} aria-pressed={scoreboardName === name} onClick={scoreboardClickACB}>{name}</button>;
+  }
+
+  // The scorecard between rounds, or the podium once the match is won. Only one shows at a time, as on the TV,
+  // since both use the results heading's id.
+  function renderResultSample() {
+    const match = MATCH_SAMPLES[scorecardName];
+    if (match) {
+      const rematchChoices = match.phones ? {
+        options: props.rematchOptions.map(function optionVotersCB(option) {
+          return { ...option, voters: SAMPLE_REMATCH_VOTES[option.id] || [] };
+        }),
+        waiting: SAMPLE_REMATCH_WAITING,
+      } : null;
+      return (
+        <MatchSummaryView key={scorecardName} summary={match.summary} rosters={SCORECARD_TEAMS} rematchChoices={rematchChoices}
+          roomCode={match.phones ? "K7M4" : null} headingLevel={4} onReplay={function noReplayACB() {}} />
+      );
+    }
+    const sample = SCORECARD_SAMPLES[scorecardName];
+    return (
+      <BetweenRoundsView key={scorecardName} result={{ winner: sample.winner }} series={sample.series} roundNumber={sample.roundNumber}
+        teams={SCORECARD_TEAMS} readyPlayerIds={sample.readyPlayerIds} seconds={8} headingLevel={4}
+        onReplay={function noReplayACB() {}} />
+    );
+  }
+
+  // A button that waits keeps waiting until Reset, so the pending state can be looked at without a timer.
+  function pendingButtonACB() { setButtonPending(true); }
+  function resetPendingButtonACB() { setButtonPending(false); }
+
+  function introModeClickACB(event) { setIntroModeId(event.currentTarget.dataset.mode); }
+  function introRevealACB() { setIntroReveal(!introReveal); }
+  function renderIntroModeButtonCB(mode) {
+    return <button className="button button-secondary" key={mode.id} type="button" data-mode={mode.id} aria-pressed={introModeId === mode.id} onClick={introModeClickACB}>{mode.label}</button>;
+  }
+  function isIntroModeCB(mode) { return mode.id === introModeId; }
   function trackClickACB(event) { setTrack(event.currentTarget.dataset.track); }
   function stopMusicACB() { setTrack(null); }
   function lastTenLayerACB() { setLastTenLayer(!lastTenLayer); }
-  function jumpToSoundACB() { soundHeading.current?.focus(); }
   function soundTeamChangeACB(event) { setSoundTeam(event.target.value); }
   function soundClickACB(event) {
     const kind = event.currentTarget.dataset.sound;
@@ -441,22 +538,73 @@ export function GalleryView(props) {
     return <button className="button button-secondary" key={name} type="button" data-sound={name} onClick={soundClickACB} disabled={soundOff}>{name}</button>;
   }
 
-  return (
-    <main className="gallery">
-      <MusicTrack name={track} intensity={lastTenLayer ? 1 : 0} muted={soundOff} />
-      <SoundCues cues={events} />
-      <header className="gallery-header">
-        <h1>Test components and sound</h1>
-        <p>Try room codes, team seats, the game board, music, and sound effects.</p>
-        <nav className="gallery-row" aria-label="Gallery shortcuts">
-          <button className="button" type="button" onClick={jumpToSoundACB}>Jump to sound tests</button>
-          <Link className="button button-secondary" to="/demo">Play keyboard demo</Link>
-          <Link className="button button-text" to="/">Back to home</Link>
-        </nav>
-      </header>
+  const tvSamples = (
+    <>
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-scoreboard">
+        <h3 id="gallery-scoreboard">Scoreboard</h3>
+        <p className="gallery-note">The score bar above the board. A tie says "Tied" in words, and the clock turns to a warning in the last 10 seconds.</p>
+        <div className="gallery-row" role="group" aria-label="Scoreboard state">
+          {Object.keys(SCOREBOARD_SAMPLES).map(renderScoreboardButtonCB)}
+        </div>
+        <ScoreBar key={scoreboardName} {...SCOREBOARD_SAMPLES[scoreboardName]} />
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
+        <h3 id="gallery-scorecard">Round and match results</h3>
+        <p className="gallery-note">Between rounds: the same score cells as the score bar, with the race to the match win as circles, and who is ready. When the match is won: the podium, "Play again?" and the rounds played.</p>
+        <div className="gallery-row" role="group" aria-label="Result state">
+          {RESULT_NAMES.map(renderScorecardButtonCB)}
+        </div>
+        {renderResultSample()}
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-code">
+        <h3 id="gallery-code">RoomCode</h3>
+        <div className="gallery-tv">
+          <RoomCode code="K7M4" />
+        </div>
+        <div className="gallery-row">
+          <RoomCode code="" />
+        </div>
+      </section>
+    </>
+  );
+
+  const phoneSamples = (
+    <>
+      <section className="gallery-section" aria-labelledby="gallery-buttons">
+        <h3 id="gallery-buttons">Buttons</h3>
+        <p className="gallery-note">One primary button per screen. A disabled button has its reason next to it, and a waiting button says what it is doing.</p>
+        <div className="gallery-action-group" role="group" aria-labelledby="gallery-buttons-ready">
+          <span className="gallery-action-mode" id="gallery-buttons-ready">Ready</span>
+          <div className="gallery-row">
+            <button className="button" type="button">Join room</button>
+            <button className="button button-secondary" type="button">Switch team</button>
+            <button className="button button-text" type="button">Leave room</button>
+          </div>
+        </div>
+        <div className="gallery-action-group" role="group" aria-labelledby="gallery-buttons-disabled">
+          <span className="gallery-action-mode" id="gallery-buttons-disabled">Disabled</span>
+          <div className="gallery-row">
+            <button className="button" type="button" disabled>Start round</button>
+            <button className="button button-secondary" type="button" disabled>Switch team</button>
+            <button className="button button-text" type="button" disabled>Leave room</button>
+          </div>
+          <StatusMessage kind="waiting">Waiting for 2 more players…</StatusMessage>
+        </div>
+        <div className="gallery-action-group" role="group" aria-labelledby="gallery-buttons-waiting">
+          <span className="gallery-action-mode" id="gallery-buttons-waiting">Waiting</span>
+          <div className="gallery-row">
+            <button className="button" type="button" onClick={pendingButtonACB} disabled={buttonPending} aria-busy={buttonPending}>
+              {buttonPending ? "Creating room…" : "Create room"}
+            </button>
+            <button className="button button-text" type="button" onClick={resetPendingButtonACB} disabled={!buttonPending}>Reset</button>
+          </div>
+        </div>
+      </section>
 
       <section className="gallery-section" aria-labelledby="gallery-status">
-        <h2 id="gallery-status">Status messages</h2>
+        <h3 id="gallery-status">Status messages</h3>
         <StatusMessage kind="loading">Joining room K7M4…</StatusMessage>
         <StatusMessage kind="waiting">Waiting for 2 more players…</StatusMessage>
         <StatusMessage kind="searching">Checking the weather in Stockholm…</StatusMessage>
@@ -467,23 +615,8 @@ export function GalleryView(props) {
         </StatusMessage>
       </section>
 
-      <section className="gallery-section" aria-labelledby="gallery-image-skeleton">
-        <h2 id="gallery-image-skeleton">ImageSkeleton</h2>
-        <ImageSkeleton
-          className="gallery-image-sample"
-          src="/pushpull-icon-512.png"
-          alt="Push/Pull app icon"
-          pending={imagePreviewPending}
-        />
-        <div className="gallery-row">
-          <button className="button button-secondary" type="button" onClick={replayImageLoadingACB} disabled={imagePreviewPending} aria-busy={imagePreviewPending}>
-            {imagePreviewPending ? "Loading image…" : "Replay image loading"}
-          </button>
-        </div>
-      </section>
-
       <section className="gallery-section" aria-labelledby="gallery-teams">
-        <h2 id="gallery-teams">TeamChip and TeamRoster</h2>
+        <h3 id="gallery-teams">TeamChip and TeamRoster</h3>
         <div className="gallery-row">
           <TeamChip team="a" />
           <TeamChip team="b" />
@@ -496,22 +629,35 @@ export function GalleryView(props) {
         </div>
       </section>
 
-      <section className="gallery-section" aria-labelledby="gallery-code">
-        <h2 id="gallery-code">RoomCode and RoomCodeInput</h2>
-        <div className="gallery-tv">
-          <RoomCode code="K7M4" />
-        </div>
-        <div className="gallery-row">
-          <RoomCode code="" />
-        </div>
+      <section className="gallery-section" aria-labelledby="gallery-code-input">
+        <h3 id="gallery-code-input">RoomCodeInput</h3>
         <form className="gallery-form">
           <RoomCodeInput value={typedCode} onCodeChange={setTypedCode} />
           <p className="gallery-note">The parent gets <code>onCodeChange("{typedCode}")</code>. Try pasting "k7m4".</p>
         </form>
       </section>
 
+      <section className="gallery-section" aria-labelledby="gallery-image-skeleton">
+        <h3 id="gallery-image-skeleton">ImageSkeleton</h3>
+        <ImageSkeleton
+          className="gallery-image-sample"
+          src="/pushpull-icon-512.png"
+          alt="Push/Pull app icon"
+          pending={imagePreviewPending}
+        />
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" onClick={replayImageLoadingACB} disabled={imagePreviewPending} aria-busy={imagePreviewPending}>
+            {imagePreviewPending ? "Loading image…" : "Replay image loading"}
+          </button>
+        </div>
+      </section>
+    </>
+  );
+
+  const boardSamples = (
+    <>
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-score">
-        <h2 id="gallery-score">ScoreBar, GameBoard and Countdown (TV)</h2>
+        <h3 id="gallery-score">ScoreBar, GameBoard and Countdown</h3>
         <ScoreBar
           scoreA={score.a}
           scoreB={score.b}
@@ -554,7 +700,7 @@ export function GalleryView(props) {
           <button className="button button-secondary" type="button" onClick={revealNextModeACB}>Reveal next mode</button>
           <button className="button button-secondary" type="button" onClick={countdownACB}>Next countdown step</button>
         </div>
-        <div className="gallery-row">
+        <div className="gallery-row" role="group" aria-label="Weather">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
         <div className="gallery-row" role="group" aria-label="Preview Double Snake actions on the board">
@@ -563,62 +709,114 @@ export function GalleryView(props) {
         </div>
       </section>
 
-      <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
-        <h2 id="gallery-scorecard">Between-rounds scorecard (TV)</h2>
-        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles. Point to the team that needs one more win, and count who is ready.</p>
-        <div className="gallery-row" role="group" aria-label="Scorecard state">
-          {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
-        </div>
-        <BetweenRoundsView key={scorecardName} result={{ winner: SCORECARD_SAMPLES[scorecardName].winner }}
-          series={SCORECARD_SAMPLES[scorecardName].series} roundNumber={SCORECARD_SAMPLES[scorecardName].roundNumber}
-          teams={SCORECARD_TEAMS} readyPlayerIds={SCORECARD_SAMPLES[scorecardName].readyPlayerIds}
-          seconds={8} headingLevel={3} onReplay={function noReplayACB() {}} />
-      </section>
-
       <section className="gallery-section" aria-labelledby="gallery-objectives">
-        <h2 id="gallery-objectives">Mode objectives on the board</h2>
+        <h3 id="gallery-objectives">Mode objectives on the board</h3>
         <p className="gallery-note">Each objective has its own shape. Cover the colours: you should still know which cell to aim for.</p>
         <ul className="gallery-modes gallery-objectives">{OBJECTIVE_STILLS.map(renderObjectiveStillCB)}</ul>
       </section>
+    </>
+  );
+
+  const introMode = props.modes.find(isIntroModeCB);
+  const transitionSamples = (
+    <>
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-mode-intro">
+        <h3 id="gallery-mode-intro">ModeIntro and ModeTransition</h3>
+        <p className="gallery-note">The rules card before each round, with each mode's own goal, rule and actions. Show the next-mode reveal to see the card between two modes. The board above also replays the countdown.</p>
+        <div className="gallery-row" role="group" aria-label="Mode">
+          {props.modes.map(renderIntroModeButtonCB)}
+        </div>
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" aria-pressed={introReveal} onClick={introRevealACB}>Show next-mode reveal</button>
+        </div>
+        <div className="gallery-board">
+          <GameBoard columns={props.columns} rows={props.rows} tickMs={props.tickMs} snakes={[]} label="An empty board under the rules card" />
+          <ModeIntro goal={introMode.goal} rule={introMode.rule} actions={introMode.actions}>
+            {/* Keyed by mode, so the reveal plays again when another mode is picked. */}
+            {introReveal && <ModeTransition key={introMode.id} modeId={introMode.id} />}
+          </ModeIntro>
+        </div>
+      </section>
 
       <section className="gallery-section" aria-labelledby="gallery-mode-art">
-        <h2 id="gallery-mode-art">Mode art</h2>
+        <h3 id="gallery-mode-art">Mode art</h3>
         <p className="gallery-note">One still per mode for the mode picker and intro. Cover the names: each picture should show its mode's rule.</p>
         <ul className="gallery-modes">{MODE_STILLS.map(renderModeStillCB)}</ul>
       </section>
+    </>
+  );
 
-      <section className="gallery-section" aria-labelledby="gallery-sound">
-        <h2 id="gallery-sound" ref={soundHeading} tabIndex={-1}>Sound tests</h2>
-        <p className="gallery-note">Choose a track or effect to hear it. The board tests play sounds too.</p>
-        <div className="gallery-row">
-          <SoundToggle muted={soundOff} onToggle={toggleSoundACB} />
+  const soundSamples = (
+    <section className="gallery-section" aria-labelledby="gallery-sound">
+      <h3 id="gallery-sound">Sound tests</h3>
+      <p className="gallery-note">Choose a track or effect to hear it. The board tests play sounds too.</p>
+      <div className="gallery-row">
+        <SoundToggle muted={soundOff} onToggle={toggleSoundACB} />
+      </div>
+      <h4>Music</h4>
+      <div className="gallery-row">
+        {TRACKS.map(renderTrackButtonCB)}
+        <button className="button button-secondary" type="button" onClick={stopMusicACB}>Stop music</button>
+        <button className="button button-secondary" type="button" aria-pressed={lastTenLayer} onClick={lastTenLayerACB}>Round music: last 10 seconds</button>
+      </div>
+      <h4>Effects</h4>
+      <label className="gallery-sound-team">
+        <span>Team voice</span>
+        <select value={soundTeam} onChange={soundTeamChangeACB}>
+          <option value="a">Team A</option>
+          <option value="b">Team B</option>
+        </select>
+      </label>
+      <div className="gallery-row">
+        {SOUND_NAMES.filter(isEventSoundCB).map(renderSoundButtonCB)}
+      </div>
+      <h4>Mode actions</h4>
+      <p className="gallery-note">The TV plays one of these when a team's action goes through. Turn on round music and its last 10 seconds to hear them in the mix.</p>
+      <div className="gallery-columns">
+        {MODE_ACTIONS.map(renderModeActionsCB)}
+      </div>
+      <p className="gallery-note" role="status">
+        {soundOff ? "Sound is off." : lastSound && "Last effect: " + lastSound}
+      </p>
+    </section>
+  );
+
+  // The samples of each group, looked up by the group ids the presenter passes.
+  const groupSamples = { tv: tvSamples, phone: phoneSamples, board: boardSamples, transitions: transitionSamples, sound: soundSamples };
+
+  function renderGroupLinkCB(group) {
+    return <li key={group.id}><a className="button button-secondary" href={"#gallery-group-" + group.id}>{group.title}</a></li>;
+  }
+
+  function renderGroupCB(group) {
+    const titleId = "gallery-group-" + group.id + "-title";
+    return (
+      <section className="gallery-group" key={group.id} id={"gallery-group-" + group.id} aria-labelledby={titleId}>
+        <div className="gallery-group-header">
+          <h2 id={titleId}>{group.title}</h2>
+          <p className="gallery-note">{group.note}</p>
         </div>
-        <h3>Music</h3>
-        <div className="gallery-row">
-          {TRACKS.map(renderTrackButtonCB)}
-          <button className="button button-secondary" type="button" onClick={stopMusicACB}>Stop music</button>
-          <button className="button button-secondary" type="button" aria-pressed={lastTenLayer} onClick={lastTenLayerACB}>Round music: last 10 seconds</button>
-        </div>
-        <h3>Effects</h3>
-        <label className="gallery-sound-team">
-          <span>Team voice</span>
-          <select value={soundTeam} onChange={soundTeamChangeACB}>
-            <option value="a">Team A</option>
-            <option value="b">Team B</option>
-          </select>
-        </label>
-        <div className="gallery-row">
-          {SOUND_NAMES.filter(isEventSoundCB).map(renderSoundButtonCB)}
-        </div>
-        <h3>Mode actions</h3>
-        <p className="gallery-note">The TV plays one of these when a team's action goes through. Turn on round music and its last 10 seconds to hear them in the mix.</p>
-        <div className="gallery-columns">
-          {MODE_ACTIONS.map(renderModeActionsCB)}
-        </div>
-        <p className="gallery-note" role="status">
-          {soundOff ? "Sound is off." : lastSound && "Last effect: " + lastSound}
-        </p>
+        {groupSamples[group.id]}
       </section>
+    );
+  }
+
+  return (
+    <main className="gallery">
+      <MusicTrack name={track} intensity={lastTenLayer ? 1 : 0} muted={soundOff} />
+      <SoundCues cues={events} />
+      <header className="gallery-header">
+        <h1>Test components and sound</h1>
+        <p>Check every shared state before a pull request. Each group holds sample data, so no room or sign-in is needed.</p>
+        <nav aria-label="Gallery groups">
+          <ul className="gallery-row gallery-nav">{props.groups.map(renderGroupLinkCB)}</ul>
+        </nav>
+        <div className="gallery-row">
+          <Link className="button button-secondary" to="/demo">Play keyboard demo</Link>
+          <Link className="button button-text" to="/">Back to home</Link>
+        </div>
+      </header>
+      {props.groups.map(renderGroupCB)}
     </main>
   );
 }

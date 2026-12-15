@@ -14,23 +14,45 @@
   gap: var(--space-2);
 }
 
-.gallery h1,
-.gallery h2,
-.gallery p {
+.gallery :is(h1, h2, h3, h4, p) {
   margin: 0;
 }
 
-.gallery h1,
-.gallery h2 {
+.gallery :is(h1, h2, h3) {
   font-family: var(--font-display);
   font-weight: var(--weight-display);
+  text-wrap: balance;
 }
 
 .gallery h1 {
   font-size: var(--text-hero);
   text-wrap: balance;
 }
-.gallery h2 { font-size: var(--text-large); }
+/* Group titles one step above the sample titles, so the page reads as five groups. */
+.gallery h2 { font-size: var(--text-title); }
+.gallery h3 { font-size: var(--text-large); }
+.gallery h4 { font-size: var(--text-body); }
+
+/* The links to each group: one row of buttons, no list bullets. */
+.gallery-nav {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A group: its title and note, then its sample cards. Groups sit further apart than the cards inside them. */
+.gallery-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-block-start: var(--space-5);
+  scroll-margin-block-start: var(--space-4);
+}
+
+.gallery-group-header {
+  display: grid;
+  gap: var(--space-1);
+}
 
 .gallery-header p,
 .gallery-note {
@@ -150,11 +172,6 @@
   font: inherit;
 }
 
-.gallery h3 {
-  margin: 0;
-  font-size: var(--text-body);
-}
-
 /* Stack the TV score bar sample so it can also be tried on a narrow phone. */
 @media (max-width: 37.5rem) {
   .gallery-tv .score-bar {
@@ -178,6 +195,46 @@
 
   .gallery-tv .score-bar-team-b {
     grid-area: team-b;
+  }
+
+  /* The scorecard and the podium are TV screens too: on a phone their columns stack so nothing runs off the side. */
+  .gallery-tv :is(.between, .summary) {
+    padding: var(--space-4);
+  }
+
+  .gallery-tv :is(.between-race, .between-bottom, .summary-podium) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gallery-tv .between-seats,
+  .gallery-tv .summary-rounds {
+    grid-auto-flow: row;
+  }
+
+  .gallery-tv .summary {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "result"
+      "podium"
+      "play"
+      "actions"
+      "rounds";
+  }
+
+  /* "Play again?" rows: the option, its detail and the avatars stack, so the words keep their width. */
+  .gallery-tv .summary-play-heading {
+    flex-wrap: wrap;
+  }
+
+  .gallery-tv .summary-play .vote-option {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .gallery-tv .summary-play .vote-option :is(.vote-voters, .vote-option-detail) {
+    grid-column: 1;
+    justify-content: start;
+    white-space: normal;
   }
 }
 

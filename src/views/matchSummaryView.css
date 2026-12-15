@@ -33,9 +33,12 @@
   gap: var(--space-2);
 }
 
-/* The result is the loudest thing on the screen, one step above "Play again?". `.results` in the selector wins over
-   the results screen's own h1 size, which loads later and used to shrink this heading. */
-.results .summary h1 {
+/* The result is the loudest thing on the screen, one step above "Play again?". Two classes win over the results
+   screen's own h1 size, which loads later and used to shrink this heading, and style it as an h4 in the gallery. */
+.summary .summary-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
   font-size: var(--tv-score);
   line-height: 1.1;
   text-wrap: balance;
