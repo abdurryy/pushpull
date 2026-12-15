@@ -12,6 +12,19 @@
           "vibration": { ".validate": "newData.isBoolean()" },
           "steeringStyle": { ".validate": "newData.val() == 'drag' || newData.val() == 'buttons'" },
           "$other": { ".validate": false }
+        },
+        "matchHistory": {
+          "$roundId": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
+            ".validate": "$roundId.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['modeId', 'team', 'outcome', 'finishedAt', 'teamApples', 'teamCancellations'])",
+            "modeId": { ".validate": "newData.isString() && newData.val().matches(/^[a-z][a-z0-9-]{0,47}$/)" },
+            "team": { ".validate": "newData.val() == 'a' || newData.val() == 'b'" },
+            "outcome": { ".validate": "newData.val() == 'a' || newData.val() == 'b' || newData.val() == 'tie'" },
+            "finishedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "teamApples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+            "teamCancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+            "$other": { ".validate": false }
+          }
         }
       }
     },

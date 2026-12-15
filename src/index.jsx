@@ -5,7 +5,7 @@ import { model } from "./model/PushPullModel.js";
 import { ReactRoot, keepOldHashLinksWorking } from "./reactRoot.jsx";
 import { connectAuthToModel } from "./persistence/firebaseAuth.js";
 import { database } from "./persistence/firebaseConfig.js";
-import { connectProfileToModel } from "./persistence/firebaseModel.js";
+import { connectMatchHistoryToModel, connectProfileToModel } from "./persistence/firebaseModel.js";
 import { makeRoomSync } from "./persistence/roomSync.js";
 import { makeRoomModel } from "./model/RoomModel.js";
 import { makeControllerModel } from "./model/ControllerModel.js";
@@ -26,6 +26,7 @@ const reactiveModel = makeAutoObservable(model, {}, { autoBind: true });
 // The model learns about sign-ins and sign-outs only through this listener (onAuthStateChanged).
 const disposeAuth = connectAuthToModel(reactiveModel);
 const disposeProfile = connectProfileToModel(reactiveModel, database);
+const disposeHistorySync = connectMatchHistoryToModel(reactiveModel, database);
 
 const roomSync = makeRoomSync(database);
 const { model: roomModel, dispose: disposeRoom } = makeRoomModel(roomSync, reactiveModel);
@@ -36,6 +37,7 @@ const { model: testSuiteModel, dispose: disposeTestSuite } = makeTestSuiteModel(
 if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
   disposeAuth?.();
   disposeProfile();
+  disposeHistorySync();
   disposePractice();
   disposeRoomProgress();
   disposeMatchHistory();

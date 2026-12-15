@@ -1,6 +1,6 @@
-// Persistence: load the current account's profile and save edits as a MobX side effect.
+// Persistence: load the current account's profile and match history, and save changes as MobX side effects.
 import { get, ref, runTransaction } from "firebase/database";
-import { reaction, runInAction } from "mobx";
+import { compareStructural, reaction, runInAction } from "mobx";
 
 function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
   const initialProfile = { ...model.profile };
@@ -126,5 +126,70 @@ export function connectProfileToModel(model, database) {
     stopAuth();
     stopRetry();
     closeSession();
+  };
+}
+
+// A saved round never changes. If another device or an earlier visit saved it first, that row is kept.
+function saveMatch(matchRef, match) {
+  const { id, ...row } = match;
+  return runTransaction(matchRef, function createOnlyACB(storedRow) {
+    return storedRow === null ? row : undefined;
+  }, { applyLocally: false });
+}
+
+// Loads users/{uid}/matchHistory at sign-in, then saves each round the model adds to it.
+export function connectMatchHistoryToModel(model, database) {
+  let savedIds = new Set();
+  let latestLoad = 0;
+
+  async function loadHistoryACB([uid]) {
+    const load = ++latestLoad;
+    savedIds = new Set();
+    if (!uid) return;
+    runInAction(function loadingACB() { model.setMatchHistoryStatus("loading"); });
+    try {
+      if (!database) throw new Error("Match history is not configured.");
+      const snapshot = await get(ref(database, "users/" + uid + "/matchHistory"));
+      // The account changed, or a newer load started, while this one was on its way.
+      if (load !== latestLoad) return;
+      const savedRows = snapshot.val() ?? {};
+      savedIds = new Set(Object.keys(savedRows));
+      runInAction(function loadedACB() { model.receiveMatchHistory(savedRows); });
+    } catch {
+      if (load === latestLoad) runInAction(function loadFailedACB() { model.setMatchHistoryStatus("error"); });
+    }
+  }
+
+  function saveNewMatchesACB(matches) {
+    const load = latestLoad;
+    const uid = model.user?.uid;
+    for (const match of matches) {
+      if (savedIds.has(match.id)) continue;
+      savedIds.add(match.id);
+      saveMatch(ref(database, "users/" + uid + "/matchHistory/" + match.id), match).catch(function saveFailedACB() {
+        if (load === latestLoad) runInAction(function unsavedACB() { model.setMatchHistoryStatus("unsaved"); });
+      });
+    }
+  }
+
+  const stopLoading = reaction(
+    // "Try again" raises matchHistoryRetry. Loading again also saves the rounds that are missing in Firebase.
+    function accountACB() { return [model.user?.uid, model.matchHistoryRetry]; },
+    loadHistoryACB,
+    { fireImmediately: true, equals: compareStructural },
+  );
+  const stopSaving = reaction(
+    // Wait for the saved rows, so a round that is already in Firebase isn't written again.
+    function loadedMatchesACB() {
+      const loaded = model.matchHistoryStatus === "loaded" || model.matchHistoryStatus === "unsaved";
+      return loaded ? model.matchHistory : [];
+    },
+    saveNewMatchesACB,
+  );
+
+  return function disposeACB() {
+    stopLoading();
+    stopSaving();
+    latestLoad += 1;
   };
 }
