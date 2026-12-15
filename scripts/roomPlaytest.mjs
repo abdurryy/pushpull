@@ -266,9 +266,9 @@ async function checkInputTiming(host, phones) {
         const result = await host.waitForFunction(function readSampleACB(measurement) {
           return window.roomInputTrace.sample(measurement.seat, "up", measurement.pressedAt);
         }, { seat, pressedAt });
-        const { receivedMs, appliedMs, tick } = await result.jsonValue();
+        const { receivedMs, appliedMs, paintedMs, visibleMs, tick } = await result.jsonValue();
         await result.dispose();
-        console.log(`${PLAYERS[seat].name}: phone to TV ${receivedMs} ms, TV to tick ${appliedMs} ms (tick ${tick})`);
+        console.log(`${PLAYERS[seat].name}: press to visible ${visibleMs} ms (phone to TV ${receivedMs} ms, TV to tick ${appliedMs} ms, tick to frame ${paintedMs} ms, tick ${tick})`);
       } finally {
         await phone.mouse.up();
       }
