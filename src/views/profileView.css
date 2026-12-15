@@ -1,4 +1,29 @@
-/* Profile: stats, last games and editor controls share the account card layout. */
+/* Profile: the last game, stats, earlier games and settings share the account card layout. */
+.profile-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.profile-name {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+/* The result of the last game is the loudest thing on the page. */
+.profile-last-game p {
+  margin: 0;
+}
+
+.profile-last-game .profile-last-result {
+  font: var(--weight-display) var(--text-hero) / 1.25 var(--font-display);
+}
+
+.profile-try-link {
+  align-self: start;
+}
+
 .profile-form {
   display: grid;
   gap: var(--space-2);
@@ -29,12 +54,6 @@
   border: 0;
 }
 
-.profile-settings legend {
-  margin-block-end: var(--space-2);
-  padding: 0;
-  font-weight: var(--weight-bold);
-}
-
 .profile-settings label {
   display: flex;
   align-items: center;
@@ -54,15 +73,10 @@
   accent-color: var(--color-ink);
 }
 
-.profile-heading,
-.profile-subheading {
+.profile-heading {
   margin: 0;
-  font-size: var(--text-large);
-  font-weight: var(--weight-bold);
-}
-
-.profile-subheading {
   font-size: var(--text-body);
+  font-weight: var(--weight-bold);
 }
 
 .profile-stats {
@@ -84,7 +98,7 @@
 .profile-stat dd {
   margin: 0;
   font-family: var(--font-numbers);
-  font-size: var(--text-hero);
+  font-size: var(--text-title);
   font-variant-numeric: tabular-nums;
   font-weight: var(--weight-bold);
   line-height: 1.2;
