@@ -128,7 +128,7 @@ Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 
 
 **Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
 
-Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.mjs` for escape, ties and action timing. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks action states, both teams holding the same wall, and a fresh round with four clients.
+Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.mjs` for escape, ties and action timing. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks action states, both teams holding the same wall, and a fresh round with four clients. With both Firebase emulators running, `npm run test:room -- --mode closing-walls --seed 42` checks the TV warning, both phone actions, a wall defeat and replay with four browser controllers.
 
 ## Switcheroo
 
