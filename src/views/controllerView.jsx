@@ -107,8 +107,10 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
 
   return (
     <section className="controller-ballot controller-vote" aria-labelledby="controller-ballot-title">
-      <h1 id="controller-ballot-title" aria-live="polite">{title}</h1>
-      {ballot.bestOf && <p>Best of {ballot.bestOf}</p>}
+      <div className="controller-ballot-heading">
+        <h1 id="controller-ballot-title" aria-live="polite">{title}</h1>
+        {ballot.bestOf && <p className="controller-match-format">Best of {ballot.bestOf}</p>}
+      </div>
       {round && ballot.winner && <StatusMessage kind="success">{ballot.winner} won the vote.</StatusMessage>}
       {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}

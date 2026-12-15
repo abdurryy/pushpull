@@ -129,6 +129,12 @@
   color: var(--color-muted);
 }
 
+/* The vote title with the match length under it. */
+.controller-ballot-heading {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .controller-round-break {
   justify-items: center;
   text-align: center;
@@ -215,6 +221,14 @@
   }
 
   .controller-vote { max-inline-size: calc(2 * var(--phone-max-width)); }
+
+  /* A sideways phone is short: the match length sits on the title's line, so the players still voting stay in view. */
+  .controller-ballot-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+  }
 
   /* "Play again?" (#308): the three choices side by side, like the tested prototype. */
   .controller-rematch { max-inline-size: calc(3 * var(--phone-max-width)); }
