@@ -382,13 +382,13 @@ function strokeChevron(context, tip, step, side, size) {
 
 // --- Orchard Sprint (#83) ---
 
-// Sprint: the snake ran two cells this tick. Two wide chevrons appear on the ground under those cells, one after
+// Sprint: the snake ran two cells this tick, past the event's cell. Two wide chevrons appear on the ground under those cells, one after
 // the other, wider than the body so their arms show on both sides.
 function paintSprint(frame, mark) {
   const { context, cell } = frame;
   [0, 1].forEach(function paintFootCB(index) {
     if (mark.progress < index * 0.15) return;
-    strokeChevron(context, cellsAway(frame, mark.centre, mark.step, index + 0.3), mark.step, mark.side, cell * 0.62);
+    strokeChevron(context, cellsAway(frame, mark.centre, mark.step, index + 1), mark.step, mark.side, cell * 0.62);
   });
 }
 
@@ -539,6 +539,7 @@ function paintSteadyGrip(frame, mark) {
 }
 
 // Rattle: a jagged ring round the carrier's head, the other team's snake, shivering a little as it fades.
+// It is wider than Steady grip's brackets, so both show when the two teams act on the same tick.
 function paintRattle(frame, mark) {
   const { context, cell } = frame;
   const carrier = mark.snakes.find(function isCarrierCB(snake) { return snake.team !== mark.effect.team; });
@@ -549,7 +550,7 @@ function paintRattle(frame, mark) {
   context.beginPath();
   for (let index = 0; index <= points; index += 1) {
     const angle = (index / points) * Math.PI * 2 + shiver;
-    const radius = cell * (index % 2 ? 0.86 : 0.68);
+    const radius = cell * (index % 2 ? 1.25 : 1.05);
     const x = centre.x + Math.cos(angle) * radius;
     const y = centre.y + Math.sin(angle) * radius;
     if (index === 0) context.moveTo(x, y);
@@ -560,15 +561,20 @@ function paintRattle(frame, mark) {
 
 // --- Closing Walls (#88) ---
 
-// Tuck tail: a folded chevron at the tucked tail cell, pointing back into the body and sliding towards the new tail.
+// Tuck tail: a folded chevron just past the snake's tail end, in the cells the tuck freed, pointing back into the
+// body and sliding towards it. It follows the tail, so it shows wherever the trimmed tail ends up.
 function paintTuckTail(frame, mark) {
   const { context, cell } = frame;
-  const tail = mark.snake.points[mark.snake.points.length - 1];
-  const distance = Math.hypot(tail.x - mark.centre.x, tail.y - mark.centre.y);
-  const towardTail = distance > 1 ? { x: (tail.x - mark.centre.x) / distance, y: (tail.y - mark.centre.y) / distance } : mark.step;
-  const tip = { x: mark.centre.x + towardTail.x * cell * lerp(0.05, 0.3, mark.progress), y: mark.centre.y + towardTail.y * cell * lerp(0.05, 0.3, mark.progress) };
+  const points = mark.snake.points;
+  const tail = points[points.length - 1];
+  const beforeTail = points[points.length - 2] || tail;
+  const distance = Math.hypot(beforeTail.x - tail.x, beforeTail.y - tail.y);
+  const intoBody = distance > 1 && distance < cell * 1.5
+    ? { x: (beforeTail.x - tail.x) / distance, y: (beforeTail.y - tail.y) / distance }
+    : { x: -mark.step.x, y: -mark.step.y };
+  const tip = cellsAway(frame, tail, intoBody, -lerp(1, 0.75, mark.progress));
   context.lineWidth = cell * 0.12;
-  strokeChevron(context, tip, towardTail, { x: -towardTail.y, y: towardTail.x }, cell * 0.28);
+  strokeChevron(context, tip, intoBody, { x: -intoBody.y, y: intoBody.x }, cell * 0.28);
 }
 
 // The edge of the safe area nearest a cell: where on the edge (in pixels), which way is out, and which way runs along it.
@@ -591,7 +597,8 @@ function paintHoldWall(frame, mark) {
   const { context, cell, palette } = frame;
   const columns = Math.round(frame.boardWidth / cell);
   const rows = Math.round(frame.boardHeight / cell);
-  const area = mark.board.safeArea || { left: 0, top: 0, right: columns - 1, bottom: rows - 1 };
+  // The warned edge is the next safe area's, the dashed line that is about to close.
+  const area = mark.board.nextSafeArea || mark.board.safeArea || { left: 0, top: 0, right: columns - 1, bottom: rows - 1 };
   const { point, out, along } = nearestEdge(frame, area, mark.effect);
   const bump = -cell * 0.3 * popIn(mark.progress * 4);
   const start = cellsAway(frame, point, along, -0.5);
@@ -608,7 +615,8 @@ function paintHoldWall(frame, mark) {
   if (label.x < cell / 2 || label.y < cell / 2 || label.x > frame.boardWidth - cell / 2 || label.y > frame.boardHeight - cell / 2) {
     label = cellsAway(frame, cellsAway(frame, point, along, -1.2), out, -0.6);
   }
-  context.fillStyle = palette.team[mark.effect.team];
+  // Labels are ink, which reads on the board for both teams. The team colour stays on the marks.
+  context.fillStyle = palette.ink;
   context.font = "bold " + cell * 0.55 + "px " + palette.numbers;
   context.textAlign = "center";
   context.textBaseline = "middle";
@@ -651,7 +659,7 @@ function paintPassTheFlip(frame, mark) {
   strokeArrow(context, at(-0.5, 0.3), at(0.5, -0.3), cell * 0.18);
   strokeArrow(context, at(0.5, 0.3), at(-0.5, -0.3), cell * 0.18);
   const team = mark.effect.team.toUpperCase();
-  context.fillStyle = palette.team[mark.effect.team];
+  context.fillStyle = palette.ink;
   context.font = "bold " + cell * 0.38 + "px " + palette.numbers;
   context.textAlign = "center";
   context.textBaseline = "middle";

@@ -35,7 +35,7 @@ function cellAhead(cell, direction, distance, columns, rows) {
   return { x: wrapCell(cell.x + step.x * distance, columns), y: wrapCell(cell.y + step.y * distance, rows) };
 }
 
-// Shed (and Tuck tail) happens at the cell just behind the tail, which it lets go of, and carries the direction
+// Shed happens at the cell just behind the tail, which it lets go of, and carries the direction
 // from there back to the tail. That direction is fixed now, so the drifting piece keeps its line even if the snake
 // moves on during the effect.
 function tailEvent(kind, team, body, columns, rows) {
@@ -65,7 +65,9 @@ function edgeAhead(head, direction, columns, rows) {
 export function actionEvent(kind, team, body, columns = COLUMNS, rows = ROWS) {
   const head = body[0];
   const direction = headingOf(body);
-  if (kind === "shed" || kind === "walls-tuck-tail") return tailEvent(kind, team, body, columns, rows);
+  if (kind === "shed") return tailEvent(kind, team, body, columns, rows);
+  // Tuck tail happens on the tail cell itself, the cell the round trims, like its confirm in closingWallsActions.js.
+  if (kind === "walls-tuck-tail") return { ...tailEvent(kind, team, body, columns, rows), ...body[body.length - 1] };
   if (kind === "orchard-reel") {
     const apple = cellAhead(head, direction, 3, columns, rows);
     return { kind, team, x: head.x, y: head.y, direction, apple, to: cellAhead(head, direction, 2, columns, rows) };
