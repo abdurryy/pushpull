@@ -1,4 +1,4 @@
-// Browser regression: Double Snake confirms Dash and resets controls at the next round.
+// Browser regression: Double Snake confirms Dash for both teams on one tick and resets controls at the next round.
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -9,7 +9,8 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     return window.roomModel.liveRoundActions?.a[0]?.state === expected;
   }, state);
   const eventCount = () => host.evaluate(function dashEventsACB() {
-    return Object.values(window.roomModel.liveRoundActions?.events ?? {}).filter(event => event.actionId === "dash").length;
+    // Firebase stores the numbered events as an array with gaps, so some entries are empty.
+    return Object.values(window.roomModel.liveRoundActions?.events ?? {}).filter(event => event?.actionId === "dash").length;
   });
 
   await step("Expire a Dash with both sticks idle", async function missedDashACB() {
@@ -22,20 +23,45 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     assert.equal(await eventCount(), 0);
   });
 
-  await step("Agree on Dash and reject a second press after it is spent", async function useDashACB() {
+  await step("Both teams Dash while steering, and a second press after it is spent is refused", async function useDashACB() {
+    const [, , third, fourth] = phones;
+    const blueDash = third.getByRole("button", { name: "Dash", exact: true });
+    // The TV notes the tick on which each team's Dash event first appears (#272), to check both land together.
+    await host.evaluate(async function watchDashTicksACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      window.dashTicks = {};
+      window.dashWatch = setInterval(function noteDashTicksACB() {
+        for (const event of demoModel.events) {
+          if (event.actionId === "dash" && !Object.hasOwn(window.dashTicks, event.team)) window.dashTicks[event.team] = demoModel.ticks;
+        }
+      }, 5);
+    });
     try {
-      await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
-      await waitForRoomSticks(host, ["right", "right", null, null]);
-      await dash.press("Enter");
+      await Promise.all([holdStick(first, "right"), holdStick(second, "right"), holdStick(third, "left"), holdStick(fourth, "left")]);
+      await waitForRoomSticks(host, ["right", "right", "left", "left"]);
+      await Promise.all([dash.press("Enter"), blueDash.press("Enter")]);
+      await host.waitForFunction(() => Object.keys(window.dashTicks).length === 2);
+      await capture(host, "both-teams-dash");
       await slot("spent");
-      assert.equal(await eventCount(), 1);
+      assert.equal(await eventCount(), 2);
+      const ticks = await host.evaluate(() => window.dashTicks);
+      assert.ok(Math.abs(ticks.a - ticks.b) <= 1, "Both Dashes land within one tick of each other");
+      console.log(ticks.a === ticks.b ? "    Both Dashes landed on tick " + ticks.a : "    Dashes landed on ticks " + ticks.a + " and " + ticks.b);
+      // The TV names the action and the team in words, so a muted TV with reduced motion still says what happened.
+      const feed = host.getByRole("list", { name: "Latest events" });
+      await feed.getByText("A · Dash", { exact: true }).waitFor();
+      await feed.getByText("B · Dash", { exact: true }).waitFor();
+      await host.emulateMedia({ reducedMotion: "reduce" });
+      await capture(host, "both-teams-dash-reduced-motion");
+      await host.emulateMedia({ reducedMotion: "no-preference" });
     } finally {
-      await Promise.all([first.mouse.up(), second.mouse.up()]);
+      await host.evaluate(() => clearInterval(window.dashWatch));
+      await Promise.all([first, second, third, fourth].map(phone => phone.mouse.up()));
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     await dash.press("Enter");
     await dash.locator('[data-feedback="denied"]').waitFor();
-    assert.equal(await eventCount(), 1);
+    assert.equal(await eventCount(), 2);
   });
 
   await step("Wait through the scorecard and restore fresh controls at the next Go", async function replayACB() {
