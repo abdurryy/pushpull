@@ -30,8 +30,11 @@ export function watchRoomInput(room) {
     const teamAMoved = before.x !== after.x || before.y !== after.y;
     const entry = { tick: options.tick, inputs: [...options.inputs], time, teamAMoved, paintedAt: null };
     ticks.push(entry);
-    // The game board repaints on every animation frame, so the next frame is the first one that can show this tick.
-    requestAnimationFrame(function recordPaintACB() { entry.paintedAt = timestamp(); });
+    // The game board draws on every animation frame, so the next frame is the first one that can show this tick.
+    // Animation frame callbacks run before the browser paints, so record the time in a task queued after that frame.
+    requestAnimationFrame(function waitForPaintACB() {
+      setTimeout(function recordPaintACB() { entry.paintedAt = timestamp(); }, 0);
+    });
     return next;
   };
 
