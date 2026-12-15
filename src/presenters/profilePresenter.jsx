@@ -1,20 +1,23 @@
-// Presenter for the profile: passes the settings, stats and recent games, and shares the account controls with the login presenter.
+// Presenter for the profile: groups the account, controller settings and recent games, and shares the account controls with the login presenter.
 import { observer } from "mobx-react-lite";
 import { LoginPresenter } from "./loginPresenter.jsx";
 import { ProfileView } from "../views/profileView.jsx";
 
 export const ProfilePresenter = observer(function ProfilePresenter({ model }) {
+  const [lastGame, ...earlierGames] = model.recentMatches;
   const viewProps = {
-    displayName: model.profile?.displayName,
-    avatar: model.profile?.avatar,
-    leftHanded: model.profile?.leftHanded,
-    vibration: model.profile?.vibration,
-    steeringStyle: model.profile?.steeringStyle,
-    profileLoadStatus: model.profileLoadStatus,
-    profileSaveStatus: model.profileSaveStatus,
-    stats: model.matchStats,
-    recentGames: model.recentMatches,
-    historyStatus: model.matchHistoryStatus,
+    profile: {
+      displayName: model.profile?.displayName,
+      avatar: model.profile?.avatar,
+      loadStatus: model.profileLoadStatus,
+      saveStatus: model.profileSaveStatus,
+    },
+    settings: {
+      leftHanded: model.profile?.leftHanded,
+      vibration: model.profile?.vibration,
+      steeringStyle: model.profile?.steeringStyle,
+    },
+    games: { status: model.matchHistoryStatus, stats: model.matchStats, lastGame, earlierGames },
     onSaveName: model.setDisplayName,
     onChangeHandedness: model.setLeftHanded,
     onChangeVibration: model.setVibration,
