@@ -35,17 +35,6 @@
 .between-team-a { background: var(--color-team-a-soft); }
 .between-team-b { background: var(--color-team-b-soft); }
 
-.between-score {
-  display: inline-block;
-  font-family: var(--font-display);
-  font-size: var(--tv-score);
-  font-weight: var(--weight-display);
-  line-height: 1;
-}
-
-/* Only the score that just changed pops. Reduced motion sets --duration-effect to 0. */
-.between-score-changed { animation: pop var(--duration-effect) var(--ease-out); }
-
 .between-path { font-weight: var(--weight-bold); }
 
 .between-highlight { color: var(--color-muted); }

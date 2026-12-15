@@ -12,6 +12,7 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
 import { formatTime } from "./scoreBar.jsx";
+import { ScoreCell, scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
@@ -85,7 +86,7 @@ const stopCopy = {
 };
 
 // Under the team chip: the action charges, then a race count, who is flipped or why the snake stopped.
-function TeamCell({ team, score, slots, progress, flipped, stopped }) {
+function TeamCell({ team, score, state, slots, progress, flipped, stopped }) {
   return (
     <div className={"tv-game-team tv-game-team-" + team}>
       <div className="tv-game-team-name">
@@ -97,8 +98,7 @@ function TeamCell({ team, score, slots, progress, flipped, stopped }) {
           {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
         </div>
       </div>
-      {/* A new key on the score replays the pop animation (design.md, Game feel). */}
-      <span key={score} className="tv-game-score numbers" aria-label={"Team " + team.toUpperCase() + " " + score}>{score}</span>
+      <ScoreCell team={team} score={score} state={state} />
     </div>
   );
 }
@@ -183,7 +183,7 @@ export function TvGameView(props) {
       <MusicTrack name={musicFor(playing, round)} intensity={playing && props.seconds <= WARNING_SECONDS ? 1 : 0} muted={!props.soundOn} />
       <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
       <header className="tv-game-rail">
-        <TeamCell team="a" score={score.a} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
+        <TeamCell team="a" score={score.a} state={scoreState(score, "a")} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
           flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "a")}
           stopped={playing && stopCopy[props.teamStopReasons?.a]} />
         <div className="tv-game-news">
@@ -203,7 +203,7 @@ export function TvGameView(props) {
           {walls && <span className="tv-game-condition" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
           {holdLabel && <span className="tv-game-condition">{holdLabel}</span>}
         </div>
-        <TeamCell team="b" score={score.b} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
+        <TeamCell team="b" score={score.b} state={scoreState(score, "b")} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
           flipped={playing && flippedPlayer(props.switcherooCue, props.teams, "b")}
           stopped={playing && stopCopy[props.teamStopReasons?.b]} />
         <div className="tv-game-controls">

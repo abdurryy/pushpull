@@ -1,5 +1,6 @@
 // View: the TV scorecard between two rounds of a best-of match (#123).
 import { StatusMessage } from "./statusMessage.jsx";
+import { RoundMarkers, ScoreCell, scoreState } from "./scoreCell.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
 
@@ -40,18 +41,15 @@ function pathText(series, score) {
   return teamName("a") + " needs " + plural(left[0], "more win") + ". " + teamName("b") + " needs " + plural(left[1], "more win") + ".";
 }
 
-function Tally({ score, winner, roundNumber }) {
+function Tally({ score, winner, winsNeeded }) {
   return (
     <div className="between-tally">
       {teams.map(function teamCB(team) {
-        // A new key restarts the pop, and only the team that just scored gets one.
-        const changed = team === winner;
+        // Only the team that just won the round pops. The other score did not change.
         return (
           <div key={team} className={"between-team between-team-" + team}>
             <TeamChip team={team} />
-            <span key={changed ? roundNumber : "still"} className={"between-score numbers" + (changed ? " between-score-changed" : "")}>
-              {score[team]}
-            </span>
+            <ScoreCell team={team} score={score[team]} state={scoreState(score, team, winsNeeded)} pop={team === winner} />
           </div>
         );
       })}
@@ -82,7 +80,8 @@ export function BetweenRoundsView({ result, series, roundNumber, seconds, waitin
       <p className="between-played">
         Round {roundNumber} played · first to {series.winsNeeded} wins (best of {series.bestOf})
       </p>
-      <Tally score={score} winner={winner} roundNumber={roundNumber} />
+      <Tally score={score} winner={winner} winsNeeded={series.winsNeeded} />
+      <RoundMarkers results={series.results} />
       <p>{lastRoundText(winner, score)}</p>
       <p className="between-path">{pathText(series, score)}</p>
       {result.highlight && <p className="between-highlight">{highlightText(result.highlight)}</p>}
