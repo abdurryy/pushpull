@@ -3,6 +3,9 @@
 import { TeamChip } from "./teamChip.jsx";
 import "./scoreCell.css";
 
+// Drawn rounds give no point, so a match has no fixed length. Ten markers still fit on the TV, as in the match summary.
+const MAX_SHOWN_ROUNDS = 10;
+
 function teamName(team) { return "Team " + team.toUpperCase(); }
 
 // The score's state in words, so nobody has to compare two numbers or colours. winsNeeded is only given for
@@ -29,9 +32,10 @@ export function ScoreCell({ team, score, state, pop = true }) {
 }
 
 // The match so far, one marker per round played: the winning team's chip, or "Draw". Interrupted rounds were
-// replayed under the same number, so they are left out (like the match summary).
+// replayed under the same number, so they are left out (like the match summary). Only the latest rounds show.
 export function RoundMarkers({ results }) {
-  const played = results.filter(function playedCB(result) { return result.outcome !== "interrupted"; });
+  const played = results.filter(function playedCB(result) { return result.outcome !== "interrupted"; })
+    .slice(-MAX_SHOWN_ROUNDS);
   if (!played.length) return null;
   return (
     <ol className="round-markers" aria-label="Rounds so far">
