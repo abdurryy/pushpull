@@ -19,6 +19,8 @@ import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
 import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 import { playSwitcheroo } from "./modeScenarios/switcheroo.mjs";
 
+import { playClosingWalls } from "./modeScenarios/closingWalls.mjs";
+import { CLOSING_WALLS } from "../src/model/closingWallsRules.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
 
 const modeScenarios = new Map([
@@ -27,6 +29,7 @@ const modeScenarios = new Map([
   [HOT_APPLE, playHotApple],
   [ORCHARD_SPRINT, playOrchardSprint],
   [SWITCHEROO, playSwitcheroo],
+  [CLOSING_WALLS, playClosingWalls],
 ]);
 
 const LOGIN_RUN_ID = randomUUID();
