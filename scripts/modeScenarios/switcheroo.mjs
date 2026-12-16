@@ -50,8 +50,11 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
   await step("Compare the TV countdown and all four phones before the first flip", async function firstWarningACB() {
     await startRound();
     await observeBoard(host);
+    await waitForActionState(ada, "Steady stick", "ready");
     await action(ada, "Steady stick").press("Enter");
+    await waitForActionState(ada, "Steady stick", "pending");
     await waitForDenial(ada, "Steady stick");
+    await waitForActionState(ada, "Steady stick", "ready");
     await Promise.all([teamA, teamB].map(team => team.getByText("Normal steering", { exact: true }).waitFor()));
     const next = [ada, bo].map(phone => phoneStatus(phone).filter({ hasText: "Your stick flips next." }));
     const partnerNext = [max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate’s stick flips next." }));
@@ -109,6 +112,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
   await step("Check the next player and the laptop layout with reduced motion", async function secondWarningACB() {
     await host.setViewportSize({ width: 1366, height: 635 });
     await host.emulateMedia({ reducedMotion: "reduce" });
+    const pass = "Pass the flip";
+    await waitForActionState(bo, pass, "ready");
     await Promise.all([
       teamA.getByText(/Max flips in [12]s/).waitFor(),
       teamB.getByText(/Kim flips in [12]s/).waitFor(),
@@ -119,9 +124,13 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     assert.ok(await teamA.getByText("Ada reversed ↔", { exact: true }).isVisible());
     assert.ok(await teamB.getByText("Bo reversed ↔", { exact: true }).isVisible());
     assert.ok(await checkLayout(host), "The current and upcoming players fit above the board at 1366×635");
-    await callAction({ host, phones, holdStick, waitForRoomSticks }, {
-      label: "Pass the flip", team: "b", callers: [2, 3],
-    });
+    await action(bo, pass).press("Enter");
+    await waitForActionState(bo, pass, "pending");
+    await action(kim, pass).press("Enter");
+    await waitForActionState(bo, pass, "spent");
+    const passEvent = host.getByRole("list", { name: "Latest events" }).getByText("B · Pass the flip", { exact: true });
+    await passEvent.waitFor();
+    assert.equal(await passEvent.count(), 1);
     await teamB.getByText(/Bo flips in/).waitFor();
     await capture(host, "second-warning-laptop");
     await Promise.all([
