@@ -28,4 +28,13 @@ export const modeClips = [
       { ticks: 3, a: "right", b: "left" },
     ],
   },
+  {
+    mode: "wraparound",
+    file: "wraparound.gif",
+    seed: 7,
+    steps: [
+      { ticks: 2, a: "right", b: "left" },
+      { ticks: 9, a: "up", b: "down" },
+    ],
+  },
 ];

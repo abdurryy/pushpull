@@ -30,5 +30,6 @@ Recorded from `main` at `0605ad5` (16 December 2026). Ticks count from the start
 |---|---|---|---|---|
 | [double-snake.gif](double-snake.gif) | Double Snake (#81) | Ticks 1–14: both teams race for the same apple. Team A eats it on tick 11 and grows to four cells. Team B gets there too late and turns away. | Both snakes race for one apple, and Team A gets there first and grows. | 104 KB (106,112 bytes) |
 | [orchard-sprint.gif](orchard-sprint.gif) | Orchard Sprint (#83) | Ticks 1–14: Team B steers into the bottom wall on tick 6 and goes back to its start cells. Team A eats the apple on tick 11, and its count goes to 1 of 5. | One team crashes and restarts from its start area while the other eats an apple toward its five. | 128 KB (130,949 bytes) |
+| [wraparound.gif](wraparound.gif) | Wraparound (#84) | Ticks 1–11: Team A leaves through the top edge and comes back at the bottom. Team B leaves through the bottom and comes back at the top. | Both snakes cross an edge and come out on the opposite side. | 91 KB (93,145 bytes) |
 
 The roster follows #81: Double Snake plus seven more modes. Each one gets its clip and its row here in its own step of #243.
