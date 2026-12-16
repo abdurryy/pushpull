@@ -1,6 +1,6 @@
 // Browser regression: the room TV and phones agree about when and whose steering flips.
 import assert from "node:assert/strict";
-import { action, callAction, replay, waitForDenial } from "./actionChecks.mjs";
+import { action, callAction, replay, waitForActionState, waitForDenial } from "./actionChecks.mjs";
 
 function observeBoard(host) {
   return host.evaluate(async function observeBoardACB() {
@@ -8,6 +8,13 @@ function observeBoard(host) {
     window.readSwitcherooBoard = function readBoardACB() {
       const { x, y } = demoModel.round.a.body[0];
       return { tick: demoModel.ticks, x, y };
+    };
+    const context = document.querySelector(".tv-game-arena canvas").getContext("2d");
+    const original = context.fillText;
+    window.drawnFlipCues = new Set();
+    context.fillText = function recordTextACB(text, ...parameters) {
+      if (text.startsWith("↔ ")) window.drawnFlipCues.add(text);
+      original.call(this, text, ...parameters);
     };
   });
 }
@@ -32,12 +39,13 @@ function checkLayout(host) {
   });
 }
 
-export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoomSticks, startRound, capture, expectScore, voteForMode }) {
+export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoomSticks, startRound, capture, expectScore, voteForMode, openTestBallot }) {
   const [ada, max, bo, kim] = phones;
   const teamA = host.getByRole("group", { name: "Team A Switcheroo" });
   const teamB = host.getByRole("group", { name: "Team B Switcheroo" });
   const phoneStatus = phone => phone.locator(".controller-room-status");
   const neutral = [null, null, null, null];
+  const waitForBoardCue = text => host.waitForFunction(label => window.drawnFlipCues.has(label), text);
 
   await step("Compare the TV countdown and all four phones before the first flip", async function firstWarningACB() {
     await startRound();
@@ -50,6 +58,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await Promise.all([
       teamA.getByText(/Ada flips in 2s/).waitFor(),
       teamB.getByText(/Bo flips in 2s/).waitFor(),
+      waitForBoardCue("↔ Ada in 2s"),
+      waitForBoardCue("↔ Bo in 2s"),
       ...[...next, ...partnerNext].map(status => status.waitFor()),
     ]);
     assert.ok(await checkLayout(host), "Both cues fit above the board at 1920×1080");
@@ -60,6 +70,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       teamB.getByText("Bo reversed ↔", { exact: true }).waitFor(),
       phoneStatus(ada).filter({ hasText: "Your left and right are swapped." }).waitFor(),
       phoneStatus(bo).filter({ hasText: "Your left and right are swapped." }).waitFor(),
+      waitForBoardCue("↔ Ada reversed"),
+      waitForBoardCue("↔ Bo reversed"),
     ]);
     assert.equal(await teamA.getByText(/flips in/).count(), 0);
     await capture(host, "first-active-tv");
@@ -102,6 +114,7 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       teamB.getByText(/Kim flips in [12]s/).waitFor(),
       phoneStatus(max).filter({ hasText: "Your stick flips next." }).waitFor(),
       phoneStatus(kim).filter({ hasText: "Your stick flips next." }).waitFor(),
+      host.waitForFunction(() => [...window.drawnFlipCues].some(text => /^↔ Max in [12]s$/.test(text))),
     ]);
     assert.ok(await teamA.getByText("Ada reversed ↔", { exact: true }).isVisible());
     assert.ok(await teamB.getByText("Bo reversed ↔", { exact: true }).isVisible());
@@ -119,6 +132,17 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     ]);
     assert.equal(await host.getByText(/flips in/).count(), 0);
   });
+  await step("Reconnect the phone that received the passed flip without restoring its charge", async function reconnectACB() {
+    await bo.reload();
+    await bo.waitForFunction(() => window.roomModel.inputReady);
+    await phoneStatus(bo).filter({ hasText: "Your left and right are swapped." }).waitFor();
+    await waitForActionState(bo, "Pass the flip", "spent");
+    await waitForRoomSticks(host, neutral);
+    await Promise.all([
+      teamA.getByText(/Ada flips in/).waitFor(),
+      teamB.getByText(/Bo flips in/).waitFor(),
+    ]);
+  });
   await step("Score a wall win and restore both Switcheroo calls on replay", async function replayACB() {
     try {
       await Promise.all([holdStick(bo, "up"), holdStick(kim, "up")]);
@@ -131,5 +155,26 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       { mode: "Switcheroo", score: [1, 0], labels: ["Steady stick", "Pass the flip"] });
     await Promise.all([teamA, teamB].map(team => team.getByText("Normal steering", { exact: true }).waitFor()));
   });
-
+  await step("Vote for Double Snake and check normal steering with the same match score", async function handoffACB() {
+    try {
+      await Promise.all([holdStick(ada, "up"), holdStick(max, "up")]);
+      await host.getByRole("heading", { name: "Team B wins round 2", exact: true }).waitFor();
+    } finally {
+      await Promise.all([ada.mouse.up(), max.mouse.up()]);
+    }
+    await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks }, {
+      mode: "Double Snake", score: [1, 1], labels: ["Dash", "Ping", "Shed", "Hold up"], round: 3, openTestBallot, draw: 0,
+    });
+    assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.modeId), "double-snake");
+    assert.equal(await teamA.count(), 0);
+    await observeBoard(host);
+    try {
+      const before = await readBoard(host);
+      await Promise.all([holdStick(ada, "right"), holdStick(max, "right")]);
+      await waitForRoomSticks(host, ["right", "right", null, null]);
+      await host.waitForFunction(x => window.readSwitcherooBoard().x > x, before.x);
+    } finally {
+      await Promise.all([ada.mouse.up(), max.mouse.up()]);
+    }
+  });
 }
