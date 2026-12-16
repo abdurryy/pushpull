@@ -70,4 +70,17 @@ export const modeClips = [
       { ticks: 5, a: "left", b: "left" },
     ],
   },
+  {
+    mode: "closing-walls",
+    file: "closing-walls.gif",
+    seed: 7,
+    steps: [
+      { ticks: 5, a: "up", b: "down", skip: true },
+      { ticks: 1, a: "up", b: null, skip: true },
+      { ticks: 4, a: null, b: null, skip: true },
+      { ticks: 4, a: "right", b: "left" },
+      { ticks: 3, a: "down", b: "up" },
+      { ticks: 4, a: "right", b: "left" },
+    ],
+  },
 ];
