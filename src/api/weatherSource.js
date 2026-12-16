@@ -9,17 +9,28 @@ function checkResponseACB(response) {
   return response.json();
 }
 
-// Finds a city by name. Resolves to the best match, or null if nothing matched.
-export function findCity(name) {
-  const params = new URLSearchParams({ name, count: 1, language: "en", format: "json" });
+function lookupPlaces(name, count) {
+  const params = new URLSearchParams({ name, count, language: "en", format: "json" });
 
-  function firstCityACB(data) {
-    if (!data.results || data.results.length === 0) return null;
-    const city = data.results[0];
-    return { name: city.name, country: city.country, latitude: city.latitude, longitude: city.longitude };
+  function readPlacesACB(data) {
+    return (data.results ?? []).slice(0, count).map(function placeCB(place) {
+      return {
+        id: place.id, name: place.name, region: place.admin1, country: place.country,
+        latitude: place.latitude, longitude: place.longitude,
+      };
+    });
   }
 
-  return fetch(GEOCODING_URL + "?" + params).then(checkResponseACB).then(firstCityACB);
+  return fetch(GEOCODING_URL + "?" + params).then(checkResponseACB).then(readPlacesACB);
+}
+
+export function searchPlaces(query) {
+  return lookupPlaces(query, 5);
+}
+
+// Finds a city by name. Resolves to the best match, or null if nothing matched.
+export function findCity(name) {
+  return lookupPlaces(name, 1).then(function firstPlaceACB(places) { return places[0] ?? null; });
 }
 
 // Uses the forecast endpoint's current conditions: wind, precipitation and day/night.
