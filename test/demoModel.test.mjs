@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode, listRoundModes } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishAtWall(game) {
@@ -181,6 +181,30 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "ping", "shed", "hold"]);
   assert.deepEqual(model.actionSnapshot.events, {});
   model.leaveDemo();
+});
+
+test("switching from Double Snake to a calm mode drops rain, wind and night", function () {
+  const forecast = {
+    city: { name: "Stockholm" },
+    weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
+  };
+  const model = makeDemoModel();
+  for (const mode of listRoundModes({ includePilots: true })) {
+    if (mode.id === DOUBLE_SNAKE) continue;
+    try {
+      model.startRound(DOUBLE_SNAKE, forecast);
+      assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
+      runInAction(function giveTeamALeadACB() { model.round.a.growth = 1; });
+      model.tick(model.deadline);
+      assert.equal(model.round.outcome, "a");
+      model.startRound(mode.id, forecast);
+      assert.equal(model.mode.id, mode.id);
+      assert.equal(model.weather, null, mode.label);
+      assert.equal(model.nextRoundWeather, null, mode.label);
+    } finally {
+      model.leaveDemo();
+    }
+  }
 });
 
 test("replaying the same board, input and random values produces the same result", function () {
