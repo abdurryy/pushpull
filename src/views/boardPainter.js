@@ -719,6 +719,19 @@ function wallRectangle(area, cell) {
   ];
 }
 
+// Keep the same shape over a dark cell and a bright spotlight.
+function strokeObjective(frame) {
+  const { context, cell, night, palette } = frame;
+  if (night) {
+    context.save();
+    context.strokeStyle = palette.surface;
+    context.lineWidth += cell * 0.1;
+    context.stroke();
+    context.restore();
+  }
+  context.stroke();
+}
+
 // Diagonal lines across the whole board. The caller clips them to the cells they mark.
 // Closed and closing cells lean opposite ways and have different spacing, so they differ without colour (#148).
 function paintHatch(frame, lean, gap) {
@@ -744,36 +757,40 @@ function clipBetween(frame, outer, inner) {
 
 // Closed cells: a dim floor with dense ink hatching, inside a solid ink wall line.
 function paintClosedCells(frame, safe) {
-  const { context, cell, palette, boardWidth, boardHeight } = frame;
+  const { context, cell, night, palette, boardWidth, boardHeight } = frame;
   context.save();
   clipBetween(frame, [0, 0, boardWidth, boardHeight], safe);
   context.fillStyle = palette.ink;
   context.globalAlpha = 0.16;
   context.fillRect(0, 0, boardWidth, boardHeight);
   context.globalAlpha = 0.4;
-  context.strokeStyle = palette.ink;
+  context.strokeStyle = night ? palette.surface : palette.ink;
   context.lineWidth = cell * 0.05;
   paintHatch(frame, 1, cell * 0.3);
   context.restore();
   context.lineWidth = cell * 0.06;
   context.strokeStyle = palette.ink;
-  context.strokeRect(...safe);
+  context.beginPath();
+  context.rect(...safe);
+  strokeObjective(frame);
 }
 
 // Cells that close when the warning ends: sparse hatching the other way, inside the dashed warning line.
 function paintClosingCells(frame, safe, next) {
-  const { context, cell, palette } = frame;
+  const { context, cell, night, palette } = frame;
   context.save();
   clipBetween(frame, safe, next);
   context.globalAlpha = 0.28;
-  context.strokeStyle = palette.ink;
+  context.strokeStyle = night ? palette.surface : palette.ink;
   context.lineWidth = cell * 0.04;
   paintHatch(frame, -1, cell * 0.5);
   context.restore();
   context.setLineDash([cell * 0.36, cell * 0.22]);
   context.lineWidth = cell * 0.08;
   context.strokeStyle = palette.warning;
-  context.strokeRect(...next);
+  context.beginPath();
+  context.rect(...next);
+  strokeObjective(frame);
   context.setLineDash([]);
 }
 
@@ -841,7 +858,7 @@ function paintAimBrackets(frame, centre) {
     context.lineTo(corner.x, corner.y);
     context.lineTo(corner.x, corner.y - sy * arm);
   });
-  context.stroke();
+  strokeObjective(frame);
 }
 
 function paintCheckpointLabel(frame, centre, label, size) {
@@ -866,12 +883,16 @@ function paintActiveCheckpoint(frame, marker, centre) {
 
 // A later checkpoint: a smaller dashed outline with a quieter label, so it reads as "not yet".
 function paintUpcomingCheckpoint(frame, marker, centre) {
-  const { context, cell, palette } = frame;
+  const { context, cell, night, palette } = frame;
   context.setLineDash([cell * 0.12, cell * 0.09]);
   context.strokeStyle = palette.team[marker.team];
   context.lineWidth = cell * 0.07;
   context.beginPath();
   context.arc(centre.x, centre.y, cell * 0.34, 0, Math.PI * 2);
+  if (night) {
+    context.fillStyle = palette.board;
+    context.fill();
+  }
   context.stroke();
   context.setLineDash([]);
   context.globalAlpha = 0.75;
@@ -944,7 +965,7 @@ function paintHeatWaves(frame, apple, bob) {
     context.quadraticCurveTo(x + wave, top + cell * 0.135, x, top + cell * 0.27);
     context.quadraticCurveTo(x - wave, top + cell * 0.405, x, top + cell * 0.54);
   });
-  context.stroke();
+  strokeObjective(frame);
   context.restore();
 }
 
@@ -1273,6 +1294,7 @@ export function paintBoard(context, memory, palette, now, calm) {
     palette,
     now,
     calm,
+    night: board.weather?.night,
     width: canvas.width,
     height: canvas.height,
     cell,
@@ -1294,10 +1316,12 @@ export function paintBoard(context, memory, palette, now, calm) {
   context.translate(shakeOffset(frame, effects), 0);
   paintFloor(frame, board);
   // Weather belongs to the floor. Pickups, snakes and other gameplay marks stay at full contrast above it.
-  if (board.weather?.night) paintNight(frame, memory, snakes, board.box);
-  const weatherInk = board.weather?.night ? palette.surface : palette.ink;
+  context.save();
+  if (frame.night) paintNight(frame, memory, snakes, board.box);
+  const weatherInk = frame.night ? palette.surface : palette.ink;
   if (board.weather?.wet) paintRain(frame, board.weather.wind, weatherInk);
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
+  context.restore();
   paintWalls(frame, board);
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });

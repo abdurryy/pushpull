@@ -33,6 +33,19 @@ Return a board with `a` and `b` snakes, `score`, `outcome` and `stepEvents`. The
 
 An action's `confirm({ team, round, inputs, roundInputs, seats, presses, tick })` returns the event details when the team's input meets the condition, or returns nothing while it waits. Both teams check the starting board for that tick. `inputs` contains the team's two sticks. `roundInputs` contains all four for modes that need to check both teams' movement. An action can also have `contests(first, second)`. When both teams use that action on the same tick and it returns true, neither call goes through and both teams keep the charge. A mode can return `actionGrants` from its step to refill a spent slot. Each grant gives a `team`, a zero-based `slot`, and an optional `replacement` action. A ready slot keeps its original action and charge.
 
+## Weather compatibility
+
+At round start the model filters the selected forecast through that mode's `weather` list. An empty list gives the mode a clear board and its usual movement rules, including after a Double Snake round that used weather.
+
+| Mode | Weather during play |
+| --- | --- |
+| Double Snake | Rain adds a slide, wind can drift an apple and night dims the floor. |
+| Checkpoint Chase and Closing Walls | Clear, so checkpoints and shrinking walls follow the mode's own rules. |
+| Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear. |
+| Orchard Sprint with crates (opt-in pilot) | Clear, as in the released apple race. |
+
+In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
+
 ## In Sync
 
 In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
