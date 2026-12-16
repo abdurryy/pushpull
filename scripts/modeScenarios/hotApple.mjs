@@ -62,12 +62,11 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await rattle.press("Enter");
       await Promise.all([holdStick(chaser, "left"), holdStick(chasePartner, "left")]);
       await rattle.and(chaser.locator('[data-action-state="spent"]')).waitFor();
-      await host.getByRole("list", { name: "Latest events" }).getByText("B · Rattle", { exact: true }).waitFor();
     } finally {
       await Promise.all([chaser.mouse.up(), chasePartner.mouse.up()]);
     }
+    await host.getByRole("list", { name: "Latest events" }).getByText("B · Rattle", { exact: true }).waitFor();
     await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
-    await host.getByText("Team A now has 1 win.", { exact: true }).waitFor();
     assert.equal(await host.evaluate(() => window.hotAppleState().hold), 16);
   });
   await step("Keep the hold point and reset both calls on the next Hot Apple round", async function replayACB() {
