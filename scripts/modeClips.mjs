@@ -37,4 +37,15 @@ export const modeClips = [
       { ticks: 9, a: "up", b: "down" },
     ],
   },
+  {
+    mode: "in-sync",
+    file: "in-sync.gif",
+    seed: 7,
+    steps: [
+      { ticks: 4, a: "right", b1: "left", b2: "up" },
+      { ticks: 3, a: "right", b1: "left", b2: null },
+      { ticks: 4, a: "up", b: "left" },
+      { ticks: 1, a: "right", b: "left" },
+    ],
+  },
 ];
