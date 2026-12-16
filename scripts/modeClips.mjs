@@ -17,4 +17,15 @@ export const modeClips = [
       { ticks: 3, a: "right", b: "down" },
     ],
   },
+  {
+    mode: "orchard-sprint",
+    file: "orchard-sprint.gif",
+    seed: 7,
+    steps: [
+      { ticks: 6, a: "right", b: "down" },
+      { ticks: 1, a: "right", b: null },
+      { ticks: 4, a: "up", b: null },
+      { ticks: 3, a: "right", b: "left" },
+    ],
+  },
 ];
