@@ -239,6 +239,10 @@
   flex-shrink: 0;
 }
 
+.lobby-weather-status .weather-place-choice {
+  flex-shrink: 0;
+}
+
 .lobby-weather-status .weather-place-choice select {
   max-inline-size: 23ch;
 }
@@ -327,6 +331,7 @@
    (design.md, Laptop hosts), so the gaps between them tighten there and never on a 1080p TV. */
 @media (max-height: 48rem) {
   .lobby { gap: var(--space-3); }
+  .lobby-weather:has(.weather-place-choice) .lobby-weather-input { width: 9em; }
   .lobby-stage { gap: var(--space-3); }
   .lobby-join {
     gap: var(--space-5);

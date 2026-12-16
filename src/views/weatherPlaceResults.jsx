@@ -34,7 +34,7 @@ export function WeatherPlaceResults({ searchStatus, places, selectedId, forecast
       return <StatusMessage kind="error" onRetry={onSearch}>Couldn't search for cities. You can start in clear conditions.</StatusMessage>;
     }
     if (forecastStatus === "loading") {
-      return <StatusMessage kind="searching">Checking the forecast… You can start in clear conditions.</StatusMessage>;
+      return <StatusMessage kind="searching">Checking the forecast…</StatusMessage>;
     }
     if (forecastStatus === "error") {
       return <StatusMessage kind="error" onRetry={retryForecastACB}>Couldn't get the forecast.</StatusMessage>;
