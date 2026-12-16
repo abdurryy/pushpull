@@ -58,4 +58,16 @@ export const modeClips = [
       { ticks: 2, a: "right", b: "up" },
     ],
   },
+  {
+    mode: "hot-apple",
+    file: "hot-apple.gif",
+    seed: 7,
+    steps: [
+      { ticks: 2, a: "right", b: "up" },
+      { ticks: 5, a: "right", b: "left" },
+      { ticks: 1, a: "up", b: "left" },
+      { ticks: 3, a: "up", b: "up" },
+      { ticks: 5, a: "left", b: "left" },
+    ],
+  },
 ];
