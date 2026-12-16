@@ -127,6 +127,61 @@ test("clearing the typed city brings back the local weather", async function () 
   assert.equal(lobby.chosenWeatherState.data.city.name, "Uppsala");
 });
 
+test("an older city search cannot present or automatically select a result", async function () {
+  stubFetch();
+  const normalFetch = globalThis.fetch;
+  let release;
+  const delayed = new Promise(function holdSearchACB(resolve) { release = resolve; });
+  globalThis.fetch = function delayOldSearchACB(url) {
+    return new URL(url).searchParams.get("name") === "Springfield" ? delayed : normalFetch(url);
+  };
+  const lobby = freshModel();
+  lobby.setCityQuery("Springfield");
+  lobby.findPlaces();
+  lobby.setCityQuery("Paris");
+  lobby.findPlaces();
+  await settle();
+  release(jsonResponse({ results: [SPRINGFIELDS.results[0]] }));
+  await settle();
+
+  assert.equal(lobby.weatherPlaces[0].name, "Paris");
+  assert.equal(lobby.chosenWeatherState.data.city.name, "Paris");
+});
+
+test("only the selected place can supply weather, including after clearing the query", async function () {
+  const calls = stubFetch({ places: SPRINGFIELDS });
+  const normalFetch = globalThis.fetch;
+  let release;
+  globalThis.fetch = function delayFirstPlaceACB(url) {
+    if (new URL(url).searchParams.get("latitude") !== "39.8") return normalFetch(url);
+    return new Promise(function holdForecastACB(resolve) { release = resolve; });
+  };
+  const lobby = freshModel();
+  lobby.findLocalWeather();
+  lobby.setCityQuery("Springfield");
+  lobby.findPlaces();
+  await settle();
+  assert.equal(lobby.weatherPlaces.length, 2);
+  assert.equal(lobby.weatherPromiseState.data, null);
+  assert.equal(calls.filter(function forecastCB(url) { return url.includes("/forecast"); }).length, 1);
+
+  lobby.choosePlace(2);
+  lobby.choosePlace(3);
+  await settle();
+  release(jsonResponse(FORECAST));
+  await settle();
+  assert.equal(lobby.chosenWeatherState.data.city.region, "Massachusetts");
+  lobby.choosePlace(2);
+  lobby.setCityQuery("");
+  release(jsonResponse(FORECAST));
+  await settle();
+
+  assert.equal(lobby.selectedWeatherPlaceId, null);
+  assert.deepEqual(lobby.weatherPlaces, []);
+  assert.equal(lobby.weatherPromiseState.data, null);
+  assert.equal(lobby.chosenWeatherState.data.city.name, "Uppsala");
+});
+
 test("a location without coordinates is an error, not a place at 0, 0", async function () {
   stubFetch({ location: { country: "Sweden", latitude: "", longitude: null } });
   await assert.rejects(findLocalCity(), /couldn't place/);
