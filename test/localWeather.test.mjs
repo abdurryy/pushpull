@@ -108,7 +108,7 @@ test("a city typed while the lookup is pending wins, even when the local answer 
   const lobby = freshModel();
   lobby.findLocalWeather();
   lobby.setCityQuery("Paris");
-  lobby.findWeather();
+  lobby.findPlaces();
   await settle();
   release();
   await settle();
@@ -121,7 +121,7 @@ test("clearing the typed city brings back the local weather", async function () 
   const lobby = freshModel();
   lobby.findLocalWeather();
   lobby.setCityQuery("Paris");
-  lobby.findWeather();
+  lobby.findPlaces();
   await settle();
   lobby.setCityQuery("");
   assert.equal(lobby.chosenWeatherState.data.city.name, "Uppsala");

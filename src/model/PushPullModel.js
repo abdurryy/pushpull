@@ -175,10 +175,6 @@ export const model = {
     resolvePromise(null, this.weatherPromiseState);
   },
 
-  findWeather() {
-    this.findPlaces();
-  },
-
   findPlaces() {
     const query = this.cityQuery.trim();
     if (!query) return;
