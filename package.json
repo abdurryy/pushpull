@@ -15,10 +15,12 @@
     "frames": "node .agents/skills/game-feel/scripts/capture-frames.mjs",
     "frames:crash": "node .agents/skills/game-feel/scripts/capture-frames.mjs \"/components\" --click=Crash --selector=.gallery-board --name=crash",
     "sounds": "node .agents/skills/game-audio/scripts/render-audio.mjs",
-    "art": "node scripts/drawModeArt.mjs"
+    "art": "node scripts/drawModeArt.mjs",
+    "gifs": "node scripts/captureModeGifs.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
+    "gifenc": "^1.0.3",
     "playwright": "1.65.1",
     "vite": "^8.3.8"
   },

@@ -1,0 +1,20 @@
+// Dev data (not app code): the scripted moves behind each mode's gameplay GIF (#243), used by captureModeGifs.mjs.
+// A clip names its mode, its file, the Math.random seed and a list of steps. Each step holds sticks for some ticks:
+// "a"/"b" for both players of a team, "a1"/"a2"/"b1"/"b2" for one player, and null to let go.
+// "skip: true" plays a step without filming it, so the clip starts at a later moment of the round.
+// Both snakes start on row 6, Team A's head at x 4 and Team B's at x 19. Seed 7 puts the first apple at 11,2.
+export const modeClips = [
+  {
+    mode: "double-snake",
+    file: "double-snake.gif",
+    seed: 7,
+    steps: [
+      { ticks: 2, a: "right", b: "left" },
+      { ticks: 2, a: "right", b: "up" },
+      { ticks: 2, a: "right", b: null },
+      { ticks: 1, a: "right", b: "left" },
+      { ticks: 4, a: "up", b: "left" },
+      { ticks: 3, a: "right", b: "down" },
+    ],
+  },
+];
