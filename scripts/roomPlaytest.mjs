@@ -12,13 +12,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
-import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
+import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playInSync } from "./modeScenarios/inSync.mjs";
 import { IN_SYNC } from "../src/model/inSyncRules.js";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
-import { playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
+import { playOrchardCrates, playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 import { playSwitcheroo } from "./modeScenarios/switcheroo.mjs";
 
 import { playCheckpointChase } from "./modeScenarios/checkpointChase.mjs";
@@ -32,6 +32,7 @@ const modeScenarios = new Map([
   [HOT_APPLE, playHotApple],
   [IN_SYNC, playInSync],
   [ORCHARD_SPRINT, playOrchardSprint],
+  [ORCHARD_SPRINT_CRATES, playOrchardCrates],
   [SWITCHEROO, playSwitcheroo],
   [CLOSING_WALLS, playClosingWalls],
   [CHECKPOINT_CHASE, playCheckpointChase],
@@ -1568,7 +1569,9 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     async function startRound(initial = mode) {
       await host.goto(new URL("/room/game?mode=" + initial.id, baseUrl).href);
       await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
-      await host.getByRole("button", { name: "Start round", exact: true }).click();
+      const start = host.getByRole("button", { name: "Start round", exact: true });
+      if (initial.id === ORCHARD_SPRINT_CRATES) await openTestBallot(host, phones, start);
+      else await start.click();
       await phones[0].getByRole("heading", { name: "Vote for a game mode" }).waitFor();
       await captureModeACB(phones[0], "vote-landscape");
       await voteForMode(phones, initial.label);
@@ -1598,6 +1601,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     }
   } catch (error) {
     console.error(`Failed mode: ${mode.id} · seed: ${seed} · step: ${error.message}`);
+    if (error.cause) console.error(error.cause.message);
     await saveFailure(sessions).catch(function reportACB(cause) { console.error(cause.message); });
     await host.evaluate(async function closeAfterFailureACB() {
       if (window.roomModel?.role === "host") await window.roomModel.departRoom();
