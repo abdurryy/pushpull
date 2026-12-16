@@ -221,6 +221,8 @@ const SCOREBOARD_SAMPLES = {
   Leading: { scoreA: 3, scoreB: 1, title: "Double Snake · Round 2", secondsLeft: 42 },
   Tied: { scoreA: 2, scoreB: 2, title: "Double Snake · Round 2", secondsLeft: 42 },
   "Last 10 seconds": { scoreA: 2, scoreB: 2, title: "Double Snake · Round 3", secondsLeft: 7 },
+  // Best of 3: one more round decides it for Team A.
+  "Match point lead": { scoreA: 1, scoreB: 0, title: "Double Snake · Round 2 of 3", secondsLeft: 42, winsNeeded: 2 },
   "Apple race": { scoreA: 1, scoreB: 0, title: "Orchard Sprint · Round 2", secondsLeft: 55, pickups: { a: 3, b: 4 }, pickupGoal: 5 },
   "Checkpoint race": {
     scoreA: 1, scoreB: 1, title: "Checkpoint Chase · Round 3", secondsLeft: 38, checkpointProgress: { a: 1, b: 2 }, checkpointGoal: 3,
