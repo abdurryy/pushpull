@@ -91,7 +91,6 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       weather={demoModel.weather}
       cityQuery={model.cityQuery}
       weatherStatus={model.cityQuery.trim() ? promiseStatus(weather) : "idle"}
-      weatherCity={selectedWeather?.city?.name}
       weatherPlace={selectedWeather?.city}
       weatherPlaceStatus={promiseStatus(model.placeSearchState)}
       weatherPlaces={model.weatherPlaces}
