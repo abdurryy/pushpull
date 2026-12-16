@@ -34,7 +34,7 @@ export function ScoreBar(props) {
           <TeamChip team="a">{props.teamAName}</TeamChip>
           {race && <RaceProgress key={counts.a} count={counts.a} goal={goal} unit={unit} />}
         </div>
-        <ScoreCell team="a" score={score.a} state={scoreState(score, "a")} />
+        <ScoreCell team="a" score={score.a} state={scoreState(score, "a", props.winsNeeded)} />
       </div>
       <div className="score-bar-middle">
         <span className="score-bar-title">{props.title}</span>
@@ -49,7 +49,7 @@ export function ScoreBar(props) {
         )}
       </div>
       <div className="score-bar-team score-bar-team-b">
-        <ScoreCell team="b" score={score.b} state={scoreState(score, "b")} />
+        <ScoreCell team="b" score={score.b} state={scoreState(score, "b", props.winsNeeded)} />
         <div className="score-bar-name">
           <TeamChip team="b">{props.teamBName}</TeamChip>
           {race && <RaceProgress key={counts.b} count={counts.b} goal={goal} unit={unit} />}

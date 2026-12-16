@@ -206,6 +206,7 @@ export function DemoView(props) {
           checkpointProgress={props.checkpointProgress}
           checkpointGoal={props.checkpointGoal}
           status={holdLabel}
+          winsNeeded={props.winsNeeded}
         />
         {props.crate && !props.interrupted && (roomMode || playing) && (
           <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
