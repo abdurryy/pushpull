@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { DOUBLE_SNAKE } from "../../src/model/roundModes.js";
 import { ECHO_STEP, UNISON } from "../../src/model/inSyncRules.js";
+import { waitForActionState } from "./actionChecks.mjs";
 
 const neutral = [null, null, null, null];
 
@@ -116,9 +117,8 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
     await voteForMode(phones, "Double Snake");
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     await expectScore(host, 1, 0);
-    await Promise.all(phones.map(phone => phone.getByRole("button", { name: "Dash", exact: true }).waitFor()));
-    await waitForSlot("a", 0, "ready");
-    await waitForSlot("b", 0, "ready");
+    const labels = ["Dash", "Ping", "Shed", "Hold up"];
+    await Promise.all(phones.flatMap(phone => labels.map(label => waitForActionState(phone, label, "ready"))));
     await waitForRoomSticks(host, neutral);
     const next = await host.evaluate(() => ({
       snapshot: window.roomModel.liveRoundActions,
@@ -128,8 +128,9 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
     assert.notEqual(next.snapshot.id, firstRoundId);
     assert.equal(next.snapshot.modeId, DOUBLE_SNAKE);
     for (const team of ["a", "b"]) {
-      assert.deepEqual(Object.values(next.snapshot[team]).map(({ label }) => label), ["Dash", "Ping", "Shed", "Hold up"]);
-      assert.equal(next.snapshot[team][0].charges, 1);
+      const actions = Object.values(next.snapshot[team]);
+      assert.deepEqual(actions.map(({ label }) => label), labels);
+      assert.deepEqual(actions.map(({ charges }) => charges), [1, 2, 1, 1]);
     }
   });
 }
