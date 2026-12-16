@@ -48,4 +48,14 @@ export const modeClips = [
       { ticks: 1, a: "right", b: "left" },
     ],
   },
+  {
+    mode: "checkpoint-chase",
+    file: "checkpoint-chase.gif",
+    seed: 7,
+    steps: [
+      { ticks: 3, a: "right", b: null },
+      { ticks: 3, a: "up", b: "left" },
+      { ticks: 2, a: "right", b: "up" },
+    ],
+  },
 ];
