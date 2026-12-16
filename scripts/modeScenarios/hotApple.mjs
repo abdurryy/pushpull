@@ -1,7 +1,8 @@
 // Browser regression: a Hot Apple vote, a contested hold and a single hold point.
 import assert from "node:assert/strict";
+import { replay, waitForDenial } from "./actionChecks.mjs";
 
-export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound }) {
+export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound, expectScore, voteForMode }) {
   const [caller, partner, chaser, chasePartner] = phones;
   const grip = caller.getByRole("button", { name: "Steady grip", exact: true });
   const teammateGrip = partner.getByRole("button", { name: "Steady grip", exact: true });
@@ -14,6 +15,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
     await rattle.click();
     await rattle.and(chaser.locator('[data-action-state="pending"]')).waitFor();
     await rattle.and(chaser.locator('[data-action-state="ready"]')).waitFor();
+    await waitForDenial(chaser, "Rattle");
     await host.evaluate(async function watchHoldACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
       window.hotAppleState = function readHoldACB() {
@@ -35,6 +37,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await grip.press("Enter");
       await grip.locator('[data-feedback="confirmed"]').waitFor();
       await teammateGrip.locator('[data-feedback="confirmed"]').waitFor();
+      await host.getByRole("list", { name: "Latest events" }).getByText("A · Steady grip", { exact: true }).waitFor();
       await grip.and(caller.locator('[data-action-state="spent"]')).waitFor();
     } finally {
       await Promise.all([caller.mouse.up(), partner.mouse.up()]);
@@ -62,8 +65,15 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
     } finally {
       await Promise.all([chaser.mouse.up(), chasePartner.mouse.up()]);
     }
+    await host.getByRole("list", { name: "Latest events" }).getByText("B · Rattle", { exact: true }).waitFor();
     await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
-    await host.getByText("Team A now has 1 win.", { exact: true }).waitFor();
     assert.equal(await host.evaluate(() => window.hotAppleState().hold), 16);
   });
+  await step("Keep the hold point and reset both calls on the next Hot Apple round", async function replayACB() {
+    await expectScore(host, 1, 0);
+    await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks },
+      { mode: "Hot Apple", score: [1, 0], labels: ["Steady grip", "Rattle"] });
+    await host.getByText("Apple is up for grabs", { exact: true }).waitFor();
+  });
+
 }

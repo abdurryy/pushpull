@@ -1,5 +1,6 @@
-// Browser regression: Double Snake confirms Dash for both teams on one tick and resets controls at the next round.
+// Browser regression: Double Snake uses each phone action and resets the controls at the next round.
 import assert from "node:assert/strict";
+import { callAction, waitForActionState } from "./actionChecks.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
 export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture }) {
@@ -62,6 +63,13 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     await dash.press("Enter");
     await dash.locator('[data-feedback="denied"]').waitFor();
     assert.equal(await eventCount(), 2);
+  });
+
+  await step("Use Ping, Shed and Hold up through the phones", async function otherCallsACB() {
+    const room = { host, phones, holdStick, waitForRoomSticks };
+    await callAction(room, { label: "Ping", sticks: ["right", "right", null, null], state: "cooldown" });
+    await callAction(room, { label: "Shed", sticks: ["up", "up", null, null], pressFirst: true });
+    await callAction(room, { label: "Hold up", sticks: [null, null, "left", null], team: "b", callers: [2] });
   });
 
   await step("Wait through the scorecard and restore fresh controls at the next Go", async function replayACB() {
@@ -167,6 +175,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await portraitStick.waitFor();
       await expectScore(host, 0, 1);
       await slot("ready");
+      await Promise.all(phones.flatMap(phone => ["Ping", "Shed", "Hold up"].map(label => waitForActionState(phone, label, "ready"))));
       assert.notEqual(await host.evaluate(() => window.roomModel.liveMatch.activeRoundId), firstId);
       assert.equal(await eventCount(), 0);
     } finally {

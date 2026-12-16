@@ -1,5 +1,6 @@
 // Browser regression: the room TV and phones agree about when and whose steering flips.
 import assert from "node:assert/strict";
+import { action, callAction, replay, waitForDenial } from "./actionChecks.mjs";
 
 function observeBoard(host) {
   return host.evaluate(async function observeBoardACB() {
@@ -31,7 +32,7 @@ function checkLayout(host) {
   });
 }
 
-export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoomSticks, startRound, capture }) {
+export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoomSticks, startRound, capture, expectScore, voteForMode }) {
   const [ada, max, bo, kim] = phones;
   const teamA = host.getByRole("group", { name: "Team A Switcheroo" });
   const teamB = host.getByRole("group", { name: "Team B Switcheroo" });
@@ -41,6 +42,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
   await step("Compare the TV countdown and all four phones before the first flip", async function firstWarningACB() {
     await startRound();
     await observeBoard(host);
+    await action(ada, "Steady stick").press("Enter");
+    await waitForDenial(ada, "Steady stick");
     await Promise.all([teamA, teamB].map(team => team.getByText("Normal steering", { exact: true }).waitFor()));
     const next = [ada, bo].map(phone => phoneStatus(phone).filter({ hasText: "Your stick flips next." }));
     const partnerNext = [max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate’s stick flips next." }));
@@ -83,6 +86,14 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await waitForRoomSticks(host, neutral);
   });
 
+  await step("Use Steady stick to agree on a horizontal move during a flip", async function steadyACB() {
+    const before = await readBoard(host);
+    await callAction({ host, phones, holdStick, waitForRoomSticks }, {
+      label: "Steady stick", sticks: ["right", "right", null, null],
+    });
+    assert.equal((await readBoard(host)).x, before.x + 1);
+  });
+
   await step("Check the next player and the laptop layout with reduced motion", async function secondWarningACB() {
     await host.setViewportSize({ width: 1366, height: 635 });
     await host.emulateMedia({ reducedMotion: "reduce" });
@@ -95,13 +106,30 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     assert.ok(await teamA.getByText("Ada reversed ↔", { exact: true }).isVisible());
     assert.ok(await teamB.getByText("Bo reversed ↔", { exact: true }).isVisible());
     assert.ok(await checkLayout(host), "The current and upcoming players fit above the board at 1366×635");
+    await callAction({ host, phones, holdStick, waitForRoomSticks }, {
+      label: "Pass the flip", team: "b", callers: [2, 3],
+    });
+    await teamB.getByText(/Bo flips in/).waitFor();
     await capture(host, "second-warning-laptop");
     await Promise.all([
       teamA.getByText("Max reversed ↔", { exact: true }).waitFor(),
-      teamB.getByText("Kim reversed ↔", { exact: true }).waitFor(),
+      teamB.getByText("Bo reversed ↔", { exact: true }).waitFor(),
       phoneStatus(max).filter({ hasText: "Your left and right are swapped." }).waitFor(),
-      phoneStatus(kim).filter({ hasText: "Your left and right are swapped." }).waitFor(),
+      phoneStatus(bo).filter({ hasText: "Your left and right are swapped." }).waitFor(),
     ]);
     assert.equal(await host.getByText(/flips in/).count(), 0);
   });
+  await step("Score a wall win and restore both Switcheroo calls on replay", async function replayACB() {
+    try {
+      await Promise.all([holdStick(bo, "up"), holdStick(kim, "up")]);
+      await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
+      await expectScore(host, 1, 0);
+    } finally {
+      await Promise.all([bo.mouse.up(), kim.mouse.up()]);
+    }
+    await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks },
+      { mode: "Switcheroo", score: [1, 0], labels: ["Steady stick", "Pass the flip"] });
+    await Promise.all([teamA, teamB].map(team => team.getByText("Normal steering", { exact: true }).waitFor()));
+  });
+
 }
