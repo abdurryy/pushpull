@@ -213,7 +213,7 @@ export function TvGameView(props) {
       <MusicTrack name={musicFor(playing, round)} intensity={playing && props.seconds <= WARNING_SECONDS ? 1 : 0} muted={!props.soundOn} />
       <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
       <header className="tv-game-rail">
-        <TeamCell team="a" score={score.a} state={scoreState(score, "a")} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
+        <TeamCell team="a" score={score.a} state={scoreState(score, "a", props.winsNeeded)} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
           stopped={playing && stopCopy[props.teamStopReasons?.a]}
           actionStates={playing ? teamActionStates(round, props.switcherooCue, "a") : []} />
         <div className="tv-game-news">
@@ -233,7 +233,7 @@ export function TvGameView(props) {
           {walls && <span className="tv-game-condition" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
           {holdLabel && <span className="tv-game-condition">{holdLabel}</span>}
         </div>
-        <TeamCell team="b" score={score.b} state={scoreState(score, "b")} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
+        <TeamCell team="b" score={score.b} state={scoreState(score, "b", props.winsNeeded)} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
           stopped={playing && stopCopy[props.teamStopReasons?.b]}
           actionStates={playing ? teamActionStates(round, props.switcherooCue, "b") : []} />
         <div className="tv-game-controls">

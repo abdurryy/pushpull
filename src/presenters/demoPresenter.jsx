@@ -53,6 +53,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       switcherooCue={nextMode ? null : demoModel.switcherooDisplay}
       actionSlots={nextMode ? null : demoModel.actionSnapshot}
       bestOf={demoModel.matchSeries?.bestOf}
+      winsNeeded={demoModel.matchSeries?.winsNeeded}
       crate={mode.crate}
       pickups={round?.pickups}
       pickupGoal={mode.pickupGoal}
