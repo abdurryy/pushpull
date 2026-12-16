@@ -442,7 +442,7 @@ export function GalleryView(props) {
       <li key={still.id}>
         <figure className="gallery-mode">
           <GameBoard columns={props.columns} rows={props.rows} tickMs={props.tickMs} {...still.board}
-            label={still.name + ". " + still.symbol} />
+            weather={SAMPLE_WEATHER[weatherName]} label={still.name + ". " + still.symbol} />
           <figcaption>
             {still.name}
             <span className="gallery-objective-symbol">{still.symbol}</span>
@@ -756,6 +756,9 @@ export function GalleryView(props) {
       <section className="gallery-section" aria-labelledby="gallery-objectives">
         <h3 id="gallery-objectives">Mode objectives on the board</h3>
         <p className="gallery-note">Each objective has its own shape. Cover the colours: you should still know which cell to aim for.</p>
+        <div className="gallery-row" role="group" aria-label="Objective weather preview">
+          {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
+        </div>
         <ul className="gallery-modes gallery-objectives">{OBJECTIVE_STILLS.map(renderObjectiveStillCB)}</ul>
       </section>
     </>
