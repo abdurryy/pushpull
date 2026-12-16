@@ -120,4 +120,19 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     assert.notEqual(snapshot.id, firstRoundId);
     assert.deepEqual([snapshot.a[0].charges, snapshot.b[1].charges], [1, 1]);
   });
+  await step("Accept a tied timeout without awarding either team a point", async function tieACB() {
+    const roundId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
+    await host.route("https://opentdb.com/api.php?*", route => route.abort());
+    await host.evaluate(async function expireRoundACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      runInAction(() => { demoModel.deadline = performance.now(); });
+      demoModel.tick();
+    });
+    await host.getByRole("heading", { name: "Trivia tie-break", exact: true }).waitFor();
+    await host.getByRole("button", { name: "Continue with a draw", exact: true }).click();
+    await expectScore(host, 0, 1);
+    await host.waitForFunction(id => window.roomModel.room.roundResults?.[id]?.outcome === "tie", roundId);
+  });
+
 }

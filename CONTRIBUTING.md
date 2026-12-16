@@ -76,7 +76,15 @@ npm run test:room -- --mode wraparound --seed 42
 
 The runner reads the game catalogue and reports registered modes with no scenario. A missing scenario makes an `all` run fail after trying the scenarios it has. Add `--include-pilots` to list or run with opt-in modes included. A particular opt-in mode can also be named directly. The seed sets the random sequence on the test TV; the room code, player accounts and network timing vary between runs.
 
-Current scenarios cover a missed Dash window, a successful Dash, a repeat after spending its charge, a decisive result and replay in Double Snake. Orchard Sprint checks that a crash preserves apple counts and keeps the race running. Wraparound checks a normal seam crossing, a missed Edge hook, both successful actions, a timeout win and fresh charges on replay. Add the remaining scenarios alongside the modes as they land. Two-action modes need the phone buttons from #141 for button-level browser checks, and the voted handoff is tracked in #122 and #130.
+All eight released modes exercise their actions through the browser controllers, including a rejected or expired call. In Sync also checks a voted handoff to Double Snake with the same seats, score and fresh controls. Checkpoint Chase checks a tied timeout with a simulated trivia outage and keeps the existing match score. The seeded Orchard Sprint crate pilot spends and refills a charge.
+
+Keep the emulators running and run the released suite twice. Run the pilot on its own or append `--include-pilots` to an all-mode run.
+
+```sh
+npm run test:room -- --mode all --seed 42
+npm run test:room -- --mode all --seed 42
+npm run test:room -- --mode orchard-sprint-crates --seed 42
+```
 
 A failure prints its mode, seed and failing step, followed by a temporary folder with the TV and seated controllers' screenshots and Playwright traces. Rerun a scenario using its reported mode and seed and open the relevant trace with `npx playwright show-trace <path-to-zip>`.
 
