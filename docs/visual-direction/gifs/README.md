@@ -17,7 +17,7 @@ Each clip's moves are in [scripts/modeClips.mjs](../../../scripts/modeClips.mjs)
 - **Name:** the mode ID from `src/model/roundModes.js`, such as `double-snake.gif`. One file per mode, all in this folder.
 - **Source:** the keyboard board at `/demo?mode=<mode-id>`, in a 1280 × 800 browser window. `Math.random` uses seed 7, so the first apple is always at column 11, row 2 (Hot Apple's starts at 11, 6).
 - **Crop:** 752 × 540 for every clip. The board is always 752 × 376, 84 px from the top. The score bar sits above it and the mode's status row (In Sync's waiting reason, Switcheroo's flips) below it. Space a mode doesn't use is the page background, so the board never moves between clips.
-- **Timing:** two frames per game tick (180 ms each), so you can see the snakes glide. The last frame holds for 1.6 s before the loop starts again. Clips run 4–7 seconds.
+- **Timing:** two frames per game tick (180 ms each), so you can see the snakes glide. The last frame holds for 1.6 s before the loop starts again. Clips run 4.3–7.2 seconds.
 - **The result stays on the board.** The keyboard board switches to the results screen on the tick a round ends, so a clip always stops before then. The recorder refuses a script that ends the round.
 - **Size:** one 128-colour palette per clip, and only the pixels that change are stored in each frame. Every clip is under 150 KB.
 - **Motion:** recorded with motion on. With reduced motion, the picker and intro should show the still art instead.
