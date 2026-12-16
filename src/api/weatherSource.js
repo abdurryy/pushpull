@@ -55,28 +55,21 @@ export function getCurrentWeather(latitude, longitude) {
   return fetch(FORECAST_URL + "?" + params).then(checkResponseACB).then(currentWeatherACB);
 }
 
-// City name in, { city, weather } out. Both are null when no city matched, so "not found" is a result, not an error.
-export function getWeatherForCity(name) {
-  function weatherForCityACB(city) {
-    if (!city) return { city: null, weather: null };
-
-    function cityAndWeatherACB(weather) {
-      return { city, weather };
-    }
-    return getCurrentWeather(city.latitude, city.longitude).then(cityAndWeatherACB);
+export function getWeatherForPlace(city) {
+  function cityAndWeatherACB(weather) {
+    return { city, weather };
   }
+  return getCurrentWeather(city.latitude, city.longitude).then(cityAndWeatherACB);
+}
 
-  return findCity(name).then(weatherForCityACB);
+// City name in, { city, weather } out. Both are null when no city matched.
+export function getWeatherForCity(name) {
+  return findCity(name).then(function weatherForCityACB(city) {
+    return city ? getWeatherForPlace(city) : { city: null, weather: null };
+  });
 }
 
 // The weather where this device is, found from its IP address: { city, weather }, like getWeatherForCity (#229).
 export function getLocalWeather() {
-  function weatherForLocalCityACB(city) {
-    function cityAndWeatherACB(weather) {
-      return { city, weather };
-    }
-    return getCurrentWeather(city.latitude, city.longitude).then(cityAndWeatherACB);
-  }
-
-  return findLocalCity().then(weatherForLocalCityACB);
+  return findLocalCity().then(getWeatherForPlace);
 }
