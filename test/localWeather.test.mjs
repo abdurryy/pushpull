@@ -18,6 +18,8 @@ const FORECAST = { current: { wind_speed_10m: 4, wind_direction_10m: 90, precipi
 function freshModel() {
   const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(model));
   copy.cityQuery = "";
+  copy.placeSearchState = {};
+  copy.selectedWeatherPlaceId = null;
   copy.weatherPromiseState = {};
   copy.localWeatherPromiseState = {};
   return copy;

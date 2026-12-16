@@ -3,17 +3,18 @@ import { findLocalCity } from "./locationSource.js";
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const MAX_PLACES = 5;
 
 function checkResponseACB(response) {
   if (!response.ok) throw new Error("the weather service answered " + response.status);
   return response.json();
 }
 
-function lookupPlaces(name, count) {
-  const params = new URLSearchParams({ name, count, language: "en", format: "json" });
+export function searchPlaces(name) {
+  const params = new URLSearchParams({ name, count: MAX_PLACES, language: "en", format: "json" });
 
   function readPlacesACB(data) {
-    return (data.results ?? []).slice(0, count).map(function placeCB(place) {
+    return (data.results ?? []).slice(0, MAX_PLACES).map(function placeCB(place) {
       return {
         id: place.id, name: place.name, region: place.admin1, country: place.country,
         latitude: place.latitude, longitude: place.longitude,
@@ -22,15 +23,6 @@ function lookupPlaces(name, count) {
   }
 
   return fetch(GEOCODING_URL + "?" + params).then(checkResponseACB).then(readPlacesACB);
-}
-
-export function searchPlaces(query) {
-  return lookupPlaces(query, 5);
-}
-
-// Finds a city by name. Resolves to the best match, or null if nothing matched.
-export function findCity(name) {
-  return lookupPlaces(name, 1).then(function firstPlaceACB(places) { return places[0] ?? null; });
 }
 
 // Uses the forecast endpoint's current conditions: wind, precipitation and day/night.
@@ -62,14 +54,7 @@ export function getWeatherForPlace(city) {
   return getCurrentWeather(city.latitude, city.longitude).then(cityAndWeatherACB);
 }
 
-// City name in, { city, weather } out. Both are null when no city matched.
-export function getWeatherForCity(name) {
-  return findCity(name).then(function weatherForCityACB(city) {
-    return city ? getWeatherForPlace(city) : { city: null, weather: null };
-  });
-}
-
-// The weather where this device is, found from its IP address: { city, weather }, like getWeatherForCity (#229).
+// The weather where this device is, found from its IP address (#229).
 export function getLocalWeather() {
   return findLocalCity().then(getWeatherForPlace);
 }
