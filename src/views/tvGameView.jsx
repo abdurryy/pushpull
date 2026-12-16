@@ -119,11 +119,22 @@ function raceProgress(props, team) {
   return counts[team] + " of " + goal + (props.checkpointProgress ? " checkpoints" : " apples");
 }
 
-function SwitcherooStatus({ cue, players }) {
-  function nameFor(team, seat) {
-    return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
-  }
+function nameForSeat(players, team, seat) {
+  return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
+}
 
+function boardFlipCues(cue, players) {
+  return Object.entries(cue ?? {}).flatMap(function labelCB([team, { activeSeat, warningSeat, warningSeconds }]) {
+    const seat = warningSeat ?? activeSeat;
+    if (seat === null) return [];
+    const characters = Array.from(nameForSeat(players, team, seat));
+    const name = characters.length > 12 ? characters.slice(0, 11).join("") + "…" : characters.join("");
+    const text = "↔ " + name + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
+    return [{ team, text }];
+  });
+}
+
+function SwitcherooStatus({ cue, players }) {
   return (
     <div className="tv-game-flips">
       {Object.entries(cue).map(function teamCueCB([team, { activeSeat, warningSeat, warningSeconds }]) {
@@ -132,12 +143,12 @@ function SwitcherooStatus({ cue, players }) {
             role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>
             <span className="tv-game-flip-active">
               {activeSeat === null ? "Normal steering" : (
-                <><span className="tv-game-flipped-name">{nameFor(team, activeSeat)}</span> reversed ↔</>
+                <><span className="tv-game-flipped-name">{nameForSeat(players, team, activeSeat)}</span> reversed ↔</>
               )}
             </span>
             {warningSeat !== null && (
               <span className="tv-game-flip-warning">
-                <span className="tv-game-flipped-name">{nameFor(team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔
+                <span className="tv-game-flipped-name">{nameForSeat(players, team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔
               </span>
             )}
           </div>
@@ -261,6 +272,7 @@ export function TvGameView(props) {
             box={props.box}
             effects={props.events}
             pings={playing ? round?.pings : undefined}
+            flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
             inputs={playing ? props.inputs : {}}
             weather={playing ? props.weather : null}
             safeArea={round?.safeArea}
