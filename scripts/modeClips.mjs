@@ -83,4 +83,16 @@ export const modeClips = [
       { ticks: 4, a: "right", b: "left" },
     ],
   },
+  {
+    mode: "switcheroo",
+    file: "switcheroo.gif",
+    seed: 7,
+    steps: [
+      { ticks: 17, a: null, b: null, skip: true },
+      { ticks: 3, a: "up", b: "down" },
+      { ticks: 4, a: "right", b: "left" },
+      { ticks: 2, a: "right", b: "up" },
+      { ticks: 5, a1: "left", a2: "right", b: "up" },
+    ],
+  },
 ];
