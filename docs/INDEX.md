@@ -11,6 +11,7 @@ Read this first, then open only the file you need.
 | [input-lag.md](input-lag.md) | Measured delay from phone to TV, and how the TV handles a phone that goes silent (#208) |
 | [visual-direction/](visual-direction/README.md) | **Screen direction for the revamp (#133):** four annotated reference screens (TV lobby, mode intro, scoreboard, phone join), type and art scale, motion limits, and who owns each shared piece |
 | [visual-direction/mode-kit.md](visual-direction/mode-kit.md) | Mode art kit (#146): the frame, palette, shared marks and export rules for the mode stills |
+| [visual-direction/gifs/](visual-direction/gifs/README.md) | Mode gameplay GIFs (#243): one looping clip per mode, the crop, size and naming rules, and what each clip shows |
 | [proposal.md](proposal.md) | Idea brainstorm, requirements checklist, and the proposal we submit |
 | [user-testing/](user-testing/README.md) | One file per user test session plus a template (required for submission) |
 | [../README.md](../README.md) | Team, setup, project structure, status, third-party components |
