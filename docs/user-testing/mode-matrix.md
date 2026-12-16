@@ -10,14 +10,22 @@ Track keyboard play and a hosted TV room with four phones for [#105](https://git
 
 | Mode | Goal or cue to verify | Keyboard | TV and four phones |
 | --- | --- | --- | --- |
-| Double Snake | Collect an apple, then win by length at timeout. | Pending | Pending device session |
-| Orchard Sprint | Pick up an apple and win on apple count at timeout. | Pending | Pending device session |
-| Wraparound | Cross a seam and confirm the snake appears at the opposite edge. | Pending | Pending device session |
-| In Sync | Try one stick alone, then move with matching sticks. | Pending | Pending device session |
-| Checkpoint Chase | Clear the checkpoints in order and see the next marker change. | Pending | Pending device session |
-| Hot Apple | Pick up the hot apple and hold it until the meter fills. | Pending | Pending device session |
-| Closing Walls | See the warning and smaller safe area. Cross the new boundary to end the round. | Pending | Pending device session |
-| Switcheroo | See the warning and move with opposite physical horizontal inputs during the flip. | Pending | Waiting for [#89](https://github.com/abdurryy/pushpull/issues/89) and a device session |
+| Double Snake | Collect an apple, then win by length at timeout. | Pass. Team A grew by one and won at timeout. | Pending device session |
+| Orchard Sprint | Pick up an apple and win on apple count at timeout. | Pass. Team A led 1 to 0 in apples and won at timeout. | Pending device session |
+| Wraparound | Cross a seam and confirm the snake appears at the opposite edge. | Pass. Team A crossed the top seam, collected an apple and won at timeout. | Pending device session |
+| In Sync | Try one stick alone, then move with matching sticks. | Pass. One stick left the snake still. The pair collected an apple and won at timeout. | Pending device session |
+| Checkpoint Chase | Clear the checkpoints in order and see the next marker change. | Pass. The next markers were A1, A2 and A3. The last marker won the round. | Pending device session |
+| Hot Apple | Pick up the hot apple and hold it until the meter fills. | Pass. Team A won after holding the apple for 16 ticks. | Pending device session |
+| Closing Walls | See the warning and smaller safe area. Cross the new boundary to end the round. | Pass. The wall moved in by one cell. Team B crossed it and Team A won. | Pending device session |
+| Switcheroo | See the warning and move with opposite physical horizontal inputs during the flip. | Pass. During the flip, A1 pressed left and A2 pressed right to move the snake right. Team A won when Team B hit a wall. | Waiting for [#89](https://github.com/abdurryy/pushpull/issues/89) and a device session |
+
+## Keyboard results, 2026-12-16
+
+Tested `main` at `5cfbb60c99ed30d7dc1ce904037fcea23bc3c972` in local Chromium. Open `/demo?mode=<mode-id>` through Vite. Browser tests pressed the normal controls, used seed `27000` for pickups and advanced the browser clock for the timeouts. Team A used `W A S D` and `T F G H`, and Team B used `I J K L` and the arrow keys.
+
+All eight modes started at 0 to 0. Opposite directions canceled before both players agreed on a move. Each win showed a score of 1 to 0. On replay, the snakes, round timer, sticks and action charges reset. The checkpoint order, apple count or holder, walls and Switcheroo phase also reset in the modes that use them.
+
+In each second round, both teams stayed idle until the timer reached zero. The trivia request was blocked in the browser to exercise the draw fallback. **Continue with a draw** kept the score at 1 to 0 in every mode. Each third round started and was playable. The Switcheroo run used the cue already on `main`. The board cue in [PR #489](https://github.com/abdurryy/pushpull/pull/489) still needs its separate test with players.
 
 ## Hosted session
 
