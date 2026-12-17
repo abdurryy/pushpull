@@ -127,14 +127,14 @@ export function LobbyView(props) {
     if (props.weatherStatus === "error") {
       return (
         <StatusMessage kind="error" onRetry={retryLocalWeatherACB}>
-          Weather near you is unavailable. Type a city, or start in clear conditions.
+          No weather near you. Type a city, or start in clear conditions.
         </StatusMessage>
       );
     }
     if (props.weatherStatus === "done") {
       return weatherLine(describeWeather(props.weatherResult, true));
     }
-    return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
+    return <p className="lobby-muted">No weather yet. Type a city, or start in clear conditions.</p>;
   }
 
   function renderWeatherStatus() {
