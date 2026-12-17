@@ -3,7 +3,7 @@ import { listRoundModes } from "./roundModes.js";
 
 export function buildPlaylist({ seed, roundCount, modeIds } = {}) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return [];
-  if (!Number.isSafeInteger(roundCount) || roundCount < 1) return [];
+  if (roundCount !== undefined && (!Number.isSafeInteger(roundCount) || roundCount < 1)) return [];
   if (modeIds !== undefined && !Array.isArray(modeIds)) return [];
 
   const released = listRoundModes().map(function modeIdCB(mode) { return mode.id; });
@@ -17,7 +17,7 @@ export function buildPlaylist({ seed, roundCount, modeIds } = {}) {
   let previous;
   let state = seed;
 
-  while (playlist.length < roundCount) {
+  while (playlist.length < (roundCount ?? available.length)) {
     if (remaining.length === 0) remaining = [...available];
 
     // Use every mode once per pass. On refill, skip the previous mode if there is another choice.

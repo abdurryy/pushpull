@@ -5,7 +5,8 @@ import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "./roundModes.js";
 import { countRoundApples, sharedRoundResult, summarizeRound } from "./roundResults.js";
-import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, recordMatchRound, summarizeMatch } from "./matchRules.js";
+import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, nextPlaylistMode, recordMatchRound, summarizeMatch } from "./matchRules.js";
+import { buildPlaylist } from "./playlist.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
@@ -91,6 +92,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     restoredRoomRound: null,
     matchLength: null,
     matchSetup: null,
+    matchPlaylistSetup: null,
     matchSeries: null,
     testId: null,
     regularScore: undefined,
@@ -307,7 +309,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     presetFor(code) {
       if (!code) return null;
       if (this.matchSetup?.code === code) return getMatchPreset(this.matchSetup.presetId);
-      const series = this.savedRoundFor(code)?.series ?? (this.remoteRoom?.code === code ? this.matchSeries : null);
+      const series = this.seriesForRoom(code);
       return getMatchPreset(series?.presetId);
     },
 
@@ -317,11 +319,51 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.matchSetup = { code, bestOf: preset.bestOf, presetId: id };
     },
 
+    setMatchPlaylist(code, options) {
+      if (!code || this.matchSettingsFor(code).locked) return false;
+      if (options === null) {
+        if (this.matchPlaylistSetup?.code === code) this.matchPlaylistSetup = null;
+        return true;
+      }
+      const seed = options?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+      const playlist = buildPlaylist({ seed, modeIds: options?.modeIds });
+      if (!playlist.length) return false;
+      this.matchPlaylistSetup = { code, playlist };
+      return true;
+    },
+
+    seriesForRoom(code) {
+      return this.savedRoundFor(code)?.series ?? (this.remoteRoom?.code === code ? this.matchSeries : null);
+    },
+
+    playlistSetupFor(code, series) {
+      if (!code || (series && !series.winner)) return null;
+      return this.matchPlaylistSetup?.code === code ? this.matchPlaylistSetup : null;
+    },
+
     openMatchVote(room, forecast, previousModeId) {
-      const preset = this.presetFor(room.code);
+      const { code } = room;
+      const preset = this.presetFor(code);
       const featuredModeId = preset ? preset.featuredModeId : previousModeId;
-      return room.openRoundVote(preset?.useWeather === false ? null : forecast,
-        featuredModeId, null, null, this.matchSettingsFor(room.code).bestOf);
+      const bestOf = this.matchSettingsFor(code).bestOf;
+      const series = this.seriesForRoom(code);
+      const setup = this.playlistSetupFor(code, series);
+      const scheduledModeId = nextPlaylistMode(series) ?? setup?.playlist[0] ?? null;
+      const opening = room.openRoundVote(preset?.useWeather === false ? null : forecast,
+        featuredModeId, null, null, bestOf, scheduledModeId);
+      if (!setup) return opening;
+      return Promise.resolve(opening).then(action(function saveOpeningPlaylistACB(opened) {
+        if (opened && room.code === code && this.matchPlaylistSetup === setup) {
+          // A reload during the first confirmation should keep the entire queue.
+          const plannedSeries = createMatchSeries(bestOf, setup.playlist);
+          if (preset) plannedSeries.presetId = preset.id;
+          const progress = { code, series: plannedSeries, score: plannedSeries.score, roundNumber: 0 };
+          this.restoreRoomProgress(progress);
+          this.matchPlaylistSetup = null;
+          room.setMatchProgress?.(progress);
+        }
+        return opened;
+      }.bind(this)));
     },
 
     startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null, votedRoundId = null) {
@@ -330,6 +372,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (remoteRoom && !remoteRoom.canStart) return;
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
+      const series = remoteRoom && !test ? this.seriesForRoom(remoteRoom.code) : null;
+      const playlist = !test ? this.playlistSetupFor(remoteRoom?.code, series)?.playlist : undefined;
+      const scheduledModeId = nextPlaylistMode(series) ?? playlist?.[0];
+      if (scheduledModeId && modeId !== scheduledModeId) return;
       if (!test && remoteRoom?.claimVotedRound && !remoteRoom.claimVotedRound(votedRoundId, modeId)) return;
       const savedRound = remoteRoom ? this.savedRoundFor(remoteRoom.code) : null;
       const sameRoom = Boolean(remoteRoom && remoteRoom.code === this.remoteRoom?.code);
@@ -337,10 +383,11 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (remoteRoom && !test) {
         if (savedRound) this.matchSeries = savedRound.series ?? null;
         const completed = this.matchSeries?.winner;
-        if ((!savedRound && !sameRoom) || completed) {
+        if ((!savedRound && !sameRoom) || completed || (!this.matchSeries && playlist)) {
           const bestOf = remoteRoom.votedRound?.bestOf ?? this.configuredMatchLength(remoteRoom.code)
             ?? (completed ? this.matchSeries.bestOf : preset?.bestOf ?? DEFAULT_MATCH_LENGTH);
-          this.matchSeries = createMatchSeries(bestOf);
+          this.matchSeries = createMatchSeries(bestOf, playlist);
+          if (playlist) this.matchPlaylistSetup = null;
           if (preset) this.matchSeries.presetId = preset.id;
           this.matchLength = null;
         }
@@ -469,7 +516,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     // The match format the lobby shows for a room. A match that has started keeps its format until a team wins,
     // even after the host leaves the board, so the choice is locked until then.
     matchSettingsFor(code) {
-      const series = this.matchSeries ?? this.savedRoundFor(code)?.series ?? null;
+      const series = this.seriesForRoom(code ?? this.remoteRoom?.code);
       const running = series && !series.winner ? series : null;
       const bestOf = running?.bestOf ?? this.configuredMatchLength(code) ?? series?.bestOf
         ?? this.presetFor(code)?.bestOf ?? DEFAULT_MATCH_LENGTH;
@@ -488,7 +535,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         || typeof progress.score?.b !== "number") return;
       const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
       if (Array.isArray(progress.series?.results) && MATCH_LENGTHS.includes(progress.series.bestOf)) {
-        let series = createMatchSeries(progress.series.bestOf);
+        const playlist = Array.isArray(progress.series.playlist) ? progress.series.playlist : undefined;
+        let series = createMatchSeries(progress.series.bestOf, playlist);
         if (getMatchPreset(progress.series.presetId)) series.presetId = progress.series.presetId;
         for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome, result?.modeId);
         if (progress.interrupted) series = recordMatchRound(series, progress.activeRoundId, "interrupted");
@@ -715,9 +763,9 @@ function sameFormat(first, second) {
 
 // Side effects between the rounds and the hosted room: save the progress whenever it changes,
 // and take it back once the room reopens after a reload. index.jsx connects this once.
-export function connectRoomProgress(room) {
+export function connectRoomProgress(room, game = demoModel) {
   const stopSaving = reaction(
-    function progressACB() { return demoModel.roomProgress; },
+    function progressACB() { return game.roomProgress; },
     function saveProgressACB(progress) {
       if (progress) room.setMatchProgress(progress);
     },
@@ -727,14 +775,14 @@ export function connectRoomProgress(room) {
   const stopRestoring = reaction(
     function restoredProgressACB() { return room.restoredProgress; },
     function restoreProgressACB(progress) {
-      if (progress) demoModel.restoreRoomProgress(progress);
+      if (progress) game.restoreRoomProgress(progress);
     },
   );
   // Save the TV's match format to the room so the phones can show it. The lobby still only calls setMatchLength.
   const stopFormat = reaction(
     function formatACB() {
       if (room.role !== "host" || !room.code) return null;
-      const { bestOf, locked } = demoModel.matchSettingsFor(room.code);
+      const { bestOf, locked } = game.matchSettingsFor(room.code);
       return { code: room.code, bestOf, locked };
     },
     function saveFormatACB(format) {
