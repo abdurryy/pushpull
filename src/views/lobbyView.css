@@ -224,8 +224,9 @@
 }
 
 /* The rail is always one row. If it wrapped, it would grow and push the join strip and teams down into the
-   next step, which overlapped them on laptop screens. The logo, form and city list keep their size,
-   and only the weather sentence gives way, ending in "…". */
+   next step, which overlapped them on laptop screens. The logo, form and status lines keep their size.
+   The city list narrows, and the forecast sentence ends in "…" with the whole sentence in its title.
+   Status and error lines are never cut: they tell the host what to do, so they are kept short enough to fit. */
 .lobby-rail,
 .lobby-weather,
 .lobby-weather-status .weather-place-results,
@@ -239,11 +240,23 @@
 
 .lobby-brand,
 .lobby-weather-form,
-.lobby-weather-status .weather-place-choice {
+.lobby-weather-status .status-message {
   flex-shrink: 0;
 }
 
-.lobby-weather-status p {
+/* A status or error line, and the city list's label, stay whole on one row. */
+.lobby-weather-status .status-message-text,
+.lobby-weather-status .weather-place-choice label {
+  white-space: nowrap;
+}
+
+/* When the rail is full, the city list narrows before a status line would wrap. The closed list cuts its own
+   text, and opening it still shows every city in full. */
+.lobby-weather-status .weather-place-choice {
+  min-width: 0;
+}
+
+.lobby-weather-result {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -251,6 +264,7 @@
 }
 
 .lobby-weather-status .weather-place-choice select {
+  min-width: 0;
   max-inline-size: 23ch;
 }
 
