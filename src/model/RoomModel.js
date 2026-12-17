@@ -502,7 +502,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
     },
 
-    async openRoundVote(forecast, preferredModeId, rematchOf = null, notice = null, bestOf = null) {
+    async openRoundVote(forecast, preferredModeId, rematchOf = null, notice = null, bestOf = null, scheduledModeId = null) {
       if (!this.canOpenVote) return false;
       const { actionHostEpoch: epoch, requestId, code } = this;
       const id = crypto.randomUUID();
@@ -516,7 +516,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         const eligible = this.voteEligibleSeats;
         const expiresAt = this.room.meta.expiresAt;
         const featured = preferredModeId && !findMode(preferredModeId) ? DOUBLE_SNAKE : preferredModeId;
-        const modes = rematchOf ? [] : modeIds(featured).filter(id => findMode(id));
+        if (scheduledModeId && !findMode(scheduledModeId)) {
+          this.setError(new Error("The next playlist mode is unavailable."));
+          return false;
+        }
+        // A scheduled mode uses the existing single-choice confirmation with all four seats.
+        const modes = rematchOf ? [] : scheduledModeId ? [scheduledModeId] : modeIds(featured).filter(id => findMode(id));
         if (!rematchOf && !modes.length) modes.push(DOUBLE_SNAKE);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
         const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf, bestOf };

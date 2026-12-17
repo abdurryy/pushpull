@@ -12,6 +12,14 @@ The room host currently starts a best-of-three. The model accepts best-of 1, 3, 
 
 The keyboard playground keeps its open-ended replay. Run `node --test test/matchRules.test.mjs test/demoModel.test.mjs` to check the match rules and host recovery.
 
+## Match playlists
+
+In the TV lobby, **Mode vote** keeps the round-by-round ballot. **Mixed playlist** lets the host choose which released modes can play. **Surprise playlist** draws from all released modes. The lobby names the next scheduled mode and keeps the remaining order hidden. All four phones confirm that mode through the existing start flow.
+
+The same seed and catalogue produce the same order. A playlist uses each selected mode once before cycling, so adjacent rounds use different modes whenever the host selected more than one. A completed draw advances the queue. An interrupted round replays its current mode with the same score. The TV stores the format and the chosen order with the match, so reopening the room keeps the next mode. Phones get the scheduled mode from the shared round.
+
+To check the lobby, create a room on `/tv`, choose **Mixed playlist**, keep two modes selected and set **Best of 7**. Start with four phones and check that they confirm the same mode the lobby showed. Reopen the TV during a round and check that the format is locked and the same mode is next. Switch to **Surprise playlist** before a fresh match to try the full released catalogue. Run `node --test test/playlist.test.mjs test/roomModel.test.mjs` for repeatable order, unavailable modes and reload recovery.
+
 ## Add a mode
 
 Add the definition to the list in [roundModes.js](../src/model/roundModes.js). Double Snake is the example.

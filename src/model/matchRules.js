@@ -12,7 +12,7 @@ export function getMatchPreset(id) {
   return MATCH_PRESETS.find(function presetCB(preset) { return preset.id === id; });
 }
 
-export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH) {
+export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH, playlist, playlistFormat) {
   if (!MATCH_LENGTHS.includes(bestOf)) return null;
   return {
     bestOf,
@@ -21,7 +21,14 @@ export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH) {
     results: [],
     nextRoundIndex: 1,
     winner: null,
+    ...(playlist?.length && { playlist: [...playlist], playlistFormat }),
   };
+}
+
+// Draws advance the series and can take it past the length of the initial queue.
+export function nextPlaylistMode(series) {
+  if (series?.winner || !series?.playlist?.length) return null;
+  return series.playlist[(series.nextRoundIndex - 1) % series.playlist.length];
 }
 
 // modeId is optional: it names the mode the round was played in, for the match summary (#99).

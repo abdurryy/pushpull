@@ -4,8 +4,9 @@ import { test } from "node:test";
 import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
-import { playerRoomStatus } from "../src/persistence/roomSync.js";
-import { makeDemoModel } from "../src/model/DemoModel.js";
+import { makeRoomSync, playerRoomStatus } from "../src/persistence/roomSync.js";
+import { connectRoomProgress, makeDemoModel } from "../src/model/DemoModel.js";
+import { buildPlaylist } from "../src/model/playlist.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
 
@@ -1216,6 +1217,99 @@ test("three rounds keep their distinct vote winners and launch once with the sam
   assert.deepEqual(ids.map(id => model.liveMatch.rounds[id].voteResult.modeId), winners);
   assert.equal(writes.filter(match => match.phase === "playing").length, 3);
   assert.deepEqual(ids.map(id => model.room.roundResults[id].outcome), ["b", "b", "b"]);
+});
+
+test("the hosted playlist advances and survives TV and phone reloads", async function (t) {
+  t.mock.timers.enable({ apis: ["Date"], now: 10_000 });
+  const options = { seed: 42, modeIds: [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES] };
+  const playlist = buildPlaylist(options);
+  assert.deepEqual(new Set(playlist), new Set([DOUBLE_SNAKE, ORCHARD_SPRINT]));
+
+  // Use the real host storage adapter with an in-memory stand-in for sessionStorage.
+  const entries = new Map();
+  const storage = {
+    getItem(key) { return entries.get(key); },
+    setItem(key, value) { entries.set(key, value); },
+  };
+  const persistence = makeRoomSync(null, storage);
+
+  async function loadHost(progress) {
+    const { model: room, sync } = await hostWithMatch(t);
+    sync.saveHostRoom = persistence.saveHostRoom;
+    sync.setMatchFormat = async function saveMatchFormatACB() {};
+    const game = makeDemoModel();
+    t.after(connectRoomProgress(room, game));
+    if (progress) {
+      room.finishRestore(room.code, progress);
+      room.receiveRoom({ ...room.room, inputs: {} });
+      room.hostPresenceRestored();
+    }
+    return { room, game };
+  }
+
+  async function startScheduledRound(room, game, modeId) {
+    assert.equal(await game.openMatchVote(room, null), true);
+    assert.deepEqual({ ...room.votedRound.choices }, { first: modeId });
+    const id = room.liveMatch.activeRoundId;
+    room.receiveRoom({ ...room.room, ballots: { [id]: ballotsFor("first") } });
+    assert.equal(await room.advanceRoundVote(), true);
+    assert.equal(await room.advanceRoundVote(), true);
+    t.mock.timers.tick(MODE_INTRO_MS);
+    assert.equal(await room.advanceRoundVote(), true);
+    t.mock.timers.tick(3000);
+    assert.equal(await room.advanceRoundVote(), true);
+    assert.equal(game.startRound(modeId, null, room, null, id), true);
+    return id;
+  }
+
+  function finishRound(game) {
+    runInAction(function teamBLeadsAtTimeoutACB() {
+      const { b } = game.round;
+      game.round = { ...game.round, b: { ...b, growth: 1 }, pickups: { a: 0, b: 2 } };
+      game.deadline = 0;
+    });
+    game.tick();
+  }
+
+  const original = await loadHost();
+  original.game.setMatchLength(7, original.room.code);
+  assert.equal(original.game.setMatchPlaylist(original.room.code, options), true);
+  assert.equal(await original.game.openMatchVote(original.room, null), true);
+  const openingSave = persistence.savedHostRoom().progress;
+  assert.equal(openingSave.roundNumber, 0);
+  assert.deepEqual(openingSave.series.playlist, playlist);
+
+  const firstReload = await loadHost(openingSave);
+  await startScheduledRound(firstReload.room, firstReload.game, playlist[0]);
+  assert.equal(firstReload.game.roundNumber, 1);
+  assert.equal(firstReload.game.setMatchPlaylist(firstReload.room.code, null), false);
+  finishRound(firstReload.game);
+  const finishedSave = persistence.savedHostRoom().progress;
+  assert.equal(finishedSave.roundNumber, 1);
+  assert.deepEqual(finishedSave.series.playlist, playlist);
+
+  const betweenRounds = await loadHost(finishedSave);
+  const interruptedId = await startScheduledRound(betweenRounds.room, betweenRounds.game, playlist[1]);
+  const activeSave = persistence.savedHostRoom().progress;
+  assert.equal(activeSave.interrupted, true);
+
+  const duringRound = await loadHost(activeSave);
+  const resumedId = await startScheduledRound(duringRound.room, duringRound.game, playlist[1]);
+  assert.notEqual(resumedId, interruptedId);
+  assert.equal(duringRound.game.roundNumber, 2);
+  assert.deepEqual({ ...duringRound.game.round.score }, { a: 0, b: 1 });
+  assert.deepEqual(duringRound.game.matchSeries.playlist, playlist);
+  assert.deepEqual(duringRound.game.matchSeries.results.map(({ outcome }) => outcome), ["b", "interrupted"]);
+
+  // A phone has no local copy of the queue. A fresh phone model sees the same scheduled room round.
+  const phone = await countdownPhone(t);
+  phone.receiveRoom(duringRound.room.room);
+  assert.equal(phone.steeringRoundId, resumedId);
+  assert.equal(phone.votedRound.voteResult.modeId, playlist[1]);
+  finishRound(duringRound.game);
+  await startScheduledRound(duringRound.room, duringRound.game, playlist[0]);
+  assert.equal(duringRound.game.roundNumber, 3);
+  assert.deepEqual({ ...duringRound.game.round.score }, { a: 0, b: 2 });
 });
 
 async function phoneWithActions(t, send) {
