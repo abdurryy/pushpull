@@ -147,9 +147,11 @@ Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.m
 
 ## Switcheroo
 
-Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. Left and right swap for one teammate every 24 ticks and the warning appears four ticks beforehand. The room TV shows who flips next and the time until the swap, alongside whose steering is already reversed. Each phone says whose stick flips next. The result uses the usual Double Snake collision and timeout rules.
+Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. Left and right swap for one teammate every 24 ticks and the warning appears four ticks beforehand. The room TV names the current and upcoming players above the board. A second cue by each snake shows the next player's name and countdown, then the active player's name after the flip. The board cue appears only when there is space clear of both snakes, their arrows and pickups. Each phone says whose stick flips next. The result uses the usual Double Snake collision and timeout rules.
 
 - **Steady stick** restores normal steering for one tick when the teammates push the same horizontal direction while one stick is flipped.
 - **Pass the flip** hands the next flip to the other teammate for one phase if both tap within the warning. A new round resets the order and both charges.
 
 Run `node --test test/switcherooRules.test.mjs test/switcherooActions.test.mjs` to check the timing, ties and action windows. With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode switcheroo --seed 42` to check two flips and the team input mapping with four browser controllers. For a device check, reload a controller during a warning and check that the affected seat is still shown.
+
+For the remaining device check in #89, use the same Switcheroo task on the rail-only build and the build with the board cue. Set up two pairs, one TV at sofa distance and four phones. Ask each pair to plan a horizontal turn just before a flip. After the turn, ask what they expected and where they found that information. Record how many players predicted the timing, named the affected teammate and explained which way each person should push without help. Repeat one flip with reduced motion, then reload a controller during a flip and compare its restored cue to the TV. Record the build and observations on #89.

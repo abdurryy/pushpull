@@ -24,6 +24,7 @@ export function readPalette(element) {
     warning: token("--color-warning"),
     surface: token("--color-surface"),
     numbers: token("--font-numbers"),
+    bold: token("--weight-bold"),
     pickup: Object.fromEntries(Object.entries(pickupColors).map(function readColorCB([name, property]) {
       return [name, token(property)];
     })),
@@ -996,6 +997,56 @@ function paintAppleHold(frame, hold, snakes) {
   paintPickupArt(frame, centre, cell * 0.48 / 32, APPLE_ART);
 }
 
+function around({ x, y }, radius) {
+  return { left: x - radius, right: x + radius, top: y - radius, bottom: y + radius };
+}
+
+function overlaps(first, second) {
+  return first.left < second.right && first.right > second.left
+    && first.top < second.bottom && first.bottom > second.top;
+}
+
+function paintFlipCues(frame, board, snakes) {
+  if (!board.flipCues?.length) return;
+  const { context, cell, palette, boardWidth, boardHeight } = frame;
+  // Leave the steering chevrons around each head free as well as both bodies and the pickups.
+  const occupied = snakes.flatMap(function blockedBySnakeCB(snake) {
+    return snake.points.map(function blockedByPartCB(point, index) {
+      return around(point, cell * (index === 0 ? 1.15 : 0.55));
+    });
+  });
+  for (const pickup of [...board.apples, board.box].filter(Boolean)) occupied.push(around(toPixels(frame, pickup), cell * 0.55));
+
+  context.save();
+  context.font = palette.bold + " " + palette.textPx + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  const height = palette.textPx * 1.4;
+  for (const { team, text } of board.flipCues) {
+    const head = snakes.find(function matchingTeamCB(snake) { return snake.team === team; })?.points[0];
+    if (!head) continue;
+    const width = Math.min(context.measureText(text).width + cell * 0.4, cell * 7);
+    const left = Math.max(cell * 0.15, Math.min(head.x - width / 2, boardWidth - width - cell * 0.15));
+    const distance = cell * 1.2 + height / 2;
+    const area = [head.y - distance, head.y + distance].map(function candidateCB(y) {
+      return { left, right: left + width, top: y - height / 2, bottom: y + height / 2 };
+    }).find(function isFreeCB(candidate) {
+      return candidate.top >= 0 && candidate.bottom <= boardHeight
+        && !occupied.some(function blocksCueCB(other) { return overlaps(candidate, other); });
+    });
+    // The full cue stays in the TV rail when there is no clear space near the head.
+    if (!area) continue;
+    occupied.push(area);
+    context.beginPath();
+    context.roundRect(left, area.top, width, height, cell * 0.14);
+    context.fillStyle = palette.teamSoft[team];
+    context.fill();
+    context.fillStyle = palette.ink;
+    context.fillText(text, left + width / 2, area.top + height / 2, width - cell * 0.4);
+  }
+  context.restore();
+}
+
 // Everything about one snake that this frame needs: where its parts are, swallowed apples, and whether it flashes.
 function prepareSnake(frame, memory, snake, progress, effects) {
   const before = memory.previousBoard && memory.previousBoard.snakes.find(function sameTeamCB(other) {
@@ -1326,6 +1377,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
+  paintFlipCues(frame, board, snakes);
   board.apples.forEach(function paintAppleCB(apple) {
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;

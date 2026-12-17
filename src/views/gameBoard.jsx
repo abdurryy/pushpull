@@ -49,6 +49,7 @@ export function GameBoard(props) {
       box: props.box ?? null,
       effects: props.effects || [],
       pings: props.pings || [],
+      flipCues: props.flipCues || [],
       weather: props.weather || null,
       safeArea: props.safeArea,
       nextSafeArea: props.nextSafeArea,
@@ -82,6 +83,7 @@ export function GameBoard(props) {
       const ratio = window.devicePixelRatio || 1;
       element.width = Math.round(element.clientWidth * ratio);
       element.height = Math.round(element.clientHeight * ratio);
+      palette.textPx = parseFloat(getComputedStyle(element).fontSize) * ratio;
     }
 
     function paintACB(now) {
