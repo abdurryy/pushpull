@@ -14,6 +14,7 @@ import { SoundToggle } from "./soundToggle.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
+import { formatWeatherPlace, WeatherPlaceResults } from "./weatherPlaceResults.jsx";
 import "./lobbyView.css";
 
 // The address a phone opens after scanning: this same site, on the join screen with the code filled in.
@@ -27,7 +28,7 @@ function describeWeather(result, nearYou) {
   const weather = result.weather;
   const wet = weather.precipitation > 0 ? "rain or snow" : "dry";
   const light = weather.isDay ? "daytime" : "night";
-  const place = [result.city.name, result.city.country].filter(Boolean).join(", ");
+  const place = formatWeatherPlace(result.city);
   return place + (nearYou ? " (near you)" : "") + ": " + weather.windSpeed + " m/s wind, " + wet + ", " + light;
 }
 
@@ -58,10 +59,6 @@ export function LobbyView(props) {
 
   function weatherSubmitACB(event) {
     event.preventDefault();
-    props.onSearchWeather();
-  }
-
-  function retryWeatherACB() {
     props.onSearchWeather();
   }
 
@@ -128,35 +125,25 @@ export function LobbyView(props) {
       );
     }
     if (props.weatherStatus === "done") {
-      return <p className="lobby-weather-result">{describeWeather(props.weatherResult, true)}</p>;
+      return <p className="lobby-weather-result" role="status">{describeWeather(props.weatherResult, true)}</p>;
     }
     return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
   }
 
   function renderWeatherStatus() {
     if (props.weatherSource === "local") return renderLocalWeatherStatus();
-    if (props.weatherStatus === "idle") {
-      return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
-    }
-    if (props.weatherStatus === "loading") {
-      return <StatusMessage kind="searching">Checking the weather in {props.city}… You can start in clear conditions.</StatusMessage>;
-    }
-    if (props.weatherStatus === "error") {
-      return (
-        <StatusMessage kind="error" onRetry={retryWeatherACB}>
-          Couldn't get the weather. You can start in clear conditions.
-        </StatusMessage>
-      );
-    }
-    if (!props.weatherResult.city) {
-      return <StatusMessage kind="empty">No city with that name. Try another city or start in clear conditions.</StatusMessage>;
-    }
-    return <p className="lobby-weather-result">{describeWeather(props.weatherResult)}</p>;
+    return (
+      <WeatherPlaceResults searchStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
+        selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
+        onSearch={props.onSearchWeather} onChoosePlace={props.onChoosePlace}>
+        {props.weatherResult && <p className="lobby-weather-result" role="status">{describeWeather(props.weatherResult)}</p>}
+      </WeatherPlaceResults>
+    );
   }
 
   // The weather search works in every state, so the host can pick a city while players join.
   function renderWeather() {
-    const searching = props.weatherStatus === "loading";
+    const searching = props.weatherPlaceStatus === "loading";
     return (
       <section className="lobby-weather" aria-label="Weather">
         <form className="lobby-weather-form" onSubmit={weatherSubmitACB}>
@@ -168,7 +155,7 @@ export function LobbyView(props) {
             Check weather
           </button>
         </form>
-        <div className="lobby-weather-status" aria-live="polite">{renderWeatherStatus()}</div>
+        <div className="lobby-weather-status">{renderWeatherStatus()}</div>
       </section>
     );
   }
