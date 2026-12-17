@@ -12,7 +12,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 ### Try live weather without signing in
 
 1. Open the keyboard demo and expand **Weather settings**.
-2. Enter **Stockholm** and select **Check weather**. Wait for the message that the weather is ready.
+2. Enter **Stockholm** and select **Check weather**. If several cities match, choose by region or country. Wait for the message that the weather is ready.
 3. Select **Start round**. The weather summary below the board shows the city and current conditions used for that round.
 
 If the lookup is unavailable, the demo shows a status message and you can still start a round.
@@ -257,7 +257,7 @@ _Required in the mid-project review._
 - TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start match stays disabled (and says why) until each team has two players
 - Match settings in the TV lobby: Quick, Standard and Extended set the match length, mode vote and weather together. The host can still choose Best of 1, 3, 5 or 7 before starting. The format is saved to the room, so joined phones show it on the waiting screen (such as "Best of 5 · First to 3") and during the vote. It stays locked until a team wins
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
-- Local weather in the TV lobby: opening `/tv` finds the host's city from the IP address and uses its live weather, while a typed city still overrides it
+- The TV lobby can use weather near the host. A manual search in the lobby or keyboard demo lets players choose between cities with the same name by region or country.
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
