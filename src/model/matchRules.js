@@ -12,7 +12,7 @@ export function getMatchPreset(id) {
   return MATCH_PRESETS.find(function presetCB(preset) { return preset.id === id; });
 }
 
-export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH, playlist) {
+export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH, playlist, playlistFormat) {
   if (!MATCH_LENGTHS.includes(bestOf)) return null;
   return {
     bestOf,
@@ -21,7 +21,7 @@ export function createMatchSeries(bestOf = DEFAULT_MATCH_LENGTH, playlist) {
     results: [],
     nextRoundIndex: 1,
     winner: null,
-    ...(playlist?.length && { playlist: [...playlist] }),
+    ...(playlist?.length && { playlist: [...playlist], playlistFormat }),
   };
 }
 
