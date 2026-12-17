@@ -111,6 +111,8 @@
 .results-direction {
   font-weight: var(--weight-bold);
   color: var(--color-ink);
+  text-transform: capitalize;
+  white-space: nowrap;
 }
 
 .results-trivia-fallback {
@@ -132,27 +134,21 @@
   gap: var(--space-1);
 }
 
-.results-cursor {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-.results-cursor[data-state="Locking in"] {
-  font-weight: var(--weight-bold);
-}
-
-.results-cursor[data-state="Wrong answer"] {
-  color: var(--color-error);
-}
-
 .results-trivia-cues {
+  display: grid;
+  width: 100%;
+  gap: var(--space-2);
+}
+
+.results-team-cue {
   display: flex;
-  flex-wrap: wrap;
-  min-block-size: 1lh;
-  gap: var(--space-1) var(--space-5);
+  align-items: baseline;
+  gap: var(--space-2);
   font-weight: var(--weight-bold);
+}
+
+.results-team-cue[data-wrong="true"] > span:last-child {
+  color: var(--color-error);
 }
 
 .results-keys {
@@ -162,8 +158,11 @@
 }
 
 @media (min-width: 48rem) {
-  .results-answers {
+  .results-answers,
+  .results-trivia-cues {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .results-answers {
     grid-auto-rows: 1fr;
   }
   .results-cursors { min-block-size: calc(1lh + var(--space-2)); }
