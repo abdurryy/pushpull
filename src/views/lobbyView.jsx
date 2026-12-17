@@ -24,12 +24,19 @@ function joinUrl(code) {
 
 // One short line about the weather, e.g. "Stockholm, Sweden: 4 m/s wind, rain or snow, night".
 // "near you" marks the weather found from the host's location, so it reads as a guess the host can change.
-function describeWeather(result, nearYou) {
+// Without the place, e.g. "4 m/s wind, rain or snow, night", for when the list of matching cities already names it.
+function describeWeather(result, nearYou, withPlace = true) {
   const weather = result.weather;
   const wet = weather.precipitation > 0 ? "rain or snow" : "dry";
   const light = weather.isDay ? "daytime" : "night";
-  const place = formatWeatherPlace(result.city);
-  return place + (nearYou ? " (near you)" : "") + ": " + weather.windSpeed + " m/s wind, " + wet + ", " + light;
+  const conditions = weather.windSpeed + " m/s wind, " + wet + ", " + light;
+  if (!withPlace) return conditions;
+  return formatWeatherPlace(result.city) + (nearYou ? " (near you)" : "") + ": " + conditions;
+}
+
+// The weather line stays on one row of the rail, so a long one ends in "…" and the title shows all of it on hover.
+function weatherLine(text) {
+  return <p className="lobby-weather-result" role="status" title={text}>{text}</p>;
 }
 
 export function LobbyView(props) {
@@ -125,18 +132,20 @@ export function LobbyView(props) {
       );
     }
     if (props.weatherStatus === "done") {
-      return <p className="lobby-weather-result" role="status">{describeWeather(props.weatherResult, true)}</p>;
+      return weatherLine(describeWeather(props.weatherResult, true));
     }
     return <p className="lobby-muted">Search for a city to use its weather. Rounds start in clear conditions while no forecast is ready.</p>;
   }
 
   function renderWeatherStatus() {
     if (props.weatherSource === "local") return renderLocalWeatherStatus();
+    // With several matching cities the list beside the forecast already names the chosen place.
+    const withPlace = props.weatherPlaces.length <= 1;
     return (
       <WeatherPlaceResults searchStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
         selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
         onSearch={props.onSearchWeather} onChoosePlace={props.onChoosePlace}>
-        {props.weatherResult && <p className="lobby-weather-result" role="status">{describeWeather(props.weatherResult)}</p>}
+        {props.weatherResult && weatherLine(describeWeather(props.weatherResult, false, withPlace))}
       </WeatherPlaceResults>
     );
   }
