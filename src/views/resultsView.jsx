@@ -133,18 +133,29 @@ function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, wai
   );
 }
 
+function triviaTeamStatus(cursor, cancelled) {
+  if (cursor.wrong !== null) {
+    return cursor.needsRelease ? "Wrong answer · Release both sticks" : "Wrong answer · Choose another direction";
+  }
+  if (cursor.needsRelease) return "Release both sticks to aim";
+  if (cancelled) return "Directions conflict · Match sticks";
+  if (cursor.ticks > 0) return "Locking in · Keep holding";
+  if (cursor.index !== null) return "Aiming · Match directions";
+  return "Choose a direction";
+}
+
 function TriviaAnswers({ question, directions, cursors, cancelled }) {
   return (
     <>
       <h2 className="results-question">{question.question}</h2>
-      <p>Both teammates hold the same direction to submit an answer.</p>
+      <p>Use the arrow next to an answer. Both teammates hold that direction until it goes through.</p>
       <ol className="results-answers" aria-label="Answers">
         {question.answers.map(function answerCB(answer, index) {
           const direction = directions[index];
           return (
             <li key={direction} className="results-answer">
               <span className="results-direction">
-                <span aria-hidden="true">{arrows[direction]}</span><span className="visually-hidden">{direction}</span>
+                <span aria-hidden="true">{arrows[direction]}</span> {direction}
               </span>
               <span>{answer}</span>
               <div className="results-cursors">
@@ -152,12 +163,8 @@ function TriviaAnswers({ question, directions, cursors, cancelled }) {
                   const cursor = cursors[team];
                   const wrong = cursor.wrong === index;
                   if (!wrong && (cancelled[team] || cursor.index !== index)) return null;
-                  const state = wrong ? "Wrong answer" : cursor.ticks ? "Locking in" : "Aiming";
                   return (
-                    <span key={team} className="results-cursor" data-state={state}>
-                      <TeamChip team={team}>{teamName(team)}</TeamChip>
-                      <span> · {state}</span>
-                    </span>
+                    <TeamChip key={team} team={team}>{teamName(team)}</TeamChip>
                   );
                 })}
               </div>
@@ -167,9 +174,13 @@ function TriviaAnswers({ question, directions, cursors, cancelled }) {
       </ol>
       <div className="results-trivia-cues" role="status">
         {teams.map(function cueCB(team) {
-          if (cursors[team].wrong !== null) return <p key={team}>{teamName(team)}: Release both sticks to try again</p>;
-          if (cancelled[team]) return <p key={team}>{teamName(team)}: Sticks cancel</p>;
-          return null;
+          const cursor = cursors[team];
+          return (
+            <p key={team} className="results-team-cue" data-wrong={cursor.wrong !== null}>
+              <TeamChip team={team}>{teamName(team)}</TeamChip>
+              <span>{triviaTeamStatus(cursor, cancelled[team])}</span>
+            </p>
+          );
         })}
       </div>
     </>
@@ -236,6 +247,11 @@ export function ResultsView(props) {
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
+      {!props.pendingTie && props.result.winner && questionReady && (
+        <p className="results-cause" role="status">
+          {teamName(props.result.winner)} answered correctly. The answer was {props.triviaQuestion.correctAnswer}.
+        </p>
+      )}
       {props.summary ? (
         <MatchSummaryView summary={props.summary} rosters={props.teams} rematchChoices={props.rematchChoices} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
