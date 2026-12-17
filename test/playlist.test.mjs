@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createMatchSeries, nextPlaylistMode, recordMatchRound } from "../src/model/matchRules.js";
 import { buildPlaylist } from "../src/model/playlist.js";
 import { DOUBLE_SNAKE, listRoundModes, ORCHARD_SPRINT_CRATES, WRAPAROUND } from "../src/model/roundModes.js";
 
@@ -52,4 +53,23 @@ test("invalid seeds and round counts produce no playlist", function invalidOptio
   assert.deepEqual(buildPlaylist({ seed: 0x100000000, roundCount: 3 }), []);
   assert.deepEqual(buildPlaylist({ seed: 42, roundCount: 0 }), []);
   assert.deepEqual(buildPlaylist({ seed: 42, roundCount: 1.5 }), []);
+});
+
+test("only completed rounds consume a playlist slot and the queue cycles through draws", function nextModeCB() {
+  const playlist = buildPlaylist({ seed: 42, modeIds: [DOUBLE_SNAKE, WRAPAROUND] });
+  let series = createMatchSeries(3, playlist);
+
+  for (let index = 0; index < 7; index += 1) {
+    const next = playlist[index % playlist.length];
+    assert.equal(nextPlaylistMode(series), next);
+    series = recordMatchRound(series, "interrupted-" + index, "interrupted", next);
+    assert.equal(nextPlaylistMode(series), next);
+    series = recordMatchRound(series, "round-" + index, "tie", next);
+    assert.equal(recordMatchRound(series, "round-" + index, "tie", next), series);
+    assert.deepEqual(series.score, { a: 0, b: 0 });
+  }
+  series = recordMatchRound(series, "win-1", "a", nextPlaylistMode(series));
+  series = recordMatchRound(series, "win-2", "a", nextPlaylistMode(series));
+  assert.equal(series.winner, "a");
+  assert.equal(nextPlaylistMode(series), null);
 });
