@@ -2,9 +2,18 @@
 .match-settings {
   display: grid;
   flex-basis: 100%;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2) var(--space-5);
+}
+
+/* The TV lobby has no height to spare (design.md, Laptop hosts), so Best of and Mode format stack
+   beside the tall preset cards instead of taking full-width rows of their own. */
+.match-settings-column {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .match-settings-presets {
@@ -58,7 +67,6 @@
 
 
 .match-settings-format {
-  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -80,8 +88,13 @@
   outline-offset: var(--focus-offset);
 }
 
-.match-settings-format .match-settings-summary {
+.match-settings-next {
   font-weight: var(--weight-regular);
+}
+
+/* Without a playlist the line is empty, and it should not add a gap under the presets. */
+.match-settings-next:empty {
+  display: none;
 }
 
 .match-settings-mode-picker {
