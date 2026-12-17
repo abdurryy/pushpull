@@ -14,7 +14,7 @@ function coordinate(value) {
   return NaN;
 }
 
-// Resolves to the nearest city in the same shape as findCity: { name, country, latitude, longitude }.
+// Resolves to the nearest city with the coordinates needed to fetch its weather.
 // Rejects when the service can't place this IP address, so an unknown place is an error the lobby can explain.
 export function findLocalCity() {
   function localCityACB(data) {

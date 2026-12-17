@@ -26,7 +26,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   }
 
   function searchWeatherACB() {
-    props.model.findWeather();
+    props.model.findPlaces();
   }
 
   function chooseBestOfACB(bestOf) {
@@ -67,6 +67,9 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       weatherSource={props.model.weatherSource}
       weatherStatus={promiseStatus(weatherState)}
       weatherResult={weatherState.data}
+      weatherPlaceStatus={promiseStatus(props.model.placeSearchState)}
+      weatherPlaces={props.model.weatherPlaces}
+      selectedWeatherPlaceId={props.model.selectedWeatherPlaceId}
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
       matchStarted={matchSettings.locked}
       matchSettings={<MatchSettingsView options={matchSettings.options} bestOf={matchSettings.bestOf}
@@ -79,6 +82,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       onRemoveGuest={roomModel.removeGuest}
       onCityChange={cityChangedACB}
       onSearchWeather={searchWeatherACB}
+      onChoosePlace={props.model.choosePlace}
       onRetryLocalWeather={props.model.findLocalWeather}
       onStartRound={startRoundACB}
       lobbyEvents={roomModel.lobbyEvents}

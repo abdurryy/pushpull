@@ -16,15 +16,8 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
+import { formatWeatherPlace, WeatherPlaceResults } from "./weatherPlaceResults.jsx";
 import "./demoView.css";
-
-function renderWeatherStatus(status, city) {
-  if (status === "loading") return "Looking up weather…";
-  if (status === "error") return "Weather is unavailable. Try again or start without it.";
-  if (status === "done" && !city) return "No city found. Check the spelling or start without weather.";
-  if (city) return city + " weather is ready for the next round.";
-  return "Leave the city blank to play in ordinary conditions.";
-}
 
 // The space before each part keeps the words apart when a screen reader reads the title.
 function renderWeatherPartCB(part) {
@@ -301,9 +294,13 @@ export function DemoView(props) {
               <div className="demo-weather-form">
                 <input id="demo-city" value={props.cityQuery} onChange={cityChangeACB} />
                 <button className="button button-secondary" type="submit"
-                  disabled={!props.cityQuery.trim() || props.weatherStatus === "loading"} aria-busy={props.weatherStatus === "loading"}>Check weather</button>
+                  disabled={!props.cityQuery.trim() || props.weatherPlaceStatus === "loading"} aria-busy={props.weatherPlaceStatus === "loading"}>Check weather</button>
               </div>
-              <p role="status">{renderWeatherStatus(props.weatherStatus, props.weatherCity)}</p>
+              <WeatherPlaceResults searchStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
+                selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
+                onSearch={props.onSearch} onChoosePlace={props.onChoosePlace}>
+                {props.weatherPlace && <p role="status">{formatWeatherPlace(props.weatherPlace)} weather is ready for the next round.</p>}
+              </WeatherPlaceResults>
             </form>
           </details>
         )}

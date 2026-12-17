@@ -1,8 +1,9 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
+import { action } from "mobx";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode } from "./roundModes.js";
-import { getLocalWeather, getWeatherForCity } from "../api/weatherSource.js";
+import { getLocalWeather, getWeatherForPlace, searchPlaces } from "../api/weatherSource.js";
 
 // How many of the latest games the profile lists.
 const RECENT_MATCHES = 5;
@@ -44,6 +45,8 @@ export const model = {
   matchHistoryRetry: 0,
 
   cityQuery: "",
+  placeSearchState: {},
+  selectedWeatherPlaceId: null,
   weatherPromiseState: {},
   // The weather where the host is, found from the IP address when the TV lobby opens.
   localWeatherPromiseState: {},
@@ -160,13 +163,39 @@ export const model = {
   // The TV host types the city the group is playing in.
   setCityQuery(text) {
     // A forecast belongs to the search that produced it, even when it arrives late.
-    if (text.trim() !== this.cityQuery.trim()) resolvePromise(null, this.weatherPromiseState);
+    if (text.trim() !== this.cityQuery.trim()) {
+      resolvePromise(null, this.placeSearchState);
+      this.clearPlaceForecast();
+    }
     this.cityQuery = text;
   },
 
-  // The TV host asks for that city's live weather, which will change how the next round plays.
-  findWeather() {
-    resolvePromise(getWeatherForCity(this.cityQuery.trim()), this.weatherPromiseState);
+  clearPlaceForecast() {
+    this.selectedWeatherPlaceId = null;
+    resolvePromise(null, this.weatherPromiseState);
+  },
+
+  findPlaces() {
+    const query = this.cityQuery.trim();
+    if (!query) return;
+    this.clearPlaceForecast();
+    const request = searchPlaces(query);
+    resolvePromise(request, this.placeSearchState);
+    request.then(action("chooseSingleWeatherPlace", places => {
+      // Only a current search may choose a place automatically.
+      if (this.placeSearchState.promise === request && places.length === 1) this.choosePlace(places[0].id);
+    }), function searchFailedACB() { /* resolvePromise already makes the error available to the view. */ });
+  },
+
+  get weatherPlaces() {
+    return this.placeSearchState.data ?? [];
+  },
+
+  choosePlace(id) {
+    const place = this.weatherPlaces.find(function matchesIdCB(candidate) { return candidate.id === id; });
+    if (!place) return;
+    this.selectedWeatherPlaceId = place.id;
+    resolvePromise(getWeatherForPlace(place), this.weatherPromiseState);
   },
 
   // Opening the TV lobby looks up the weather where the host is (#229). It runs once; after a failure the
