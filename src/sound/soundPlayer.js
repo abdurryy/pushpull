@@ -61,7 +61,8 @@ export function setMuted(value) {
   applyMute();
 }
 
-// Call from the TV's start button so a cue can play after the press has ended.
+// Call from the TV's start button so a cue can play after the press has ended. MusicTrack also calls it while a
+// screen waits, because making the AudioContext can stop the page for 0.2 s (#152).
 export function prepareSound() {
   if (muted) return;
   audio();
