@@ -16,7 +16,8 @@
     "frames:crash": "node .agents/skills/game-feel/scripts/capture-frames.mjs \"/components\" --click=Crash --selector=.gallery-board --name=crash",
     "sounds": "node .agents/skills/game-audio/scripts/render-audio.mjs",
     "art": "node scripts/drawModeArt.mjs",
-    "gifs": "node scripts/captureModeGifs.mjs"
+    "gifs": "node scripts/captureModeGifs.mjs",
+    "perf": "node scripts/measureBoardFrames.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
