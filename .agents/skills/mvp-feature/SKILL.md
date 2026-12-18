@@ -25,7 +25,7 @@ Read with it: `docs/course/project/keeping-presenter-simple.md` (the rules and w
 1. The issue: its Approach and Acceptance criteria are the spec.
 2. keeping-presenter-simple.md, all of it.
 3. The nearest existing feature, as a pattern to copy:
-   - Fetching data: `PushPullModel.findWeather` + `resolvePromise.js` + the weather search in `lobbyPresenter.jsx` + `lobbyView.jsx`.
+   - Fetching data: `PushPullModel.findPlaces` and `choosePlace` + `resolvePromise.js` + the weather search in `lobbyPresenter.jsx` + `lobbyView.jsx`.
    - Auth: `persistence/firebaseAuth.js` (`connectAuthToModel`) + `loginPresenter.jsx`.
    - Live sync with Firebase: `model/RoomModel.js` + `persistence/roomSync.js`.
    - A clock as a side effect: the `reaction` at the bottom of `model/DemoModel.js`.
@@ -38,7 +38,8 @@ Before code, write a table like this in the issue or PR:
 | The user... | View event | Presenter handler | Model method | Side effect |
 |---|---|---|---|---|
 | types a city | `onCityChange(text)` | `cityChangedACB` | `setCityQuery(text)` | none |
-| presses "Check weather" | `onSearch()` | `searchRequestedACB` | `findWeather()` | fetch through `src/api/weatherSource.js` |
+| presses "Check weather" | `onSearchWeather()` | `searchWeatherACB` | `findPlaces()` | `searchPlaces` in `src/api/weatherSource.js` finds matching cities |
+| picks one of the cities | `onChoosePlace(id)` | none: the presenter passes `model.choosePlace` | `choosePlace(id)` | `getWeatherForPlace` fetches its weather |
 | changes their name | `onNameChange(text)` | `nameChangedACB` | `setDisplayName(text)` | a `reaction` saves the profile |
 
 If a row needs two model methods, write one model method that does both.
@@ -50,11 +51,12 @@ If a row needs two model methods, write one model method that does both.
 - Async data goes through a promise state:
 
 ```js
-// In the model (pattern from the course lab, see resolvePromise.js)
-weatherPromiseState: {},
+// In the model (pattern from the course lab, see resolvePromise.js).
+// Shortened from PushPullModel.findPlaces, which also clears an old forecast and picks a lone match.
+placeSearchState: {},
 
-findWeather() {
-  resolvePromise(getWeatherForCity(this.cityQuery.trim()), this.weatherPromiseState);
+findPlaces() {
+  resolvePromise(searchPlaces(this.cityQuery.trim()), this.placeSearchState);
 },
 ```
 
@@ -95,14 +97,14 @@ import { promiseStatus } from "../model/resolvePromise.js";
 import { WeatherView } from "../views/weatherView.jsx";
 
 export const WeatherPresenter = observer(function WeatherPresenter(props) {
-  const promiseState = props.model.weatherPromiseState;
+  const promiseState = props.model.placeSearchState;
 
   function cityChangedACB(text) {
     props.model.setCityQuery(text);   // exactly one model method per event
   }
 
-  function searchRequestedACB() {
-    props.model.findWeather();
+  function searchWeatherACB() {
+    props.model.findPlaces();
   }
 
   return (
@@ -112,7 +114,7 @@ export const WeatherPresenter = observer(function WeatherPresenter(props) {
       result={promiseState.data}
       error={promiseState.error}
       onCityChange={cityChangedACB}
-      onSearch={searchRequestedACB}
+      onSearchWeather={searchWeatherACB}
     />
   );
 });
