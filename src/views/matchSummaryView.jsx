@@ -67,14 +67,17 @@ function ModeStrip({ rounds }) {
 // "Play again?" leads the right side (#308): each option with the avatars of the players who picked it, and who is
 // still deciding. As in the tested prototype, the rows show initials and no counts: testers read bare numbers as
 // something other than votes. The names of players still deciding stay on screen.
-function PlayAgain({ choices }) {
+// headingLevel is one below the podium title, and the rows sit one below "Play again?".
+function PlayAgain({ choices, headingLevel }) {
+  const Heading = "h" + headingLevel;
   return (
     <section className="summary-play" aria-labelledby="summary-play-title">
       <div className="summary-play-heading">
-        <h2 id="summary-play-title">Play again?</h2>
+        <Heading id="summary-play-title" className="summary-play-title">Play again?</Heading>
         <p>Pick on your phone</p>
       </div>
-      <VoteOptions choices={choices.options} waiting={choices.waiting} waitingTitle="Still deciding" showCounts={false} avatarsOnly />
+      <VoteOptions choices={choices.options} waiting={choices.waiting} waitingTitle="Still deciding" showCounts={false} avatarsOnly
+        headingLevel={headingLevel + 1} />
     </section>
   );
 }
@@ -99,7 +102,7 @@ export function MatchSummaryView({ summary, rosters, rematchChoices, roomCode, w
           return <TeamPanel key={team} team={team} wins={score[team]} players={rosters?.[team] || []} winner={winner} />;
         })}
       </div>
-      {rematchChoices && <PlayAgain choices={rematchChoices} />}
+      {rematchChoices && <PlayAgain choices={rematchChoices} headingLevel={headingLevel + 1} />}
       {/* The host's buttons fill the space under the podium. The status sits beside them, so it never adds a row. */}
       <div className="summary-actions">
         <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
