@@ -194,7 +194,7 @@
   gap: var(--space-4);
 }
 
-.summary-play-heading h2 {
+.summary-play-title {
   flex: none;
   margin: 0;
   font-family: var(--font-display);
@@ -228,7 +228,7 @@
   justify-content: end;
 }
 
-.summary-play .vote-option h2 {
+.summary-play .vote-option-title {
   font-family: var(--font-display);
   line-height: 1.1;
 }

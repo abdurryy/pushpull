@@ -1,4 +1,5 @@
 // View component: lists each option (a mode, or a Play again choice), who picked it and the players still deciding.
+// headingLevel lets a page that nests the rows under its own headings (the results podium) keep its heading order.
 import { VoteAvatar } from "./accountAvatar.jsx";
 import "./voteOptions.css";
 
@@ -20,7 +21,9 @@ function VoterNames({ players, voterId, avatarsOnly = false }) {
   );
 }
 
-export function VoteOptions({ choices, waiting = [], waitingTitle = "Still voting", showCounts = true, avatarsOnly = false, winnerId, savedMode, canVote, onVote, voterId, team }) {
+export function VoteOptions({ choices, waiting = [], waitingTitle = "Still voting", showCounts = true, avatarsOnly = false, winnerId, savedMode, canVote, onVote, voterId, team,
+  headingLevel = 2 }) {
+  const Heading = "h" + headingLevel;
   function chooseACB(event) { onVote(event.currentTarget.value); }
   return (
     <>
@@ -35,7 +38,7 @@ export function VoteOptions({ choices, waiting = [], waitingTitle = "Still votin
                   aria-pressed={picked} disabled={!canVote} onClick={chooseACB}>{choice.label}</button>
               ) : (
                 <div className="vote-option-heading">
-                  <h2>{choice.label}</h2>
+                  <Heading className="vote-option-title">{choice.label}</Heading>
                   {showCounts && (
                     <span className="numbers" aria-label={(choice.voters?.length ?? 0) + " votes"}>{choice.voters?.length ?? 0}</span>
                   )}
@@ -49,7 +52,7 @@ export function VoteOptions({ choices, waiting = [], waitingTitle = "Still votin
       </div>
       {waiting.length > 0 && (
         <section className="vote-waiting" aria-label={waitingTitle} data-last-voter={waiting.length === 1}>
-          <h2>{waitingTitle}</h2>
+          <Heading className="vote-waiting-title">{waitingTitle}</Heading>
           <VoterNames players={waiting} voterId={voterId} />
         </section>
       )}

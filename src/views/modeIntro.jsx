@@ -12,11 +12,13 @@ function renderActionCB(action) {
   );
 }
 
-export function ModeIntro({ goal, rule, actions = [], children }) {
+// headingLevel lets a page that embeds the card under its own headings (the /components gallery) keep its heading order.
+export function ModeIntro({ goal, rule, actions = [], children, headingLevel = 2 }) {
+  const Heading = "h" + headingLevel;
   return (
     <section className="mode-intro" aria-labelledby="mode-intro-goal">
       <div className="mode-intro-rules">
-        <h2 id="mode-intro-goal" className="mode-intro-goal">{goal}</h2>
+        <Heading id="mode-intro-goal" className="mode-intro-goal">{goal}</Heading>
         <p>{rule}</p>
       </div>
       {children}
