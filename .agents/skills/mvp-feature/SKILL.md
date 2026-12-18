@@ -97,7 +97,8 @@ import { promiseStatus } from "../model/resolvePromise.js";
 import { WeatherView } from "../views/weatherView.jsx";
 
 export const WeatherPresenter = observer(function WeatherPresenter(props) {
-  const promiseState = props.model.placeSearchState;
+  const placeState = props.model.placeSearchState;      // the cities that match the search
+  const weatherState = props.model.weatherPromiseState; // the chosen city's forecast
 
   function cityChangedACB(text) {
     props.model.setCityQuery(text);   // exactly one model method per event
@@ -107,14 +108,20 @@ export const WeatherPresenter = observer(function WeatherPresenter(props) {
     props.model.findPlaces();
   }
 
+  // Each promise state gets its own status, so the View can show "Searching…" and "Loading the forecast…" apart.
+  // choosePlace is passed as it is: autoBind (Step 3) keeps it working as a callback.
   return (
     <WeatherView
       city={props.model.cityQuery}
-      status={promiseStatus(promiseState)}
-      result={promiseState.data}
-      error={promiseState.error}
+      placeStatus={promiseStatus(placeState)}
+      places={props.model.weatherPlaces}
+      placeError={placeState.error}
+      weatherStatus={promiseStatus(weatherState)}
+      weather={weatherState.data}
+      weatherError={weatherState.error}
       onCityChange={cityChangedACB}
       onSearchWeather={searchWeatherACB}
+      onChoosePlace={props.model.choosePlace}
     />
   );
 });
