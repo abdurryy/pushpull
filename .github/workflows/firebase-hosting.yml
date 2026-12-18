@@ -68,6 +68,23 @@ jobs:
           : "${VITE_FIREBASE_APP_ID:?Missing Firebase app ID}"
           npm run build
 
+      # The rules go live before the site that writes their new paths (#496).
+      # Only pushes to main run this step, so a pull request never changes the live rules.
+      # If it fails, the job stops here and the live site isn't published.
+      - name: Deploy the Realtime Database rules
+        if: github.event_name == 'push'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_HOSTING_SERVICE_ACCOUNT }}
+        shell: bash
+        run: |
+          : "${FIREBASE_SERVICE_ACCOUNT:?Missing Firebase service account}"
+          key_dir=$(mktemp -d)
+          trap 'rm -rf -- "$key_dir"' EXIT
+          umask 077
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$key_dir/key.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$key_dir/key.json"
+          npx --yes firebase-tools@15.37.0 deploy --only database --project pushpull-1df2e --non-interactive
+
       - name: Publish to the live site
         if: github.event_name == 'push'
         uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a # v0
