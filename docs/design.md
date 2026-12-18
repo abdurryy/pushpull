@@ -144,7 +144,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
 | Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
-| Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | None of its own: the board's heading and the vote status already name the mode, and `go` plays when the round starts | None: each phone already shows the winning mode under the vote |
+| Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | `nextMode` (#151): a soft swoosh as the arrows glide, then marimba D5 and A5 as the name rises. The open fifth sounds unfinished, and `go` answers it with a C major chord when the round starts. Once per round, keyed like the reveal, and only on the TV | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
 | A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event feed names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
 | Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
@@ -259,6 +259,7 @@ The model adds an action event only when the host confirms the action, with the 
 | Round | `round`, with the last-10-seconds layer | The countdown, the board's events from the Game feel table, and `win` or `tie` as the round ends | In the round header |
 | Results, a team won | `results` | None | In the results header |
 | Results, tied (trivia tie-break) | `trivia` | None | In the results header |
+| Next-mode reveal | None: the results track stops, which leaves room for the cue | `nextMode` once as the reveal starts, then the countdown's `roundClash`, `count` and `go` | In the round header |
 
 - **No replays.** `SoundCues` treats the event ids already in the list when it mounts as played, so a TV that reloads or resumes a room doesn't replay old sounds.
 
@@ -269,6 +270,7 @@ The model adds an action event only when the host confirms the action, with the 
 - **Never sound alone.** Every sound has a picture that says the same thing (see the Game feel table), so deaf players and muted TVs miss nothing.
 - **Where it lives:** `src/sound/` (`instruments.js`, `effects.js` with one function per event, `actionEffects.js` with the mode action cues, `music.js` with the tracks as note patterns, `soundPlayer.js` with the mix and the music clock). Sound is output, like a View: Views use it through `MusicTrack`, `SoundCues` and `SoundToggle` (Shared components), and the model never imports it. Try every sound on `/components`.
 - **Check levels before you ship a sound:** `node .agents/skills/game-audio/scripts/render-audio.mjs` renders every effect and track to WAV files and warns about clipping and effects that are much louder or quieter than the rest.
+- **The next-mode cue (#151)** measured -8.0 dBFS peak and -16.6 dB loudness with no warnings: in the middle of the effects (median about -17 dB) and about 5 dB above the music (-21 to -23 dB). Nobody has listened to it on real speakers yet. The listening check in #110 covers it.
 
 ## Components
 
