@@ -125,7 +125,7 @@ Keep an empty TV room open at `/room`. In a second tab on the same site, open `/
 
 For local testing, start the Auth and Realtime Database emulators and run Vite with `VITE_USE_FIREBASE_EMULATORS=true`. In the Emulator UI, set `roomTesters/<host-auth-uid>` to the boolean `true` in the Realtime Database. Use the mock TV account's UID from the Authentication tab. Run the rules check with `node test/roomTestSuite.emulator.mjs` while the emulators are running.
 
-For a deployed build, publish the matching `database.rules.json` using the team's Firebase rules deployment workflow. A Firebase administrator can grant or revoke access by setting or removing the same boolean entry for a teammate's Auth UID in the deployed database. The browser cannot grant access, and even a tester can only operate their own empty rooms.
+For a deployed build, the matching `database.rules.json` goes live when its pull request merges (see [Deploying](#deploying)). A Firebase administrator can grant or revoke access by setting or removing the same boolean entry for a teammate's Auth UID in the deployed database. The browser cannot grant access, and even a tester can only operate their own empty rooms.
 
 ## Git and pull requests
 
@@ -235,6 +235,8 @@ npx --yes firebase-tools@15.37.0 emulators:exec --project demo-pushpull --only a
 ## Deploying
 
 The Firebase Hosting workflow builds and publishes the app on every push to `main`. Pull requests from branches in this repository get a temporary preview link in a comment. The production site is linked in README. Preview links can be used to try the UI, and Google sign-in on a preview requires that its hostname be added to Firebase Authentication's authorized domains.
+
+The same push also deploys `database.rules.json` to the live Realtime Database, before it publishes the site, so new rules are in place before the code that needs them. Nobody needs to run `firebase deploy --only database` by hand any more. If the rules deploy fails, the site isn't published either: fix the rules or the credentials and re-run the workflow. Pull request previews never change the live rules, so a rules change only takes effect after merge. The step uses the `FIREBASE_HOSTING_SERVICE_ACCOUNT` secret, whose service account needs the **Firebase Realtime Database Admin** role in Google Cloud IAM.
 
 Deploy early and often (the course suggests Firebase Hosting). Don't deploy minified code: keep `minify: false` in `vite.config.js`.
 
