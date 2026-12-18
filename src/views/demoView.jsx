@@ -1,5 +1,5 @@
 // View: shows the local or room game board for the current mode, keyboard controls, and round results.
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, memo, useEffect, useRef } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { PushMark } from "./pushMark.jsx";
 import { GameBoard } from "./gameBoard.jsx";
@@ -96,6 +96,82 @@ function wallTimer(round, tickMs) {
   return <span className="demo-weather-part" role={round.wallWarning ? "timer" : undefined}>{text}</span>;
 }
 
+// The parts below change seldom or never during a round. memo() skips re-rendering them on each game tick and
+// key press while their props stay the same, which keeps every tick short on a slow screen (#502).
+
+// The score bar changes once a second, the Lucky Box notice when a box opens or moves.
+const MemoScoreBar = memo(ScoreBar);
+const MemoLuckyBoxNotice = memo(LuckyBoxNotice);
+
+const KeyboardGuide = memo(function KeyboardGuide({ keyGroups, actions, actionKeyLabels, showActionKeys }) {
+  return (
+    <section className="demo-keys" aria-labelledby="demo-keys-title">
+      <h2 id="demo-keys-title">Keyboard controls</h2>
+      <p>Match your teammate’s direction on the board. Key order: ↑ ← ↓ →.</p>
+      {showActionKeys && (
+        <p>Action keys for A1, A2, B1 and B2: {actions.map(function actionKeysCB(action, slot) {
+          return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {actionKeyLabels[slot].join(", ")}</Fragment>;
+        })}.</p>
+      )}
+      <ul>
+        {keyGroups.map(function renderKeysCB(group) {
+          return (
+            <li key={group.player}>
+              <strong>Player {group.player}</strong>
+              <span>{group.keys.map(function keyCB(key) { return <kbd key={key}>{key}</kbd>; })}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+});
+
+const WeatherOptions = memo(function WeatherOptions(props) {
+  function cityChangeACB(event) { props.onCityChange(event.target.value); }
+  function searchACB(event) {
+    event.preventDefault();
+    props.onSearch();
+  }
+  return (
+    <details className="demo-weather-options">
+      <summary>Weather settings</summary>
+      <form className="demo-weather" onSubmit={searchACB}>
+        <label htmlFor="demo-city">Weather city (optional)</label>
+        <div className="demo-weather-form">
+          <input id="demo-city" value={props.cityQuery} onChange={cityChangeACB} />
+          <button className="button button-secondary" type="submit"
+            disabled={!props.cityQuery.trim() || props.placeStatus === "loading"} aria-busy={props.placeStatus === "loading"}>Check weather</button>
+        </div>
+        <WeatherPlaceResults searchStatus={props.placeStatus} places={props.places}
+          selectedId={props.selectedPlaceId} forecastStatus={props.forecastStatus}
+          onSearch={props.onSearch} onChoosePlace={props.onChoosePlace}>
+          {props.place && <p role="status">{formatWeatherPlace(props.place)} weather is ready for the next round.</p>}
+        </WeatherPlaceResults>
+      </form>
+    </details>
+  );
+});
+
+// A router Link costs more to re-render than the rest of the page, so the links sit in their own memo part.
+const DemoLinks = memo(function DemoLinks() {
+  return (
+    <nav className="demo-links" aria-label="Demo navigation">
+      <Link to="/">Back to home</Link>
+      <Link to="/components">Test components and sound</Link>
+    </nav>
+  );
+});
+
+const RoomRosters = memo(function RoomRosters({ teams }) {
+  return (
+    <>
+      <TeamRoster team="a" players={teams.a} />
+      <TeamRoster team="b" players={teams.b} />
+    </>
+  );
+});
+
 export function DemoView(props) {
   const arena = useRef(null);
   const { onClearKeys, onExit, playing } = props;
@@ -138,18 +214,12 @@ export function DemoView(props) {
 
   function keyDownACB(event) { handleKeyACB(event, true); }
   function keyUpACB(event) { handleKeyACB(event, false); }
-  function cityChangeACB(event) { props.onCityChange(event.target.value); }
-  function searchACB(event) {
-    event.preventDefault();
-    props.onSearch();
-  }
 
   const { round, roundNumber, seconds, weather, teamStopReasons } = props;
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   const holdLabel = appleHoldLabel(props.appleHold);
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
   const walls = wallTimer(round, props.tickMs);
-
   const gameBoard = (
     <main className={roomMode ? "demo demo-room" : "demo demo-local"}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
@@ -189,7 +259,7 @@ export function DemoView(props) {
         )}
       </div>
       <div className="demo-playfield">
-        <ScoreBar
+        <MemoScoreBar
           scoreA={score.a}
           scoreB={score.b}
           title={roomMode ? roomScoreTitle(props.interrupted, roundNumber, playing, weather, props.modeId, walls) : walls}
@@ -202,7 +272,7 @@ export function DemoView(props) {
           winsNeeded={props.winsNeeded}
         />
         {props.crate && !props.interrupted && (roomMode || playing) && (
-          <LuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
+          <MemoLuckyBoxNotice event={props.luckyResult} box={playing && props.box} playing={playing} refill={props.crate === "refill"} />
         )}
         {/* The space the board may fill: on a TV the board takes the largest size that fits it (demoView.css). */}
         <div className={"demo-board-space" + (playing && props.switcherooCue ? " demo-board-space-flips" : "")} style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
@@ -262,54 +332,16 @@ export function DemoView(props) {
         )}
       </div>
       <div className="demo-guide">
-        {roomMode ? (
-          <>
-            <TeamRoster team="a" players={props.teams.a} />
-            <TeamRoster team="b" players={props.teams.b} />
-          </>
-        ) : <section className="demo-keys" aria-labelledby="demo-keys-title">
-          <h2 id="demo-keys-title">Keyboard controls</h2>
-          <p>Match your teammate’s direction on the board. Key order: ↑ ← ↓ →.</p>
-          {(props.checkpointGoal || props.holdGoal) && (
-            <p>Action keys for A1, A2, B1 and B2: {props.modeActions.map(function actionKeysCB(action, slot) {
-              return <Fragment key={action.id}>{slot > 0 && ". "}{action.label}: {props.actionKeyLabels[slot].join(", ")}</Fragment>;
-            })}.</p>
-          )}
-          <ul>
-            {props.keyGroups.map(function renderKeysCB(group) {
-              return (
-                <li key={group.player}>
-                  <strong>Player {group.player}</strong>
-                  <span>{group.keys.map(function keyCB(key) { return <kbd key={key}>{key}</kbd>; })}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>}
+        {roomMode ? <RoomRosters teams={props.teams} /> : (
+          <KeyboardGuide keyGroups={props.keyGroups} actions={props.modeActions} actionKeyLabels={props.actionKeyLabels}
+            showActionKeys={Boolean(props.checkpointGoal || props.holdGoal)} />
+        )}
         {!roomMode && !playing && (
-          <details className="demo-weather-options">
-            <summary>Weather settings</summary>
-            <form className="demo-weather" onSubmit={searchACB}>
-              <label htmlFor="demo-city">Weather city (optional)</label>
-              <div className="demo-weather-form">
-                <input id="demo-city" value={props.cityQuery} onChange={cityChangeACB} />
-                <button className="button button-secondary" type="submit"
-                  disabled={!props.cityQuery.trim() || props.weatherPlaceStatus === "loading"} aria-busy={props.weatherPlaceStatus === "loading"}>Check weather</button>
-              </div>
-              <WeatherPlaceResults searchStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
-                selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
-                onSearch={props.onSearch} onChoosePlace={props.onChoosePlace}>
-                {props.weatherPlace && <p role="status">{formatWeatherPlace(props.weatherPlace)} weather is ready for the next round.</p>}
-              </WeatherPlaceResults>
-            </form>
-          </details>
+          <WeatherOptions cityQuery={props.cityQuery} placeStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
+            selectedPlaceId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus} place={props.weatherPlace}
+            onCityChange={props.onCityChange} onSearch={props.onSearch} onChoosePlace={props.onChoosePlace} />
         )}
-        {!roomMode && (
-          <nav className="demo-links" aria-label="Demo navigation">
-            <Link to="/">Back to home</Link>
-            <Link to="/components">Test components and sound</Link>
-          </nav>
-        )}
+        {!roomMode && <DemoLinks />}
       </div>
     </main>
   );

@@ -6,6 +6,7 @@
 //         npm run perf -- --throttle 4       the CPU four times slower, like a modest laptop or TV browser
 //         npm run perf -- --reduced-motion   the low-motion painting path
 //         npm run perf -- --rematches 6      six busy minutes of Double Snake on one page, to watch memory
+//         npm run perf -- --mode double-snake  one mode only
 import { parseArgs } from "node:util";
 import { cpus, totalmem } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
@@ -19,6 +20,7 @@ const { values: options } = parseArgs({
     rematches: { type: "string", default: "0" },
     headless: { type: "boolean", default: false },
     seconds: { type: "string", default: "60" },
+    mode: { type: "string" },
   },
 });
 
@@ -229,7 +231,8 @@ async function main() {
     if (count > 0) {
       await rematches(page, cdp, count, busyMs);
     } else {
-      for (const mode of MODES) await playMode(page, cdp, mode, busyMs);
+      const modes = options.mode ? [options.mode] : MODES;
+      for (const mode of modes) await playMode(page, cdp, mode, busyMs);
     }
   } finally {
     await browser.close();
