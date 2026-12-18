@@ -35,8 +35,8 @@
   border: var(--focus-offset) solid var(--color-surface);
 }
 
-.vote-option h2,
-.vote-waiting h2 {
+.vote-option-title,
+.vote-waiting-title {
   margin: 0;
   font-size: inherit;
 }
