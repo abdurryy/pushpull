@@ -1,5 +1,5 @@
 // Dev tool (not app code): saves screenshots of app routes at phone, laptop and TV sizes, so UI work can be checked by eye.
-// Usage:  npm run shots -- "/tv" "/play/login" [--js="myModel.findWeather()"]
+// Usage:  npm run shots -- "/tv" "/play/login" [--js="myModel.setCityQuery('Stockholm'); myModel.findPlaces()"]
 // Options: --click="Enter controller" presses a button by its text first (repeat it for more, in order)
 //          --name=controller saves this run in its own folder (default: named after the first route)
 //          --sizes=laptop,tv takes only these sizes (default: all five, see SIZES)
