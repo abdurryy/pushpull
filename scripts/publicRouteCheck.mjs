@@ -3,10 +3,20 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 
+// Apples and crates are placed with Math.random when a round starts. Fixing it before
+// "Start round" gives the same board on every run, with the apple in the bottom-right
+// corner, away from the paths the keyboard checks steer along (#499).
+async function fixBoard(page) {
+  await page.evaluate(function fixRandomACB() {
+    Math.random = function sameNumberACB() { return 0.99; };
+  });
+}
+
 async function checkClosingWalls(page, baseUrl) {
   console.log("Checking Closing Walls warning, contraction and keyboard replay");
   await page.goto(new URL("/demo?mode=closing-walls", baseUrl).href);
   await page.getByRole("heading", { name: "Closing Walls", exact: true }).waitFor();
+  await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText(/^Walls close in/).waitFor();
   await page.evaluate(async function watchAreaACB() {
@@ -38,6 +48,7 @@ async function checkKeyboardWraparound(page, baseUrl) {
   console.log("Checking /demo?mode=wraparound and replay");
   await page.goto(new URL("/demo?mode=wraparound", baseUrl).href);
   await page.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
+  await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText("Round 1", { exact: true }).waitFor();
   await page.evaluate(async function observeSeamACB() {
@@ -63,6 +74,10 @@ async function checkKeyboardWraparound(page, baseUrl) {
     demoModel.tick();
     if (!window.wraparoundCrossed() || !demoModel.playing) throw new Error("A wrapped reverse moved or crashed.");
     demoModel.tick(demoModel.deadline);
+    // Equal snakes draw on timeout. A snake that ate an apple wins, and no tie-break appears.
+    if (demoModel.round.outcome !== "tie") {
+      throw new Error("Wraparound round ended with a winner, so there is no tie-break to accept.");
+    }
   });
   await page.keyboard.up("s");
   await page.keyboard.up("g");
@@ -119,6 +134,7 @@ async function checkInSyncKeyboard(page, baseUrl) {
   console.log("Checking In Sync keyboard agreement and replay");
   await page.goto(new URL("/demo?mode=in-sync", baseUrl).href);
   await page.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
+  await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText("Round 1", { exact: true }).waitFor();
   await page.evaluate(async function observeInSyncACB() {
