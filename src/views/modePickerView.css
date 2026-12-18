@@ -116,3 +116,20 @@
   .mode-picker-grid .mode-tile { padding: var(--space-2); }
   .mode-picker-detail { gap: var(--space-1); min-height: 0; }
 }
+
+/* A phone can open the picker from a shared link. Below the phone breakpoint (design.md) four tiles a row would
+   break the names mid-word, so two tiles a row; on a short phone held sideways, two rows don't fit. On both, the
+   page scrolls instead of cutting off the picked mode. A laptop or TV never matches this rule. */
+@media (max-width: 37.5rem), (max-height: 30rem) {
+  .mode-picker {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+  }
+  /* The rows may scroll here, so the tiles can share the full width and keep their names whole. */
+  .mode-picker-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 37.5rem) {
+  .mode-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

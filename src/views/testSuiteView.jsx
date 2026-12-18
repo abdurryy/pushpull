@@ -28,7 +28,7 @@ export function TestSuiteView(props) {
       return (
         <>
           <StatusMessage kind="empty">Sign in with the same account you use on the TV.</StatusMessage>
-          <Link className="button" to="/room/login">Sign in with Google</Link>
+          <Link className="button" to="/room/login"><span className="icon" aria-hidden="true">login</span>Sign in with Google</Link>
         </>
       );
     }
