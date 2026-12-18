@@ -57,6 +57,40 @@ The one hitch is **the press on *Start round* on a fresh page: the page stops fo
 
 The low-motion path paints the same layers without movement, so it costs about the same per frame. The long frames have the same causes as above: the game tick, *Play another round*, and the `AudioContext` on Double Snake's start (412 ms here). The single 663 ms frame in Closing Walls had only 10 ms of script, so the browser was busy outside the page (one-off, not seen again).
 
+## The fix: make the sound system before the round
+
+`MusicTrack` now creates the `AudioContext` while a screen waits, so the first *Start round* press no longer has to. A muted screen still makes none. Measured again the same way, with 30-second busy windows:
+
+| Double Snake start | Worst frame | Long frame and its script |
+| --- | --- | --- |
+| Full speed, before | 233 ms | 247 ms, 234 ms in the click |
+| Full speed, after | **33 ms** | none |
+| CPU 4× slower, before | 300 ms | 313 ms, 263 ms in the click |
+| CPU 4× slower, after | **117 ms** | 128 ms, 83 ms in the click |
+| CPU 4× slower, reduced motion, before | 450 ms | 468 ms, 412 ms in the click |
+| CPU 4× slower, reduced motion, after | **83 ms** | 107 ms, 68 ms in the click |
+
+What is left of the click on a slow CPU is React rendering the round, the same cost as each game tick ([#502](https://github.com/abdurryy/pushpull/issues/502)). At full speed every mode still holds 60 fps in the busy window, with no frame over 33 ms except 8 short ones in Closing Walls.
+
+## Memory over rematches
+
+Double Snake with rain, wind and night on one page for five busy minutes, about 50 rounds with a handoff after each. Measured after a forced garbage collection, at full speed, with the fix:
+
+| After | JavaScript heap | DOM nodes | Event listeners |
+| --- | --- | --- | --- |
+| Page loaded | 4.3 MB | 220 | 171 |
+| 1 minute | 6.5 MB | 172 | 168 |
+| 2 minutes | 6.5 MB | 78 | 168 |
+| 3 minutes | 6.7 MB | 172 | 168 |
+| 4 minutes | 6.7 MB | 176 | 168 |
+| 5 minutes | 6.7 MB | 172 | 168 |
+
+No leak: after the first round the heap stays at 6.5–6.7 MB and the listeners stay at 168. The node count depends on what was on screen at the moment of measuring (78 is the results screen, about 172 the board).
+
+## Not measured yet
+
+A real TV browser and a real low-end laptop. The 4× CPU slowdown doesn't slow the graphics chip, so a weak GPU could still struggle with the full-screen weather and night layers. If you try one, run `npm run perf -- --seconds 30` on it, or play a five-round match on `/demo` with the browser's performance panel open.
+
 ## Repeat the measurements
 
 ```sh
