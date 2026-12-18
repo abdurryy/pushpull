@@ -31,6 +31,7 @@ npx playwright install chromium
 | `npm run frames:crash` | Frames of the crash on the gallery board |
 | `npm run sounds` | Every sound effect and music track as a WAV file, with loudness warnings |
 | `npm run gifs` | The looping gameplay GIF of every mode, into `docs/visual-direction/gifs/` (needs `npm run dev`). Add a mode ID for one clip, and `--trace` to print the board each tick instead ([how](docs/visual-direction/gifs/README.md)) |
+| `npm run perf` | Frame timing of five modes in busy rounds and handoffs on the production build. Add `--throttle 4` for a slow CPU, `--reduced-motion`, or `--rematches 5` for memory ([results](docs/visual-direction/performance.md)) |
 
 - `--sizes=laptop,tv` takes only the sizes you name (`phone-small`, `phone`, `phone-sideways`, `laptop`, `tv`). Pick the ones the screen is used at: every picture costs your agent tokens to read.
 - `--click="Button text"` presses a button before the picture. Repeat it to press several, in order.

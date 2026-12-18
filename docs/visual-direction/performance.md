@@ -1,0 +1,69 @@
+# How smoothly the board paints
+
+Measured on 18 December 2026 for [#152](https://github.com/abdurryy/pushpull/issues/152). The question: do the richer board graphics (screen shake, canvas markers, weather and score updates) stay smooth on the screens people host with?
+
+## What was tested
+
+- **Device:** a laptop with an Intel Core i7-8665U (4 cores, 1.9 GHz, built-in graphics) and 32 GB of memory, Windows 11.
+- **Browser:** Chromium 159 (Playwright's build), in a visible window at TV size, 1920×1080, on the production build.
+- **A modest laptop or TV browser:** the same run with the CPU slowed down 4 times. This slows only the CPU, not the graphics chip, so it is an estimate. A real TV browser is still worth a try (see the end of this page).
+- **Route:** the keyboard board, `/demo?mode=<mode>`, with five modes in turn: Double Snake, Checkpoint Chase, Closing Walls, Switcheroo and Hot Apple. Double Snake gets a rainy, windy night from a faked weather answer, so it paints every weather layer.
+- **Each mode:**
+  - **Start:** the 2 seconds after pressing *Start round*, the handoff from the rules card to the live board.
+  - **Busy minute:** 60 seconds of random sticks, mostly the same for both teammates, and an action key now and then. When a round ends, the next one starts at once. The minute is full of crashes, screen shake, effects, score changes and handoffs.
+
+The board is a 60 Hz canvas, so a smooth frame takes 16.7 ms. A frame over 33 ms means at least one screen refresh was missed. A *long frame* is one that the browser itself reports as taking over 50 ms, together with the script that used the time.
+
+## Baseline
+
+### Full speed
+
+| Mode | Start: worst frame | Busy minute: fps | Frames over 33 ms | Long frames |
+| --- | --- | --- | --- | --- |
+| Double Snake (rain, wind, night) | **233 ms** | 60 | 0 | 0 |
+| Checkpoint Chase | 17 ms | 60 | 0 | 0 |
+| Closing Walls | 17 ms | 60 | 0 | 0 |
+| Switcheroo | 17 ms | 60 | 0 | 0 |
+| Hot Apple | 17 ms | 60 | 0 | 1 (55 ms) |
+
+During play every mode keeps 60 fps, with 95 % of frames at 16.8 ms or less. The painter uses about 7–9 % of the main thread.
+
+The one hitch is **the press on *Start round* on a fresh page: the page stops for 233 ms.** The long frame is the click itself (226–234 ms in `dispatchDiscreteEvent`), and a CPU profile puts 195 ms of it in `audio()` in `src/sound/soundPlayer.js`. The keyboard board plays no music before the first round, so the round music is what creates the `AudioContext`. Creating it opens the sound device, which blocks the page. The countdown sound and the first frames of the round are the moment it hides. The other modes don't show it because their page is the second one in the same browser, and the sound device is already open by then. The TV lobby doesn't have it either: its lobby music creates the `AudioContext` while the lobby loads.
+
+### CPU four times slower
+
+| Mode | Start: worst frame | Busy minute: fps | Frames over 33 ms | Long frames (worst) |
+| --- | --- | --- | --- | --- |
+| Double Snake (rain, wind, night) | **300 ms** | 52 | 130 | 48 (174 ms) |
+| Checkpoint Chase | 117 ms | 56 | 63 | 20 (167 ms) |
+| Closing Walls | 383 ms | 49 | 198 | 18 (160 ms) |
+| Switcheroo | 333 ms | 56 | 64 | 19 (150 ms) |
+| Hot Apple | 433 ms | 58 | 37 | 6 (87 ms) |
+
+- **Painting is not the problem.** `paintACB`, which paints one board frame, takes 6–11 ms in the few long frames it appears in during play.
+- **The game tick is.** Almost every long frame during play is a model action (`res`, MobX's wrapper around `DemoModel.tick`) taking 20–170 ms. Most of that time is the React re-render that the tick sets off. Pressing *Play another round* costs another 60–125 ms in one frame. Filed as [#502](https://github.com/abdurryy/pushpull/issues/502).
+- Double Snake's start freezes for 263 ms of the 300 ms in the `AudioContext`, as at full speed.
+- The other modes' worst start frames (117–433 ms) come from the page still loading when the measurement began: the app's first script run and the first board paint (`paintACB` 105–301 ms once). They happen before *Start round* is pressed.
+
+### CPU four times slower, reduced motion
+
+| Mode | Start: worst frame | Busy minute: fps | Frames over 33 ms | Long frames (worst) |
+| --- | --- | --- | --- | --- |
+| Double Snake (rain, wind, night) | **450 ms** | 53 | 130 | 40 (178 ms) |
+| Checkpoint Chase | 467 ms | 58 | 28 | 13 (161 ms) |
+| Closing Walls | 217 ms | 53 | 105 | 13 (663 ms) |
+| Switcheroo | 300 ms | 60 | 6 | 2 (104 ms) |
+| Hot Apple | 250 ms | 60 | 5 | 2 (62 ms) |
+
+The low-motion path paints the same layers without movement, so it costs about the same per frame. The long frames have the same causes as above: the game tick, *Play another round*, and the `AudioContext` on Double Snake's start (412 ms here). The single 663 ms frame in Closing Walls had only 10 ms of script, so the browser was busy outside the page (one-off, not seen again).
+
+## Repeat the measurements
+
+```sh
+npm run perf                                  # five modes, a busy minute each
+npm run perf -- --throttle 4                  # the CPU four times slower
+npm run perf -- --throttle 4 --reduced-motion
+npm run perf -- --rematches 5                 # five busy minutes on one page, memory after each
+```
+
+The script is [scripts/measureBoardFrames.mjs](../../scripts/measureBoardFrames.mjs). It builds the app, serves the build and opens a Chromium window. Add `--seconds 30` for shorter busy windows and `--headless` to hide the window (headless frame timing is less like a real screen).

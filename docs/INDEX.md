@@ -8,6 +8,7 @@ Read this first, then open only the file you need.
 |---|---|
 | [design.md](design.md) | **Design system:** look, colours with contrast checks, fonts, components, controller touch rules, UI PR checklist. Values in `src/styles/tokens.css` |
 | [round-modes.md](round-modes.md) | Shared round rules and how action presses travel from phones to the TV |
+| [visual-direction/performance.md](visual-direction/performance.md) | How smoothly the board paints in busy rounds and handoffs, at full speed and on a slowed CPU, and memory over rematches (#152) |
 | [input-lag.md](input-lag.md) | Measured delay from phone to TV, and how the TV handles a phone that goes silent (#208) |
 | [visual-direction/](visual-direction/README.md) | **Screen direction for the revamp (#133):** four annotated reference screens (TV lobby, mode intro, scoreboard, phone join), type and art scale, motion limits, and who owns each shared piece |
 | [visual-direction/mode-kit.md](visual-direction/mode-kit.md) | Mode art kit (#146): the frame, palette, shared marks and export rules for the mode stills |
