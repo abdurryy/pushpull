@@ -49,7 +49,15 @@ export function RoomView(props) {
 
   function renderContent() {
     if (!props.authChecked) return <StatusMessage>Checking sign-in…</StatusMessage>;
-    if (!props.userId) return <Link className="button" to="/room/login">Sign in with Google</Link>;
+    // Signed out: say why in one sentence, as the sign-in page does, and use the same sign-in icon.
+    if (!props.userId) {
+      return (
+        <>
+          <StatusMessage kind="empty">Sign in to create a room for your players.</StatusMessage>
+          <Link className="button" to="/room/login"><span className="icon" aria-hidden="true">login</span>Sign in with Google</Link>
+        </>
+      );
+    }
     if (!props.available) {
       return <RecoveryMessage title="Rooms unavailable" reason="This copy of Push/Pull can't connect to rooms." />;
     }
