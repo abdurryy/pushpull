@@ -72,6 +72,31 @@ The low-motion path paints the same layers without movement, so it costs about t
 
 What is left of the click on a slow CPU is React rendering the round, the same cost as each game tick ([#502](https://github.com/abdurryy/pushpull/issues/502)). At full speed every mode still holds 60 fps in the busy window, with no frame over 33 ms except 8 short ones in Closing Walls.
 
+## Lighter re-renders on each tick (#502)
+
+Measured on 18 December 2026 for [#502](https://github.com/abdurryy/pushpull/issues/502), on the same laptop, Double Snake only, with the CPU slowed down 4 times. The laptop was also syncing OneDrive and running a virtual machine, which made single runs vary a lot. To be fair to both sides, the old and new builds were measured in turns, and the table only has the quiet runs.
+
+Every game tick and every key press re-rendered the whole keyboard board, including the parts that never change during a round. The two router links at the bottom cost more to re-render than the rest of the page. The keyboard guide, weather settings, links, score bar and Lucky Box notice now skip the re-render while their props stay the same (`memo` in `demoView.jsx`).
+
+A CPU profile of 30 busy seconds shows the effect:
+
+| 30 busy seconds | React rendering | Game tick (`DemoModel.tick`) | Board painting |
+| --- | --- | --- | --- |
+| Before | 114–121 ms per second | 34–36 ms per second | about 300 ms per second |
+| After | 86–92 ms per second | about 35 ms per second | about 300 ms per second |
+
+React rendering is down about a quarter. The long frames in the busy minute stayed about the same:
+
+| Busy minute, 60 s | Rounds | Long frames from `res` | Long frames from `dispatchDiscreteEvent` |
+| --- | --- | --- | --- |
+| Before (3 runs) | 11–14 | 4–6 | 10–13 |
+| After (4 runs) | 13–18 | 3–9 | 12–19 |
+
+**So the per-tick re-render was not what makes the long frames.** What is left:
+
+- **Pressing *Play another round*** still stops the page for 65–110 ms, about once a round. The results screen makes way for a new board, so React builds the board, its canvas and the keyboard guide again. Followed up in [#519](https://github.com/abdurryy/pushpull/issues/519).
+- **The `res` frames** are mostly the tick that ends a round (the results screen appears), plus a few busy ticks where the tick, the render and a board frame together pass 50 ms. About a third of a tick's own time goes to MobX making a deep observable copy of the new round. Storing the round as a plain reference made the tick about 20 % cheaper in a trial, with every test passing. Followed up in [#518](https://github.com/abdurryy/pushpull/issues/518).
+
 ## Memory over rematches
 
 Double Snake with rain, wind and night on one page for five busy minutes, about 50 rounds with a handoff after each. Measured after a forced garbage collection, at full speed, with the fix:
@@ -98,6 +123,7 @@ npm run perf                                  # five modes, a busy minute each
 npm run perf -- --throttle 4                  # the CPU four times slower
 npm run perf -- --throttle 4 --reduced-motion
 npm run perf -- --rematches 5                 # five busy minutes on one page, memory after each
+npm run perf -- --throttle 4 --mode double-snake  # one mode only
 ```
 
 The script is [scripts/measureBoardFrames.mjs](../../scripts/measureBoardFrames.mjs). It builds the app, serves the build and opens a Chromium window. Add `--seconds 30` for shorter busy windows and `--headless` to hide the window (headless frame timing is less like a real screen).
