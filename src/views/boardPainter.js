@@ -31,6 +31,7 @@ export function readPalette(element) {
     bodyWidth: 1 - 2 * parseFloat(token("--tile-inset")) / 100,
     team: { a: token("--color-team-a"), b: token("--color-team-b") },
     teamSoft: { a: token("--color-team-a-soft"), b: token("--color-team-b-soft") },
+    teamInk: { a: token("--color-team-a-ink"), b: token("--color-team-b-ink") },
     effectMs: parseFloat(token("--duration-effect")) || 0,   // bursts, the swallow bulge, the crash flash and shake
     popMs: parseFloat(token("--duration")) || 0,              // a new pickup popping in
     shake: parseFloat(token("--shake-distance")) || 0,
@@ -1202,6 +1203,27 @@ function paintScales(frame, snake) {
   context.globalAlpha = 1;
 }
 
+// The team letter rides on the body just behind the head (#444), like the letter in the score rail's team chip.
+// The two team colours look almost the same in grayscale, so the letter is what tells the snakes apart.
+// It stays upright so it reads the same way whichever way the snake travels.
+const LETTER_PART = 2;
+
+function paintTeamLetter(frame, snake) {
+  const { context, cell, palette } = frame;
+  const point = snake.points[Math.min(LETTER_PART, snake.points.length - 1)];
+  if (!point || snake.points.length < 2) return;
+  context.save();
+  context.font = palette.bold + " " + Math.round(cell * 0.62) + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  // During the crash flash the body turns ink, so the letter switches to the light surface colour to stay visible.
+  context.fillStyle = snake.flashing ? palette.surface : palette.teamInk[snake.team];
+  atWrappedPoint(frame, point, cell * 0.5, function paintLetterAtEdgeCB() {
+    context.fillText(snake.team.toUpperCase(), point.x, point.y + cell * 0.04);
+  });
+  context.restore();
+}
+
 function paintSnake(frame, snake) {
   const { context, cell, palette } = frame;
   const colour = snake.flashing ? palette.ink : palette.team[snake.team];
@@ -1214,6 +1236,7 @@ function paintSnake(frame, snake) {
     });
   });
   paintScales(frame, snake);
+  paintTeamLetter(frame, snake);
   paintHead(frame, snake, colour);
 }
 
