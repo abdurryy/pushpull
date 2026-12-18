@@ -10,7 +10,7 @@ Every shipped route, from the homepage to the last replay action, photographed a
 2. `npm run shots -- / /profile /demo /room /room/login /room/game /room/practice /tv /tv/modes /play/login /play/join /play/controller /play/room-controller /components /test-suite /nope --name=baseline`
 3. States behind a click or a model action, with the same script:
    - a running round: `npm run shots -- /demo --click="Start round" --name=demo-playing`
-   - the end of a round, which ends in a draw and opens the trivia tie-break: add `--js` with `demoModel.tick(demoModel.deadline)`
+   - the end of a round, which ends in a draw and opens the trivia tie-break. `demoModel` isn't on `window`, so the script imports it first: `npm run shots -- /demo --click="Start round" --js="(async()=>{const {demoModel}=await import('/src/model/DemoModel.js'); demoModel.tick(demoModel.deadline);})()" --name=demo-ended`
    - the lobby's weather search: `--js="myModel.setCityQuery('Springfield'); myModel.findPlaces()"`, with a city that doesn't exist and a 58-letter city name as the other two.
 
 Sizes: small phone 360×640, phone 390×844, phone sideways 844×390, laptop 1280×720 and TV 1920×1080. The script turns on reduced motion, so every picture also checks that nothing is left half-animated. Each sheet below shows the five sizes side by side, in that order.
