@@ -713,7 +713,7 @@ export function GalleryView(props) {
               label={snakes.map(describeSnakeCB).join(", ")} />
             {revealRun > 0 && (
               <ModeIntro goal="Reach five apples first, or lead when time runs out." rule="Race for the apples."
-                actions={SAMPLE_INTRO_ACTIONS}>
+                actions={SAMPLE_INTRO_ACTIONS} headingLevel={4}>
                 {!COUNTDOWN_STEPS[countdownStep] && <ModeTransition key={revealRun} modeId="orchard-sprint" />}
               </ModeIntro>
             )}
@@ -778,7 +778,7 @@ export function GalleryView(props) {
         </div>
         <div className="gallery-board">
           <GameBoard columns={props.columns} rows={props.rows} tickMs={props.tickMs} snakes={[]} label="An empty board under the rules card" />
-          <ModeIntro goal={introMode.goal} rule={introMode.rule} actions={introMode.actions}>
+          <ModeIntro goal={introMode.goal} rule={introMode.rule} actions={introMode.actions} headingLevel={4}>
             {/* Keyed by mode, so the reveal plays again when another mode is picked. */}
             {introReveal && <ModeTransition key={introMode.id} modeId={introMode.id} />}
           </ModeIntro>

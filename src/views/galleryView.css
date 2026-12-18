@@ -18,7 +18,8 @@
   margin: 0;
 }
 
-.gallery :is(h1, h2, h3) {
+/* The rules card's goal is an h4 here, but it keeps the display font it has on the TV. */
+.gallery :is(h1, h2, h3, .mode-intro-goal) {
   font-family: var(--font-display);
   font-weight: var(--weight-display);
   text-wrap: balance;
