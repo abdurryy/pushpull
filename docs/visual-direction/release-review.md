@@ -1,6 +1,6 @@
 # Release screenshot review
 
-**Status: baseline taken (2026-12-18), fixes in progress.** Part of #153 and the polish plan in #118.
+**Status: done (2026-12-18). Every gap is fixed or marked n/a, and every applicable score is 4 or more.** Part of #153 and the polish plan in #118.
 
 Every shipped route, from the homepage to the last replay action, photographed at the five sizes of the ui-design skill and scored with its rubric. Anything under 4 gets a fix and a retest.
 
@@ -38,7 +38,7 @@ Signed-in screens (the lobby with a room, the phone join and controller in a roo
 | `/test-suite` | ![Room test suite, signed out](images/release-review/baseline-test-suite.png) |
 | `/nope` (any unknown address) | ![Page not found](images/release-review/baseline-nope.png) |
 
-## Scores
+## Baseline scores
 
 The rubric lines from the ui-design skill: **Fo**cus, **Rh**ythm, **Al**ignment, **Co**nsistency, **St**ates, **Fe**edback, **Wo**rds, **Fi**ts the device, **Re**straint and **Ac**cess. Sizes the screen isn't used at are marked n/a and aren't scored: design.md says the TV views need no phone layout and the controller needs no desktop layout.
 
@@ -47,7 +47,7 @@ The rubric lines from the ui-design skill: **Fo**cus, **Rh**ythm, **Al**ignment,
 | `/` | all five | 5 | 4 | 5 | 5 | 4 | 4 | 5 | 4 | 4 | 5 | |
 | `/profile` | phones, laptop | 5 | 4 | 4 | 5 | 4 | 4 | 5 | 4 | 5 | 5 | |
 | `/demo` | laptop, TV | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | |
-| `/room` | laptop, TV | 4 | 4 | 4 | **3** | **3** | 4 | **3** | 4 | 4 | 4 | G2, G3 |
+| `/room` | phones, laptop, TV | 4 | 4 | 4 | **3** | **3** | 4 | **3** | 4 | 4 | 4 | G2, G3 |
 | `/room/login` | laptop, TV | 5 | 4 | 4 | 5 | 4 | 4 | 5 | 4 | 5 | 5 | |
 | `/room/game`, `/room/practice` | laptop, TV | 5 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 5 | 4 | |
 | `/tv` | laptop, TV | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | G4 (n/a) |
@@ -71,3 +71,37 @@ What the eye hits first matched each screen's loudest thing everywhere except on
 | G4 | `/tv`, phone sizes | The lobby scrolls sideways on a phone. Not fixed: design.md says the TV views need no phone layout, and nobody runs the lobby on a phone. | None (n/a). |
 
 Long names and error states held up. On `/components`, "Maximiliana Oxenstierna" ends in "…" in the ready row on the TV and gets its own full row on the phone. The weather search shows "No city found" in words for an unknown city, keeps a 58-letter city name inside its field, and offers a list for "Springfield". The demo's tie-break shows "Loading a trivia question…" and, when trivia is busy, a reason, a countdown and "Continue with a draw".
+
+## Release
+
+Retaken after the fixes with the same command (`--name=release`). A pixel comparison against the baseline found changes only on the four routes below. The other routes differed only by font smoothing and, on `/components`, by the sample board's random apples.
+
+| Gap | Fix | Commit | Retest |
+|---|---|---|---|
+| G1 | Two tiles a row below 37.5rem wide, four across the full width on a short phone held sideways, and the page scrolls on both (`modePickerView.css`). Laptop and TV are unchanged. | "Keep mode names whole on phones and let the picker scroll there" | Every name stays whole on both phones. Held sideways, the picked mode's name and rule are reachable by scrolling. |
+| G2 | The sign-in icon on the links on `/room`, `/play/join` and `/test-suite`. | "Explain why /room needs sign-in and give every sign-in link the same icon" | All six sign-in actions show the same icon at all five sizes. |
+| G3 | "Sign in to create a room for your players." above the link on `/room`, as a `StatusMessage`, like the sentence on `/test-suite`. | same commit | The sentence sits between the heading and the button at all five sizes. |
+| G4 | n/a | | |
+
+| Route | Sheet |
+|---|---|
+| `/tv/modes` | ![Mode picker after the fix](images/release-review/release-tv-modes.png) |
+| `/room` | ![Host a room, signed out, after the fix](images/release-review/release-room.png) |
+| `/play/join` | ![Join a room, signed out, after the fix](images/release-review/release-play-join.png) |
+| `/test-suite` | ![Room test suite, signed out, after the fix](images/release-review/release-test-suite.png) |
+
+Scores after the fixes. Only the changed lines are shown; every other route keeps its baseline score.
+
+| Route | Fo | Rh | Al | Co | St | Fe | Wo | Fi | Re | Ac |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `/room` | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 |
+| `/tv/modes` | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 |
+| `/play/join` | 5 | 4 | 5 | 4 | 4 | 4 | 4 | 5 | 5 | 4 |
+| `/test-suite` | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 |
+
+## Not checked here
+
+- The signed-in screens on their own routes. A Google sign-in can't be scripted, so their parts were checked on `/components` and `/demo` instead.
+- A whole match with sound off on real devices, and a real TV from the sofa. The TV pictures were judged at quarter size on a monitor.
+- The lobby on a phone (G4), which design.md leaves out on purpose.
+
