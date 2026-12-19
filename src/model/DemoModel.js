@@ -1,5 +1,5 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
-import { action, makeAutoObservable, reaction } from "mobx";
+import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
@@ -775,7 +775,11 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.seconds = ROUND_SECONDS;
       this.crashed = [];
     },
-  }, {}, { autoBind: true });
+  }, {
+    // The mode rules always return a new round and never change one in place, so MobX only has to notice the new
+    // object. Without this, every tick copied the whole round into deep observables, about a fifth of its time (#518).
+    round: observableRef,
+  }, { autoBind: true });
 }
 
 export const demoModel = makeDemoModel();
