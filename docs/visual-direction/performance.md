@@ -127,6 +127,47 @@ A CPU profile of 30 busy seconds, the old and new builds in turns:
 
 The tick costs about 30 % less. The count of long frames in the busy minute stayed about the same, because most of them are the handoffs between the board and the results ([#519](https://github.com/abdurryy/pushpull/issues/519)).
 
+## The handoff between the board and the results (#519)
+
+Measured on 19 December 2026 for [#519](https://github.com/abdurryy/pushpull/issues/519), on the same laptop, Double Snake only, with the CPU slowed down 4 times. Each handoff was measured on its own: Team A steers into the wall, the results appear, then *Play another round* is pressed. For each build, 8 handoffs were timed with the browser's long-frame report, the builds in turns, and a few were CPU-profiled and traced.
+
+**Result: no code change.** The handoff costs what it costs to show a new screen, and none of the ideas below made it reliably cheaper.
+
+### Where the time goes
+
+Pressing *Play another round* takes one frame of about 60–70 ms (median 63–68 ms over the runs):
+
+| Part of the click | Time |
+| --- | --- |
+| The browser working out styles and layout for the new page | about 25 ms (one style pass of about 10 ms, one layout of the page's 133 boxes of 10–15 ms) |
+| React building the board page | 15–20 ms |
+| The model starting the round (`startRound`) | 11–18 ms before #518, less after |
+| The start sound (`go`), built note by note in Web Audio | 7–10 ms |
+
+The style and layout happen only once per click. In `GameBoard` they show up inside `readPalette` and `resizeACB`, because those are the first code to ask for a style or a size, but taking them out only moves the same work to the next caller.
+
+The tick that ends a round costs about 50 ms, often just under the 50 ms limit: the win jingle (15–18 ms), focusing the results heading (about 11 ms, the results screen's style and layout), the tick itself and React building the results.
+
+### What was tried
+
+| Change | Click frame, median of 8 | Round-end frame |
+| --- | --- | --- |
+| Before, same session | 63–68 ms | under 50 ms in most rounds |
+| Palette read once per page, canvas sized by its `ResizeObserver` (no forced layout) | 61–63 ms | same |
+| The above, and new sounds played in their own task after the frame | 56–72 ms (one run each side of the old build) | same |
+| Board kept mounted under the results (`visibility: hidden` and `inert`) | 63–66 ms | **73–74 ms**, slower |
+
+- **Reading the palette once and sizing the canvas from the observer** saves the second canvas size-up after mounting (about 5 ms of frame callbacks), but the style and layout move to the board's `focus()` call in the same click.
+- **Playing sounds after the frame** usually lands in the same frame anyway, because the browser runs the next task before it draws.
+- **Keeping the board mounted** saves React and layout work on the click, but the round end then builds the results on top of a live board, and the canvas keeps painting behind them. The `hidden` version tried in #502 behaved the same way.
+
+The runs varied by up to 15 ms between rounds with the same build, more than any of the gains, so none of these changes is worth the extra code.
+
+### What might still help
+
+- **A smaller board page:** fewer boxes and simpler layout rules (`container-type: size` on the board space) would shorten the 25 ms of style and layout. It touches the CSS of several Views and needs the ui-design checks.
+- **Lighter sounds:** the start sound and the win jingle build every note at once. Building the later notes just before they play would take 7–18 ms off the handoffs. That is a change to `src/sound/`, under the game-audio skill.
+
 ## Not measured yet
 
 A real TV browser and a real low-end laptop. The 4× CPU slowdown doesn't slow the graphics chip, so a weak GPU could still struggle with the full-screen weather and night layers. If you try one, run `npm run perf -- --seconds 30` on it, or play a five-round match on `/demo` with the browser's performance panel open.
