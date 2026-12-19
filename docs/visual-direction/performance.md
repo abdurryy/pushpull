@@ -112,6 +112,21 @@ Double Snake with rain, wind and night on one page for five busy minutes, about 
 
 No leak: after the first round the heap stays at 6.5–6.7 MB and the listeners stay at 168. The node count depends on what was on screen at the moment of measuring (78 is the results screen, about 172 the board).
 
+## A lighter game tick (#518)
+
+Measured on 19 December 2026 for [#518](https://github.com/abdurryy/pushpull/issues/518), on the same laptop, Double Snake only, with the CPU slowed down 4 times.
+
+Every tick used to copy the whole new round (both snakes, their bodies, the apple and the box) into deep MobX observables. The mode rules always return a new round and never change one in place, so the model now stores the round as a plain reference (`round: observableRef` in `DemoModel.js`): MobX only notices that the round was replaced.
+
+A CPU profile of 30 busy seconds, the old and new builds in turns:
+
+| 30 busy seconds | Game tick (`res`) | React rendering |
+| --- | --- | --- |
+| Before | 27–30 ms per second | 90–99 ms per second |
+| After | **20 ms per second** | 87–92 ms per second |
+
+The tick costs about 30 % less. The count of long frames in the busy minute stayed about the same, because most of them are the handoffs between the board and the results ([#519](https://github.com/abdurryy/pushpull/issues/519)).
+
 ## Not measured yet
 
 A real TV browser and a real low-end laptop. The 4× CPU slowdown doesn't slow the graphics chip, so a weak GPU could still struggle with the full-screen weather and night layers. If you try one, run `npm run perf -- --seconds 30` on it, or play a five-round match on `/demo` with the browser's performance panel open.
