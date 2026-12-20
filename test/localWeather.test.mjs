@@ -7,10 +7,10 @@ import { findLocalCity } from "../src/api/locationSource.js";
 import { getWeatherForPlace, searchPlaces } from "../src/api/weatherSource.js";
 
 const GEOJS = { city: "Uppsala", country: "Sweden", latitude: "59.8586", longitude: "17.6389" };
-const PARIS = { results: [{ id: 1, name: "Paris", country: "France", latitude: 48.85, longitude: 2.35 }] };
+const PARIS = { results: [{ id: 1, name: "Paris", feature_code: "PPLC", country: "France", latitude: 48.85, longitude: 2.35 }] };
 const SPRINGFIELDS = { results: [
-  { id: 2, name: "Springfield", admin1: "Illinois", country: "United States", latitude: 39.80, longitude: -89.65 },
-  { id: 3, name: "Springfield", admin1: "Massachusetts", country: "United States", latitude: 42.10, longitude: -72.59 },
+  { id: 2, name: "Springfield", feature_code: "PPLA", admin1: "Illinois", country: "United States", latitude: 39.80, longitude: -89.65 },
+  { id: 3, name: "Springfield", feature_code: "PPLA", admin1: "Massachusetts", country: "United States", latitude: 42.10, longitude: -72.59 },
 ] };
 const FORECAST = { current: { wind_speed_10m: 4, wind_direction_10m: 90, precipitation: 0, is_day: 1 } };
 
@@ -51,10 +51,11 @@ function settle() {
 
 test("place search keeps the regions and coordinates of cities with the same name", async function () {
   const calls = stubFetch({ places: SPRINGFIELDS });
-  const places = await searchPlaces("Springfield");
+  const { places, requiresSelection } = await searchPlaces("Springfield");
+  assert.equal(requiresSelection, false);
   assert.deepEqual(places.map(function regionCB(place) { return place.region; }), ["Illinois", "Massachusetts"]);
   assert.equal(places[1].country, "United States");
-  assert.equal(new URL(calls[0]).searchParams.get("count"), "5");
+  assert.equal(new URL(calls[0]).searchParams.get("count"), "100");
 
   const forecast = await getWeatherForPlace(places[1]);
   const params = new URL(calls[1]).searchParams;
@@ -66,11 +67,11 @@ test("place search keeps the regions and coordinates of cities with the same nam
 
 test("place search returns a list for one match or no matches", async function () {
   stubFetch();
-  assert.deepEqual(await searchPlaces("Paris"), [{
+  assert.deepEqual(await searchPlaces("Paris"), { places: [{
     id: 1, name: "Paris", region: undefined, country: "France", latitude: 48.85, longitude: 2.35,
-  }]);
+  }], requiresSelection: false });
   stubFetch({ places: {} });
-  assert.deepEqual(await searchPlaces("Unknown city"), []);
+  assert.deepEqual(await searchPlaces("Unknown city"), { places: [], requiresSelection: false });
 });
 
 test("opening the lobby finds the local weather without anybody typing a city", async function () {

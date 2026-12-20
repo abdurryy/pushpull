@@ -7,7 +7,7 @@ export function formatWeatherPlace(place) {
   return [...new Set([place.name, place.region, place.country].filter(Boolean))].join(", ");
 }
 
-export function WeatherPlaceResults({ searchStatus, places, selectedId, forecastStatus, onSearch, onChoosePlace, children }) {
+export function WeatherPlaceResults({ searchStatus, places, requiresSelection, selectedId, forecastStatus, onSearch, onChoosePlace, children }) {
   const selectId = useId();
   const placeLabels = places.map(formatWeatherPlace);
 
@@ -49,7 +49,7 @@ export function WeatherPlaceResults({ searchStatus, places, selectedId, forecast
 
   return (
     <div className="weather-place-results">
-      {places.length > 1 && (
+      {(places.length > 1 || (requiresSelection && places.length === 1)) && (
         <div className="weather-place-choice">
           <label htmlFor={selectId}>Matching cities</label>
           <select id={selectId} value={selectedId ?? ""} onChange={choosePlaceACB}>

@@ -908,7 +908,7 @@ async function playRoom(browser, baseUrl, options) {
       const city = new URL(route.request().url()).searchParams.get("name");
       if (city === "Missing") return route.fulfill({ json: { results: [] } });
       if (++attempts === 1) return route.fulfill({ status: 503 });
-      return route.fulfill({ json: { results: [{ name: "Stockholm", country: "Sweden", latitude: 59, longitude: 18 }] } });
+      return route.fulfill({ json: { results: [{ id: 2673730, name: "Stockholm", feature_code: "PPLC", country: "Sweden", latitude: 59, longitude: 18 }] } });
     });
     await host.route("https://api.open-meteo.com/**", async function forecastRouteACB(route) {
       await forecastReady;
@@ -918,8 +918,8 @@ async function playRoom(browser, baseUrl, options) {
     const start = host.getByRole("button", { name: "Start match" });
     await start.and(host.locator(":enabled")).waitFor();
     for (const [city, message] of [
-      ["Missing", /No city with that name/],
-      ["Stockholm", /Couldn't get the weather/],
+      ["Missing", /No city found/],
+      ["Stockholm", /Couldn't search for cities/],
     ]) {
       await host.getByLabel("City", { exact: true }).fill(city);
       await host.getByRole("button", { name: "Check weather" }).click();
@@ -927,7 +927,7 @@ async function playRoom(browser, baseUrl, options) {
       assert.equal(await start.isEnabled(), true);
     }
     await host.getByRole("button", { name: "Try again" }).click();
-    await host.getByText(/Checking the weather in Stockholm/).waitFor();
+    await host.getByText(/Checking the forecast/).waitFor();
     assert.equal(await start.isEnabled(), true);
   });
 
