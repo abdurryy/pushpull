@@ -26,6 +26,24 @@ Allow about 30 minutes. Use the first 5 minutes for the introduction and joining
 | 4. Finish the match with three distinct modes played. Repeat one handoff with game sound off and reduced motion enabled on the display. | Players can still tell when voting ends, which mode won, and when they can steer. Track mode and score after each round. If the normal ballots or match length prevent three different modes, record the gap and repeat on the same hosted build. |
 | 5. Play again with the same teams. | The host finds Rematch. The room and seats carry over, the last mode starts again and the score resets to 0-0. |
 
+## Technical rehearsal, 20 December 2026
+
+We ran a Best of 5 on local build `b08c7b3` in Chromium 159, with Firebase Auth and Realtime Database emulators. The TV browser was 1920 × 1080. Four separate phone browser sessions joined through the room invite at 390 × 844 and switched to 844 × 390 to steer. The host started at `/tv`, the board opened at `/room/game` and the phones used `/play/room-controller`.
+
+We fixed the ballot draw to offer the intended modes and used a clear-weather response for a repeatable run. The four phones cast the votes and steered through the regular controls. TV sound was off and reduced motion was enabled from the lobby onward.
+
+| Round | Mode voted in and played | Score after the round (A-B) |
+| --- | --- | --- |
+| 1 | Double Snake | 0-1 |
+| 2 | Closing Walls | 0-2 |
+| 3 | Switcheroo | 0-3 |
+
+A phone reloaded after Round 1 and returned to the same room, team and seat. Closing Walls started in Round 2 with the score still at 0-1 and all four sticks neutral. Switcheroo started at 0-2. The match ended when Team B reached three wins. The TV summary named the winner and listed all three rounds in order.
+
+The host chose Rematch. Switcheroo started again at 0-0 with the same room and four seats. The run produced one rematch.
+
+The group session is pending. Use the tasks below to see how first-time players interpret the transitions and whether they can move through the match without help.
+
 ## Ask after the match
 
 1. How did you know how many rounds your team needed to win?
