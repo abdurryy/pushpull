@@ -139,11 +139,11 @@ export function LobbyView(props) {
 
   function renderWeatherStatus() {
     if (props.weatherSource === "local") return renderLocalWeatherStatus();
-    // With several matching cities the list beside the forecast already names the chosen place.
-    const withPlace = props.weatherPlaces.length <= 1;
+    // The city picker beside the forecast already names the chosen place.
+    const withPlace = props.weatherPlaces.length <= 1 && !props.weatherPlaceRequiresSelection;
     return (
       <WeatherPlaceResults searchStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
-        selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
+        requiresSelection={props.weatherPlaceRequiresSelection} selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
         onSearch={props.onSearchWeather} onChoosePlace={props.onChoosePlace}>
         {props.weatherResult && weatherLine(describeWeather(props.weatherResult, false, withPlace))}
       </WeatherPlaceResults>

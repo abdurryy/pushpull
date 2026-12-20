@@ -36,7 +36,7 @@ const ACTION_KEYS = ["Digit1", "Digit2", "Digit3", "Digit4", "KeyZ", "KeyX", "Ke
 const HANDOFF_MS = 2000;
 
 // Fake Open-Meteo answers: a rainy, windy night, so every weather layer is painted.
-const PLACES = { results: [{ id: 1, name: "Bergen", admin1: "Vestland", country: "Norway", latitude: 60.39, longitude: 5.32 }] };
+const PLACES = { results: [{ id: 1, name: "Bergen", feature_code: "PPLA", admin1: "Vestland", country: "Norway", latitude: 60.39, longitude: 5.32 }] };
 const FORECAST = { current: { wind_speed_10m: 9, wind_direction_10m: 270, precipitation: 2.1, is_day: 0 } };
 
 // Runs in the page: counts frames with requestAnimationFrame and collects long animation frames.

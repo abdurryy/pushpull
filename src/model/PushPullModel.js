@@ -181,14 +181,16 @@ export const model = {
     this.clearPlaceForecast();
     const request = searchPlaces(query);
     resolvePromise(request, this.placeSearchState);
-    request.then(action("chooseSingleWeatherPlace", places => {
-      // Only a current search may choose a place automatically.
-      if (this.placeSearchState.promise === request && places.length === 1) this.choosePlace(places[0].id);
+    request.then(action("chooseSingleWeatherPlace", ({ places, requiresSelection }) => {
+      // Only an unambiguous result from the current search may be applied automatically.
+      if (this.placeSearchState.promise === request && !requiresSelection && places.length === 1) {
+        this.choosePlace(places[0].id);
+      }
     }), function searchFailedACB() { /* resolvePromise already makes the error available to the view. */ });
   },
 
   get weatherPlaces() {
-    return this.placeSearchState.data ?? [];
+    return this.placeSearchState.data?.places ?? [];
   },
 
   choosePlace(id) {

@@ -144,7 +144,7 @@ const WeatherOptions = memo(function WeatherOptions(props) {
             disabled={!props.cityQuery.trim() || props.placeStatus === "loading"} aria-busy={props.placeStatus === "loading"}>Check weather</button>
         </div>
         <WeatherPlaceResults searchStatus={props.placeStatus} places={props.places}
-          selectedId={props.selectedPlaceId} forecastStatus={props.forecastStatus}
+          requiresSelection={props.requiresSelection} selectedId={props.selectedPlaceId} forecastStatus={props.forecastStatus}
           onSearch={props.onSearch} onChoosePlace={props.onChoosePlace}>
           {props.place && <p role="status">{formatWeatherPlace(props.place)} weather is ready for the next round.</p>}
         </WeatherPlaceResults>
@@ -338,7 +338,8 @@ export function DemoView(props) {
         )}
         {!roomMode && !playing && (
           <WeatherOptions cityQuery={props.cityQuery} placeStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
-            selectedPlaceId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus} place={props.weatherPlace}
+            requiresSelection={props.weatherPlaceRequiresSelection} selectedPlaceId={props.selectedWeatherPlaceId}
+            forecastStatus={props.weatherStatus} place={props.weatherPlace}
             onCityChange={props.onCityChange} onSearch={props.onSearch} onChoosePlace={props.onChoosePlace} />
         )}
         {!roomMode && <DemoLinks />}

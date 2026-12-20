@@ -94,6 +94,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       weatherPlace={selectedWeather?.city}
       weatherPlaceStatus={promiseStatus(model.placeSearchState)}
       weatherPlaces={model.weatherPlaces}
+      weatherPlaceRequiresSelection={model.placeSearchState.data?.requiresSelection}
       selectedWeatherPlaceId={model.selectedWeatherPlaceId}
       onCityChange={model.setCityQuery}
       onSearch={model.findPlaces}

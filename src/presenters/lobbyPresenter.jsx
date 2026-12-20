@@ -78,6 +78,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       weatherResult={weatherState.data}
       weatherPlaceStatus={promiseStatus(props.model.placeSearchState)}
       weatherPlaces={props.model.weatherPlaces}
+      weatherPlaceRequiresSelection={props.model.placeSearchState.data?.requiresSelection}
       selectedWeatherPlaceId={props.model.selectedWeatherPlaceId}
       signIn={<LoginPresenter model={props.model} view={AccountSignIn} />}
       matchStarted={matchSettings.locked}
