@@ -187,3 +187,65 @@ test("a location without coordinates is an error, not a place at 0, 0", async fu
   stubFetch({ location: { country: "Sweden", latitude: "", longitude: null } });
   await assert.rejects(findLocalCity(), /couldn't place/);
 });
+
+test("a country-only search offers no cities or manual forecast and clearing restores local weather", async function () {
+  const calls = stubFetch({ places: { results: [
+    { id: 4, name: "Sweden", feature_code: "PCLI", latitude: 62, longitude: 15 },
+    { id: 5, name: "Sweden Region", feature_code: "ADM1" },
+    { id: 6, name: "Sweden Airport", feature_code: "AIRP" },
+    { id: 7, name: "Old Sweden", feature_code: "PPLQ" },
+    { id: 8, name: "Sweden Point" },
+  ] } });
+  const lobby = freshModel();
+  lobby.findLocalWeather();
+  await settle();
+  lobby.setCityQuery("Sweden");
+  lobby.findPlaces();
+  await settle();
+
+  assert.deepEqual(lobby.weatherPlaces, []);
+  assert.equal(lobby.selectedWeatherPlaceId, null);
+  assert.equal(lobby.chosenWeatherState.data, null);
+  assert.equal(calls.filter(function forecastCB(url) { return url.includes("/forecast"); }).length, 1);
+  lobby.setCityQuery("");
+  assert.equal(lobby.chosenWeatherState.data.city.name, "Uppsala");
+});
+
+test("a country and a single matching town require an explicit choice", async function () {
+  const town = { id: 10, name: "France", feature_code: "PPL", country: "United States", latitude: 42, longitude: -83 };
+  const calls = stubFetch({ places: { results: [
+    { id: 9, name: "France", feature_code: "PCLI", latitude: 46, longitude: 2 },
+    town,
+  ] } });
+  const lobby = freshModel();
+  lobby.setCityQuery("France");
+  lobby.findPlaces();
+  await settle();
+
+  assert.deepEqual(lobby.weatherPlaces.map(function idCB(place) { return place.id; }), [town.id]);
+  assert.equal(lobby.selectedWeatherPlaceId, null);
+  assert.equal(calls.length, 1);
+  lobby.choosePlace(9);
+  assert.equal(calls.length, 1);
+  lobby.choosePlace(town.id);
+  await settle();
+
+  assert.equal(lobby.selectedWeatherPlaceId, town.id);
+  assert.equal(lobby.chosenWeatherState.data.city.country, "United States");
+  const coordinates = new URL(calls[1]).searchParams;
+  assert.equal(coordinates.get("latitude"), "42");
+  assert.equal(coordinates.get("longitude"), "-83");
+});
+
+test("the five-result limit applies after removing non-settlements", async function () {
+  const cities = Array.from({ length: 6 }, function cityCB(_, index) {
+    return { ...PARIS.results[0], id: index + 10 };
+  });
+  const administrativeAreas = Array.from({ length: 5 }, function regionCB(_, id) {
+    return { id, name: "Paris", feature_code: "ADM2" };
+  });
+  stubFetch({ places: { results: [...administrativeAreas, ...cities] } });
+  const { places, requiresSelection } = await searchPlaces("Paris");
+  assert.deepEqual(places.map(function idCB(place) { return place.id; }), [10, 11, 12, 13, 14]);
+  assert.equal(requiresSelection, false);
+});
