@@ -113,7 +113,7 @@ export const soundEffects = {
   },
 
   "action-clash"(output, time, pitch, team) {
-    melody(instruments.woodblock, output, time, pitchFor(team, pitch), 0.35, [["D5", 0]]);
+    melody(instruments.woodblock, output, time, pitchFor(team, pitch), 0.55, [["D5", 0]]);
   },
 
   ...actionEffects,
