@@ -38,7 +38,7 @@ function prepareLayer(canvas, area, board, memory, tickMs, now) {
   memory.changedAt = now;
   memory.board = {
     columns, rows, tickMs, snakes: [area.snake],
-    apples: [], effects: [], pings: [], checkpoints: [], inputs: {},
+    apples: [], effects: [], checkpoints: [], inputs: {},
   };
 }
 

@@ -1,9 +1,10 @@
 // Game model: confirms Switcheroo's two calls using the shared team-action window.
 import {
-  FLIP_INTERVAL_TICKS, FLIP_WARNING_TICKS, isHorizontal, PASS_THE_FLIP, STEADY_STICK, switcherooPhase,
+  FLIP_INTERVAL_TICKS, FLIP_WARNING_TICKS, isSwitcherooDirection, PASS_THE_FLIP, STEADY_STICK, switcherooPhase,
 } from "./switcherooRules.js";
 
-const WINDOW_TICKS = 2;
+// A call lasts as long as the warning, so two taps anywhere inside it count together.
+const WINDOW_TICKS = FLIP_WARNING_TICKS;
 
 function pressedDuring(press, firstTick) {
   // The shared action state keeps the last valid tick, so recover when the call started.
@@ -14,7 +15,7 @@ function confirmSteadyStick({ round, team, inputs, presses, tick }) {
   const { activeSeat } = switcherooPhase(round, team, tick);
   const [first, second] = inputs;
   const phaseStart = tick - tick % FLIP_INTERVAL_TICKS;
-  if (activeSeat === null || round[team].frozenTicks || !isHorizontal(first) || first !== second) return null;
+  if (activeSeat === null || round[team].frozenTicks || !isSwitcherooDirection(first) || first !== second) return null;
   if (!presses.some(press => pressedDuring(press, phaseStart))) return null;
   return { ...round[team].body[0], direction: first };
 }
@@ -30,7 +31,7 @@ function confirmPassTheFlip({ round, team, seats, presses, tick }) {
 export const switcherooActions = [
   {
     id: STEADY_STICK, label: "Steady stick", icon: "sync_alt",
-    call: "Both push the same horizontal direction while steering is flipped",
+    call: "Both push the same direction while steering is flipped",
     when: "while one player is flipped.", windowTicks: WINDOW_TICKS, confirm: confirmSteadyStick,
   },
   {

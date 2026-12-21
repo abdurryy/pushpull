@@ -5,7 +5,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 ## Try the deployed app
 
 - [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
-- [Keyboard demo](https://pushpull.live/demo) for four players sharing one keyboard
+- [Keyboard practice](https://pushpull.live/demo) for four players sharing one keyboard. Choose a mode, select **Start round**, and use the key guide to steer.
 - [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
 - [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
 
@@ -106,7 +106,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
-│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Ping, Shed and Hold up
+│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Shed and Hold up
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
 │   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
@@ -232,15 +232,16 @@ _Required in the mid-project review._
 - Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The eight mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
 - Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
-- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
+- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Global leaderboard on the profile: the ten highest win totals, with the signed-in player marked when ranked.
 - Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
-- Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
+- Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - TV mode picker (`/tv/modes`, linked from the lobby): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
+- The TV mode vote previews both choices with gameplay clips, or still pictures with reduced motion. The TV and phones show each mode's short rule.
 - The host starts and ends steering practice on the TV. Seated phones switch automatically between the controller and team seats.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds

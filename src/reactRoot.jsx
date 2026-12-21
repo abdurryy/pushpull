@@ -55,10 +55,17 @@ const JoinRoute = observer(function JoinRoute({ app, room }) {
 
 // The keyboard board plays Double Snake, or another mode named in the URL: /demo?mode=orchard-sprint (#83).
 function DemoRoute({ model }) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const mode = searchParams.get("mode");
   const modeId = getRoundMode(mode) ? mode : DOUBLE_SNAKE;
-  return <DemoPresenter key={modeId} model={model} modeId={modeId} />;
+
+  function choosePracticeModeACB(id) {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("mode", id);
+    setSearchParams(nextParams);
+  }
+
+  return <DemoPresenter key={modeId} model={model} modeId={modeId} onChoosePracticeMode={choosePracticeModeACB} />;
 }
 
 function RoomGameRoute({ app, room }) {

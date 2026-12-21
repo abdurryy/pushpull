@@ -1,4 +1,4 @@
-// Game model: mirrors one teammate's horizontal steering on a shared tick schedule.
+// Game model: reverses one teammate's steering on a shared tick schedule.
 import { createRound, stepRound } from "./doubleSnakeRules.js";
 
 export const FLIP_INTERVAL_TICKS = 24;
@@ -6,7 +6,7 @@ export const FLIP_WARNING_TICKS = 4;
 export const STEADY_STICK = "switch-steady-stick";
 export const PASS_THE_FLIP = "switch-pass-flip";
 
-const HORIZONTAL_FLIPS = { left: "right", right: "left" };
+const REVERSED_DIRECTIONS = { left: "right", right: "left", up: "down", down: "up" };
 
 export function createSwitcherooRound(score, random) {
   return { ...createRound(score, random), passedFlipAt: { a: null, b: null } };
@@ -30,8 +30,8 @@ export function switcherooPhase(round, team, tick) {
   };
 }
 
-export function isHorizontal(direction) {
-  return Object.hasOwn(HORIZONTAL_FLIPS, direction);
+export function isSwitcherooDirection(direction) {
+  return Object.hasOwn(REVERSED_DIRECTIONS, direction);
 }
 
 export function switcherooSteering(round, inputs, tick, steadyTeams = round.steadyTeams ?? []) {
@@ -40,7 +40,7 @@ export function switcherooSteering(round, inputs, tick, steadyTeams = round.stea
     const { activeSeat } = switcherooPhase(round, team, tick);
     if (activeSeat === null || steadyTeams.includes(team)) continue;
     const index = offset + activeSeat;
-    if (isHorizontal(steering[index])) steering[index] = HORIZONTAL_FLIPS[steering[index]];
+    if (isSwitcherooDirection(steering[index])) steering[index] = REVERSED_DIRECTIONS[steering[index]];
   }
   return steering;
 }

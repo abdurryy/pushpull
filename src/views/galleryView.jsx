@@ -77,7 +77,7 @@ function describeSnakeCB(snake) {
 // Every mode action in the release roster (#27, #83 to #89). The id is the kind of the event the model sends
 // when an action goes through, and also the sound's name, so each button plays the cue a round will play.
 const MODE_ACTIONS = [
-  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "ping", label: "Ping" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
+  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
   { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
   { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
   { mode: "In Sync", actions: [{ id: "sync-echo-step", label: "Echo step" }, { id: "sync-unison", label: "Unison" }] },
@@ -197,7 +197,7 @@ const OBJECTIVE_STILLS = [
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 // One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
 const SAMPLE_INTRO_ACTIONS = [
-  { id: "sprint", icon: "sprint", label: "Sprint", call: "Sprint down this lane", when: "when the way to the apple is clear." },
+  { id: "sprint", icon: "sprint", label: "Sprint", call: "Both aim down the same lane", when: "when the way to the apple is clear." },
 ];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];

@@ -67,7 +67,7 @@ export const previews = [
   { id: "checkpoint-chase", rule: "Race through your three checkpoints in order." },
   { id: "hot-apple", still: 7, rule: "Grab the apple and keep moving. Stop and you drop it." },
   { id: "closing-walls", rule: "Get inside the dashed line before the walls close in." },
-  { id: "switcheroo", rule: "One player’s left and right swap. Can you adapt together?" },
+  { id: "switcheroo", rule: "One player’s controls reverse. Steer together to move." },
 ];
 
 // Each strip is a sequence of cells, starting with the tail. GameBoard glides between poses.

@@ -12,7 +12,7 @@ export function TvBallotView({ ballot, error, children }) {
       {children}
       <h1 id="tv-ballot-title" aria-live="polite">{status}</h1>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      <VoteOptions {...ballot} />
+      <VoteOptions {...ballot} showModePreviews={!winner && !counting} />
       {winnerMode && <ModeIntro goal={winnerMode.goal} rule={winnerMode.rule} actions={winnerMode.actions} />}
     </main>
   );

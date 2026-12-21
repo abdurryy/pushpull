@@ -94,12 +94,15 @@ function renderActionStateCB(actionState) {
   );
 }
 
-// Under the team chip: action charges, race progress, steering stops and lasting actions.
+// Beside the team chip: the score's state. Under it: action charges, race progress, steering stops and lasting actions.
 function TeamCell({ team, score, state, slots, progress, heldSeconds, stopped, actionStates }) {
   return (
     <div className={"tv-game-team tv-game-team-" + team}>
       <div className="tv-game-team-name">
-        <TeamChip team={team} />
+        <div className="tv-game-team-title">
+          <TeamChip team={team} />
+          {state && <span>{state}</span>}
+        </div>
         <div className="tv-game-team-detail">
           {slots?.length > 0 && <ul className="tv-game-charges" aria-label={"Team " + team.toUpperCase() + " actions"}>{slots.map(renderChargeCB)}</ul>}
           {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
@@ -109,7 +112,7 @@ function TeamCell({ team, score, state, slots, progress, heldSeconds, stopped, a
           {actionStates?.map(renderActionStateCB)}
         </div>
       </div>
-      <ScoreCell team={team} score={score} state={state} />
+      <ScoreCell team={team} score={score} />
     </div>
   );
 }
@@ -131,7 +134,7 @@ function boardFlipCues(cue, players) {
     if (seat === null) return [];
     const characters = Array.from(nameForSeat(players, team, seat));
     const name = characters.length > 12 ? characters.slice(0, 11).join("") + "…" : characters.join("");
-    const text = "↔ " + name + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
+    const text = "↔↕ " + name + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
     return [{ team, text }];
   });
 }
@@ -145,12 +148,12 @@ function SwitcherooStatus({ cue, players }) {
             role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>
             <span className="tv-game-flip-active">
               {activeSeat === null ? "Normal steering" : (
-                <><span className="tv-game-flipped-name">{nameForSeat(players, team, activeSeat)}</span> reversed ↔</>
+                <><span className="tv-game-flipped-name">{nameForSeat(players, team, activeSeat)}</span> · all directions reversed</>
               )}
             </span>
             {warningSeat !== null && (
               <span className="tv-game-flip-warning">
-                <span className="tv-game-flipped-name">{nameForSeat(players, team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔
+                <span className="tv-game-flipped-name">{nameForSeat(players, team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔↕
               </span>
             )}
           </div>
@@ -244,7 +247,7 @@ export function TvGameView(props) {
         </div>
         <div className="tv-game-conditions">
           {conditions}
-          {walls && <span className="tv-game-condition" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
+          {walls && <span className="tv-game-condition tv-game-walls" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
         </div>
         <TeamCell team="b" score={score.b} state={scoreState(score, "b", props.winsNeeded)} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
           heldSeconds={props.appleHold?.seconds.b}
@@ -274,7 +277,6 @@ export function TvGameView(props) {
             checkpoints={props.checkpoints}
             box={props.box}
             effects={props.events}
-            pings={playing ? round?.pings : undefined}
             flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
             inputs={playing ? props.inputs : {}}
             weather={playing ? props.weather : null}

@@ -33,7 +33,7 @@ function driftApple(round, wind) {
 }
 
 export function weatherStep(round, inputs, weather, ticks, random = Math.random, actions = []) {
-  const next = stepRound(round, inputs, random, { slide: weather?.wet, actions, tick: ticks });
+  const next = stepRound(round, inputs, random, { slide: weather?.wet, actions });
   if (!next.outcome && ticks % DRIFT_EVERY_TICKS === 0) return driftApple(next, weather?.wind);
   return next;
 }

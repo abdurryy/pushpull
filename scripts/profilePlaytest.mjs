@@ -90,6 +90,9 @@ async function checkRoomController(browser, phone, url) {
   await partner.getByText("You're on Team A.", { exact: true }).waitFor();
 
   await host.goto(url + "tv");
+  const team = host.getByRole("region", { name: "Team A" });
+  await team.getByText(savedName, { exact: true }).waitFor();
+  await team.getByText("Partner", { exact: true }).waitFor();
   await phone.setViewportSize(landscape);
   await host.getByRole("button", { name: "Practice steering", exact: true }).click();
   const stick = phone.getByRole("group", { name: "Joystick: idle" });

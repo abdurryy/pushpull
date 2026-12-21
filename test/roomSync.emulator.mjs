@@ -556,18 +556,16 @@ async function checkRoundActions() {
     for (const [index, phone] of phones.entries()) phone.model.setStick(index < 2 ? "right" : "left");
     await eventually(() => host.model.steering.join() === "right,right,left,left");
     first.model.pressButton("dash");
-    phones[3].model.pressButton("ping");
+    phones[3].model.pressButton("dash");
     await eventually(() => currentPresses().length === 2);
     assert.equal(host.model.room.inputs[first.session.user.uid].button, "dash");
     game.tick();
     assert.equal(game.round.a.body[0].x, TEAM_A_START_X + 2);
-    // Team B has taken one step left from its start.
-    assert.equal(game.round.b.body[0].x, TEAM_B_START_X - 1);
-    const confirmed = game.events.filter(event => event.actionId === "dash" || event.actionId === "ping");
-    assert.deepEqual(confirmed.map(event => [event.actionId, event.team]), [["dash", "a"], ["ping", "b"]]);
-    assert.equal(game.round.pings[0].cells.length, 3);
+    assert.equal(game.round.b.body[0].x, TEAM_B_START_X - 2);
+    const confirmed = game.events.filter(event => event.actionId === "dash");
+    assert.deepEqual(confirmed.map(event => [event.actionId, event.team]), [["dash", "a"], ["dash", "b"]]);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"
-      && phone.model.liveRoundActions.b[1]?.state === "cooldown" && phone.model.actionFeedback.length === 1));
+      && phone.model.liveRoundActions.b[0]?.state === "spent" && phone.model.actionFeedback.length === 1));
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].id),
       [confirmed[0].id, confirmed[0].id, confirmed[1].id, confirmed[1].id]);
 
@@ -580,10 +578,10 @@ async function checkRoundActions() {
     await eventually(() => currentPresses().length === 4);
     game.tick();
     assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
-    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 1, y: 5 });
+    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 2, y: 5 });
     assert.equal(game.round.b.body.length, 2);
-    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[3]?.state === "spent"
-      && phone.model.liveRoundActions.b[2]?.state === "spent"));
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[2]?.state === "spent"
+      && phone.model.liveRoundActions.b[1]?.state === "spent"));
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
     game.tick();
     assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
@@ -591,7 +589,7 @@ async function checkRoundActions() {
     await eventually(() => host.model.steering.join() === "right,right,up,up");
     game.tick();
     assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: 6 });
-    assert.equal(game.events.filter(event => event.actionId === "dash" || event.actionId === "ping").length, 2);
+    assert.equal(game.events.filter(event => event.actionId === "dash").length, 2);
     runInAction(() => { game.deadline = 0; });
     game.tick();
     assert.equal(game.playing, false);
@@ -604,7 +602,7 @@ async function checkRoundActions() {
     for (const phone of phones) {
       for (const team of ["a", "b"]) {
         assert.deepEqual(phone.model.liveRoundActions[team].map(slot => [slot.state, slot.charges]),
-          [["ready", 1], ["ready", 2], ["ready", 1], ["ready", 1]]);
+          [["ready", 1], ["ready", 1], ["ready", 1]]);
       }
       assert.deepEqual(phone.model.actionFeedback, []);
     }
@@ -1023,6 +1021,28 @@ async function checkPracticeSession() {
   console.log("Steering practice passed: a full pair, owner-only start and stop, and host reconnect recovery.");
 }
 
+async function checkRoomDisplayName() {
+  const host = client("room-name-host");
+  const renamed = client("room-name-edited", "Google Ada");
+  const defaultName = client("room-name-default", "Google Bo");
+  await eventually(() => host.model.connected && renamed.model.connected && defaultName.model.connected);
+  await host.model.createRoom();
+  const { code } = host.model;
+  await eventually(() => host.model.actionHostEpoch);
+  runInAction(() => { renamed.session.profile = { displayName: "Ada Horizon" }; });
+  await renamed.model.joinRoom(code);
+  await defaultName.model.joinRoom(code);
+  await eventually(() => host.model.teams.center.length === 2);
+  assert.deepEqual(host.model.teams.center.map(player => player.name), ["Ada Horizon", "Google Bo"]);
+
+  runInAction(() => { renamed.session.profile = { displayName: "Ada After Joining" }; });
+  await renamed.model.joinRoom(code);
+  const playerPath = "rooms/" + code + "/players/" + renamed.session.user.uid;
+  assert.equal((await get(ref(host.db, playerPath))).val().name, "Ada Horizon");
+  await host.model.departRoom();
+  console.log("Room display names passed: profile name, Google fallback, and stable existing seats.");
+}
+
 async function checkMatchFormat() {
   const host = client("format-host", "format-host");
   const phone = client("format-phone", "format-phone");
@@ -1062,6 +1082,7 @@ async function checkMatchFormat() {
 
 try {
   await checkMatchFormat();
+  await checkRoomDisplayName();
   await checkPracticeSession();
   await checkInSyncActions();
   await check();

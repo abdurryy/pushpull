@@ -1,6 +1,8 @@
 // View component: lists each option (a mode, or a Play again choice), who picked it and the players still deciding.
 // headingLevel lets a page that nests the rows under its own headings (the results podium) keep its heading order.
 import { VoteAvatar } from "./accountAvatar.jsx";
+import { ImageSkeleton } from "./imageSkeleton.jsx";
+import { modeArt } from "./modeArt.js";
 import "./voteOptions.css";
 
 // With avatarsOnly, the names are left for screen readers and the avatars' initials show on screen.
@@ -22,7 +24,7 @@ function VoterNames({ players, voterId, avatarsOnly = false }) {
 }
 
 export function VoteOptions({ choices, waiting = [], waitingTitle = "Still voting", showCounts = true, avatarsOnly = false, winnerId, savedMode, canVote, onVote, voterId, team,
-  headingLevel = 2 }) {
+  headingLevel = 2, showModePreviews = false }) {
   const Heading = "h" + headingLevel;
   function chooseACB(event) { onVote(event.currentTarget.value); }
   return (
@@ -30,6 +32,7 @@ export function VoteOptions({ choices, waiting = [], waitingTitle = "Still votin
       <div className="vote-options">
         {choices.map(function choiceCB(choice) {
           const picked = savedMode === choice.label;
+          const art = showModePreviews ? modeArt[choice.id] : null;
           return (
             <section key={choice.id} className="vote-option" data-winner={winnerId === choice.id} data-picked-team={picked ? team : undefined}
               aria-label={choice.label + " votes"}>
@@ -43,6 +46,11 @@ export function VoteOptions({ choices, waiting = [], waitingTitle = "Still votin
                     <span className="numbers" aria-label={(choice.voters?.length ?? 0) + " votes"}>{choice.voters?.length ?? 0}</span>
                   )}
                 </div>
+              )}
+              {/* The rule text below gives the information needed to vote on either screen. */}
+              {art && (
+                <ImageSkeleton className="vote-mode-preview" src={art.clip} stillSrc={art.src} alt=""
+                  fallback={<img className="vote-mode-still" src={art.src} alt="" />} />
               )}
               {choice.detail && <p className="vote-option-detail">{choice.detail}</p>}
               <VoterNames players={choice.voters ?? []} voterId={voterId} avatarsOnly={avatarsOnly} />

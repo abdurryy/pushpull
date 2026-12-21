@@ -26,5 +26,5 @@ function confirmHoldWall({ round, team, seats, presses, tick }) {
 
 export const closingWallsActions = [
   { id: TUCK_TAIL, label: "Tuck tail", icon: "content_cut", call: "Push toward the centre during the warning", when: "before the marked boundary closes.", confirm: confirmTuckTail },
-  { id: HOLD_WALL, label: "Hold wall", icon: "front_hand", call: "Both tap just before the wall closes", windowTicks: 1, when: "on the final tick of the wall warning.", confirm: confirmHoldWall },
+  { id: HOLD_WALL, label: "Hold wall", icon: "front_hand", call: "Both tap just before the wall closes", windowTicks: 3, when: "in the last second of the wall warning.", confirm: confirmHoldWall },
 ];

@@ -13,7 +13,7 @@ function observeBoard(host) {
     const original = context.fillText;
     window.drawnFlipCues = new Set();
     context.fillText = function recordTextACB(text, ...parameters) {
-      if (text.startsWith("↔ ")) window.drawnFlipCues.add(text);
+      if (text.startsWith("↔↕ ")) window.drawnFlipCues.add(text);
       original.call(this, text, ...parameters);
     };
   });
@@ -56,28 +56,29 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await waitForDenial(ada, "Steady stick");
     await waitForActionState(ada, "Steady stick", "ready");
     await Promise.all([teamA, teamB].map(team => team.getByText("Normal steering", { exact: true }).waitFor()));
-    const next = [ada, bo].map(phone => phoneStatus(phone).filter({ hasText: "Your stick flips next." }));
-    const partnerNext = [max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate’s stick flips next." }));
+    const next = [ada, bo].map(phone => phoneStatus(phone).filter({ hasText: "Your directions reverse next." }));
+    const partnerNext = [max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate’s directions reverse next." }));
     await Promise.all([
       teamA.getByText(/Ada flips in 2s/).waitFor(),
       teamB.getByText(/Bo flips in 2s/).waitFor(),
-      waitForBoardCue("↔ Ada in 2s"),
-      waitForBoardCue("↔ Bo in 2s"),
+      waitForBoardCue("↔↕ Ada in 2s"),
+      waitForBoardCue("↔↕ Bo in 2s"),
       ...[...next, ...partnerNext].map(status => status.waitFor()),
     ]);
     assert.ok(await checkLayout(host), "Both cues fit above the board at 1920×1080");
     await capture(host, "first-warning-tv");
     await teamA.getByText(/Ada flips in 1s/).waitFor();
     await Promise.all([
-      teamA.getByText("Ada reversed ↔", { exact: true }).waitFor(),
-      teamB.getByText("Bo reversed ↔", { exact: true }).waitFor(),
-      phoneStatus(ada).filter({ hasText: "Your left and right are swapped." }).waitFor(),
-      phoneStatus(bo).filter({ hasText: "Your left and right are swapped." }).waitFor(),
-      waitForBoardCue("↔ Ada reversed"),
-      waitForBoardCue("↔ Bo reversed"),
+      teamA.getByText("Ada · all directions reversed", { exact: true }).waitFor(),
+      teamB.getByText("Bo · all directions reversed", { exact: true }).waitFor(),
+      phoneStatus(ada).filter({ hasText: "All your directions are reversed." }).waitFor(),
+      phoneStatus(bo).filter({ hasText: "All your directions are reversed." }).waitFor(),
+      ...[max, kim].map(phone => phoneStatus(phone).filter({ hasText: "All your teammate’s directions are reversed." }).waitFor()),
+      waitForBoardCue("↔↕ Ada reversed"),
+      waitForBoardCue("↔↕ Bo reversed"),
     ]);
     assert.equal(await teamA.getByText(/flips in/).count(), 0);
-    await capture(host, "first-active-tv");
+    await Promise.all([capture(host, "first-active-tv"), capture(ada, "first-active-phone")]);
   });
 
   await step("Check that phone inputs agree only after applying the flip", async function steeringACB() {
@@ -109,6 +110,24 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     assert.equal((await readBoard(host)).x, before.x + 1);
   });
 
+  await step("Reverse up and down on the selected phone", async function verticalSteeringACB() {
+    // Turn right between the vertical moves so the snake never has to turn back into its neck.
+    const moves = [["up", "down", "y", 1], ["left", "right", "x", 1], ["down", "up", "y", -1]];
+    for (const [flipped, partner, axis, sign] of moves) {
+      const before = await readBoard(host);
+      try {
+        await Promise.all([holdStick(ada, flipped), holdStick(max, partner)]);
+        await waitForRoomSticks(host, [flipped, partner, null, null]);
+        await host.waitForFunction(function movedACB({ axis, sign, start }) {
+          return sign * (window.readSwitcherooBoard()[axis] - start) > 0;
+        }, { axis, sign, start: before[axis] });
+      } finally {
+        await Promise.all([ada.mouse.up(), max.mouse.up()]);
+      }
+      await waitForRoomSticks(host, neutral);
+    }
+  });
+
   await step("Check the next player and the laptop layout with reduced motion", async function secondWarningACB() {
     await host.setViewportSize({ width: 1366, height: 635 });
     await host.emulateMedia({ reducedMotion: "reduce" });
@@ -117,12 +136,12 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await Promise.all([
       teamA.getByText(/Max flips in [12]s/).waitFor(),
       teamB.getByText(/Kim flips in [12]s/).waitFor(),
-      phoneStatus(max).filter({ hasText: "Your stick flips next." }).waitFor(),
-      phoneStatus(kim).filter({ hasText: "Your stick flips next." }).waitFor(),
-      host.waitForFunction(() => [...window.drawnFlipCues].some(text => /^↔ Max in [12]s$/.test(text))),
+      phoneStatus(max).filter({ hasText: "Your directions reverse next." }).waitFor(),
+      phoneStatus(kim).filter({ hasText: "Your directions reverse next." }).waitFor(),
+      host.waitForFunction(() => [...window.drawnFlipCues].some(text => /^↔↕ Max in [12]s$/.test(text))),
     ]);
-    assert.ok(await teamA.getByText("Ada reversed ↔", { exact: true }).isVisible());
-    assert.ok(await teamB.getByText("Bo reversed ↔", { exact: true }).isVisible());
+    assert.ok(await teamA.getByText("Ada · all directions reversed", { exact: true }).isVisible());
+    assert.ok(await teamB.getByText("Bo · all directions reversed", { exact: true }).isVisible());
     assert.ok(await checkLayout(host), "The current and upcoming players fit above the board at 1366×635");
     await action(bo, pass).press("Enter");
     await waitForActionState(bo, pass, "pending");
@@ -134,17 +153,17 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await teamB.getByText(/Bo flips in/).waitFor();
     await capture(host, "second-warning-laptop");
     await Promise.all([
-      teamA.getByText("Max reversed ↔", { exact: true }).waitFor(),
-      teamB.getByText("Bo reversed ↔", { exact: true }).waitFor(),
-      phoneStatus(max).filter({ hasText: "Your left and right are swapped." }).waitFor(),
-      phoneStatus(bo).filter({ hasText: "Your left and right are swapped." }).waitFor(),
+      teamA.getByText("Max · all directions reversed", { exact: true }).waitFor(),
+      teamB.getByText("Bo · all directions reversed", { exact: true }).waitFor(),
+      phoneStatus(max).filter({ hasText: "All your directions are reversed." }).waitFor(),
+      phoneStatus(bo).filter({ hasText: "All your directions are reversed." }).waitFor(),
     ]);
     assert.equal(await host.getByText(/flips in/).count(), 0);
   });
   await step("Reconnect the phone that received the passed flip without restoring its charge", async function reconnectACB() {
     await bo.reload();
     await bo.waitForFunction(() => window.roomModel.inputReady);
-    await phoneStatus(bo).filter({ hasText: "Your left and right are swapped." }).waitFor();
+    await phoneStatus(bo).filter({ hasText: "All your directions are reversed." }).waitFor();
     await waitForActionState(bo, "Pass the flip", "spent");
     await waitForRoomSticks(host, neutral);
     await Promise.all([
@@ -154,7 +173,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
   });
   await step("Score a wall win and restore both Switcheroo calls on replay", async function replayACB() {
     try {
-      await Promise.all([holdStick(bo, "up"), holdStick(kim, "up")]);
+      // Bo still has the flip after passing it, so his down input agrees with Kim's up.
+      await Promise.all([holdStick(bo, "down"), holdStick(kim, "up")]);
       await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
       await expectScore(host, 1, 0);
     } finally {
@@ -172,9 +192,12 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       await Promise.all([ada.mouse.up(), max.mouse.up()]);
     }
     await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks }, {
-      mode: "Double Snake", score: [1, 1], labels: ["Dash", "Ping", "Shed", "Hold up"], round: 3, openTestBallot, draw: 0,
+      mode: "Double Snake", score: [1, 1], labels: ["Dash", "Shed", "Hold up"], round: 3, openTestBallot, draw: 0,
     });
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.modeId), "double-snake");
+    for (const phone of phones) {
+      assert.equal(await phone.getByRole("group", { name: "Actions", exact: true }).getByRole("button").count(), 3);
+    }
     assert.equal(await teamA.count(), 0);
     await observeBoard(host);
     try {

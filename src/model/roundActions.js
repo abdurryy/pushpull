@@ -1,5 +1,7 @@
 // Model: the host records each press once and lets the active mode confirm team actions.
 const TEAMS = ["a", "b"];
+// About two seconds: time to press, tell your teammate and line up both sticks before the call runs out.
+export const CALL_WINDOW_TICKS = 6;
 const KEYBOARD_SEATS = [["a1", "a2"], ["b1", "b2"]];
 
 function newSlot(action) {
@@ -56,7 +58,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
           denyPress(next, index, press);
           continue;
         }
-        pending.push({ id: press.id, seat: press.seat, seatKey, until: tick + (action.windowTicks ?? 2) - 1 });
+        pending.push({ id: press.id, seat: press.seat, seatKey, until: tick + (action.windowTicks ?? CALL_WINDOW_TICKS) - 1 });
       }
 
       const effect = !usedSlot && pending.length
