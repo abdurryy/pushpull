@@ -35,7 +35,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
-| `holdGoal` | Optional. In Hot Apple, the number of ticks needed to finish a hold. |
+| `idleDropTicks` | Optional. In Hot Apple, how many ticks in a row the carrier can stand still before it drops the apple. |
 
 Return a board with `a` and `b` snakes, `score`, `outcome` and `stepEvents`. The round can also have an `apple` and a `box`. Set `outcome` to `a`, `b` or `tie` to finish.
 
@@ -114,19 +114,25 @@ With the Firebase Auth and Database emulators running, use `npm run test:room --
 
 ## Hot Apple
 
-One apple starts in the middle. Steer onto its cell to pick it up, then hold it for eight ticks to win the round. The pickup tick starts the hold at zero. The board shows a ring beside the carrier, and the score bar names the team and its progress. A crash sends the snake back to its side. A crashed carrier drops the apple on a nearby open cell and loses its hold. A head-on contest for the neutral apple leaves it free. If no team finishes a hold before time runs out, the round is a tie.
+One apple starts in the middle. Steer onto its cell to pick it up, then keep it for as long as you can. Rounds last 90 seconds, and the team with the most total hold time wins when the clock runs out. Equal totals are a tie. The score bar shows both totals in seconds, and a badge on the board marks the snake that has the apple.
 
-- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds an extra hold tick. A crash drops the apple before any progress can score.
-- **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove one hold tick. The carrier keeps the apple. The game applies Rattle after adding and capping the carrier's progress, before checking for a win.
+Each tick with the apple adds one tick (0.35 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (about 2 seconds). The ring beside the carrier is full while it moves and empties while it stands still. A drop never takes away time a team has already earned. A crash also sends the snake back to its side. A head-on contest for the neutral apple leaves it free.
 
-Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle and restores both charges.
+The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_TICKS` in [hotAppleRules.js](../src/model/hotAppleRules.js).
+
+- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (about 2 seconds). A crash drops the apple before the extra time counts.
+- **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. The carrier keeps the apple. If both teams call on the same tick, the two cancel out.
+
+Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
 
 **Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
 1. Pick up the apple, crash and let the other team recover it. Meet head-on at a neutral apple and check that neither team takes it.
-2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds a tick and the crash drops the apple.
-3. Try a wide Rattle, then end safely beside the carrier as it moves. With one tick left, have both teams call their action and check that the chaser can stop the score.
-4. Replay and check the neutral apple, empty hold and fresh charges. Start Double Snake next and check that its apples and scoring are back.
+2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds about 2 seconds and the crash drops the apple.
+3. Try a wide Rattle, then end safely beside the carrier as it moves. Check that the carrier's total goes down and that it keeps the apple.
+4. Hold the apple and stand still. Check that the ring empties and the apple drops after about 2 seconds, with the total kept.
+5. Let the timer run out and check that the longer total wins.
+6. Replay and check the neutral apple, empty totals and fresh charges. Start Double Snake next and check that its apples and scoring are back.
 
 ## From phone to TV
 

@@ -196,7 +196,7 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | In Sync | Unison | Two chevrons slide in from both sides and meet ahead of the head |
 | Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
 | Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
-| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The hold mark shows the progress |
+| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total in the score rail jumps |
 | Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
 | Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
 | Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
@@ -310,7 +310,7 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 | Closing Walls | Closed cells | Dimmed floor with dense ink hatching, inside a solid ink wall line |
 | Closing Walls | Cells closing next | Sparse ink hatching leaning the other way, inside the dashed `--color-warning` line |
 | Hot Apple | Loose apple | The apple with a wavy ink heat line on each side |
-| Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring fills as the hold clock runs |
+| Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring is full while the carrier moves and empties while it stands still. Empty means the apple drops |
 | Orchard Sprint (crates) | Action crate | The crate with a return arrow on its front instead of the Lucky Box question mark |
 
 **Score bar (TV).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
