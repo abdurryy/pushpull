@@ -26,7 +26,7 @@ export function RemovePlayerButton({ player, disabled, removing, onRemove }) {
     <>
       <button className="button button-text remove-player-button" type="button" disabled={disabled}
         aria-busy={removing} aria-label={"Remove " + name} onClick={openACB}>
-        <span className="icon" aria-hidden="true">person_remove</span>
+        <span className="icon" translate="no" aria-hidden="true">person_remove</span>
         <span className="remove-player-label">{removing ? "Removing…" : "Remove"}</span>
       </button>
       <dialog ref={dialog} className="close-room-dialog remove-player-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>

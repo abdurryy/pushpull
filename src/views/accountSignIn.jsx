@@ -23,7 +23,7 @@ export function AccountSignIn({ status, error, onSignIn, secondary = false, labe
   return (
     <>
       <button className={buttonClass} type="button" onClick={signInClickACB} disabled={pending} aria-busy={pending}>
-        {!pending && <span className="icon" aria-hidden="true">login</span>}
+        {!pending && <span className="icon" translate="no" aria-hidden="true">login</span>}
         {pending ? "Signing in…" : label}
       </button>
       {status === "error" && (

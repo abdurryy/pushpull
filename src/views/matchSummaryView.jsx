@@ -30,7 +30,7 @@ function TeamPanel({ team, wins, players, winner }) {
         <TeamChip team={team}>{teamName(team)}</TeamChip>
         {won && (
           <span className="summary-winner-label">
-            <span className="icon" aria-hidden="true">emoji_events</span>Winner
+            <span className="icon" translate="no" aria-hidden="true">emoji_events</span>Winner
           </span>
         )}
         <span className="summary-score numbers">{wins}</span>

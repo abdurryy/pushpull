@@ -49,7 +49,7 @@ export function HomeView(props) {
     if (props.user) {
       return (
         <Link className="button button-secondary" to="/profile">
-          <span className="icon" aria-hidden="true">account_circle</span>
+          <span className="icon" translate="no" aria-hidden="true">account_circle</span>
           View profile
         </Link>
       );
@@ -79,14 +79,14 @@ export function HomeView(props) {
 
           <nav className="home-choices" aria-label="Choose this device’s role">
             <Link className="button home-choice" to="/tv">
-              <span className="icon" aria-hidden="true">tv</span>
+              <span className="icon" translate="no" aria-hidden="true">tv</span>
               <span className="home-choice-label">
                 <span className="home-choice-name">Play on TV</span>
                 <span className="home-choice-role">Shared board</span>
               </span>
             </Link>
             <Link className="button button-secondary home-choice" to="/play/login">
-              <span className="icon" aria-hidden="true">smartphone</span>
+              <span className="icon" translate="no" aria-hidden="true">smartphone</span>
               <span className="home-choice-label">
                 <span className="home-choice-name">Use phone</span>
                 <span className="home-choice-role">Your controller</span>

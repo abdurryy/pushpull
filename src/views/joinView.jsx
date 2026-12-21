@@ -59,7 +59,7 @@ export function JoinView(props) {
             className="button"
             to={{ pathname: "/play/login", search: props.codeInput ? "?" + new URLSearchParams({ code: props.codeInput }) : "" }}
           >
-            <span className="icon" aria-hidden="true">login</span>
+            <span className="icon" translate="no" aria-hidden="true">login</span>
             Sign in with Google
           </Link>
         </>

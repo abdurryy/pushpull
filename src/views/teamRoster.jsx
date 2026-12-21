@@ -26,7 +26,7 @@ export function TeamRoster(props) {
   function renderOpenSeatCB(unused, index) {
     return (
       <li key={"open-" + index} className="team-roster-seat team-roster-open">
-        <span className="icon" aria-hidden="true">person_add</span>
+        <span className="icon" translate="no" aria-hidden="true">person_add</span>
         Open seat
       </li>
     );

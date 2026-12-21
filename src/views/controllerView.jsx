@@ -117,7 +117,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
       <VoteOptions {...ballot} voterId={voterId} team={team} onVote={closed ? undefined : onVote} />
       {ballot.winner && showStickPreview && <ControllerStickPreview />}
       {round && <p className="controller-round-turn">
-        <span className="icon" aria-hidden="true">screen_rotation</span>
+        <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
       </p>}
     </section>
@@ -248,7 +248,7 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, 
       )}
       {round.mode && showStickPreview && <ControllerStickPreview />}
       <p className="controller-round-turn">
-        <span className="icon" aria-hidden="true">screen_rotation</span>
+        <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
       </p>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
@@ -684,7 +684,7 @@ export function ControllerView({
   const controls = (
     <>
       <p className="controller-portrait">
-        <span className="icon" aria-hidden="true">screen_rotation</span>
+        <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
         {roomStatus && <span className="controller-portrait-status" role={statusRole}>{roomStatus}</span>}
         {roundPaused && countdown && <span className="controller-portrait-status numbers">Starts in {countdown}</span>}
@@ -708,7 +708,7 @@ export function ControllerView({
                     onPointerDown={directionDownACB} onPointerUp={directionReleaseACB}
                     onPointerCancel={directionReleaseACB} onLostPointerCapture={directionReleaseACB}
                     onKeyDown={directionKeyDownACB} onKeyUp={directionKeyUpACB} onBlur={directionBlurACB}>
-                    <span className="icon" aria-hidden="true">{"keyboard_arrow_" + id}</span>
+                    <span className="icon" translate="no" aria-hidden="true">{"keyboard_arrow_" + id}</span>
                     {label}
                   </button>
                 );
@@ -722,10 +722,10 @@ export function ControllerView({
               <div className="controller-stick-pad" ref={stickPad}>
                 {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
                 <span className="controller-stick-guide" aria-hidden="true">
-                  <span className="icon">keyboard_arrow_up</span>
-                  <span className="icon">keyboard_arrow_left</span>
-                  <span className="icon">keyboard_arrow_right</span>
-                  <span className="icon">keyboard_arrow_down</span>
+                  <span className="icon" translate="no">keyboard_arrow_up</span>
+                  <span className="icon" translate="no">keyboard_arrow_left</span>
+                  <span className="icon" translate="no">keyboard_arrow_right</span>
+                  <span className="icon" translate="no">keyboard_arrow_down</span>
                 </span>
                 <span className="controller-stick-label">Drag to steer</span>
                 <span className="controller-stick-ring" aria-hidden="true"
@@ -758,7 +758,7 @@ export function ControllerView({
                   onKeyDown={actionKeyDownACB} onKeyUp={actionKeyUpACB} onBlur={actionBlurACB}>
                   <span className="controller-action-face">
                     <span className="controller-action-icon" aria-hidden="true">
-                      <span className="icon">{button.icon}</span>
+                      <span className="icon" translate="no">{button.icon}</span>
                       {button.state === "cooldown" && <span className="controller-action-meter"
                         style={{ "--cooldown-progress": (button.cooldownProgress ?? 0) * 100 + "%" }} />}
                     </span>

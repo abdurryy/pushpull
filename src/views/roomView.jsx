@@ -54,7 +54,7 @@ export function RoomView(props) {
       return (
         <>
           <StatusMessage kind="empty">Sign in to create a room for your players.</StatusMessage>
-          <Link className="button" to="/room/login"><span className="icon" aria-hidden="true">login</span>Sign in with Google</Link>
+          <Link className="button" to="/room/login"><span className="icon" translate="no" aria-hidden="true">login</span>Sign in with Google</Link>
         </>
       );
     }
