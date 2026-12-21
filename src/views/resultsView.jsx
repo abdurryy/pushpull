@@ -1,6 +1,7 @@
 // View: shows the TV result or lets two teammates steer each trivia cursor.
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { VoteAvatar } from "./accountAvatar.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
@@ -151,7 +152,7 @@ function triviaTeamStatus(cursor, cancelled) {
   return "Choose a direction";
 }
 
-function TriviaAnswers({ question, directions, cursors, cancelled }) {
+function TriviaAnswers({ question, directions, cursors, cancelled, triviaInputs, rosters }) {
   return (
     <>
       <h2 className="results-question">{question.question}</h2>
@@ -168,10 +169,22 @@ function TriviaAnswers({ question, directions, cursors, cancelled }) {
               <div className="results-cursors">
                 {teams.map(function cursorCB(team) {
                   const cursor = cursors[team];
-                  const wrong = cursor.wrong === index;
-                  if (!wrong && (cancelled[team] || cursor.index !== index)) return null;
+                  const teamAtAnswer = cursor.wrong === index || (!cancelled[team] && cursor.index === index);
+                  const playersAiming = cursor.needsRelease ? [] : (rosters?.[team] ?? []).filter(
+                    function aimsHereCB(player, seat) { return triviaInputs?.[team]?.[seat] === direction; }
+                  );
+                  if (!teamAtAnswer && !playersAiming.length) return null;
                   return (
-                    <TeamChip key={team} team={team}>{teamName(team)}</TeamChip>
+                    <div className="results-player-aims" key={team}>
+                      {teamAtAnswer && <TeamChip team={team}>{teamName(team)}</TeamChip>}
+                      {playersAiming.map(function playerAimCB(player) {
+                        return (
+                          <span key={player.id} role="img" aria-label={player.name + " aims " + direction} title={player.name}>
+                            <VoteAvatar team={team} name={player.name} />
+                          </span>
+                        );
+                      })}
+                    </div>
                   );
                 })}
               </div>
@@ -194,9 +207,12 @@ function TriviaAnswers({ question, directions, cursors, cancelled }) {
   );
 }
 
-function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, cancelled, onRetry, onAcceptTie }) {
+function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, cancelled, triviaInputs, teams: rosters, onRetry, onAcceptTie }) {
   if (triviaStatus === "done") {
-    return <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} cancelled={cancelled} />;
+    return (
+      <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} cancelled={cancelled}
+        triviaInputs={triviaInputs} rosters={rosters} />
+    );
   }
   if (triviaStatus === "error") {
     const empty = triviaError === "empty";

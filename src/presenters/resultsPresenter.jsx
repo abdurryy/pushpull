@@ -37,6 +37,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       cursors={game.triviaCursors}
       cancelled={game.triviaCancelled}
       directions={ANSWER_DIRECTIONS}
+      triviaInputs={room && game.pendingTie ? game.teamInputs : undefined}
       keyGroups={keyGroups}
       onKeyChange={game.changeKey}
       onClearKeys={game.clearKeys}
