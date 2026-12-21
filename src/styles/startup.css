@@ -1,0 +1,25 @@
+/* View styles: show the brand while the app starts, before React can render a View. */
+.startup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  pointer-events: none;
+}
+
+.startup svg {
+  width: max(var(--space-8), var(--tv-score) * 2);
+}
+
+/* Direct links go straight to their screen. Only Home waits for its first canvas frame. */
+#root:not(:empty) + .startup {
+  opacity: 0;
+  visibility: hidden;
+}
+
+#root:has(.home) + .startup {
+  transition: opacity var(--duration-fast) var(--ease-out) var(--duration),
+    visibility var(--duration-fast) linear var(--duration);
+}

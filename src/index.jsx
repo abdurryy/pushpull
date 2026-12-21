@@ -13,7 +13,6 @@ import { makePracticeModel } from "./model/PracticeModel.js";
 import { makeTestSuiteModel } from "./model/TestSuiteModel.js";
 import { connectMatchHistory } from "./model/matchHistory.js";
 import { connectRoomProgress } from "./model/DemoModel.js";
-import "./styles/tokens.css";
 import "./styles/buttons.css";
 
 // An old /#/tv link becomes /tv before the router starts, so it lands on the right screen.

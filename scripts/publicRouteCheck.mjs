@@ -86,10 +86,59 @@ async function checkKeyboardWraparound(page, baseUrl) {
   await page.getByText("Round 2", { exact: true }).waitFor();
 }
 
-async function checkRoutes(page, baseUrl) {
-  console.log("Checking /");
+async function checkHome(page, baseUrl) {
+  console.log("Checking device choices and game previews");
   await page.goto(baseUrl);
-  await page.getByRole("heading", { level: 1, name: /Two friends.*One snake/ }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "PUSH/PULL" }).waitFor();
+  assert.equal(await page.locator('a[href="/room"], a[href="/demo"], a[href="/components"]').count(), 0);
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.equal(await page.evaluate(function pageWidthACB() { return document.documentElement.scrollWidth; }), 360);
+
+  await page.getByRole("button", { name: "Explore 8 game modes" }).click();
+  const preview = page.getByRole("dialog");
+  const next = preview.getByRole("button", { name: /Next/ });
+  await preview.getByRole("button", { name: /Previous/ }).click();
+  await preview.getByText("Mode 8 of 8").waitFor();
+  await next.press("Enter");
+  await preview.getByRole("heading", { name: "Double Snake" }).waitFor();
+  await preview.getByRole("img", { name: /Eat apples to grow/ }).waitFor();
+  assert.equal(await preview.locator(".score-bar, video, img").count(), 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const modes = new Set();
+  for (let index = 0; index < 8; index++) {
+    await preview.getByText("Mode " + (index + 1) + " of 8").waitFor();
+    modes.add(await preview.getByRole("heading").innerText());
+    await next.click();
+  }
+  assert.equal(modes.size, 8);
+  await preview.getByRole("combobox").selectOption("hot-apple");
+  await preview.getByRole("heading", { name: "Hot Apple" }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const menu = preview.getByRole("navigation", { name: "Game modes" });
+  assert.equal(await menu.getByRole("button").count(), 8);
+  await menu.getByRole("button", { name: "Wraparound" }).click();
+  await menu.getByRole("button", { name: "Wraparound", pressed: true }).waitFor();
+  await page.keyboard.press("ArrowRight");
+  await preview.getByRole("heading", { name: "In Sync" }).waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await preview.getByRole("heading", { name: "Wraparound" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "How to play" }).click();
+  await preview.getByRole("heading", { name: "How to play" }).waitFor();
+  await preview.getByRole("button", { name: /Explore the modes/ }).click();
+  await page.keyboard.press("ArrowLeft");
+  await preview.getByRole("heading", { name: "Switcheroo" }).waitFor();
+  await preview.getByRole("button", { name: /Close/ }).click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  await openFromHome(page, baseUrl, "/tv", /^Host on TV$/);
+  await page.getByText("Sign in to host a room on this screen.").waitFor();
+  await openFromHome(page, baseUrl, "/play/login", /^Join on phone$/);
+  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+}
+
+async function checkRoutes(page, baseUrl) {
+  await checkHome(page, baseUrl);
 
   console.log("Checking direct /demo access");
   await page.goto(new URL("/demo", baseUrl).href);
@@ -100,11 +149,11 @@ async function checkRoutes(page, baseUrl) {
 
   await checkKeyboardWraparound(page, baseUrl);
 
-  await openFromHome(page, baseUrl, "/components", /^Component gallery$/);
+  await page.goto(new URL("/components", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();
 
-  await openFromHome(page, baseUrl, "/play/login", /^Use phone\b/);
-  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+  await page.goto(new URL("/room", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Host a room" }).waitFor();
 
   console.log("Checking /profile while signed out");
   await page.goto(new URL("/profile", baseUrl).href);
