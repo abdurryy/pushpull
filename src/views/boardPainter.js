@@ -1058,8 +1058,8 @@ function overlaps(first, second) {
     && first.top < second.bottom && first.bottom > second.top;
 }
 
-function paintFlipCues(frame, board, snakes) {
-  if (!board.flipCues?.length) return;
+function paintBoardCues(frame, board, snakes) {
+  if (!board.cues?.length) return;
   const { context, cell, palette, boardWidth, boardHeight } = frame;
   // Leave the steering chevrons around each head free as well as both bodies and the pickups.
   const occupied = snakes.flatMap(function blockedBySnakeCB(snake) {
@@ -1067,28 +1067,40 @@ function paintFlipCues(frame, board, snakes) {
       return around(point, cell * (index === 0 ? 1.15 : 0.55));
     });
   });
-  for (const pickup of [...board.apples, board.box].filter(Boolean)) occupied.push(around(toPixels(frame, pickup), cell * 0.55));
+  for (const pickup of [...board.apples, ...(board.checkpoints ?? []), board.box].filter(Boolean)) {
+    occupied.push(around(toPixels(frame, pickup), cell * 0.55));
+  }
 
   context.save();
   context.font = palette.bold + " " + palette.textPx + "px " + palette.numbers;
   context.textAlign = "center";
   context.textBaseline = "middle";
   const height = palette.textPx * 1.4;
-  for (const { team, text } of board.flipCues) {
+  for (const { team, text, aims } of board.cues) {
     const head = snakes.find(function matchingTeamCB(snake) { return snake.team === team; })?.points[0];
     if (!head) continue;
     const width = Math.min(context.measureText(text).width + cell * 0.4, cell * 7);
-    const left = Math.max(cell * 0.15, Math.min(head.x - width / 2, boardWidth - width - cell * 0.15));
     const distance = cell * 1.2 + height / 2;
-    const area = [head.y - distance, head.y + distance].map(function candidateCB(y) {
+    const centres = [{ x: head.x, y: head.y - distance }, { x: head.x, y: head.y + distance }];
+    if (aims) {
+      const side = cell * 1.2 + width / 2;
+      centres.push(
+        { x: head.x - side, y: head.y }, { x: head.x + side, y: head.y },
+        { x: head.x - side, y: head.y - distance }, { x: head.x + side, y: head.y - distance },
+        { x: head.x - side, y: head.y + distance }, { x: head.x + side, y: head.y + distance },
+      );
+    }
+    const area = centres.map(function candidateCB({ x, y }) {
+      const left = Math.max(cell * 0.15, Math.min(x - width / 2, boardWidth - width - cell * 0.15));
       return { left, right: left + width, top: y - height / 2, bottom: y + height / 2 };
     }).find(function isFreeCB(candidate) {
       return candidate.top >= 0 && candidate.bottom <= boardHeight
         && !occupied.some(function blocksCueCB(other) { return overlaps(candidate, other); });
     });
-    // The full cue stays in the TV rail when there is no clear space near the head.
+    // Leave the board geometry visible when there is no space near the head.
     if (!area) continue;
     occupied.push(area);
+    const { left } = area;
     context.beginPath();
     context.roundRect(left, area.top, width, height, cell * 0.14);
     context.fillStyle = palette.teamSoft[team];
@@ -1428,7 +1440,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintWalls(frame, board);
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
-  paintFlipCues(frame, board, snakes);
+  paintBoardCues(frame, board, snakes);
   // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.
   const slides = reelSlides(frame, effects, board.tickMs);
   slides.forEach(function paintSlideCB(slide) { paintReeledApple(frame, slide); });
