@@ -18,6 +18,8 @@ export const ProfilePresenter = observer(function ProfilePresenter({ model }) {
       steeringStyle: model.profile?.steeringStyle,
     },
     games: { status: model.matchHistoryStatus, stats: model.matchStats, lastGame, earlierGames },
+    leaderboard: { status: model.leaderboardStatus, rows: model.leaderboard },
+    onRetryLeaderboard: model.retryLeaderboard,
     onSaveName: model.setDisplayName,
     onChangeHandedness: model.setLeftHanded,
     onChangeVibration: model.setVibration,

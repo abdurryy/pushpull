@@ -28,6 +28,17 @@
         }
       }
     },
+    "leaderboard": {
+      ".read": true,
+      ".indexOn": ["wins"],
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid",
+        ".validate": "newData.hasChildren(['displayName', 'wins'])",
+        "displayName": { ".validate": "newData.isString() && newData.val().length <= 80 && newData.val().matches(/^[^ ](.*[^ ])?$/)" },
+        "wins": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+        "$other": { ".validate": false }
+      }
+    },
     "roomTesters": {
       "$uid": { ".read": "auth != null && auth.uid == $uid" }
     },
