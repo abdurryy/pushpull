@@ -394,8 +394,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (this.liveMatch?.phase === "resolving") return "Counting votes…";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
-      if (this.liveMatch?.phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
-      if (this.liveMatch?.phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
+      const phase = this.liveMatch?.phase;
+      if (label && this.votedRound.rematchOf && (phase === "modeIntro" || phase === "countdown")) {
+        return "Round 1 · " + label + ". Steer at Go.";
+      }
+      if (phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
+      if (phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
       return null;
     },
 
