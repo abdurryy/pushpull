@@ -65,7 +65,7 @@ function confirmHold({ round, team, inputs, seats, presses }) {
 // "call" is what the pair agrees on, on the TV and the phones. "when" finishes the sentence on the TV rules card (#104).
 export const doubleSnakeActions = [
   { id: "dash", label: "Dash", icon: "bolt", call: "Aim down the same lane", when: "when you race for an apple.", confirm: confirmDash },
-  { id: "ping", label: "Ping", icon: "radar", call: "Point out the route together", when: "before a tight turn.", charges: 2, cooldown: 4, confirm: confirmPing },
+  { id: "ping", label: "Ping", icon: "radar", call: "Both aim the same way", when: "before a tight turn.", charges: 2, cooldown: 4, confirm: confirmPing },
   { id: "shed", label: "Shed", icon: "content_cut", call: "Agree on a tight turn", when: "when your own tail boxes you in.", confirm: confirmShed },
-  { id: "hold", label: "Hold up", icon: "front_hand", call: "Call a stop and let go", when: "one move before a crash.", confirm: confirmHold },
+  { id: "hold", label: "Hold up", icon: "front_hand", call: "One steers, the other lets go", when: "one move before a crash.", confirm: confirmHold },
 ];

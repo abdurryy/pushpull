@@ -197,7 +197,7 @@ const OBJECTIVE_STILLS = [
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 // One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
 const SAMPLE_INTRO_ACTIONS = [
-  { id: "sprint", icon: "sprint", label: "Sprint", call: "Sprint down this lane", when: "when the way to the apple is clear." },
+  { id: "sprint", icon: "sprint", label: "Sprint", call: "Both aim down the same lane", when: "when the way to the apple is clear." },
 ];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];

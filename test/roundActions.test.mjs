@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
+  advanceRoundActions, CALL_WINDOW_TICKS, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "../src/model/roundActions.js";
 import { allRoundModes } from "../src/model/roundModes.js";
 import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
@@ -26,10 +26,11 @@ test("two distinct seats are required and a duplicate cannot extend the window",
   assert.deepEqual(next.accepted, []);
   assert.equal(roundActionSnapshot(next.state, 2, []).denied.a1[0], "same-seat");
 
-  next = step(next.state, 3, [firstTap, press("two", "a2")]);
+  const expiry = 1 + CALL_WINDOW_TICKS;
+  next = step(next.state, expiry, [firstTap, press("two", "a2")]);
   assert.deepEqual(next.accepted, []);
-  assert.equal(roundActionSnapshot(next.state, 3, []).denied.a1[0], "one");
-  next = step(next.state, 4, [press("fresh", "a1")]);
+  assert.equal(roundActionSnapshot(next.state, expiry, []).denied.a1[0], "one");
+  next = step(next.state, expiry + 1, [press("fresh", "a1")]);
   assert.deepEqual(next.accepted.map(function teamCB(event) { return event.team; }), ["a"]);
 });
 

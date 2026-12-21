@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COLUMNS, ROWS } from "../src/model/doubleSnakeRules.js";
-import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
+import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode, WRAPAROUND } from "../src/model/roundModes.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 
@@ -78,9 +78,9 @@ test("disagreeing sticks wait, can confirm on the last tick, and a duplicate can
   assert.equal(advance(round, right, [], 2, waiting.state).accepted.length, 1);
 
   const repeated = advance(round, wrong, [request, { ...request, id: "another-tap" }], 2, waiting.state);
-  const expired = advance(round, right, [], 3, repeated.state);
+  const expired = advance(round, right, [], 1 + CALL_WINDOW_TICKS, repeated.state);
   assert.equal(expired.accepted.length, 0);
-  assert.deepEqual(roundActionSnapshot(expired.state, 3, []).a.map(slot => [slot.state, slot.charges]),
+  assert.deepEqual(roundActionSnapshot(expired.state, 1 + CALL_WINDOW_TICKS, []).a.map(slot => [slot.state, slot.charges]),
     [["ready", 1], ["ready", 1]]);
 });
 

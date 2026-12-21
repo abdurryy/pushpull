@@ -20,7 +20,9 @@ const directions = [
   { id: "right", label: "Right" },
   { id: "down", label: "Down" },
 ];
-const actionStateText = { ready: "Ready", pending: "Pending", spent: "Spent", cooldown: "Cooling down" };
+const denialText = {
+  spent: "No charges left", cooldown: "Cooling down", waiting: "Already called", missed: "Missed", unsent: "Not sent",
+};
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
 const seatRecovery = {
@@ -30,6 +32,15 @@ const seatRecovery = {
   account: { title: "Different account", reason: "The remembered seat belongs to another account." },
   retry: { title: "Couldn't restore your seat", reason: "Your seat is still saved in this tab. Check your connection and try again." },
 };
+
+// What the player needs to know under an action's name: how to use it, or why it can't be used yet.
+function actionStatus({ state, call }, denial) {
+  if (state === "spent" || state === "cooldown") return denialText[state];
+  if (state === "pending") return "Waiting… " + call;
+  if (denial?.reason === "unsent") return "Not sent. Try again.";
+  if (denial?.reason === "missed") return "Missed. " + call;
+  return call;
+}
 
 function readToken(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -728,11 +739,11 @@ export function ControllerView({
               {actionPanel?.loading ? "Getting actions from the TV…" : "This mode has no actions."}
             </StatusMessage>}
             {buttons.map(function actionButtonCB(button, index) {
-              const status = actionStateText[button.state];
               const statusId = "controller-action-state-" + index;
               const confirmation = shownFeedback.confirmations.find(function matchesCB(event) { return event.actionId === button.id; });
               const denial = shownFeedback.denial?.actionId === button.id ? shownFeedback.denial : null;
               const cue = denial || confirmation;
+              const status = actionStatus(button, denial);
               const unavailableAction = button.state === "spent" || button.state === "cooldown";
               return (
                 <button key={button.slot ?? index} type="button" value={button.id} aria-label={button.label}
@@ -752,15 +763,16 @@ export function ControllerView({
                     <span>{button.label}</span>
                     {status && <span className="controller-action-state" id={statusId}>{status}</span>}
                   </span>
+                  {/* A refused press only gets the red ring here. The status line above says why. */}
                   {cue && <span key={cue.id} aria-hidden="true" className="controller-action-feedback"
-                    data-feedback={denial ? "denied" : "confirmed"}>{denial ? "Unavailable" : "Counted"}</span>}
+                    data-feedback={denial ? "denied" : "confirmed"}>{!denial && "Counted"}</span>}
                 </button>
               );
             })}
           </div>
           <div className="visually-hidden" role="status">
             {latestAction && <span key={latestCue.id}>
-              {latestAction.label + (shownFeedback.denial ? " unavailable" : " counted")}
+              {latestAction.label + (shownFeedback.denial ? ": " + denialText[shownFeedback.denial.reason] : " counted")}
             </span>}
           </div>
           <Countdown value={countdown} compact />

@@ -31,7 +31,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
-| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a two-tick request window. Where applicable, set `charges`, `cooldown` or `windowTicks`. |
+| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, about two seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
@@ -59,7 +59,7 @@ In `/components`, use **Objective weather preview** under **Mode objectives on t
 In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
 
 - **Echo step** (`sync-echo-step`). After an agreed move, call the action while both sticks keep holding the same direction. The snake takes one extra straight step.
-- **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
+- **Unison** (`sync-unison`). Both teammates tap within the same six-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
 
 **Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
 
@@ -101,12 +101,12 @@ Each team has five checkpoints on a mirrored course. Each new round picks a fres
 - **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
 - **Corner cut.** When the next marker is directly ahead, both teammates hold the same perpendicular exit direction and one calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
 
-Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
+Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
 
 **Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. On the keyboard, Tag uses `1 2 3 4` and Corner cut uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same action names. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointChaseActions.test.mjs`, then try these cases:
 
 1. Cross a future marker first, then clear the course in order. Opposite directions near the finish stop the snake.
-2. Tag the current marker, try the same action facing a future marker, and check Ready, Pending and Spent on the phones. Confirm that replay restores both charges.
+2. Tag the current marker, try the same action facing a future marker, and check the call, Waiting… and No charges left on the phones. Confirm that replay restores both charges.
 3. Try Corner cut with a clear exit and again into a snake. Try again with only one stick on the exit direction and check that the action stays pending.
 4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
 
@@ -123,7 +123,7 @@ The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_
 - **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (about 2 seconds). A crash drops the apple before the extra time counts.
 - **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. The carrier keeps the apple. If both teams call on the same tick, the two cancel out.
 
-Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
+Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
 
 **Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
@@ -140,7 +140,7 @@ The phone writes a press to its own input record. A press carries an action ID, 
 
 The Firebase rules allow only the host to publish the round state. They check a new press against the player's seat, team, active round, epoch and action slot. The existing Double Snake button fields are kept for older room checks.
 
-The phone shows Ready, Pending, Spent or Cooling down from the latest TV snapshot. The cooldown ring advances with the TV's ticks. Both teammates see Counted when the TV executes the action. An expired request produces Unavailable on the phone that sent it. A refill or replacement keeps the same touch zone, and reconnecting restores the current slots without replaying old confirmations.
+Under each action the phone shows its call when it can be used, “Waiting…” with the call while a request is open, “No charges left” or “Cooling down”. The cooldown ring advances with the TV's ticks. Both teammates see Counted when the TV executes the action. An expired request shows “Missed” with the call on the phone that sent it, and the call stays until the next press. A refill or replacement keeps the same touch zone, and reconnecting restores the current slots without replaying old confirmations.
 
 With the Firebase emulators running, use `npm run test:room -- --action-feedback` for the Double Snake and Orchard Sprint controller checks.
 
@@ -153,7 +153,7 @@ For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7
 Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 24 × 12. Every 18 ticks the safe rectangle loses one cell from each edge, down to 18 × 6. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a crash. Both teams are checked together. An apple outside the new rectangle respawns inside it.
 
 - **Tuck tail** (`walls-tuck-tail`). During the warning, both sticks point the same way toward the centre. The action trims one segment before movement if the snake is longer than two cells.
-- **Hold wall** (`walls-hold-wall`). Both teammates tap within the last displayed tick. The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
+- **Hold wall** (`walls-hold-wall`). Both teammates tap in the last second of the warning (three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
 
 **Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
 

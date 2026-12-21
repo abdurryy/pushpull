@@ -1358,7 +1358,7 @@ test("the phone waits for the TV to confirm, show cooldown progress and replace 
   assert.equal(phone.phoneActions.slots[0].cooldownProgress, 0.25);
   assert.equal(phone.pressButton("ping"), false);
   assert.equal(sent.length, 1);
-  assert.equal(phone.actionDenial.actionId, "ping");
+  assert.equal(phone.actionDenial.reason, "cooldown");
 
   showAction(phone, "ready", { events });
   assert.equal(phone.phoneActions.slots[0].state, "ready");
@@ -1403,11 +1403,15 @@ test("only the requesting phone reports a missed window or a stale write", async
   });
   showAction(phone, "ready");
   phone.pressButton("ping");
+  assert.equal(phone.pressButton("ping"), false);
+  assert.equal(phone.actionDenial.reason, "waiting");
+  const waiting = phone.actionDenial;
   showAction(phone, "pending");
   showAction(phone, "ready", { denied: { s2: { 0: request.id } } });
-  assert.equal(phone.actionDenial, null);
+  assert.equal(phone.actionDenial, waiting);
   showAction(phone, "ready", { denied: { s1: { 0: request.id } } });
   assert.equal(phone.actionDenial.actionId, "ping");
+  assert.equal(phone.actionDenial.reason, "missed");
   assert.deepEqual(phone.actionFeedback, []);
   const denied = phone.actionDenial;
   showAction(phone, "ready", { denied: { s1: { 0: request.id } } });
@@ -1417,5 +1421,10 @@ test("only the requesting phone reports a missed window or a stale write", async
   assert.equal(phone.pressButton("ping"), true);
   await Promise.resolve();
   assert.notEqual(phone.actionDenial.id, denied.id);
+  assert.equal(phone.actionDenial.reason, "unsent");
   assert.deepEqual(phone.actionFeedback, []);
+
+  showAction(phone, "spent");
+  assert.equal(phone.pressButton("ping"), false);
+  assert.equal(phone.actionDenial.reason, "spent");
 });

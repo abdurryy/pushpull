@@ -57,6 +57,11 @@ function lostRoomMessage(code, status) {
   return "Your last room, " + code + ", has closed. Create a new room to play again.";
 }
 
+// Why this slot can't take a new call right now, or null when it can.
+function blockedReason(slot) {
+  return slot?.state === "spent" || slot?.state === "cooldown" ? slot.state : null;
+}
+
 // introMs is the mode intro's length. Only the emulator tests pass a shorter one, to keep their runs quick.
 export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMode = getRoundMode, introMs = MODE_INTRO_MS) {
   const model = makeAutoObservable({
@@ -1029,8 +1034,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (events.length) this.actionFeedback = events;
       for (const [actionId, request] of Object.entries(this.actionRequests)) {
         const denied = next.denied?.[player?.seat]?.[request.slot] === request.id;
-        if (denied) this.denyAction(actionId);
         const slot = next[player?.side]?.[request.slot];
+        if (denied) this.denyAction(actionId, blockedReason(slot) ?? "missed");
         if (denied || !next.active || slot?.id !== actionId || slot.state === "spent" || slot.state === "cooldown"
           || events.some(function executedCB(event) { return event.actionId === actionId; })) {
           delete this.actionRequests[actionId];
@@ -1044,8 +1049,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.actionDenial = null;
     },
 
-    denyAction(actionId) {
-      this.actionDenial = { id: crypto.randomUUID(), actionId };
+    // The reason is one of "spent", "cooldown", "waiting", "missed" or "unsent". The controller View puts it in words.
+    denyAction(actionId, reason) {
+      this.actionDenial = { id: crypto.randomUUID(), actionId, reason };
       return false;
     },
 
@@ -1121,14 +1127,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (!this.inputReady || this.reconnectingHost || this.roundStarting || this.roundInputPaused) return false;
       const round = this.liveRoundActions;
       if (!round) {
-        if (this.liveMatch?.phase === "playing" || !BUTTONS.includes(button)) return this.denyAction(button);
+        if (this.liveMatch?.phase === "playing" || !BUTTONS.includes(button)) return this.denyAction(button, "unsent");
         sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
         return true;
       }
-      if (!round.active || (this.liveMatch && round.id !== this.liveMatch.activeRoundId)) return this.denyAction(button);
+      if (!round.active || (this.liveMatch && round.id !== this.liveMatch.activeRoundId)) return this.denyAction(button, "unsent");
       const slots = Object.values(round[this.side] ?? {});
       const slot = slots.find(function matchesCB(candidate) { return candidate.id === button; });
-      if (!slot || slot.state === "spent" || slot.state === "cooldown" || this.actionRequests[button]) return this.denyAction(button);
+      if (!slot) return this.denyAction(button, "unsent");
+      const reason = blockedReason(slot) ?? (this.actionRequests[button] ? "waiting" : null);
+      if (reason) return this.denyAction(button, reason);
       const request = {
         id: crypto.randomUUID(), actionId: slot.id, slot: String(slot.slot),
         roundId: round.id, modeId: round.modeId, hostInputEpoch: round.hostInputEpoch,
@@ -1142,7 +1150,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         runInAction(function denyCurrentRequestACB() {
           if (model.actionRequests[button]?.id !== request.id) return;
           delete model.actionRequests[button];
-          model.denyAction(button);
+          model.denyAction(button, "unsent");
         });
       }
     },
