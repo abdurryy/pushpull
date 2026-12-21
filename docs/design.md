@@ -188,7 +188,7 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | Double Snake | Shed | The released tail piece drifts away, leaving a gap |
 | Double Snake | Hold up | A stop bracket pops up in front of the head |
 | Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
-| Orchard Sprint | Reel apple | A pull line from where the apple was to where it lands, with an arrow towards the head |
+| Orchard Sprint | Reel apple | The apple slides along the lane to the head, over a pull line from where it was with an arrow towards the head |
 | Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
 | Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
 | Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
