@@ -5,6 +5,9 @@
    the page scrolls a little, which beats the stage sliding under the rail and the next step. */
 .lobby {
   display: grid;
+  /* minmax(0, ...) lets the column be narrower than the rail's one-row content, so the forecast sentence
+     ends in "…" instead of widening the whole lobby past a 1024 px window (#528). */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   gap: var(--space-4);
   box-sizing: border-box;
