@@ -315,9 +315,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
-        choices: Object.values(round.choices).map(id => ({
-          id, label: findMode(id)?.label ?? id, voters: voters.filter(player => player.mode === id),
-        })),
+        choices: Object.values(round.choices).map(function modeOptionCB(id) {
+          const mode = findMode(id);
+          return { id, label: mode?.label ?? id, detail: mode?.rule, voters: voters.filter(player => player.mode === id) };
+        }),
         waiting: voters.filter(player => !player.mode),
         winner: winnerMode?.label ?? null,
         winnerId: winnerMode?.id,
@@ -328,17 +329,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get playerBallot() {
       const phase = this.liveMatch?.phase;
-      if (!this.joined || !this.votedRound || this.votedRound.rematchOf
-        || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      if (!this.joined) return null;
       const display = this.voteDisplay;
-      const choices = display?.choices ?? Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
-        return { id, label: getRoundMode(id)?.label ?? id };
-      });
+      if (!display) return null;
       return {
         ...display,
-        choices,
         bestOf: this.votedRound.bestOf,
-        savedMode: choices.find(option => option.id === this.playerVote)?.label,
+        savedMode: display.choices.find(option => option.id === this.playerVote)?.label,
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
         counting: phase === "resolving",
         pending: this.ballotPending,
