@@ -56,6 +56,14 @@
   background: transparent;
 }
 
+/* Keep the moving board on its own layer above the full-screen gradients. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-stage,
+  .home-stage .game-board-canvas {
+    will-change: transform;
+  }
+}
+
 .home-apple,
 .home-bite {
   transform-box: fill-box;
