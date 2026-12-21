@@ -33,7 +33,7 @@ function RoundIntro() {
             d="M1.3 -5.4L-.7 -2L1 -2.2L-1.3 1.6L.4 1.2L-1 5.1L1.9 1.4L.4 1.8L2.7 -2.7L.9 -2.3Z" />
         </g>
       </svg>
-      <span className="countdown-wordmark">PUSH/PULL</span>
+      <span className="countdown-wordmark" translate="no">PUSH/PULL</span>
     </div>
   );
 }

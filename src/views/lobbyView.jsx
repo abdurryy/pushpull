@@ -250,7 +250,7 @@ export function LobbyView(props) {
       {/* A pop when a player joins or leaves (design.md, Game feel). The rosters show the same change. */}
       <SoundCues cues={props.lobbyEvents} />
       <header className="lobby-rail">
-        <Link className="lobby-brand" to="/"><PushMark /> PUSH/PULL</Link>
+        <Link className="lobby-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
         {renderWeather()}
       </header>
       <div className="lobby-stage">

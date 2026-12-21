@@ -48,7 +48,7 @@ export function ModePickerView(props) {
   return (
     <main className="mode-picker">
       <header className="mode-picker-rail">
-        <Link className="mode-picker-brand" to="/"><PushMark /> PUSH/PULL</Link>
+        <Link className="mode-picker-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
         <Link className="button button-secondary" to="/tv">Back to lobby</Link>
       </header>
       <div className="mode-picker-stage">

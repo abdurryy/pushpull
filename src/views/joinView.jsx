@@ -79,7 +79,7 @@ export function JoinView(props) {
   return (
     <main className="join">
       <header className="join-header">
-        <Link className="button button-text" to="/" aria-label="Push/Pull home"><PushMark /> PUSH/PULL</Link>
+        <Link className="button button-text" to="/" aria-label="Push/Pull home" translate="no"><PushMark /> PUSH/PULL</Link>
         {props.user && <span className="join-name">{props.user.name}</span>}
       </header>
       <div className="join-content">{renderContent()}</div>

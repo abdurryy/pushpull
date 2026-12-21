@@ -67,7 +67,7 @@ export function LoginView(props) {
   return (
     <main className="login login-entry">
       <header>
-        <Link className="button button-text login-brand" to="/" aria-label="Push/Pull home"><PushMark /> PUSH/PULL</Link>
+        <Link className="button button-text login-brand" to="/" aria-label="Push/Pull home" translate="no"><PushMark /> PUSH/PULL</Link>
       </header>
       <div className="login-content">
         <h1>{title}</h1>

@@ -60,7 +60,7 @@ export function HomeView(props) {
   return (
     <main className="home">
       <header className="home-header">
-        <div className="home-logo">
+        <div className="home-logo" translate="no">
           <PushMark variant="entry" />
           PUSH/PULL
         </div>
