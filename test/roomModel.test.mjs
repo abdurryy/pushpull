@@ -1326,8 +1326,8 @@ async function phoneWithActions(t, send) {
   return model;
 }
 
-function showAction(phone, state, { events, denied, id = "ping", cooldownProgress } = {}) {
-  const slot = { id, slot: 0, label: id === "ping" ? "Ping" : "Quick turn", state, cooldownProgress };
+function showAction(phone, state, { events, denied, id = "dash", cooldownProgress } = {}) {
+  const slot = { id, slot: 0, label: id === "dash" ? "Dash" : "Quick turn", state, cooldownProgress };
   phone.receiveRoom({
     ...phone.room,
     roundActions: {
@@ -1342,7 +1342,7 @@ test("the phone waits for the TV to confirm, show cooldown progress and replace 
   const phone = await phoneWithActions(t, async function sendACB(code, uid, request) { sent.push(request); });
   assert.equal(phone.phoneActions.loading, true);
   showAction(phone, "ready");
-  assert.equal(phone.pressButton("ping"), true);
+  assert.equal(phone.pressButton("dash"), true);
   assert.equal(sent.length, 1);
   assert.equal(phone.phoneActions.slots[0].state, "ready");
   assert.deepEqual(phone.actionFeedback, []);
@@ -1350,13 +1350,13 @@ test("the phone waits for the TV to confirm, show cooldown progress and replace 
   showAction(phone, "pending");
   assert.equal(phone.phoneActions.slots[0].state, "pending");
   const events = {
-    21: { id: 21, actionId: "ping", team: "a" },
-    22: { id: 22, actionId: "ping", team: "b" },
+    21: { id: 21, actionId: "dash", team: "a" },
+    22: { id: 22, actionId: "dash", team: "b" },
   };
   showAction(phone, "cooldown", { events, cooldownProgress: 0.25 });
   assert.deepEqual(phone.actionFeedback, [events[21]]);
   assert.equal(phone.phoneActions.slots[0].cooldownProgress, 0.25);
-  assert.equal(phone.pressButton("ping"), false);
+  assert.equal(phone.pressButton("dash"), false);
   assert.equal(sent.length, 1);
   assert.equal(phone.actionDenial.reason, "cooldown");
 
@@ -1378,7 +1378,7 @@ test("the phone waits for the TV to confirm, show cooldown progress and replace 
 test("the phone hides actions outside play and waits for the current round's mode and slots", async function (t) {
   const phone = await phoneWithActions(t, async function sendACB() {});
   showAction(phone, "ready");
-  assert.equal(phone.phoneActions.slots[0].id, "ping");
+  assert.equal(phone.phoneActions.slots[0].id, "dash");
 
   const stale = phone.room.roundActions;
   for (const phase of ["results", "voting", "modeIntro", "countdown"]) {
@@ -1402,15 +1402,15 @@ test("only the requesting phone reports a missed window or a stale write", async
     if (rejectNext) throw new Error("Permission denied");
   });
   showAction(phone, "ready");
-  phone.pressButton("ping");
-  assert.equal(phone.pressButton("ping"), false);
+  phone.pressButton("dash");
+  assert.equal(phone.pressButton("dash"), false);
   assert.equal(phone.actionDenial.reason, "waiting");
   const waiting = phone.actionDenial;
   showAction(phone, "pending");
   showAction(phone, "ready", { denied: { s2: { 0: request.id } } });
   assert.equal(phone.actionDenial, waiting);
   showAction(phone, "ready", { denied: { s1: { 0: request.id } } });
-  assert.equal(phone.actionDenial.actionId, "ping");
+  assert.equal(phone.actionDenial.actionId, "dash");
   assert.equal(phone.actionDenial.reason, "missed");
   assert.deepEqual(phone.actionFeedback, []);
   const denied = phone.actionDenial;
@@ -1418,13 +1418,13 @@ test("only the requesting phone reports a missed window or a stale write", async
   assert.equal(phone.actionDenial, denied);
 
   rejectNext = true;
-  assert.equal(phone.pressButton("ping"), true);
+  assert.equal(phone.pressButton("dash"), true);
   await Promise.resolve();
   assert.notEqual(phone.actionDenial.id, denied.id);
   assert.equal(phone.actionDenial.reason, "unsent");
   assert.deepEqual(phone.actionFeedback, []);
 
   showAction(phone, "spent");
-  assert.equal(phone.pressButton("ping"), false);
+  assert.equal(phone.pressButton("dash"), false);
   assert.equal(phone.actionDenial.reason, "spent");
 });

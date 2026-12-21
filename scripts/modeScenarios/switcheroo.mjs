@@ -192,9 +192,12 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       await Promise.all([ada.mouse.up(), max.mouse.up()]);
     }
     await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks }, {
-      mode: "Double Snake", score: [1, 1], labels: ["Dash", "Ping", "Shed", "Hold up"], round: 3, openTestBallot, draw: 0,
+      mode: "Double Snake", score: [1, 1], labels: ["Dash", "Shed", "Hold up"], round: 3, openTestBallot, draw: 0,
     });
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.modeId), "double-snake");
+    for (const phone of phones) {
+      assert.equal(await phone.getByRole("group", { name: "Actions", exact: true }).getByRole("button").count(), 3);
+    }
     assert.equal(await teamA.count(), 0);
     await observeBoard(host);
     try {

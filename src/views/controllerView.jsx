@@ -10,7 +10,6 @@ import "./controllerView.css";
 
 const previewButtons = [
   { id: "dash", label: "Dash", icon: "bolt" },
-  { id: "ping", label: "Ping", icon: "radar" },
   { id: "shed", label: "Shed", icon: "content_cut" },
   { id: "hold", label: "Hold up", icon: "front_hand" },
 ];
