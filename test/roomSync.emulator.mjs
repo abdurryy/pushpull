@@ -985,6 +985,44 @@ async function checkHostRemoval() {
 }
 
 // #381: the host saves the match format to the room, and every phone reads it. Only the host may write it.
+async function checkPracticeSession() {
+  const host = client("practice-host");
+  const phones = [client("practice-first"), client("practice-second")];
+  await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
+  await host.model.createRoom();
+  await eventually(() => host.model.actionHostEpoch);
+  const code = host.model.code;
+  const path = "rooms/" + code + "/practiceHostEpoch";
+  const epoch = host.model.actionHostEpoch;
+
+  await host.model.setPracticeActive(true);
+  assert.equal((await get(ref(host.db, path))).exists(), false);
+  for (const phone of phones) {
+    await phone.model.joinRoom(code);
+    await eventually(() => phone.model.inputReady);
+    await phone.model.pickSide("a");
+  }
+  await eventually(() => host.model.teams.a.length === 2);
+  await assert.rejects(set(ref(phones[0].db, path), epoch), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, path), crypto.randomUUID()), /permission.denied/i);
+
+  await host.model.setPracticeActive(true);
+  await eventually(() => host.model.practiceActive && phones.every(phone => phone.model.practiceActive));
+  await assert.rejects(set(ref(phones[1].db, path), null), /permission.denied/i);
+  assert.equal(host.model.canStart, false);
+
+  await host.model.setPracticeActive(false);
+  await eventually(() => !host.model.practiceActive && phones.every(phone => !phone.model.practiceActive));
+  assert.equal((await get(ref(host.db, path))).exists(), false);
+
+  await host.model.setPracticeActive(true);
+  await eventually(() => phones.every(phone => phone.model.practiceActive));
+  await set(ref(host.db, "rooms/" + code + "/hostInputEpoch"), crypto.randomUUID());
+  await eventually(() => !host.model.practiceActive && phones.every(phone => !phone.model.practiceActive));
+  await host.model.departRoom();
+  console.log("Steering practice passed: a full pair, owner-only start and stop, and host reconnect recovery.");
+}
+
 async function checkMatchFormat() {
   const host = client("format-host", "format-host");
   const phone = client("format-phone", "format-phone");
@@ -1024,6 +1062,7 @@ async function checkMatchFormat() {
 
 try {
   await checkMatchFormat();
+  await checkPracticeSession();
   await checkInSyncActions();
   await check();
   await checkRoundActions();

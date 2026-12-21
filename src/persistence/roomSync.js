@@ -196,6 +196,10 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       return result.committed;
     },
 
+    setPracticeHostEpoch(code, epoch) {
+      return set(roomRef(code, "/practiceHostEpoch"), epoch);
+    },
+
     // The host's chosen match length, so the phones can show it. The rules let only the host write it.
     setMatchFormat(code, bestOf, locked) {
       return set(roomRef(code, "/matchFormat"), { bestOf, locked });
