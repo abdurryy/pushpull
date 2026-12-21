@@ -626,19 +626,22 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.seconds = Math.max(0, Math.ceil((this.deadline - now) / 1000));
       let accepted = [];
       let moments = [];
+      let missed = [];
       if (this.seconds === 0) {
         this.round = this.mode.timeout(this.round);
       } else {
         const inputs = this.inputs;
         this.ticks += 1;
         if (this.luckyResult?.until <= this.ticks) this.luckyResult = null;
-        const { state, accepted: actions } = advanceRoundActions(this.roundActions, {
-          inputs, round: this.round, tick: this.ticks,
+        const { state, accepted: actions, missed: attempts } = advanceRoundActions(this.roundActions, {
+          inputs, round: this.round, tick: this.ticks, tickMs: this.mode.tickMs,
+          livePresses: Boolean(this.remoteRoom?.roundActionPresses), connectedSeats: this.remoteRoom?.roundActionConnectedSeats,
           seats: this.remoteRoom?.roundActionSeats ?? keyboardTeamSeats(),
           presses: this.remoteRoom?.roundActionPresses ?? this.keyboardPresses,
         });
         this.keyboardPresses = [];
         accepted = actions;
+        missed = attempts;
         const { actionGrants, ...round } = this.mode.step(this.round, {
           inputs, weather: this.weather, tick: this.ticks, actions,
         });
@@ -660,7 +663,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         if (this.pendingTie) this.startTieBreak(now);
         else this.showResults(now);
       }
-      const events = [...accepted, ...this.round.stepEvents];
+      const events = [...accepted, ...missed, ...this.round.stepEvents];
       this.crashed = events.filter(function isCrashCB(event) { return event.kind === "crash"; })
         .map(function teamCB(event) { return event.team; });
       // A crash says enough: the crashed team's tug or in-sync moment would only cover it.

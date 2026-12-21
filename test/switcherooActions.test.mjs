@@ -67,7 +67,7 @@ test("Steady stick rejects an early call and lets a mismatched request expire", 
   const invalid = step(first, flip + 1, ["up", "down", null, null]);
   const expired = step(invalid, flip + FLIP_WARNING_TICKS, agree);
   assert.deepEqual(expired.accepted, []);
-  assert.equal(expired.snapshot.a[0].state, "ready");
+  assert.equal(expired.snapshot.a[0].state, "cooldown");
 });
 
 test("Pass the flip needs both seats within the window and affects one team for one phase", () => {
@@ -100,6 +100,6 @@ test("duplicate taps and calls straddling a warning boundary preserve the Pass t
   const late = step(first, flip, idle, [tap(PASS_THE_FLIP, "a2")]);
   assert.deepEqual(late.accepted, []);
   const expired = step(late, flip + FLIP_WARNING_TICKS, idle);
-  assert.equal(expired.snapshot.a[1].state, "ready");
+  assert.equal(expired.snapshot.a[1].state, "cooldown");
   assert.equal(switcherooPhase(expired.round, "a", flip + FLIP_WARNING_TICKS).activeSeat, 0);
 });

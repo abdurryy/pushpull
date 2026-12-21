@@ -60,7 +60,7 @@ test("a request can be confirmed on the second tick and a mistimed request expir
   const expired = tick(stillWaiting.state, stillWaiting.round, idle, [], 1 + CALL_WINDOW_TICKS);
   assert.equal(expired.state.a[0].charges, 1);
   assert.equal(expired.state.denied.a1[0], press.id);
-  assert.equal(roundActionSnapshot(expired.state, 1 + CALL_WINDOW_TICKS, []).a[0].state, "ready");
+  assert.equal(roundActionSnapshot(expired.state, 1 + CALL_WINDOW_TICKS, []).a[0].state, "cooldown");
 });
 
 test("Corner cut waits for an agreed turn, collects on entry and then turns", function () {

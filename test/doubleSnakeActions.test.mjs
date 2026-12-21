@@ -55,7 +55,7 @@ test("an expired request and a repeated press preserve the charge", () => {
   const stillWaiting = tick(waiting, 2, idle, [press]);
   const expired = tick(stillWaiting, 1 + CALL_WINDOW_TICKS, right, [press]);
   assert.equal(expired.round.a.body[0].x, 5);
-  assert.equal(expired.slots[0].state, "ready");
+  assert.equal(expired.slots[0].state, "cooldown");
   assert.equal(expired.slots[0].charges, 1);
   assert.deepEqual(expired.accepted, []);
 });
