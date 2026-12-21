@@ -51,4 +51,4 @@ These were ideas for changes. We did not count votes for them.
 
 Players wanted Reel Apple to pull an apple in from five cells away and show it moving towards the snake [#554](https://github.com/abdurryy/pushpull/issues/554). We added the longer reach and a sliding animation in [PR #556](https://github.com/abdurryy/pushpull/pull/556). We still need to check whether players can tell when the apple is in range and follow its movement.
 
-We linked the other findings to the team's issues above. [#108](https://github.com/abdurryy/pushpull/issues/108) tracks the follow-up tests. We have no retest results from this session.
+The [playtest follow-up](2026-12-21-playtest-follow-up.md) links the highest-priority findings to shipped changes and records the technical retest. A follow-up session with players is pending.
