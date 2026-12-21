@@ -21,6 +21,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       teams={room?.teams}
       rematchChoices={summary ? room?.rematchDisplay : null}
       readyPlayerIds={room?.readyPlayerIds}
+      readyWait={room?.readyWait}
       roundNumber={game.roundNumber}
       nextWeather={game.nextRoundWeather}
       seconds={game.resultSeconds}

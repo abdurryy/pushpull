@@ -228,6 +228,8 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, 
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
+  else if (round.phase === "results" && round.ready) detail = "Waiting for the other players.";
+  else if (round.phase === "results") detail = "Press Ready when you’re set for the next round.";
   else if (round.mode && round.ready) detail = "Steer at Go.";
   else if (round.mode) detail = "Getting your controller ready…";
   function readyACB() { onReady(true); }
@@ -260,11 +262,11 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, 
 
 function useBetweenRoundReady(roundId, autoReady, active, paused, onReady) {
   useEffect(function watchReadinessACB() {
-    if (!roundId || !onReady) return;
+    if (!roundId || !autoReady || !onReady) return;
     const landscape = window.matchMedia("(orientation: landscape)");
     function updateReadyACB() {
       if (!active || paused || document.hidden || !landscape.matches) onReady(false);
-      else if (autoReady) onReady(true);
+      else onReady(true);
     }
     function clearReadyACB() { onReady(false); }
 
