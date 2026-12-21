@@ -68,8 +68,9 @@ export function actionEvent(kind, team, body, columns = COLUMNS, rows = ROWS) {
   if (kind === "shed") return tailEvent(kind, team, body, columns, rows);
   // Tuck tail happens on the tail cell itself, the cell the round trims, like its confirm in closingWallsActions.js.
   if (kind === "walls-tuck-tail") return { ...tailEvent(kind, team, body, columns, rows), ...body[body.length - 1] };
+  // The sample reel starts three cells ahead, where the component preview's sample board has its apple.
   if (kind === "orchard-reel") {
-    const apple = cellAhead(head, direction, 5, columns, rows);
+    const apple = cellAhead(head, direction, 3, columns, rows);
     return { kind, team, x: head.x, y: head.y, direction, apple, to: cellAhead(head, direction, 1, columns, rows) };
   }
   if (kind === "checkpoint-tag") return { kind, team, ...cellAhead(head, direction, 1, columns, rows) };
