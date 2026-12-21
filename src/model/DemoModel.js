@@ -1,6 +1,7 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
+import { holdSeconds } from "./hotAppleRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { DOUBLE_SNAKE, getRoundMode, listRoundModes } from "./roundModes.js";
@@ -242,10 +243,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return box ? { ...box, kind: this.mode?.crate } : null;
     },
 
+    // Hot Apple: who carries the apple, the ticks left before standing still drops it, and both teams' totals.
     get boardAppleHold() {
-      const goal = this.mode?.holdGoal;
-      if (!goal || !this.round) return null;
-      return { team: this.round.carrier, ticks: this.round.holdTicks, goal };
+      const limit = this.mode?.idleDropTicks;
+      if (!limit || !this.round) return null;
+      const { carrier, idleTicks, holds } = this.round;
+      return { team: carrier, ticksLeft: limit - idleTicks, limit, seconds: holdSeconds(holds) };
     },
 
     // Every checkpoint still to clear, with its label and whether it is next, from the mode's rules.

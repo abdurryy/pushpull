@@ -8,7 +8,7 @@ function drivingTogether([first, second]) {
 
 function confirmSteadyGrip({ team, round, inputs }) {
   if (round.carrier !== team || !drivingTogether(inputs)) return null;
-  // A risky grip still counts as a call. A crash drops the apple before the hold can score.
+  // A risky grip still counts as a call. A crash drops the apple before the extra time counts.
   return { ...round[team].body[0], grip: true };
 }
 

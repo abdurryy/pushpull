@@ -268,6 +268,7 @@ export function DemoView(props) {
           pickupGoal={props.pickupGoal}
           checkpointProgress={props.checkpointProgress}
           checkpointGoal={props.checkpointGoal}
+          holdSeconds={props.appleHold?.seconds}
           status={holdLabel}
           winsNeeded={props.winsNeeded}
         />
@@ -334,7 +335,7 @@ export function DemoView(props) {
       <div className="demo-guide">
         {roomMode ? <RoomRosters teams={props.teams} /> : (
           <KeyboardGuide keyGroups={props.keyGroups} actions={props.modeActions} actionKeyLabels={props.actionKeyLabels}
-            showActionKeys={Boolean(props.checkpointGoal || props.holdGoal)} />
+            showActionKeys={Boolean(props.checkpointGoal || props.idleDropTicks)} />
         )}
         {!roomMode && !playing && (
           <WeatherOptions cityQuery={props.cityQuery} placeStatus={props.weatherPlaceStatus} places={props.weatherPlaces}

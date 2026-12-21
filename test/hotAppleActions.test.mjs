@@ -1,7 +1,7 @@
-// Tests: Hot Apple action calls, completed movement and score ordering.
+// Tests: Hot Apple action calls, completed movement and hold time.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HOT_APPLE_HOLD_TICKS } from "../src/model/hotAppleRules.js";
+import { HOT_APPLE_CALL_TICKS } from "../src/model/hotAppleRules.js";
 import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode, HOT_APPLE } from "../src/model/roundModes.js";
 
@@ -14,10 +14,10 @@ function request(team, actionId) {
   return { id: team + "-press", roundId: "hold", modeId: mode.id, team, seat: seats[team][0], actionId };
 }
 
-function board(holdTicks = 0) {
+function board(held = 0) {
   return {
     ...mode.setup(),
-    apple: null, carrier: "a", holdTicks,
+    apple: null, carrier: "a", holds: { a: held, b: 0 },
     a: { heading: "right", body: [{ x: 10, y: 6 }] },
     b: { heading: "left", body: [{ x: 12, y: 5 }] },
   };
@@ -28,56 +28,27 @@ function tick(state, round, inputs, presses = [], tickNumber = 1) {
   return { ...resolved, round: mode.step(round, { inputs, actions: resolved.accepted, random: () => 0 }) };
 }
 
-test("Steady grip banks one extra tick, reports once and scores just one point", function () {
+test("Steady grip adds extra hold time once", function () {
   const state = startRoundActions("hold", mode);
-  const round = board(HOT_APPLE_HOLD_TICKS - 2);
+  const round = board(20);
   const inputs = ["right", "right", null, null];
-  const normal = tick(state, round, inputs);
-  assert.equal(normal.round.holdTicks, HOT_APPLE_HOLD_TICKS - 1);
-  assert.equal(normal.round.outcome, null);
+  assert.equal(tick(state, round, inputs).round.holds.a, 21);
 
   const pressed = tick(state, round, inputs, [request("a", grip)]);
   assert.deepEqual(pressed.accepted.map(function idCB(action) { return action.actionId; }), [grip]);
-  assert.equal(pressed.round.holdTicks, HOT_APPLE_HOLD_TICKS);
-  assert.equal(pressed.round.outcome, "a");
-  assert.deepEqual(pressed.round.score, { a: 1, b: 0 });
+  assert.deepEqual(pressed.round.holds, { a: 21 + HOT_APPLE_CALL_TICKS, b: 0 });
+  assert.equal(pressed.round.outcome, null);
   assert.equal(roundActionSnapshot(pressed.state, 1, []).a[0].state, "spent");
   assert.equal(roundActionSnapshot(startRoundActions("replay", mode), 0, []).a[0].state, "ready");
 });
 
-test("the chaser can reach a normal pickup lead after the old grip deadline", function () {
-  let round = mode.setup(undefined, () => 0);
-  const stepsToApple = round.apple.x - round.a.body[0].x;
-  for (let step = 0; step < stepsToApple; step += 1) {
-    round = mode.step(round, { inputs: ["right", "right", null, null] });
-  }
-  assert.equal(round.carrier, "a");
-
-  let result = tick(startRoundActions("hold", mode), round,
-    ["right", "right", null, null], [request("a", grip)]);
-  assert.equal(result.round.holdTicks, 2);
-  result = tick(result.state, result.round, idle, [], 2);
-  for (let elapsed = 3; elapsed <= 7; elapsed += 1) {
-    result = tick(result.state, result.round, [null, null, "left", "left"], [], elapsed);
-  }
-  assert.equal(result.round.holdTicks, 8);
-  assert.equal(result.round.outcome, null);
-
-  result = tick(result.state, result.round, [null, null, "left", "left"], [request("b", rattle)], 8);
-  assert.equal(result.accepted[0]?.actionId, rattle);
-  assert.equal(result.round.holdTicks, 8);
-  assert.equal(result.round.outcome, null);
-});
-
-test("a risky grip spends its charge but drops the apple before any scoring", function () {
-  const round = { ...board(HOT_APPLE_HOLD_TICKS - 1), a: { heading: "left", body: [{ x: 0, y: 0 }] } };
+test("a risky grip spends its charge but drops the apple before the extra time counts", function () {
+  const round = { ...board(15), a: { heading: "left", body: [{ x: 0, y: 0 }] } };
   const crash = tick(startRoundActions("hold", mode), round, ["left", "left", null, null], [request("a", grip)]);
   assert.equal(crash.accepted.length, 1);
   assert.equal(crash.state.a[0].charges, 0);
   assert.equal(crash.round.carrier, null);
-  assert.equal(crash.round.holdTicks, 0);
-  assert.equal(crash.round.outcome, null);
-  assert.deepEqual(crash.round.score, { a: 0, b: 0 });
+  assert.deepEqual(crash.round.holds, { a: 15, b: 0 });
 });
 
 test("Rattle can intercept the carrier's new cell even when the old position was too far away", function () {
@@ -87,7 +58,7 @@ test("Rattle can intercept the carrier's new cell even when the old position was
   assert.deepEqual(result.round.a.body[0], { x: 11, y: 6 });
   assert.deepEqual(result.round.b.body[0], { x: 11, y: 5 });
   assert.equal(result.round.carrier, "a");
-  assert.equal(result.round.holdTicks, 0);
+  assert.equal(result.round.holds.a, 0);
   assert.equal(result.state.b[1].charges, 0);
 });
 
@@ -113,17 +84,17 @@ test("a chaser who crashes or misses the interception does not use a charge", fu
   assert.equal(collision.state.b[1].charges, 1);
 });
 
-test("Rattle beats the scoring check when both teams execute an action on the last tick", function () {
-  const round = board(HOT_APPLE_HOLD_TICKS - 1);
-  const result = tick(startRoundActions("hold", mode), round, ["right", "right", "left", "left"], [
+test("Rattle takes hold time from the carrier's total and leaves the apple", function () {
+  const result = tick(startRoundActions("hold", mode), board(20),
+    ["right", "right", "left", "left"], [request("b", rattle)]);
+  assert.deepEqual(result.round.holds, { a: 21 - HOT_APPLE_CALL_TICKS, b: 0 });
+  assert.equal(result.round.carrier, "a");
+});
+
+test("Steady grip and Rattle on the same tick cancel out", function () {
+  const result = tick(startRoundActions("hold", mode), board(20), ["right", "right", "left", "left"], [
     request("a", grip), request("b", rattle),
   ]);
   assert.deepEqual(result.accepted.map(function idCB(action) { return action.actionId; }), [grip, rattle]);
-  assert.equal(result.round.holdTicks, HOT_APPLE_HOLD_TICKS - 1);
-  assert.equal(result.round.carrier, "a");
-  assert.equal(result.round.outcome, null);
-  assert.deepEqual(result.round.score, { a: 0, b: 0 });
-  const held = tick(result.state, result.round, idle, [], 2);
-  assert.equal(held.round.outcome, "a");
-  assert.deepEqual(held.round.score, { a: 1, b: 0 });
+  assert.deepEqual(result.round.holds, { a: 21, b: 0 });
 });
