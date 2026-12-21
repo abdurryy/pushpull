@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { titleBoard } from "../src/views/homeScenes.js";
+import { snakeWindow } from "../src/views/homeBoard.js";
 
 for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [2559, 1197]]) {
   test(`Home snakes follow the track and bite on contact at ${width} × ${height}`, function () {
@@ -12,6 +13,12 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [2559, 1197]
       if (board.biting) bites++;
       for (const [index, snake] of board.snakes.entries()) {
         const previous = before.snakes[index].body;
+        const area = snakeWindow(snake, before.snakes[index]);
+        for (const cell of area.snake.body.concat(area.before.body)) {
+          assert.ok(cell.x >= 0 && cell.x < area.columns);
+          assert.ok(cell.y >= 0 && cell.y < area.rows);
+        }
+        assert.ok(area.columns * area.rows < board.columns * board.rows / 2);
         const head = snake.body[0];
         const dx = Math.abs(head.x - previous[0].x);
         const dy = Math.abs(head.y - previous[0].y);

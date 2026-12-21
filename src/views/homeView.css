@@ -45,21 +45,23 @@
   --color-board-dot: color-mix(in srgb, var(--color-ink) 9%, transparent);
 }
 
-.home-stage .game-board,
+.home-track {
+  position: relative;
+}
+
 .home-fruit {
-  grid-area: 1 / 1;
+  display: block;
   width: 100%;
 }
 
-.home-stage .game-board-canvas {
-  border-radius: 0;
-  background: transparent;
+.home-track canvas {
+  position: absolute;
+  --color-board-dot: transparent;
 }
 
 /* Keep the moving board on its own layer above the full-screen gradients. */
 @media (prefers-reduced-motion: no-preference) {
-  .home-stage,
-  .home-stage .game-board-canvas {
+  .home-track canvas {
     will-change: transform;
   }
 }

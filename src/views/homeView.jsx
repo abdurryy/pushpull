@@ -1,5 +1,5 @@
 // View: choose a device, learn shared steering and explore the modes without starting a room.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AccountSignIn } from "./accountSignIn.jsx";
 import { GameBoard } from "./gameBoard.jsx";
@@ -8,6 +8,7 @@ import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { modeName } from "./modeCopy.js";
 import { titleBoard, previews, previewBoard } from "./homeScenes.js";
+import { animateTitle } from "./homeBoard.js";
 import "./homeView.css";
 
 const PREVIEW_TICK_MS = 350;
@@ -44,6 +45,13 @@ function TitleApples({ board }) {
   return (
     <svg className="home-fruit" viewBox={"0 0 " + board.columns * 32 + " " + board.rows * 32}
       strokeLinecap="round" strokeLinejoin="round">
+      <defs>
+        <pattern id="home-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+          <rect width="32" height="32" fill="none" stroke="var(--color-board-dot)" strokeWidth="0.8" opacity="0.32" />
+          <circle cx="16" cy="16" r="1.44" fill="var(--color-board-dot)" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#home-grid)" />
       {board.fruit.map(drawAppleCB)}
     </svg>
   );
@@ -51,6 +59,10 @@ function TitleApples({ board }) {
 
 function TitleBoard({ paused }) {
   const stage = useRef(null);
+  const orange = useRef(null);
+  const blue = useRef(null);
+  const previous = useRef(null);
+  const memories = useRef([{ faces: {} }, { faces: {} }]);
   const [size, setSize] = useState(null);
   const step = useSceneStep(0, paused);
 
@@ -63,12 +75,27 @@ function TitleBoard({ paused }) {
     return function stopACB() { observer.disconnect(); };
   }, []);
 
-  const board = size && titleBoard(size.width, size.height, step);
+  const board = useMemo(function buildBoardCB() {
+    return size && { ...titleBoard(size.width, size.height, step), width: size.width };
+  }, [size, step]);
+
+  useLayoutEffect(function moveACB() {
+    if (!board) return;
+    const last = previous.current;
+    previous.current = board;
+    const sameTrack = last?.columns === board.columns && last.rows === board.rows;
+    return animateTitle([orange.current, blue.current], memories.current, board, sameTrack ? last : board, PREVIEW_TICK_MS, paused);
+  }, [board, paused]);
+
   return (
     <div ref={stage} className="home-stage" aria-hidden="true">
-      {board && <TitleApples board={board} />}
-      {board && <GameBoard key={board.columns + ":" + board.rows} columns={board.columns} rows={board.rows}
-        snakes={board.snakes} tickMs={PREVIEW_TICK_MS} />}
+      {board && (
+        <div className="home-track">
+          <TitleApples board={board} />
+          <canvas ref={orange} />
+          <canvas ref={blue} />
+        </div>
+      )}
     </div>
   );
 }
