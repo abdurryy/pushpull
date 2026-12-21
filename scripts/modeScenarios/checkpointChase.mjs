@@ -89,11 +89,12 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     try {
       await corner.press("Enter");
       await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
-      await waitForSlot("b", 1, "spent");
+      await host.waitForFunction(() => Boolean(window.checkpointActionLandings["checkpoint-corner-cut"]));
     } finally {
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
+    await waitForSlot("b", 1, "spent");
     await feed.getByText("B · Corner cut", { exact: true }).waitFor();
     await progress("b", 1).waitFor();
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),

@@ -133,7 +133,7 @@ async function checkProfiles(browser, url, captures) {
   await first.getByRole("button", { name: "Save name" }).tap();
   await first.getByRole("checkbox", { name: "Left-handed layout" }).check();
   await first.getByRole("checkbox", { name: "Controller vibration" }).uncheck();
-  await first.getByText("Profile saved.", { exact: true }).waitFor();
+  await first.waitForFunction(() => window.myModel.profileSaveStatus === "saved");
   await first.reload();
   await checkProfile(first);
   await first.screenshot({ path: join(captures, "profile-portrait.png") });

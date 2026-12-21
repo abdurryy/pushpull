@@ -1,5 +1,6 @@
 // Browser regression: the room TV and phones agree about when and whose steering flips.
 import assert from "node:assert/strict";
+import { FLIP_INTERVAL_TICKS, FLIP_WARNING_TICKS } from "../../src/model/switcherooRules.js";
 import { action, callAction, replay, waitForActionState, waitForDenial } from "./actionChecks.mjs";
 
 function observeBoard(host) {
@@ -114,6 +115,10 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     // Turn right between the vertical moves so the snake never has to turn back into its neck.
     const moves = [["up", "down", "y", 1], ["left", "right", "x", 1], ["down", "up", "y", -1]];
     for (const [flipped, partner, axis, sign] of moves) {
+      await host.waitForFunction(function adaHasTimeACB(interval) {
+        const { tick } = window.readSwitcherooBoard();
+        return Math.floor(tick / interval) % 2 === 1 && tick % interval < interval - 4;
+      }, FLIP_INTERVAL_TICKS);
       const before = await readBoard(host);
       try {
         await Promise.all([holdStick(ada, flipped), holdStick(max, partner)]);
@@ -133,18 +138,23 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await host.emulateMedia({ reducedMotion: "reduce" });
     const pass = "Pass the flip";
     await waitForActionState(bo, pass, "ready");
+    // Start the phone calls as soon as the warning opens, so layout checks cannot use up the tapping window.
+    await host.waitForFunction(function startOfWarningACB({ interval, warning }) {
+      const { tick } = window.readSwitcherooBoard();
+      return Math.floor(tick / interval) % 2 === 1 && tick % interval === interval - warning;
+    }, { interval: FLIP_INTERVAL_TICKS, warning: FLIP_WARNING_TICKS });
+    const passCalls = Promise.all([action(bo, pass).press("Enter"), action(kim, pass).press("Enter")]);
     await Promise.all([
+      passCalls,
       teamA.getByText(/Max flips in [12]s/).waitFor(),
-      teamB.getByText(/Kim flips in [12]s/).waitFor(),
+      teamB.getByText(/(Kim|Bo) flips in [12]s/).waitFor(),
       phoneStatus(max).filter({ hasText: "Your directions reverse next." }).waitFor(),
-      phoneStatus(kim).filter({ hasText: "Your directions reverse next." }).waitFor(),
+      phoneStatus(kim).filter({ hasText: /Your (directions|teammate’s directions) reverse next./ }).waitFor(),
       host.waitForFunction(() => [...window.drawnFlipCues].some(text => /^↔↕ Max in [12]s$/.test(text))),
     ]);
     assert.ok(await teamA.getByText("Ada · all directions reversed", { exact: true }).isVisible());
     assert.ok(await teamB.getByText("Bo · all directions reversed", { exact: true }).isVisible());
     assert.ok(await checkLayout(host), "The current and upcoming players fit above the board at 1366×635");
-    // Send both calls during the same warning, independent of how fast either phone renders Pending.
-    await Promise.all([action(bo, pass).press("Enter"), action(kim, pass).press("Enter")]);
     await waitForActionState(bo, pass, "spent");
     const passEvent = host.getByRole("list", { name: "Latest events" }).getByText("B · Pass the flip", { exact: true });
     await passEvent.waitFor();
