@@ -238,7 +238,7 @@ _Required in the mid-project review._
 - Global leaderboard on the profile: the ten highest win totals, with the signed-in player marked when ranked.
 - Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
-- Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
+- Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - TV mode picker (`/tv/modes`, linked from the lobby): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
 - The host starts and ends steering practice on the TV. Seated phones switch automatically between the controller and team seats.
