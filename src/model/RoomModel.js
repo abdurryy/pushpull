@@ -1252,7 +1252,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     const user = model.user;
     const request = model.beginRequest();
     try {
-      const selected = role === "host" ? await sync.createRoom(user.uid) : await sync.joinRoom(code, user);
+      const selected = role === "host"
+        ? await sync.createRoom(user.uid)
+        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || user.name });
       if (model.requestId === request && model.user?.uid === user.uid) model.openRoom(selected, role);
     } catch (error) {
       if (model.requestId === request) model.setError(error);
