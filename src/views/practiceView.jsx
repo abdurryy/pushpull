@@ -44,7 +44,6 @@ export function PracticeView(props) {
 
   const lesson = lessons[props.lesson];
   const title = complete ? "Practice complete" : team ? lesson.title : "Practice steering";
-  const destination = props.canStartRound ? "/room/game?mode=double-snake" : "/room";
 
   function chooseTeamCB(side, index) {
     return (
@@ -58,7 +57,7 @@ export function PracticeView(props) {
   return (
     <main className="practice">
       <header className="practice-rail">
-        <Link className="button button-text" to="/room">Back to room</Link>
+        {props.direct && !props.active && <Link className="button button-text" to="/tv">Back to TV lobby</Link>}
         {team && <TeamChip team={team} />}
       </header>
       <div className="practice-stage">
@@ -80,7 +79,12 @@ export function PracticeView(props) {
               {!props.reconnecting && !props.error && props.teams.length === 0 && (
                 <StatusMessage kind="empty">Two players on the same team can practice.</StatusMessage>
               )}
-              <div className="practice-team-actions">{props.teams.map(chooseTeamCB)}</div>
+              {props.active ? <div className="practice-team-actions">{props.teams.map(chooseTeamCB)}</div>
+                : props.teams.length > 0 && (
+                  <button className="button" type="button" disabled={props.pending} onClick={props.onOpen}>
+                    {props.pending ? "Starting practice…" : "Practice steering"}
+                  </button>
+                )}
             </>
           )}
         </section>
@@ -92,11 +96,14 @@ export function PracticeView(props) {
           </div>
         )}
       </div>
-      <footer className="practice-next">
-        <Link className={complete ? "button" : "button button-text"} to={destination}>
-          {complete ? (props.canStartRound ? "Open game board" : "Return to room") : "Skip practice"}
-        </Link>
-      </footer>
+      {props.active && (
+        <footer className="practice-next">
+          {(team || complete) && props.error && <StatusMessage kind="error">{props.error}</StatusMessage>}
+          <button className={complete ? "button" : "button button-text"} type="button" disabled={props.pending} onClick={onExit}>
+            {props.pending ? "Ending practice…" : "End practice"}
+          </button>
+        </footer>
+      )}
     </main>
   );
 }

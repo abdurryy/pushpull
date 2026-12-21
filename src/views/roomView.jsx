@@ -39,7 +39,11 @@ export function RoomView(props) {
             : <StatusMessage kind="empty">
               {props.clearingSteering ? "Waiting for the phones to clear their steering…" : "Two players on each team can start the round."}
             </StatusMessage>)}
-          {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
+          {props.canPractice && (
+            <button type="button" className="button button-secondary" disabled={props.practicePending} onClick={props.onPractice}>
+              {props.practicePending ? "Starting practice…" : "Practice steering"}
+            </button>
+          )}
           <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
           <CloseRoomButton disabled={props.loading || !props.connected} onCloseRoom={props.onCloseRoom} />
         </div>

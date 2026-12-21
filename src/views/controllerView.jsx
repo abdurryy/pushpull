@@ -154,7 +154,7 @@ function ControllerStickPreview() {
 }
 
 function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, busy, reconnecting, hostAway, error,
-  rematchStatus, practiceAvailable, onPractice, onPickSide }) {
+  rematchStatus, onPickSide }) {
   const drag = useRef(null);
   const skipClick = useRef(false);
   const disconnected = reconnecting || hostAway;
@@ -220,9 +220,6 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
         </div>
       )}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {practiceAvailable && !disconnected && (
-        <button type="button" className="button button-text" onClick={onPractice}>Practice steering</button>
-      )}
     </section>
   );
 }
@@ -308,7 +305,7 @@ export function ControllerView({
   onClear, onClearActions, onStick, onHoldDirection, onReleaseDirection, onAction, direction,
   roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   authChecked, seatRestore, onRestoreSeat,
-  live, seatingOpen, openSeats, roster, matchFormat, practiceAvailable, changingSide, leaving, onPickSide, onLeave,
+  live, seatingOpen, openSeats, roster, matchFormat, practicing, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus, rematch, onChooseRematch,
   ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady,
@@ -322,12 +319,10 @@ export function ControllerView({
   const buttonPointers = useRef(new Map());
   const buttonKeys = useRef(new Map());
   const [mode, setMode] = useState("setup");
-  const [practice, setPractice] = useState(false);
   const [stick, setStick] = useState(null);
   const [shownFeedback, setShownFeedback] = useState(emptyFeedback);
   const previousFeedback = useRef({ confirmations: actionFeedback, denial: actionDenial });
   const active = live || mode === "active" || mode === "fullscreen";
-  const practicing = practice && practiceAvailable;
   const connectionPaused = Boolean(unavailable || reconnecting || hostAway || leaving);
   const inputPaused = connectionPaused || roundPaused || matchPaused || Boolean(ballot);
   const waitingForNextMatch = Boolean(rematchStatus);
@@ -339,10 +334,6 @@ export function ControllerView({
   // The live controller stays open between rounds, including while the TV starts one.
   useControllerWakeLock(Boolean(active && team && !connectionPaused));
   useBetweenRoundReady(betweenRounds?.roundId, betweenRounds?.phase !== "results", active, connectionPaused, onReady);
-
-  useEffect(function leavePracticeACB() {
-    if (!practiceAvailable) setPractice(false);
-  }, [practiceAvailable]);
 
   useEffect(function watchScreenACB() {
     function clearACB() {
@@ -562,8 +553,6 @@ export function ControllerView({
     if (event.type === "click" && event.detail !== 0) return;
     setMode("active");
   }
-  function startPracticeACB() { setPractice(true); }
-  function stopPracticeACB() { setPractice(false); }
 
   function roomController(content) {
     return (
@@ -573,7 +562,6 @@ export function ControllerView({
             {team && <TeamChip team={team} />}
             <span className="numbers">Room {roomCode}</span>
           </div>
-          {practicing && <button className="button button-text" type="button" onClick={stopPracticeACB}>Team seats</button>}
           {team && mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
             <button className="button button-text controller-fullscreen" type="button" onClick={enterACB}>Fullscreen</button>
           )}
@@ -641,8 +629,7 @@ export function ControllerView({
     return roomController(
       <ControllerSeats team={team} openSeats={openSeats} roster={roster} seatingOpen={seatingOpen} matchFormat={matchFormat}
         busy={leaving ? "leave" : changingSide} reconnecting={reconnecting} hostAway={hostAway} error={error}
-        rematchStatus={rematchStatus} practiceAvailable={practiceAvailable && !leaving}
-        onPractice={startPracticeACB} onPickSide={onPickSide} />,
+        rematchStatus={rematchStatus} onPickSide={onPickSide} />,
     );
   }
 

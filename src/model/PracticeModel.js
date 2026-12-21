@@ -19,7 +19,7 @@ export function makePracticeModel(room) {
 
     get readyTeams() {
       if (room.role !== "host" || !room.room || room.loading || room.reconnectingHost
-        || room.hostRecovery === "clearing" || room.activeTest) return [];
+        || room.hostRecovery === "clearing" || room.roundStarting || !room.practiceAllowed) return [];
       return TEAMS.filter(function hasPairCB(team) { return room.teams[team].length === 2; });
     },
 
@@ -62,8 +62,10 @@ export function makePracticeModel(room) {
       return this.round && !this.complete ? [this.round.apple] : [];
     },
 
+    open() { return room.setPracticeActive(true); },
+
     start(team) {
-      if (this.team || !this.readyTeams.includes(team)) return;
+      if (!room.practiceActive || this.team || !this.readyTeams.includes(team)) return;
       this.team = team;
       this.seats = seatPair(team);
       this.releaseSticks = this.sticks.some(Boolean);
@@ -132,7 +134,9 @@ export function makePracticeModel(room) {
       }
     },
 
-    exit() {
+    exit() { return room.setPracticeActive(false); },
+
+    reset() {
       this.team = null;
       this.seats = "";
       this.lessonIndex = 0;
@@ -148,7 +152,11 @@ export function makePracticeModel(room) {
   }
 
   let clock;
-  const dispose = reaction(
+  const stopSession = reaction(
+    function activeSessionACB() { return room.practiceActive; },
+    function resetSessionACB(active) { if (!active) model.reset(); },
+  );
+  const stopClock = reaction(
     function readPlayingACB() { return Boolean(model.team) && !model.complete; },
     function syncClockACB(playing) {
       clearInterval(clock);
@@ -159,7 +167,8 @@ export function makePracticeModel(room) {
   return {
     model,
     dispose() {
-      dispose();
+      stopSession();
+      stopClock();
       clearInterval(clock);
     },
   };

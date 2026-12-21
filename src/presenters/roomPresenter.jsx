@@ -9,7 +9,9 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
   const active = room.role === "host" && Boolean(room.room);
 
   if (board && active && !modeUnavailable) return <DemoPresenter model={app} modeId={modeId} room={room} />;
-  if (showPractice && active) return <PracticePresenter model={practice} room={room} />;
+  if (active && (showPractice || room.practiceActive)) {
+    return <PracticePresenter model={practice} room={room} direct={showPractice} />;
+  }
 
   return (
     <RoomView
@@ -25,6 +27,8 @@ export const RoomPresenter = observer(function RoomPresenter({ app, room, board,
       teams={room.teams}
       ready={active && room.canStart}
       canPractice={Boolean(practice?.readyTeams.length)}
+      practicePending={room.practicePending}
+      onPractice={practice?.open}
       clearingSteering={room.hostRecovery === "clearing"}
       voteStatus={active ? room.voteStatus : null}
       ballot={active ? room.voteDisplay : null}

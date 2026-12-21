@@ -233,7 +233,11 @@ export function LobbyView(props) {
           <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
           {/* The mode picker is its own TV screen: the lobby has no art (docs/visual-direction, Artwork scale). */}
           <Link className="button button-text" to="/tv/modes">Browse modes</Link>
-          {props.canPractice && <Link className="button button-secondary" to="/room/practice">Practice steering</Link>}
+          {props.canPractice && (
+            <button type="button" className="button button-secondary" disabled={props.practicePending} onClick={props.onPractice}>
+              {props.practicePending ? "Starting practice…" : "Practice steering"}
+            </button>
+          )}
           <button className="button" type="button" onClick={startRoundACB}
             disabled={Boolean(props.startBlockedReason) || props.roundStarting} aria-busy={props.roundStarting}>
             {props.matchStarted ? "Continue match" : "Start match"}
