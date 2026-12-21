@@ -55,7 +55,7 @@ npm run dev      # http://localhost:8080
 npm run build    # production build in dist/ (not minified, a course rule)
 ```
 
-Open http://localhost:8080 and pick **Play on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
+Open http://localhost:8080 and pick **Host on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
 
 Tip: in the browser console, `myModel` shows the current application state.
 
@@ -63,7 +63,7 @@ Building a screen? Open http://localhost:8080/components first: it shows every s
 
 ### Room playtest
 
-On the host screen, choose **Host a room playtest**, sign in with Google, and create a room. On four phones, choose **Use phone**, sign in with four separate accounts, and enter the host's code. You can also share **Open phone invite** from the host lobby to prefill the code on a phone. Put two players on each team and open their controllers. On the host, open the game board and start the round. Hold opposite directions on one team to stop its snake.
+On the host screen, open `/room` directly, sign in with Google, and create a room. On four phones, choose **Join on phone** on the homepage, sign in with four separate accounts, and enter the host's code. You can also share **Open phone invite** from the host lobby to prefill the code on a phone. Put two players on each team and open their controllers. On the host, open the game board and start the round. Hold opposite directions on one team to stop its snake.
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
@@ -229,9 +229,9 @@ _Required in the mid-project review._
 - Design system: [docs/design.md](docs/design.md) and the CSS tokens
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
-- Homepage: explains Double Snake, links to the shared screen and phone setup, and offers Google sign-in
+- Homepage: shows how two players steer each snake, offers **Host on TV**, **Join on phone** and account access, and lets visitors browse all eight gameplay previews. With reduced motion, each preview shows a still.
 - Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
-- Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
+- Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
