@@ -1128,7 +1128,7 @@ async function playRoom(browser, baseUrl, options) {
     await voteForMode(phones, "In Sync");
     await host.getByText("In Sync starts in a moment…", { exact: true }).waitFor();
     await host.getByRole("img", { name: /Team A has/ }).waitFor();
-    await phones[0].getByText("In Sync", { exact: true }).waitFor();
+    await phones[0].getByText("In Sync", { exact: true }).and(phones[0].locator(":visible")).waitFor();
     await host.evaluate(async function observeInSyncACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
       window.inSyncBoard = function boardACB() {
@@ -1159,7 +1159,7 @@ async function playRoom(browser, baseUrl, options) {
     await voteForMode(phones, "Wraparound");
     await host.getByText("Wraparound starts in a moment…", { exact: true }).waitFor();
     await host.getByRole("img", { name: /Team A has/ }).waitFor();
-    await phones[0].getByText("Wraparound", { exact: true }).waitFor();
+    await phones[0].getByText("Wraparound", { exact: true }).and(phones[0].locator(":visible")).waitFor();
     await host.evaluate(async function observeSeamACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
       window.wraparoundCrossed = function wrappedACB() {
@@ -1191,7 +1191,7 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
     await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();
     await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
     await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
-    await phones[0].getByText("Orchard Sprint", { exact: true }).waitFor();
+    await phones[0].getByText("Orchard Sprint", { exact: true }).and(phones[0].locator(":visible")).waitFor();
     await checkFeedback?.(host, phones);
     // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
     await host.goto(new URL("/room", host.url()).href);
