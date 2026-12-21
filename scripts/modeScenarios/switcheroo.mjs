@@ -143,9 +143,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     assert.ok(await teamA.getByText("Ada · all directions reversed", { exact: true }).isVisible());
     assert.ok(await teamB.getByText("Bo · all directions reversed", { exact: true }).isVisible());
     assert.ok(await checkLayout(host), "The current and upcoming players fit above the board at 1366×635");
-    await action(bo, pass).press("Enter");
-    await waitForActionState(bo, pass, "pending");
-    await action(kim, pass).press("Enter");
+    // Send both calls during the same warning, independent of how fast either phone renders Pending.
+    await Promise.all([action(bo, pass).press("Enter"), action(kim, pass).press("Enter")]);
     await waitForActionState(bo, pass, "spent");
     const passEvent = host.getByRole("list", { name: "Latest events" }).getByText("B · Pass the flip", { exact: true });
     await passEvent.waitFor();

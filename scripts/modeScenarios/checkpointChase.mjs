@@ -69,8 +69,8 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   });
 
   await step("Tag the first checkpoint without moving the snake", async function tagACB() {
-    await steerTo("a", "right", 6, 6);
     try {
+      // Queue the call before moving. It confirms when the head reaches the cell before the marker.
       await tag.press("Enter");
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
       await waitForSlot("a", 0, "spent");
