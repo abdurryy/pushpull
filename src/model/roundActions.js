@@ -49,7 +49,8 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       const { action } = slot;
       const present = slot.pending.filter(function stillPresentCB(press) {
         return seats[team].includes(press.seatKey) && (!livePresses || presses.some(function stillSentCB(current) {
-          return current.id === press.id && (current.seatKey ?? current.seat) === press.seatKey;
+          return current.actionId === action.id && matchesRound(state, current, seats)
+            && (current.seatKey ?? current.seat) === press.seatKey;
         }));
       });
       const pending = present.filter(press => press.until >= tick);

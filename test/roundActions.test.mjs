@@ -66,6 +66,17 @@ test("a disconnect or cleared input cannot turn into a miss", function () {
   }
 });
 
+test("a replacement request from the same phone cannot extend the window", function () {
+  const started = step(startRoundActions("round", fixture), 1, [press("old", "a1")]);
+  const duplicate = press("replacement", "a1");
+  const pending = advanceRoundActions(started.state, { tick: 2, presses: [duplicate], seats, round, inputs: [], livePresses: true });
+  assert.equal(pending.state.denied.a1[0], duplicate.id);
+  const tick = 1 + CALL_WINDOW_TICKS;
+  const expired = advanceRoundActions(pending.state, { tick, presses: [duplicate], seats, round, inputs: [], livePresses: true });
+  assert.deepEqual(expired.accepted, []);
+  assert.equal(expired.missed.length, 1);
+});
+
 test("wrong round, wrong mode and wrong seat cannot spend a charge", function () {
   const next = step(startRoundActions("round", fixture), 1, [
     { ...press("one", "a1", fixtureSolo.id), roundId: "previous" },
