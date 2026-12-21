@@ -1000,6 +1000,7 @@ function paintHeatWaves(frame, apple, bob) {
   context.restore();
 }
 
+// The ring round the carried apple is full while the carrier moves and empties while it stands still.
 function paintAppleHold(frame, hold, snakes) {
   if (!hold?.team) return;
   const snake = snakes.find(function carrierCB(candidate) { return candidate.team === hold.team; });
@@ -1020,7 +1021,7 @@ function paintAppleHold(frame, hold, snakes) {
   context.stroke();
   const start = -Math.PI / 2;
   context.beginPath();
-  context.arc(centre.x, centre.y, radius, start, start + 2 * Math.PI * hold.ticks / hold.goal);
+  context.arc(centre.x, centre.y, radius, start, start + 2 * Math.PI * hold.ticksLeft / hold.limit);
   context.strokeStyle = palette.team[hold.team];
   context.stroke();
   context.restore();

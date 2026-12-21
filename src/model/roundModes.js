@@ -4,7 +4,9 @@ import { inSyncActions } from "./inSyncActions.js";
 import { combineInSyncSticks, createInSyncRound, IN_SYNC, inSyncStopReason, stepInSyncRound } from "./inSyncRules.js";
 import { checkpointChaseActions } from "./checkpointChaseActions.js";
 import { hotAppleActions } from "./hotAppleActions.js";
-import { createHotAppleRound, HOT_APPLE_HOLD_TICKS, stepHotAppleRound, timeOutHotAppleRound } from "./hotAppleRules.js";
+import {
+  createHotAppleRound, HOT_APPLE_IDLE_TICKS, HOT_APPLE_SECONDS, stepHotAppleRound, timeOutHotAppleRound,
+} from "./hotAppleRules.js";
 import {
   CHECKPOINT_COUNT, checkpointMarkers, createCheckpointRound, stepCheckpointRound, timeOutCheckpointRound,
 } from "./checkpointChaseRules.js";
@@ -175,11 +177,11 @@ const checkpointChase = {
 const hotApple = {
   id: HOT_APPLE,
   label: "Hot Apple",
-  rule: "Grab the apple and hold it. A crash drops it for either team.",
-  goal: "Keep possession until the hold meter fills to win the round.",
+  rule: "Grab the apple and keep moving. Crash or stand still and you drop it.",
+  goal: "Hold the apple longer in total than the other team before time runs out.",
   columns: COLUMNS,
   rows: ROWS,
-  seconds: ROUND_SECONDS,
+  seconds: HOT_APPLE_SECONDS,
   tickMs: TICK_MS,
   weather: [],
   combineSticks,
@@ -189,7 +191,7 @@ const hotApple = {
   },
   timeout: timeOutHotAppleRound,
   actions: hotAppleActions,
-  holdGoal: HOT_APPLE_HOLD_TICKS,
+  idleDropTicks: HOT_APPLE_IDLE_TICKS,
   // The loose apple is the one to grab and hold, so the board marks it as hot (#148).
   appleKind: "hot",
   crate: null,

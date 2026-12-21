@@ -1,4 +1,5 @@
 // View component (TV): the score bar above the board. Scores pop when they change and the timer warns in the last 10 seconds.
+import { heldText } from "./roundCopy.js";
 import { ScoreCell, scoreState } from "./scoreCell.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./scoreBar.css";
@@ -17,6 +18,11 @@ function RaceProgress({ count, goal, unit }) {
   return <span className="score-bar-pickups numbers">{count} of {goal} {unit}</span>;
 }
 
+// Hot Apple's total hold time. It changes every tick, so it has no key and doesn't pop.
+function HoldTotal({ seconds }) {
+  return <span className="score-bar-pickups numbers">{heldText(seconds)}</span>;
+}
+
 export function ScoreBar(props) {
   const counts = props.checkpointProgress ?? props.pickups;
   const goal = props.checkpointGoal ?? props.pickupGoal;
@@ -33,6 +39,7 @@ export function ScoreBar(props) {
         <div className="score-bar-name">
           <TeamChip team="a">{props.teamAName}</TeamChip>
           {race && <RaceProgress key={counts.a} count={counts.a} goal={goal} unit={unit} />}
+          {props.holdSeconds && <HoldTotal seconds={props.holdSeconds.a} />}
         </div>
         <ScoreCell team="a" score={score.a} state={scoreState(score, "a", props.winsNeeded)} />
       </div>
@@ -53,6 +60,7 @@ export function ScoreBar(props) {
         <div className="score-bar-name">
           <TeamChip team="b">{props.teamBName}</TeamChip>
           {race && <RaceProgress key={counts.b} count={counts.b} goal={goal} unit={unit} />}
+          {props.holdSeconds && <HoldTotal seconds={props.holdSeconds.b} />}
         </div>
       </div>
     </header>
