@@ -128,7 +128,7 @@ async function joinTeam(phone, baseUrl, invite, player, manual = false) {
     if (await fullTeam.isVisible()) throw new Error(`Team ${player.team} is full.`);
     throw error;
   }
-  await expectRoomResult(phone, phone.getByText(`You're on Team ${player.team}.`, { exact: true }));
+  await expectRoomResult(phone, phone.locator(".controller-room-identity").getByText(`Team ${player.team}`, { exact: true }));
 }
 
 async function rotateController(phone, player) {
