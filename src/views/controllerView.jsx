@@ -307,8 +307,8 @@ function releaseCaptures(pointers) {
 function switcherooStatus(cue) {
   if (!cue) return null;
   const { activeSeat, warningSeat, seat } = cue;
-  const active = activeSeat == null ? "" : activeSeat === seat ? "Your left and right are swapped." : "Your teammate’s left and right are swapped.";
-  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "Your stick flips next." : "Your teammate’s stick flips next.";
+  const active = activeSeat == null ? "" : activeSeat === seat ? "All your directions are reversed." : "All your teammate’s directions are reversed.";
+  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "Your directions reverse next." : "Your teammate’s directions reverse next.";
   return [active, upcoming].filter(Boolean).join(" ");
 }
 
