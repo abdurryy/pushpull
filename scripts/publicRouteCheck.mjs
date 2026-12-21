@@ -111,12 +111,25 @@ async function checkHome(page, baseUrl) {
     await next.click();
   }
   assert.equal(modes.size, 8);
+  await preview.getByRole("combobox").selectOption("hot-apple");
+  await preview.getByRole("heading", { name: "Hot Apple" }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const menu = preview.getByRole("navigation", { name: "Game modes" });
+  assert.equal(await menu.getByRole("button").count(), 8);
+  await menu.getByRole("button", { name: "Wraparound" }).click();
+  await menu.getByRole("button", { name: "Wraparound", pressed: true }).waitFor();
+  await page.keyboard.press("ArrowRight");
+  await preview.getByRole("heading", { name: "In Sync" }).waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await preview.getByRole("heading", { name: "Wraparound" }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "How to play" }).click();
   await preview.getByRole("heading", { name: "How to play" }).waitFor();
+  await preview.getByRole("button", { name: /Explore the modes/ }).click();
+  await page.keyboard.press("ArrowLeft");
+  await preview.getByRole("heading", { name: "Switcheroo" }).waitFor();
   await preview.getByRole("button", { name: /Close/ }).click();
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.setViewportSize({ width: 1280, height: 720 });
 
   await openFromHome(page, baseUrl, "/tv", /^Host on TV$/);
   await page.getByText("Sign in to host a room on this screen.").waitFor();

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AccountSignIn } from "./accountSignIn.jsx";
 import { GameBoard } from "./gameBoard.jsx";
-import { APPLE_ART, pickupColors } from "./pickupArt.js";
+import { AppleArt, HomeModeArt } from "./homeModeArt.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { modeName } from "./modeCopy.js";
@@ -28,15 +28,10 @@ function snakeCursor(style, colour) {
 
 // Keep the fruit behind the canvas so the snout can close over it without covering the eyes.
 function TitleApples({ board }) {
-  function drawShapeCB({ d, fill, stroke, width }) {
-    return <path key={d} d={d} fill={fill ? "var(" + pickupColors[fill] + ")" : "none"}
-      stroke={stroke && "var(" + pickupColors[stroke] + ")"} strokeWidth={width} />;
-  }
-
   function drawAppleCB({ x, y }) {
     return (
       <g key={x + ":" + y} transform={"translate(" + x * 32 + " " + y * 32 + ")"}>
-        <g className="home-apple">{APPLE_ART.map(drawShapeCB)}</g>
+        <g className="home-apple"><AppleArt /></g>
         {board.biting && <path className="home-bite" d="M5 5l-4-4M27 5l4-4M5 27l-4 4M27 27l4 4" strokeWidth="3" />}
       </g>
     );
@@ -134,9 +129,25 @@ function ModeBoard({ mode }) {
   return <GameBoard {...board} tickMs={PREVIEW_TICK_MS} label={mode.rule} />;
 }
 
+function CloseGuide() {
+  return (
+    <form method="dialog" className="home-dismiss">
+      <button className="button button-secondary" type="submit" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <path d="M5 5l14 14M19 5L5 19" />
+        </svg>
+      </button>
+    </form>
+  );
+}
+
 function ModePreview() {
   const [index, setIndex] = useState(0);
   const mode = previews[index];
+
+  function chooseACB(event) {
+    setIndex(event.target.selectedIndex);
+  }
 
   function previousACB() {
     setIndex(index === 0 ? previews.length - 1 : index - 1);
@@ -146,19 +157,61 @@ function ModePreview() {
     setIndex(index === previews.length - 1 ? 0 : index + 1);
   }
 
+  function arrowACB(event) {
+    if (event.target.tagName === "SELECT" || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowLeft") previousACB();
+    else if (event.key === "ArrowRight") nextACB();
+    else return;
+    event.preventDefault();
+  }
+
+  function modeTileCB(item, position) {
+    function selectACB() { setIndex(position); }
+    return (
+      <button key={item.id} type="button" className="button button-secondary" aria-pressed={item === mode} onClick={selectACB}>
+        <HomeModeArt mode={item.id} />
+        {modeName(item.id)}
+        {item === mode && <span aria-hidden="true">›</span>}
+      </button>
+    );
+  }
+
+  function optionCB(item) {
+    return <option key={item.id} value={item.id}>{modeName(item.id)}</option>;
+  }
+
   return (
-    <>
-      <div aria-live="polite" aria-atomic="true" className="home-caption">
+    <div className="home-modes" onKeyDown={arrowACB}>
+      <CloseGuide />
+      <nav className="home-mode-list" aria-label="Game modes">
+        <strong><PushMark /> Game modes</strong>
+        {previews.map(modeTileCB)}
+      </nav>
+      <label className="home-picker">
+        <HomeModeArt mode={mode.id} />
         <span className="numbers">Mode {index + 1} of {previews.length}</span>
+        <svg className="home-caret" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
+          <path d="M3 6l5 5 5-5" />
+        </svg>
+        <select value={mode.id} onChange={chooseACB} aria-label="Choose a game mode">
+          {previews.map(optionCB)}
+        </select>
+      </label>
+      <div aria-live="polite" aria-atomic="true" className="home-caption">
         <h2 id="home-guide-title">{modeName(mode.id)}</h2>
         <p>{mode.rule}</p>
       </div>
       <ModeBoard key={mode.id} mode={mode} />
       <div className="home-controls">
         <button className="button button-secondary" type="button" onClick={previousACB}>← Previous</button>
-        <button className="button button-secondary" type="button" onClick={nextACB}>Next →</button>
+        <span className="home-progress" aria-hidden="true">
+          {previews.map(function segmentCB(item) {
+            return <span key={item.id} data-current={item === mode} />;
+          })}
+        </span>
+        <button className="button" type="button" onClick={nextACB}>Next →</button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -175,14 +228,16 @@ export function HomeView(props) {
     element.style.setProperty("--home-pull", snakeCursor(style, "--color-team-b"));
   }, []);
 
-  function howToPlayACB() {
-    setGuide("setup");
-    dialog.current.showModal();
-  }
+  useLayoutEffect(function openGuideACB() {
+    if (!guide) return;
+    if (!dialog.current.open) dialog.current.showModal();
+    else dialog.current.querySelector(".home-dismiss button").focus();
+  }, [guide]);
+
+  function howToPlayACB() { setGuide("setup"); }
 
   function exploreACB() {
     setGuide("modes");
-    if (!dialog.current.open) dialog.current.showModal();
   }
 
   function closeACB() {
@@ -218,9 +273,9 @@ export function HomeView(props) {
       </button>
 
       <dialog className="home-guide" ref={dialog} onClose={closeACB} aria-labelledby="home-guide-title">
-        <form method="dialog"><button className="button button-secondary" type="submit">Close ×</button></form>
         {guide === "setup" && (
           <section className="home-steps">
+            <CloseGuide />
             <h2 id="home-guide-title">How to play</h2>
             <ol>
               <li><strong>Host on one screen.</strong> Open Push/Pull on a TV or laptop, sign in and create a room.</li>

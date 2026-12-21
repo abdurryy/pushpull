@@ -192,56 +192,64 @@
 
 .home-guide {
   box-sizing: border-box;
-  width: min(112svh, 90vw);
+  width: min(94vw, 146svh, var(--tv-text) * 67);
+  max-width: 96vw;
   max-height: 94svh;
-  padding: var(--space-5);
+  padding: 0;
   border: 0;
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-ink);
+  font-size: var(--tv-text);
+  overscroll-behavior: contain;
+}
+
+.home-guide[open] {
+  animation: home-open var(--duration) var(--ease-out);
+}
+
+@keyframes home-open {
+  from { opacity: 0; transform: translateY(var(--space-3)); }
 }
 
 .home-guide::backdrop {
-  background: var(--color-ink);
-  opacity: 0.55;
+  background: color-mix(in srgb, var(--color-ink) 58%, transparent);
+  backdrop-filter: blur(var(--space-1));
 }
 
-.home-guide form {
-  float: right;
+.home-dismiss {
+  grid-area: close;
+  justify-self: end;
 }
 
-.home-guide form .button {
-  background: transparent;
-  padding-inline: var(--space-2);
+.home-dismiss .button {
+  background: var(--color-bg);
+  width: max(var(--hit-min), 2em);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: var(--radius-round);
 }
 
-.home-guide .game-board {
-  clear: both;
-}
-
-.home-guide:has(.home-steps) {
-  width: min(54ch, 90vw);
+.home-dismiss svg {
+  width: 1.15em;
 }
 
 .home-guide h2 {
   margin: 0;
   font: var(--weight-display) var(--tv-title) / 1.15 var(--font-display);
+  letter-spacing: -0.035em;
 }
 
-.home-caption {
-  display: grid;
-  gap: var(--space-1);
-  margin-block-end: var(--space-4);
-}
-
-.home-caption p {
-  margin: 0;
-  color: var(--color-muted);
+.home-guide:has(.home-steps) {
+  width: min(54ch, 92vw);
 }
 
 .home-steps {
-  max-width: 42ch;
-  margin-inline: auto;
+  padding: var(--space-5);
+}
+
+.home-steps .home-dismiss {
+  float: right;
 }
 
 .home-steps ol {
@@ -252,9 +260,135 @@
   gap: var(--space-4);
 }
 
+.home-modes {
+  --gutter: max(var(--space-5), 1.5em);
+  display: grid;
+  grid-template-areas:
+    "list picker close"
+    "list caption caption"
+    "list board board"
+    "list controls controls";
+  grid-template-columns: 18.5em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4) 0;
+  padding: var(--gutter) var(--gutter) var(--gutter) 0;
+}
+
+.home-mode-list {
+  grid-area: list;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: auto repeat(8, 1fr);
+  row-gap: var(--space-1);
+  margin: calc(-1 * var(--gutter)) var(--gutter) calc(-1 * var(--gutter)) 0;
+  padding: var(--gutter) var(--space-3);
+  background: var(--color-bg);
+}
+
+.home-mode-list strong {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding-inline: var(--space-3);
+  min-height: var(--hit-min);
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.home-mode-art {
+  flex: none;
+  width: 3em;
+}
+
+.home .home-mode-list .button[aria-pressed] {
+  --mode-paper: var(--color-bg);
+  background: var(--mode-paper);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  justify-content: start;
+  text-align: left;
+  text-decoration: none;
+}
+
+.home-mode-list .button[aria-pressed="false"]:hover {
+  --mode-paper: var(--color-sunken);
+}
+
+.home .home-mode-list .button[aria-pressed="true"] {
+  --mode-paper: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.home-mode-list .button span {
+  margin-left: auto;
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.home-picker {
+  grid-area: picker;
+  position: relative;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  font-weight: var(--weight-bold);
+  color: var(--color-muted);
+}
+
+.home-picker select,
+.home-picker svg {
+  display: none;
+}
+
+.home-caption {
+  grid-area: caption;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.home-caption p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: max(var(--text-body), 1.125em);
+}
+
+.home-modes .game-board {
+  grid-area: board;
+}
+
 .home-controls {
-  margin-block-start: var(--space-4);
+  grid-area: controls;
+  align-items: center;
   justify-content: space-between;
+}
+
+.home-controls .button {
+  min-width: 8em;
+  padding: var(--space-3) var(--space-4);
+}
+
+.home-controls .button-secondary {
+  background: var(--color-bg);
+}
+
+.home-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.home-progress span {
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--color-line);
+  border-radius: var(--radius-small);
+}
+
+.home-progress [data-current="true"] {
+  width: var(--space-5);
+  background: var(--color-ink);
 }
 
 @media (min-width: 80rem) and (min-height: 50rem) and (orientation: landscape) {
@@ -303,59 +437,140 @@
     gap: var(--space-2);
     padding: var(--space-3);
   }
+}
 
+@media (max-width: 59rem), (max-height: 36rem) {
   .home-guide {
-    padding: var(--space-4);
-    width: 94vw;
+    width: min(94vw, 106svh);
+  }
+
+  .home-mode-list {
+    display: none;
+  }
+
+  .home-modes {
+    --gutter: var(--space-4);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "picker close"
+      "caption caption"
+      "board board"
+      "controls controls";
+    gap: var(--space-4);
+    padding: var(--gutter);
+  }
+
+  .home-picker {
+    --mode-paper: var(--color-bg);
+    box-sizing: border-box;
+    min-height: var(--hit-min);
+    padding-inline: var(--space-3);
+    background: var(--color-bg);
+    color: var(--color-ink);
+    border-radius: var(--radius);
+  }
+
+  .home-picker .home-caret {
+    display: block;
+    width: 1em;
+  }
+
+  .home-picker .home-mode-art {
+    display: block;
+    width: 2.4em;
+  }
+
+  .home-picker select {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    font: inherit;
+    cursor: var(--home-pull), pointer;
+  }
+
+  .home-picker:has(:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .home-caption p {
+    font-size: var(--text-body);
   }
 
   .home-controls .button {
+    min-width: 0;
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (max-width: 36rem), (max-height: 36rem) and (orientation: landscape) {
+  .home-caption p {
+    min-height: 2lh;
+  }
+
+  .home-controls .button {
+    flex: 1;
     padding-inline: var(--space-2);
   }
 
-  .home-caption {
-    display: block;
+  .home-progress {
+    display: none;
+  }
+}
+
+@media (max-width: 43rem) and (orientation: landscape) {
+  .home-picker {
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
   }
 
-  .home-caption h2 {
-    margin-block: var(--space-2);
+  .home-picker .home-mode-art {
+    width: 2em;
+  }
+
+  .home-controls .button {
+    padding-inline: var(--space-1);
+  }
+}
+
+@media (max-height: 36rem) and (orientation: landscape) {
+  .home-guide:has(.home-modes) {
+    width: min(94vw, 218svh);
+  }
+
+  .home-modes {
+    grid-template-columns: 2fr auto 3fr;
+    grid-template-areas:
+      "picker close board"
+      "caption caption board"
+      "controls controls board";
+    gap: var(--space-3);
+  }
+
+  .home-modes h2 {
+    font-size: clamp(var(--text-body), 3.2vw, var(--text-title));
   }
 }
 
 @media (max-height: 34rem) and (orientation: landscape) {
-  .home-guide[open]:has(.home-caption) {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: var(--space-3);
-    align-items: center;
-  }
-
-  .home-guide:has(.home-caption) form {
-    grid-area: 1 / 1;
-    justify-self: start;
-  }
-
-  .home-caption {
-    grid-area: 2 / 1;
-  }
-
-  .home-guide .game-board {
-    grid-area: 1 / 2 / 3;
-    width: min(100%, 120svh);
-    justify-self: center;
-  }
-
-  .home-controls {
-    grid-column: 1 / -1;
-    margin: 0;
-  }
-
   .home-start h1 {
     font-size: min(8.25vw, var(--tv-score) * 1.5);
   }
 
   .home-start {
     gap: var(--space-2);
+  }
+}
+
+@media (max-width: 35rem) and (orientation: landscape) {
+  .home-modes {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .home-caption p {
+    min-height: 3lh;
   }
 }
 
@@ -366,6 +581,11 @@
 }
 
 @media (max-height: 27rem) and (max-width: 35rem) {
+  .home-modes {
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
   .home-start {
     gap: var(--space-1);
   }
@@ -380,11 +600,7 @@
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
 
-  .home-guide .game-board {
-    width: min(100%, 112svh);
-  }
-
-  .home-guide[open]:has(.home-caption) {
+  .home-modes {
     padding-block: var(--space-2);
     gap: var(--space-1);
   }
