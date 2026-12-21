@@ -23,3 +23,16 @@ Use one screen and four phones. Record the deployed build, browser versions, sta
 | Try a team action when it is available and when a partner has yet to confirm. | What each teammate expects to happen, what they do after the first press and whether they can say why a call succeeded or missed. In Orchard Sprint, ask them to point to the apple they tried to pull. |
 
 Ask what each player noticed while they waited and what they would change. Record what they did along with what they said. For the timing, compare the observed wait with the time they needed to understand the rules. The original session has no timing measurement to compare against.
+
+## Technical retest, 21 December
+
+We retested [`fc73ca9`](https://github.com/abdurryy/pushpull/commit/fc73ca9d0e5fa48453753b94db458edf4c5a2f04) with Chromium and local Firebase emulators. The test used four simulated phones where the task needed a room.
+
+| Check | What happened |
+| --- | --- |
+| Split ballot with a stale TV clock | The TV and phones showed the saved winning mode. The intro, countdown and round all ran. Reproduce with `npm run test:room -- --tied-vote`. |
+| Rematch | The room rules test kept the same mode and seats, reset the score and rejected stale steering input. It also checked a missing seat and allowed the rematch after the player returned. |
+| Team action feedback | The four-controller browser test saw a missed and a successful Double Snake call, then opened Orchard Sprint through its vote. Reproduce with `npm run test:room -- --action-feedback`. |
+| Reel apple | The targeted action tests confirmed a pull at five cells, rejected a blocked pull and kept both charges when both teams pulled the same apple. |
+
+The 298 unit tests, production build and room rules integration suite passed. A repeat session with players on production is pending. We still need to learn how much intro time people need and whether they can follow an action and explain why it counted or missed. Keep this follow-up open until those observations are recorded.
