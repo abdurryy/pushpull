@@ -1159,9 +1159,10 @@ async function playRoom(browser, baseUrl, options) {
     assert.equal(await host.evaluate(() => window.roomModel.votedRound.number), 1);
     await roundLabel(host, 1).waitFor();
     await expectScore(host, 0, 0);
-    await Promise.all(phones.map(function rematchIntroCB(phone) {
-      return phone.getByText("Round 1 · Double Snake. Steer at Go.", { exact: true })
+    await Promise.all(phones.map(async function rematchIntroCB(phone) {
+      await phone.getByText("Round 1 · Double Snake. Steer at Go.", { exact: true })
         .and(phone.locator(":visible")).waitFor();
+      assert.equal(await phone.evaluate(() => window.roomModel.liveMatch.phase), "modeIntro");
     }));
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.locator(".countdown").getByText("1", { exact: true }).waitFor();

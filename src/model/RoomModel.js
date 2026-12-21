@@ -323,7 +323,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get playerBallot() {
       const phase = this.liveMatch?.phase;
-      if (!this.joined || !this.votedRound || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      if (!this.joined || !this.votedRound || this.votedRound.rematchOf
+        || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
       const display = this.voteDisplay;
       const choices = display?.choices ?? Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
         return { id, label: getRoundMode(id)?.label ?? id };
@@ -387,15 +388,17 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get voteStatus() {
-      if (this.liveMatch?.phase === "voting") {
+      const phase = this.liveMatch?.phase;
+      const rematch = this.votedRound?.rematchOf;
+      if (rematch && (phase === "voting" || phase === "resolving")) return "Starting rematch…";
+      if (phase === "voting") {
         return this.voteForecast?.id === this.liveMatch.activeRoundId && this.voteForecast.notice
           ? this.voteForecast.notice : "Voting for a game mode…";
       }
-      if (this.liveMatch?.phase === "resolving") return "Counting votes…";
+      if (phase === "resolving") return "Counting votes…";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
-      const phase = this.liveMatch?.phase;
-      if (label && this.votedRound.rematchOf && (phase === "modeIntro" || phase === "countdown")) {
+      if (label && rematch && (phase === "modeIntro" || phase === "countdown")) {
         return "Round 1 · " + label + ". Steer at Go.";
       }
       if (phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
