@@ -5,19 +5,30 @@ import {
 import { sameCell } from "./luckyBoxRules.js";
 
 const TEAMS = ["a", "b"];
-const leftCourse = [
-  { x: TEAM_A_START_X + 3, y: 6 },
-  { x: TEAM_A_START_X + 3, y: 3 },
-  { x: TEAM_A_START_X + 6, y: 3 },
-];
-const course = {
-  a: leftCourse,
-  b: leftCourse.map(function mirrorCB({ x, y }) { return { x: COLUMNS - 1 - x, y }; }),
-};
-export const CHECKPOINT_COUNT = leftCourse.length;
+export const CHECKPOINT_COUNT = 5;
+
+function makeCourse(random, previousCourse) {
+  const entryX = TEAM_A_START_X + 3;
+  const upperY = 2 + Math.floor(random() * 3);
+  const farX = entryX + 2 + Math.floor(random() * 2);
+  const lowerY = 8 + Math.floor(random() * 3);
+  const finishX = entryX - 2 + Math.floor(random() * 2);
+  // A switchback stays inside each team's half, with room to turn after every leg.
+  const a = [
+    { x: entryX, y: 6 },
+    { x: entryX, y: upperY },
+    { x: farX, y: upperY },
+    { x: farX, y: lowerY },
+    { x: finishX, y: lowerY },
+  ];
+  if (previousCourse && a.every(function sameMarkerCB(cell, index) { return sameCell(cell, previousCourse[index]); })) {
+    a[4].x = finishX === entryX - 2 ? entryX - 1 : entryX - 2;
+  }
+  return { a, b: a.map(function mirrorCB({ x, y }) { return { x: COLUMNS - 1 - x, y }; }) };
+}
 
 export function nextCheckpoint(round, team) {
-  return course[team][round.progress[team]] ?? null;
+  return round.course[team][round.progress[team]] ?? null;
 }
 
 // What the board shows (#148): every checkpoint a team still has to clear, labelled "A1", "A2"…
@@ -25,16 +36,17 @@ export function nextCheckpoint(round, team) {
 export function checkpointMarkers(round) {
   return TEAMS.flatMap(function teamMarkersCB(team) {
     const cleared = round.progress[team];
-    return course[team].slice(cleared).map(function markerCB(cell, index) {
+    return round.course[team].slice(cleared).map(function markerCB(cell, index) {
       const number = cleared + index + 1;
       return { ...cell, team, number, label: team.toUpperCase() + number, active: index === 0 };
     });
   });
 }
 
-export function createCheckpointRound(score = { a: 0, b: 0 }) {
+export function createCheckpointRound(score = { a: 0, b: 0 }, random = Math.random, previousCourse = null) {
   return {
     ...startingSnakes(),
+    course: makeCourse(random, previousCourse),
     score,
     progress: { a: 0, b: 0 },
     outcome: null,

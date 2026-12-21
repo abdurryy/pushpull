@@ -96,7 +96,7 @@ Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` 
 
 ## Checkpoint Chase
 
-Each team has three checkpoints on a mirrored course. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall and body collisions use the same rules as Double Snake.
+Each team has five checkpoints on a mirrored course. Each new round picks a fresh route within each team's half. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall and body collisions use the same rules as Double Snake.
 
 - **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
 - **Corner cut.** When the next marker is directly ahead, both teammates hold the same perpendicular exit direction and one calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.

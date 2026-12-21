@@ -3,7 +3,7 @@ import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
-import { DOUBLE_SNAKE, getRoundMode, listRoundModes } from "./roundModes.js";
+import { CHECKPOINT_CHASE, DOUBLE_SNAKE, getRoundMode, listRoundModes } from "./roundModes.js";
 import { countRoundApples, sharedRoundResult, summarizeRound } from "./roundResults.js";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, nextPlaylistMode, recordMatchRound, summarizeMatch } from "./matchRules.js";
 import { buildPlaylist } from "./playlist.js";
@@ -87,6 +87,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     deadline: 0,
     pausedAt: null,
     roundNumber: 0,
+    lastCheckpointCourse: null,
     remoteRoom: null,
     interruptedRoomRound: null,
     restoredRoomRound: null,
@@ -444,7 +445,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.roundForecast = forecast;
       this.nextWeatherSource = nextWeatherSource;
       const previousScore = savedRound?.score ?? (sameRoom || !remoteRoom ? this.regularScore : undefined);
-      this.round = test ? mode.setup(undefined, () => 0) : mode.setup(this.matchSeries?.score ?? previousScore);
+      const score = this.matchSeries?.score ?? previousScore;
+      if (mode.id === CHECKPOINT_CHASE) {
+        this.round = mode.setup(test ? undefined : score, test ? () => 0 : Math.random, this.lastCheckpointCourse);
+        this.lastCheckpointCourse = this.round.course.a;
+      } else {
+        this.round = test ? mode.setup(undefined, () => 0) : mode.setup(score);
+      }
       const previousIndex = savedRound?.roundNumber ?? (sameRoom || !remoteRoom ? this.roundNumber : 0);
       this.roundNumber = !test && this.matchSeries ? this.matchSeries.nextRoundIndex : previousIndex + 1;
       this.crashed = [];
