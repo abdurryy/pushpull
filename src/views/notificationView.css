@@ -1,0 +1,49 @@
+/* Notification pill: stays above the page, but presses go straight through it to the controls below. */
+.notification-region {
+  position: fixed;
+  inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
+  inset-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+  z-index: 2;
+  max-inline-size: calc(100vw - 2 * var(--space-4));
+  pointer-events: none;
+}
+
+.notification {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: var(--tv-text);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+  transition: transform var(--duration) var(--ease-out), opacity var(--duration) var(--ease-out);
+}
+
+.notification-leaving {
+  opacity: 0;
+  transform: translateY(100%);
+}
+
+/* Where the pill starts when it is added to the page, so it slides up into place. */
+@starting-style {
+  .notification {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+/* TV and laptop screens keep everything inside the TV safe area. */
+@media (min-width: 1280px) {
+  .notification-region {
+    inset-inline-start: var(--tv-safe);
+    inset-block-end: var(--tv-safe);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification-leaving { transform: none; }
+}

@@ -37,6 +37,8 @@ export const model = {
   profileLoadStatus: "idle",
   profileSaveStatus: "idle",
   profileRetry: 0,
+  // The latest one-off message, shown as a pill on top of the screen: { text, leaving }, or null.
+  notification: null,
   leaderboard: [],
   leaderboardStatus: "idle",
   leaderboardRetry: 0,
@@ -64,9 +66,23 @@ export const model = {
       this.profileSaveStatus = "idle";
       this.matchHistory = [];
       this.matchHistoryStatus = user ? "loading" : "idle";
+      this.clearNotification();
     }
     this.user = user;
     this.authChecked = true;
+  },
+
+  // A new message replaces the one on screen. notificationTimer.js hides it again.
+  showNotification(text) {
+    this.notification = { text, leaving: false };
+  },
+
+  startNotificationExit() {
+    if (this.notification) this.notification.leaving = true;
+  },
+
+  clearNotification() {
+    this.notification = null;
   },
 
   retryLeaderboard() {
@@ -94,6 +110,12 @@ export const model = {
   setDisplayName(value) {
     const name = profileName(value);
     if (this.profile && name) this.profile.displayName = name;
+  },
+
+  // Every edit so far has reached Firebase.
+  confirmProfileSaved() {
+    this.profileSaveStatus = "saved";
+    this.showNotification("Profile saved.");
   },
 
   retryProfile() {
