@@ -214,19 +214,32 @@ export function DemoView(props) {
 
   function keyDownACB(event) { handleKeyACB(event, true); }
   function keyUpACB(event) { handleKeyACB(event, false); }
+  function choosePracticeModeACB(event) { props.onChoosePracticeMode(event.target.value); }
 
   const { round, roundNumber, seconds, weather, teamStopReasons } = props;
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   const holdLabel = appleHoldLabel(props.appleHold);
   if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
   const walls = wallTimer(round, props.tickMs);
+  const choosingPracticeMode = Boolean(props.onChoosePracticeMode && !playing);
+  const practiceModePicker = choosingPracticeMode && (
+    <label className="demo-practice-mode">
+      Game mode
+      <select value={props.modeId} onChange={choosePracticeModeACB}>
+        {props.practiceModes.map(function practiceOptionCB(mode) {
+          return <option key={mode.id} value={mode.id}>{mode.label}</option>;
+        })}
+      </select>
+    </label>
+  );
   const gameBoard = (
     <main className={roomMode ? "demo demo-room" : "demo demo-local"}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
       <div className="demo-intro">
         <header className="demo-header">
           {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
-          <h1>{modeName(props.modeId)}</h1>
+          <h1>{choosingPracticeMode ? "Keyboard practice" : modeName(props.modeId)}</h1>
+          {choosingPracticeMode && <p>Share one keyboard to practise any mode. Start a round and use the key guide below to steer.</p>}
           {/* The rules card explains the mode before play. During the round, the goal stays here (#104). */}
           {(roomMode || playing) && (
             <p>
@@ -236,6 +249,7 @@ export function DemoView(props) {
             </p>
           )}
         </header>
+        {practiceModePicker}
         <div className="demo-actions">
           {playing ? (
             <p key={roundNumber} className="demo-round" role="status">
@@ -350,6 +364,7 @@ export function DemoView(props) {
   return (
     <>
       <SoundCues cues={props.events} />
+      {props.results && choosingPracticeMode && <div className="demo demo-practice-result">{practiceModePicker}</div>}
       {props.results || gameBoard}
     </>
   );

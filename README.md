@@ -5,7 +5,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 ## Try the deployed app
 
 - [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
-- [Keyboard demo](https://pushpull.live/demo) for four players sharing one keyboard
+- [Keyboard practice](https://pushpull.live/demo) for four players sharing one keyboard. Choose a mode, select **Start round**, and use the key guide to steer.
 - [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
 - [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
 
