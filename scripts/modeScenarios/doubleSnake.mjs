@@ -22,7 +22,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
   }, state);
   const eventCount = () => host.evaluate(function dashEventsACB() {
     // Firebase stores the numbered events as an array with gaps, so some entries are empty.
-    return Object.values(window.roomModel.liveRoundActions?.events ?? {}).filter(event => event?.actionId === "dash").length;
+    return Object.values(window.roomModel.liveRoundActions?.events ?? {}).filter(event => event?.kind === "dash").length;
   });
 
   await step("Expire a Dash with both sticks idle", async function missedDashACB() {
@@ -32,8 +32,11 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     await Promise.all(phones.map((phone, index) => capture(phone, "three-actions-phone-" + (index + 1))));
     await dash.tap();
     await slot("pending");
+    await slot("cooldown");
+    await Promise.all([first, second].map(phone => waitForActionState(phone, "Dash", "cooldown")));
+    await dash.getByText("Missed. Aim together.", { exact: true }).waitFor();
+    await capture(first, "dash-miss-phone");
     await slot("ready");
-    await dash.locator('[data-feedback="denied"]').waitFor();
     assert.equal(await eventCount(), 0);
   });
 
@@ -46,7 +49,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       window.dashTicks = {};
       window.dashWatch = setInterval(function noteDashTicksACB() {
         for (const event of demoModel.events) {
-          if (event.actionId === "dash" && !Object.hasOwn(window.dashTicks, event.team)) window.dashTicks[event.team] = demoModel.ticks;
+          if (event.kind === "dash" && !Object.hasOwn(window.dashTicks, event.team)) window.dashTicks[event.team] = demoModel.ticks;
         }
       }, 5);
     });

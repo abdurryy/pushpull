@@ -691,6 +691,17 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       };
     },
 
+    get roundActionConnectedSeats() {
+      const { inputs = {}, hostInputEpoch } = this.room ?? {};
+      function connectedKeyCB({ id, seat }) {
+        return inputs[id]?.hostInputEpoch === hostInputEpoch && inputs[id] ? seat + ":" + id : null;
+      }
+      return {
+        a: this.teams.a.map(connectedKeyCB).filter(Boolean),
+        b: this.teams.b.map(connectedKeyCB).filter(Boolean),
+      };
+    },
+
     get roundActionPresses() {
       if (!this.actionHostEpoch || this.roundPaused || this.pauseRequest || !this.liveRoundActions?.active) return [];
       const inputId = this.votedRound?.inputId;
@@ -1028,11 +1039,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const events = Object.values(next.events ?? {}).filter(function newEventCB(event) {
         return !Object.hasOwn(previous.events ?? {}, event.id) && event.team === player?.side;
       });
-      if (events.length) this.actionFeedback = events;
+      const successes = events.filter(event => !event.reason);
+      const attempt = events.findLast(event => event.reason);
+      if (successes.length) this.actionFeedback = successes;
+      if (attempt) this.actionDenial = { id: attempt.id, actionId: attempt.actionId, reason: "missed", hint: attempt.reason };
       for (const [actionId, request] of Object.entries(this.actionRequests)) {
         const denied = next.denied?.[player?.seat]?.[request.slot] === request.id;
         const slot = next[player?.side]?.[request.slot];
-        if (denied) this.denyAction(actionId, blockedReason(slot) ?? "missed");
+        if (denied && !attempt) this.denyAction(actionId, blockedReason(slot) ?? "missed");
         if (denied || !next.active || slot?.id !== actionId || slot.state === "spent" || slot.state === "cooldown"
           || events.some(function executedCB(event) { return event.actionId === actionId; })) {
           delete this.actionRequests[actionId];

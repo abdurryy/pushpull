@@ -52,6 +52,25 @@ function confirmReel({ round, team, inputs }) {
   return null;
 }
 
+function missedReel({ round, team, inputs }) {
+  const direction = agreedDirection(inputs);
+  if (!direction) return { reason: "aim-together", reach: 0 };
+  const snake = round[team];
+  if (snake.frozenTicks) return { reason: "frozen", direction, reach: 0 };
+  const head = snake.body[0];
+  let reach = 0;
+  let blocked = false;
+  for (let distance = 1; distance <= REEL_MAX_CELLS; distance += 1) {
+    const cell = cellAhead(head, direction, distance);
+    if (!isFree(round, cell)) blocked = true;
+    if (!blocked) reach = distance;
+    if (round.apple && distance >= REEL_MIN_CELLS && sameCell(cell, round.apple) && blocked) {
+      return { reason: "path-blocked", direction, reach };
+    }
+  }
+  return { reason: "out-of-reach", direction, reach };
+}
+
 // Both teams reeling the same apple on one tick: it stays put and both keep their charge.
 function sameApple(first, second) {
   return sameCell(first.apple, second.apple);
@@ -60,5 +79,5 @@ function sameApple(first, second) {
 // "when" finishes the call's sentence on the TV rules card (#104).
 export const orchardSprintActions = [
   { id: "orchard-sprint", label: "Sprint", icon: "sprint", call: "Both aim down the same lane", when: "when the way to the apple is clear.", confirm: confirmSprint },
-  { id: "orchard-reel", label: "Reel apple", icon: "phishing", call: "Aim at the apple together", when: "when it is two to five cells ahead.", confirm: confirmReel, contests: sameApple },
+  { id: "orchard-reel", label: "Reel apple", icon: "phishing", call: "Aim at the apple together", when: "when it is two to five cells ahead.", confirm: confirmReel, miss: missedReel, contests: sameApple },
 ];

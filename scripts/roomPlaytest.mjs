@@ -203,12 +203,25 @@ async function checkDoubleSnakeFeedback(host, phones) {
   try {
     await dash.click();
     await dash.and(caller.locator('[data-action-state="pending"]')).waitFor();
-    await dash.locator('[data-feedback="denied"]').waitFor();
-    assert.equal(await dash.locator('[data-feedback="confirmed"]').count(), 0);
-    assert.equal(await partner.getByRole("button", { name: "Dash" }).locator('[data-feedback="denied"]').count(), 0);
-    await caller.waitForFunction(function refusedBuzzACB() {
-      return window.actionVibrations.some(function doubleBuzzCB(pattern) { return Array.isArray(pattern) && pattern.length === 3; });
+    await Promise.all([caller, partner].map(async function checkMissCB(phone) {
+      const button = phone.getByRole("button", { name: "Dash", exact: true });
+      await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
+      await button.getByText("Missed. Aim together.", { exact: true }).waitFor();
+      await button.locator('[data-feedback="denied"]').waitFor();
+      assert.equal(await button.locator('[data-feedback="confirmed"]').count(), 0);
+      const hintFits = await button.locator(".controller-action-state").evaluate(hint => hint.scrollWidth <= hint.clientWidth);
+      assert.equal(hintFits, true);
+    }));
+    const feed = host.getByRole("list", { name: "Latest events" });
+    await feed.getByText("A · Dash missed", { exact: true }).waitFor();
+    await caller.waitForFunction(function missedBuzzACB() {
+      return window.actionVibrations.some(Number.isFinite);
     });
+    await captureJoinScreen(caller, "dash-miss-phone");
+    await captureJoinScreen(host, "dash-miss-tv");
+    await host.emulateMedia({ reducedMotion: "reduce" });
+    await captureJoinScreen(host, "dash-miss-tv-reduced-motion");
+    await host.emulateMedia({ reducedMotion: "no-preference" });
   } finally {
     await caller.evaluate(function restoreVibrationACB() { delete navigator.vibrate; delete window.actionVibrations; });
   }
@@ -233,7 +246,15 @@ async function checkOrchardFeedback(host, phones) {
   const sprint = actions.getByRole("button", { name: "Sprint", exact: true });
   await sprint.and(caller.locator('[data-action-state="ready"]')).waitFor();
   assert.equal(await actions.getByRole("button").count(), 2);
-  await actions.getByRole("button", { name: "Reel apple", exact: true }).waitFor();
+  const reel = actions.getByRole("button", { name: "Reel apple", exact: true });
+  await reel.press("Enter");
+  await Promise.all([caller, partner].map(async function checkEmptyHookCB(phone) {
+    const button = phone.getByRole("button", { name: "Reel apple", exact: true });
+    await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
+    await button.getByText("Missed. Aim together.", { exact: true }).waitFor();
+  }));
+  await host.getByRole("list", { name: "Latest events" }).getByText("A · Reel apple missed", { exact: true }).waitFor();
+  await reel.and(caller.locator('[data-action-state="ready"]')).waitFor();
 
   const session = await caller.context().newCDPSession(caller);
   const stick = await caller.getByRole("group", { name: "Joystick: idle" }).boundingBox();

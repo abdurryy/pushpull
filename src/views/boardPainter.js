@@ -678,8 +678,71 @@ function tailStep(snake, effect) {
   return straight ? step : null;
 }
 
+// Small marks in cell units, oriented along the attempted direction. The board keeps drawing the real snakes over them.
+const MISS_STROKES = {
+  dash: [[[-0.2, -0.5], [-0.65, -0.74]], [[-0.4, 0], [-0.98, 0]], [[-0.2, 0.5], [-0.65, 0.74]]],
+  shed: [[[-0.45, -0.43], [0.45, -0.43], [0.45, 0.43], [-0.45, 0.43], [-0.45, -0.43]]],
+  hold: [[[0.32, -0.6], [0.58, -0.25]], [[0.38, 0.55], [0.72, 0.15]]],
+  "orchard-sprint": [[[0.1, -0.55], [0.55, -0.12], [0.03, 0.32]], [[0.7, -0.32], [1.01, 0], [0.67, 0.37]]],
+  "wrap-edge-hook": [[[0.2, -0.28], [0.62, -0.28], [0.8, 0.08], [0.35, 0.4]]],
+  "wrap-slipstream": [[[0.1, -0.46], [0.62, -0.35]], [[0.86, -0.2], [1.13, 0]], [[0.06, 0.26], [0.58, 0.29]]],
+  "walls-tuck-tail": [[[-0.49, -0.45], [0.03, -0.57], [0.52, -0.12]], [[0.52, 0.12], [0.03, 0.57], [-0.49, 0.45]]],
+  "walls-hold-wall": [[[0.78, -0.6], [0.36, -0.36], [0.36, 0.36], [0.78, 0.6]], [[0.36, 0], [0.08, 0.32]]],
+  "sync-echo-step": [[[-1.1, 0.55], [-0.89, 0.46], [-0.57, 0.51], [-0.45, 0.72], [-0.76, 0.87], [-1.05, 0.76], [-1.1, 0.55]]],
+  "sync-unison": [[[0.13, -0.18], [0.7, -0.49], [0.42, -0.57]], [[0.1, 0.18], [0.72, 0.51], [0.39, 0.57]]],
+  "switch-steady-stick": [[[0.1, -0.25], [0.31, 0.15], [0.52, -0.29], [0.69, 0], [1.02, -0.1]], [[0.85, 0.16], [1.02, -0.1], [0.8, -0.35]]],
+  "switch-pass-flip": [[[0.16, -0.32], [0.84, -0.32], [1.03, -0.04], [0.73, 0.3], [0.32, 0.3]], [[0.53, 0.1], [0.32, 0.3], [0.53, 0.51]]],
+  "checkpoint-tag": [[[0.21, 0], [0.42, 0]], [[0.58, 0], [0.79, 0]], [[0.96, -0.2], [0.96, 0.2]]],
+  "checkpoint-corner-cut": [[[0.22, 0], [0.59, 0], [0.72, 0.37], [1.05, 0.47]]],
+  "hot-apple-steady-grip": [[[0.09, -0.28], [0.43, -0.46], [0.76, -0.62]], [[0.09, 0.28], [0.43, 0.46], [0.76, 0.62]]],
+  "hot-apple-rattle": [[[0.25, 0], [0.44, -0.3], [0.63, 0.32], [0.81, -0.19], [0.98, 0.07]]],
+};
+
+function paintReelMiss(context, point, reach, progress) {
+  const travel = Math.min(1, progress * 2.8, (1 - progress) * 2.8);
+  const tip = reach ? reach * travel : 0.25;
+  const drop = reach ? 0 : travel * 0.48;
+  const start = point(0, 0);
+  const end = point(tip, drop);
+  const barb = point(tip - 0.2, drop + 0.17);
+  context.moveTo(start.x, start.y);
+  context.lineTo(end.x, end.y);
+  context.lineTo(barb.x, barb.y);
+}
+
+function paintMiss(frame, mark) {
+  const { context, cell } = frame;
+  const { effect, centre, step, side, progress } = mark;
+  function point(forward, lateral) {
+    return { x: centre.x + cell * (step.x * forward + side.x * lateral),
+      y: centre.y + cell * (step.y * forward + side.y * lateral) };
+  }
+  context.beginPath();
+  if (effect.kind === "action-clash") {
+    const origin = toPixels(frame, effect.apple ?? effect);
+    context.moveTo(origin.x - cell * 0.38, origin.y - cell * 0.38);
+    context.lineTo(origin.x + cell * 0.38, origin.y + cell * 0.38);
+    context.moveTo(origin.x + cell * 0.38, origin.y - cell * 0.38);
+    context.lineTo(origin.x - cell * 0.38, origin.y + cell * 0.38);
+  } else if (effect.actionId === "orchard-reel") {
+    paintReelMiss(context, point, effect.reach, progress);
+  } else {
+    const strokes = MISS_STROKES[effect.actionId];
+    if (!strokes) return;
+    for (const [first, ...others] of strokes) {
+      const start = point(...first);
+      context.moveTo(start.x, start.y);
+      for (const pair of others) {
+        const next = point(...pair);
+        context.lineTo(next.x, next.y);
+      }
+    }
+  }
+  context.stroke();
+}
+
 function paintAction(frame, effect, snakes, board) {
-  const paint = ACTION_PAINTERS[effect.kind];
+  const paint = effect.kind === "action-miss" || effect.kind === "action-clash" ? paintMiss : ACTION_PAINTERS[effect.kind];
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
   const progress = effect.age / frame.palette.effectMs;
   if (!paint || !snake || progress >= 1) return;

@@ -7,7 +7,8 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     await startRound(getRoundMode(DOUBLE_SNAKE));
     const actions = phones[0].getByRole("group", { name: "Actions", exact: true });
     await actions.getByRole("button", { name: "Dash", exact: true }).waitFor();
-    assert.equal(await actions.getByRole("button").count(), 4);
+    assert.deepEqual(await actions.getByRole("button").evaluateAll(buttons =>
+      buttons.map(button => button.getAttribute("aria-label"))), ["Dash", "Shed", "Hold up"]);
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
@@ -50,6 +51,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
   await step("Reject an idle Sprint, then use Sprint and Reel apple", async function orchardCallsACB() {
     await action(phones[0], "Sprint").press("Enter");
     await waitForDenial(phones[0], "Sprint");
+    await waitForActionState(phones[0], "Sprint", "ready");
     await callAction(room, { label: "Sprint", sticks: ["right", "right", null, null] });
     await reelAnApple(room);
   });

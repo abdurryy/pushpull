@@ -39,7 +39,10 @@ function feedVerb(event, actions) {
   if (event.outcome) return "Lucky box: " + (luckyVerbs[event.outcome] ?? event.outcome);
   if (event.actionId) {
     const action = actions.find(function sameActionCB(candidate) { return candidate.id === event.actionId; });
-    return action?.label ?? null;
+    if (!action) return null;
+    if (event.kind === "action-miss") return action.label + " missed";
+    if (event.kind === "action-clash") return action.label + " clash";
+    return action.label;
   }
   if (event.kind === "eat") return "Apple";
   if (event.kind === "crash") return "Crash";

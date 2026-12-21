@@ -81,7 +81,7 @@ test("disagreeing sticks wait, can confirm on the last tick, and a duplicate can
   const expired = advance(round, right, [], 1 + CALL_WINDOW_TICKS, repeated.state);
   assert.equal(expired.accepted.length, 0);
   assert.deepEqual(roundActionSnapshot(expired.state, 1 + CALL_WINDOW_TICKS, []).a.map(slot => [slot.state, slot.charges]),
-    [["ready", 1], ["ready", 1]]);
+    [["cooldown", 1], ["ready", 1]]);
 });
 
 test("Slipstream waits until a crossing and checks the first and extra cell separately", function () {
