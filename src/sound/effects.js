@@ -108,6 +108,14 @@ export const soundEffects = {
   },
 
   // Mode actions (Dash, Sprint, Edge hook...), named by action ID.
+  "action-miss"(output, time, pitch, team) {
+    melody(instruments.pluck, output, time, pitchFor(team, pitch), 0.3, [["G5", 0], ["E5", 0.06]]);
+  },
+
+  "action-clash"(output, time, pitch, team) {
+    melody(instruments.woodblock, output, time, pitchFor(team, pitch), 0.35, [["D5", 0]]);
+  },
+
   ...actionEffects,
 };
 
