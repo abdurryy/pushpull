@@ -25,18 +25,29 @@ function confirmSprint({ round, team, inputs }) {
   return { ...snake.body[0], direction };
 }
 
-// Reel apple: both sticks aim at an apple two or three cells ahead. The step pulls it one cell toward the head.
-// A blocked pull returns nothing, so the request keeps waiting and the charge stays.
+// Reel apple reaches this far: an apple one cell ahead needs no reel, the snake just eats it.
+const REEL_MIN_CELLS = 2;
+const REEL_MAX_CELLS = 5;
+
+// The apple slides along the lane to the head, so every cell between them must be free.
+function laneIsFree(round, head, direction, distance) {
+  for (let step = 1; step < distance; step += 1) {
+    if (!isFree(round, cellAhead(head, direction, step))) return false;
+  }
+  return true;
+}
+
+// Reel apple: both sticks aim at an apple two to five cells ahead. The step pulls it to the cell in front of the head,
+// so the snake eats it as it moves. A blocked pull returns nothing, so the request keeps waiting and the charge stays.
 function confirmReel({ round, team, inputs }) {
   const snake = round[team];
   const direction = agreedDirection(inputs);
   if (!direction || snake.frozenTicks || !round.apple) return null;
   const head = snake.body[0];
-  for (const distance of [2, 3]) {
+  for (let distance = REEL_MIN_CELLS; distance <= REEL_MAX_CELLS; distance += 1) {
     if (!sameCell(cellAhead(head, direction, distance), round.apple)) continue;
-    const to = cellAhead(head, direction, distance - 1);
-    if (!isFree(round, to)) return null;
-    return { ...head, direction, apple: round.apple, to };
+    if (!laneIsFree(round, head, direction, distance)) return null;
+    return { ...head, direction, apple: round.apple, to: cellAhead(head, direction, 1) };
   }
   return null;
 }
@@ -49,5 +60,5 @@ function sameApple(first, second) {
 // "when" finishes the call's sentence on the TV rules card (#104).
 export const orchardSprintActions = [
   { id: "orchard-sprint", label: "Sprint", icon: "sprint", call: "Sprint down this lane", when: "when the way to the apple is clear.", confirm: confirmSprint },
-  { id: "orchard-reel", label: "Reel apple", icon: "phishing", call: "Aim at the apple together", when: "when it is two or three cells ahead.", confirm: confirmReel, contests: sameApple },
+  { id: "orchard-reel", label: "Reel apple", icon: "phishing", call: "Aim at the apple together", when: "when it is two to five cells ahead.", confirm: confirmReel, contests: sameApple },
 ];

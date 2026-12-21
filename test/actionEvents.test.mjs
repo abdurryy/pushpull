@@ -26,10 +26,10 @@ test("Shed stays on the board when the tail wraps round the edge", function () {
   assert.deepEqual(actionEvent("shed", "a", wrapsOff), { kind: "shed", team: "a", x: 0, y: 5, direction: "left" });
 });
 
-test("Reel apple pulls a sample apple from three cells ahead to two", function () {
+test("Reel apple pulls a sample apple from five cells ahead to the cell in front of the head", function () {
   const body = [{ x: 9, y: 5 }, { x: 8, y: 5 }, { x: 7, y: 5 }];
   assert.deepEqual(actionEvent("orchard-reel", "a", body), {
-    kind: "orchard-reel", team: "a", x: 9, y: 5, direction: "right", apple: { x: 12, y: 5 }, to: { x: 11, y: 5 },
+    kind: "orchard-reel", team: "a", x: 9, y: 5, direction: "right", apple: { x: 14, y: 5 }, to: { x: 10, y: 5 },
   });
 });
 

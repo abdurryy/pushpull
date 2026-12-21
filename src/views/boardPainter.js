@@ -410,6 +410,31 @@ function paintReel(frame, mark) {
   strokeChevron(context, tip, back, mark.side, cell * 0.22);
 }
 
+// Reel apple (#554): the apple itself slides along the lane to the cell in front of the head. The slide lasts one tick
+// (never longer than the effect), so it lands as the head arrives to eat it. Ease-out: fast start, soft landing.
+// With reduced motion there are no running effects, so the apple simply appears where it landed.
+function reelSlides(frame, effects, tickMs) {
+  const slideMs = Math.min(tickMs, frame.palette.effectMs);
+  return effects
+    .filter(function isSlidingReelCB(effect) {
+      return effect.kind === "orchard-reel" && effect.apple && effect.to && effect.age < slideMs;
+    })
+    .map(function slideProgressCB(effect) {
+      const left = 1 - effect.age / slideMs;
+      return { from: effect.apple, to: effect.to, progress: 1 - left * left };
+    });
+}
+
+function isLandingCell(slides, apple) {
+  return slides.some(function landsHereCB(slide) { return slide.to.x === apple.x && slide.to.y === apple.y; });
+}
+
+function paintReeledApple(frame, slide) {
+  const position = { x: lerp(slide.from.x, slide.to.x, slide.progress), y: lerp(slide.from.y, slide.to.y, slide.progress) };
+  // Born long ago, so the travelling apple is full size instead of popping in.
+  paintPickup(frame, position, -Infinity, APPLE_ART);
+}
+
 // --- Wraparound (#84) ---
 
 // The cell an action lands on after crossing the edge, wrapped round like the snakes are.
@@ -1401,7 +1426,11 @@ export function paintBoard(context, memory, palette, now, calm) {
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   paintFlipCues(frame, board, snakes);
+  // A reeled apple is drawn on its way in, so the board's apple waits at the landing cell until the slide ends.
+  const slides = reelSlides(frame, effects, board.tickMs);
+  slides.forEach(function paintSlideCB(slide) { paintReeledApple(frame, slide); });
   board.apples.forEach(function paintAppleCB(apple) {
+    if (isLandingCell(slides, apple)) return;
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
     if (apple.kind === "hot") paintHeatWaves(frame, apple, bob);

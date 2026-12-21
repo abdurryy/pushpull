@@ -215,7 +215,7 @@ function thaw(snake) {
   return { ...snake, frozenTicks: snake.frozenTicks - 1 };
 }
 
-// Reel apple moves the apple one cell toward the caller before anyone moves, if it is still where the call saw it.
+// Reel apple moves the apple to the cell in front of the caller's head before anyone moves, if it is still where the call saw it.
 function reelApple(round, actions) {
   const reel = actions.find(function isReelCB(action) { return action.kind === "orchard-reel"; });
   if (!reel || !round.apple || !sameCell(round.apple, reel.apple)) return round;
