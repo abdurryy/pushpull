@@ -11,3 +11,15 @@ This is the follow-up for [#108](https://github.com/abdurryy/pushpull/issues/108
 | 3 | A rematch appeared to resume an old round. Impact 2. Individual count unknown. | The host starts the same mode as a new match with the same seats, round one and a fresh score. [#535](https://github.com/abdurryy/pushpull/issues/535), [merged PR #576](https://github.com/abdurryy/pushpull/pull/576). |
 | 4 | The phone said an action was unavailable without telling teammates when they could use it. Impact 2. Individual count unknown. | Phones explain what to do and give the pair about two seconds to agree on most calls. A waiting state tells the first player that the game is still listening for their teammate. [#537](https://github.com/abdurryy/pushpull/issues/537), [merged PR #584](https://github.com/abdurryy/pushpull/pull/584). |
 | 5 | The group suggested longer reach and clearer movement for Reel apple. The notes give no count or impact rating. | Reel apple reaches five cells and shows the apple moving to the snake. This gives both teammates feedback on the item they pulled. [#554](https://github.com/abdurryy/pushpull/issues/554), [merged PR #556](https://github.com/abdurryy/pushpull/pull/556). |
+
+## Repeat the original tasks
+
+Use one screen and four phones. Record the deployed build, browser versions, start and end times, and anonymised notes for each player. If possible invite the same players. Ask them to start a match and play together without prompting them through the screens.
+
+| Task | What to record |
+| --- | --- |
+| Agree on what to play, then try a vote split evenly between the two choices. | Whether the winner, intro, countdown and first playable frame all appear. Measure the wait from the final vote and note when each player says they are ready and can explain the goal. |
+| Finish the match and play it again with the same teams. | Whether anyone expects the previous round or score to carry over. Check that the TV and phones show round one at 0 to 0. |
+| Try a team action when it is available and when a partner has yet to confirm. | What each teammate expects to happen, what they do after the first press and whether they can say why a call succeeded or missed. In Orchard Sprint, ask them to point to the apple they tried to pull. |
+
+Ask what each player noticed while they waited and what they would change. Record what they did along with what they said. For the timing, compare the observed wait with the time they needed to understand the rules. The original session has no timing measurement to compare against.
