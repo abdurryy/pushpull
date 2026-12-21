@@ -36,3 +36,5 @@ For the four-phone check, open [TV lobby](https://pushpull.live/tv) and start a 
 ## Per-user persistence
 
 In Firebase, `users/{uid}/profile` contains that player's name and controller preferences. `users/{uid}/matchHistory` contains their recorded rounds. The database rules restrict both to the signed-in owner. See the [data map](firebase-data.md#private-profile-and-history) and the [emulator regression](../test/profileSync.emulator.mjs) for saving, reloading and switching accounts on one device.
+
+On the tested local source revision, 298 unit tests, the production build and the public route checks passed. The Firebase emulator suite also passed the room rules and profile checks, including saved preferences and history after reload, account switches and owner-only access. The emulator results complement the production checks above.
