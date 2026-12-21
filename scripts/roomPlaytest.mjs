@@ -871,21 +871,19 @@ async function playRoom(browser, baseUrl, options) {
   host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
   const rosterA = host.getByRole("region", { name: "Team A" });
   const rosterB = host.getByRole("region", { name: "Team B" });
-  const boardLink = host.getByRole("link", { name: "Open game board" });
+  const lobbyStart = host.getByRole("button", { name: "Start match", exact: true });
 
   const invite = await step("Create a fresh room with both teams empty", async function createRoomACB() {
-    await signInEmulator(host, baseUrl, "/room/login", "Host");
+    await signInEmulator(host, baseUrl, "/tv/login", "Host");
     await host.getByRole("link", { name: "Continue to host a room" }).click();
-    await host.goto(new URL("/room/practice", baseUrl).href);
-    await host.getByRole("heading", { name: "Practice unavailable" }).waitFor();
-    await host.getByRole("link", { name: "Open lobby" }).click();
+    await host.waitForURL(new URL("/tv", baseUrl).href);
     await host.getByRole("button", { name: "Create room" }).click();
     await rosterA.getByText("0 of 2").waitFor();
     await rosterB.getByText("0 of 2").waitFor();
-    assert.equal(await boardLink.count(), 0, "The board opened before any players joined");
-    const href = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
+    assert.equal(await lobbyStart.isDisabled(), true, "The board opened before any players joined");
+    const href = await readPhoneInvite(host);
     assert.match(href, /^\/play\/join\?code=[A-Z2-9]{4}$/);
-    assert.equal(await host.getByRole("link", { name: "Practice steering" }).count(), 0);
+    assert.equal(await host.getByRole("button", { name: "Practice steering" }).count(), 0);
     return href;
   });
   const code = invite.slice(-4);
@@ -911,7 +909,7 @@ async function playRoom(browser, baseUrl, options) {
       const roster = player.team === "A" ? rosterA : rosterB;
       await roster.getByText(player.name, { exact: true }).waitFor();
       if (phones.length < PLAYERS.length) {
-        assert.equal(await boardLink.count(), 0, `The board opened with only ${phones.length} players`);
+        assert.equal(await lobbyStart.isDisabled(), true, `The board opened with only ${phones.length} players`);
       }
     });
     if (phones.length === 2 && !options["direction-buttons"] && !options["pause-resume"] && !options["tied-vote"]) {
@@ -919,7 +917,7 @@ async function playRoom(browser, baseUrl, options) {
         await Promise.all(phones.map(rotateControllerWithSeatCB));
         await host.goto(new URL("/tv", baseUrl).href);
         await checkPractice(host, phones);
-        await host.goto(new URL("/room", baseUrl).href);
+        await host.goto(new URL("/tv", baseUrl).href);
       });
     }
   }
@@ -961,7 +959,7 @@ async function playRoom(browser, baseUrl, options) {
       await phone.keyboard.up("Enter");
       await phone.getByRole("link", { name: "Join a room", exact: true }).waitFor();
     });
-    await host.goto(new URL("/room", baseUrl).href);
+    await host.goto(new URL("/tv", baseUrl).href);
     await closeRoom(host);
     return;
   }
@@ -970,7 +968,7 @@ async function playRoom(browser, baseUrl, options) {
     await step("Pause and resume with four phones, then recover a paused host reload", function pauseResumeACB() {
       return checkPauseAndResume(host, phones, baseUrl);
     });
-    await host.goto(new URL("/room", baseUrl).href);
+    await host.goto(new URL("/tv", baseUrl).href);
     await closeRoom(host);
     return;
   }
@@ -978,7 +976,7 @@ async function playRoom(browser, baseUrl, options) {
   await step("Open the game board and rotate all four phones", async function openBoardACB() {
     await rosterA.getByText("2 of 2").waitFor();
     await rosterB.getByText("2 of 2").waitFor();
-    await boardLink.click();
+    await host.goto(new URL("/tv/game?mode=double-snake", baseUrl).href);
     await host.getByRole("img", { name: "Empty game board" }).waitFor();
     await Promise.all(phones.map(rotateControllerWithSeatCB));
   });
@@ -988,7 +986,7 @@ async function playRoom(browser, baseUrl, options) {
     await step("Measure steering from four phone sessions to the first board frame", function measureACB() {
       return checkInputTiming(host, phones);
     });
-    await host.goto(new URL("/room", baseUrl).href);
+    await host.goto(new URL("/tv", baseUrl).href);
     await closeRoom(host);
     return;
   }
@@ -999,7 +997,7 @@ async function playRoom(browser, baseUrl, options) {
       await voteForMode(phones, "Double Snake");
       await roundLabel(host, 1).waitFor();
       await checkDoubleSnakeFeedback(host, phones);
-      await host.goto(new URL("/room", baseUrl).href);
+      await host.goto(new URL("/tv", baseUrl).href);
     });
     await checkOrchardRound(host, phones, baseUrl, checkOrchardFeedback);
     await closeRoom(host);
@@ -1167,9 +1165,8 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("First to 2 wins. Locked until this match ends.", { exact: true }).waitFor();
     assert.equal(await host.getByRole("group", { name: "Best of" }).getByRole("button", { name: "5" }).isDisabled(), true);
     await host.getByRole("button", { name: "Continue match" }).waitFor();
-    await host.goto(new URL("/room", baseUrl).href);
-    await host.getByRole("link", { name: "Open phone invite" }).waitFor();
-    assert.equal(await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href"), invite);
+    await host.goto(new URL("/tv", baseUrl).href);
+    assert.equal(await readPhoneInvite(host), invite);
   });
 
   await step("Continue the match from the TV lobby, finish the best-of-three and start a fresh match at 0–0", async function finishMatchACB() {
@@ -1177,7 +1174,7 @@ async function playRoom(browser, baseUrl, options) {
     await host.goto(new URL("/tv", baseUrl).href);
     await openTestBallot(host, phones, host.getByRole("button", { name: "Continue match" }).and(host.locator(":enabled")));
     await voteForMode(phones, "Double Snake");
-    await host.waitForURL(/\/room\/game/);
+    await host.waitForURL(/\/tv\/game/);
     await roundLabel(host, 2).waitFor();
     await expectScore(host, 0, 1);
     await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
@@ -1243,12 +1240,12 @@ async function playRoom(browser, baseUrl, options) {
       };
     }, completed.id);
     assert.deepEqual(replay, { seats: completed.seats, attempts: 1 });
-    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
-    await host.goto(new URL("/room", host.url()).href);
+    // The TV board has no "Back to lobby" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/tv", host.url()).href);
   });
 
   await step("Play In Sync from the same room and compare a lone stick to agreement", async function playInSyncACB() {
-    await host.goto(new URL("/room/game?mode=in-sync", baseUrl).href);
+    await host.goto(new URL("/tv/game?mode=in-sync", baseUrl).href);
     await host.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }), 0.99);
     await voteForMode(phones, "In Sync");
@@ -1273,13 +1270,13 @@ async function playRoom(browser, baseUrl, options) {
     } finally {
       await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     }
-    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
-    await host.goto(new URL("/room", host.url()).href);
+    // The TV board has no "Back to lobby" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/tv", host.url()).href);
   });
 
   await checkOrchardRound(host, phones, baseUrl);
   await step("Play a Wraparound crossing with two phones in the same room", async function wraparoundACB() {
-    await host.goto(new URL("/room/game?mode=wraparound", baseUrl).href);
+    await host.goto(new URL("/tv/game?mode=wraparound", baseUrl).href);
     await host.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }), 0.99);
     await voteForMode(phones, "Wraparound");
@@ -1299,8 +1296,8 @@ async function playRoom(browser, baseUrl, options) {
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
-    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
-    await host.goto(new URL("/room", host.url()).href);
+    // The TV board has no "Back to lobby" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/tv", host.url()).href);
   });
   await closeRoom(host);
   console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
@@ -1308,8 +1305,8 @@ async function playRoom(browser, baseUrl, options) {
 
 async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
   await step("Open Orchard Sprint and check that its vote launches the apple race", async function orchardVoteACB() {
-    await host.getByRole("link", { name: "Open game board" }).waitFor();
-    await host.goto(new URL("/room/game?mode=orchard-sprint", baseUrl).href);
+    await readPhoneInvite(host);
+    await host.goto(new URL("/tv/game?mode=orchard-sprint", baseUrl).href);
     await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
@@ -1319,9 +1316,17 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
     await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
     await phones[0].getByText("Orchard Sprint", { exact: true }).and(phones[0].locator(":visible")).waitFor();
     await checkFeedback?.(host, phones);
-    // The TV board has no "Back to room" link during play (#137), so the host goes there by address.
-    await host.goto(new URL("/room", host.url()).href);
+    // The TV board has no "Back to lobby" link during play (#137), so the host goes there by address.
+    await host.goto(new URL("/tv", host.url()).href);
   });
+}
+
+async function readPhoneInvite(host) {
+  const title = host.locator(".lobby-qr svg title");
+  await title.waitFor({ state: "attached" });
+  const code = (await title.textContent()).split(" ").at(-1);
+  assert.ok(validRoomCode(code), "The TV QR code has a room code");
+  return "/play/join?code=" + code;
 }
 
 async function closeRoom(host) {
@@ -1571,8 +1576,8 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await Promise.all([first.mouse.up(), second.mouse.up()]);
     // Leave the scoreboard so its automatic next vote doesn't run during the recovery checks.
-    await host.goto(new URL("/room", baseUrl).href);
-    await host.getByRole("link", { name: "Open phone invite" }).waitFor();
+    await host.goto(new URL("/tv", baseUrl).href);
+    await readPhoneInvite(host);
     assert.deepEqual(await roster(), seats);
   });
 
@@ -1656,7 +1661,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     await trace(sessions[0]);
     // The test TV uses a repeatable random sequence. Account IDs and room codes still use crypto.
     await host.addInitScript(function seedTVACB(value) {
-      if (!["/tv", "/room/game"].includes(location.pathname)) return;
+      if (!["/tv", "/tv/game"].includes(location.pathname)) return;
       Math.random = function nextRandomACB() {
         value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
         return value / 2 ** 32;
@@ -1664,12 +1669,12 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     }, seed);
 
     await step("Create an emulator room", async function createModeRoomACB() {
-      await signInEmulator(host, baseUrl, "/room/login", "Host");
-      await host.goto(new URL("/room", baseUrl).href);
+      await signInEmulator(host, baseUrl, "/tv/login", "Host");
+      await host.goto(new URL("/tv", baseUrl).href);
       await host.getByRole("button", { name: "Create room" }).click();
-      await host.getByRole("link", { name: "Open phone invite" }).waitFor();
+      await readPhoneInvite(host);
     });
-    const invite = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
+    const invite = await readPhoneInvite(host);
     for (const player of PLAYERS) {
       await step(`Seat ${player.name} on Team ${player.team}`, async function seatACB() {
         const phone = await openPhone(browser);
@@ -1699,7 +1704,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     }
 
     async function startRound(initial = mode) {
-      await host.goto(new URL("/room/game?mode=" + initial.id, baseUrl).href);
+      await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
       await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
       const start = host.getByRole("button", { name: "Start round", exact: true });
       if (initial.id === ORCHARD_SPRINT_CRATES) await openTestBallot(host, phones, start);
@@ -1724,7 +1729,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
         host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, openTestBallot, capture: captureModeACB,
       });
     }
-    await host.goto(new URL("/room", baseUrl).href);
+    await host.goto(new URL("/tv", baseUrl).href);
     await closeRoom(host);
     if (awayPhone) {
       await awayPhone.goto(new URL("/play/room-controller", baseUrl).href);

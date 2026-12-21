@@ -1,5 +1,5 @@
 // Root component: navigation. Maps each route to its presenter. Plain paths (/tv) work because Firebase Hosting serves index.html for every route.
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useSearchParams } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet, replace, RouterProvider, useLocation, useSearchParams } from "react-router-dom";
 import { reaction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { HomePresenter } from "./presenters/homePresenter.jsx";
@@ -42,7 +42,7 @@ export function keepOldHashLinksWorking() {
 }
 
 // A save can finish just after the player has moved on to a round. The pill must never cover the stick or the board.
-const PLAY_SCREENS = ["/play/controller", "/play/room-controller", "/room/game"];
+const PLAY_SCREENS = ["/play/controller", "/play/room-controller", "/tv/game"];
 
 // Wraps every route: the screen itself, with the notification pill on top.
 function AppLayout({ model }) {
@@ -87,7 +87,7 @@ function RoomGameRoute({ app, room }) {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode");
   const modeUnavailable = !getRoundMode(mode);
-  return <RoomPresenter key="board" app={app} room={room} board modeId={mode} modeUnavailable={modeUnavailable} />;
+  return <RoomPresenter key="board" app={app} room={room} modeId={mode} modeUnavailable={modeUnavailable} />;
 }
 
 function makeRouter({ model, roomModel, roomController, practiceModel, testSuiteModel }) {
@@ -112,15 +112,19 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
   const liveController = <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} />;
 
+  const redirectScreen = <></>;
   const routes = [
     { path: "/", element: <HomePresenter model={model} /> },
     { path: "/profile", element: <ProfilePresenter model={model} /> },
     { path: "/demo", element: <DemoRoute model={model} /> },
-    { path: "/room", element: <RoomPresenter key="host" app={model} room={roomModel} practice={practiceModel} /> },
-    { path: "/room/login", element: <LoginPresenter model={model} host /> },
-    { path: "/room/game", element: <RoomGameRoute app={model} room={roomModel} /> },
-    { path: "/room/practice", element: <RoomPresenter key="practice" app={model} room={roomModel} practice={practiceModel} showPractice /> },
-    // The shared screen: the lobby, where phones join a room and the host checks the weather. The game board comes later.
+    { path: "/room", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
+    { path: "/room/login", loader: () => replace("/tv/login"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
+    { path: "/tv/login", element: <LoginPresenter model={model} host /> },
+    { path: "/room/game", loader: ({ request }) => replace("/tv/game" + new URL(request.url).search),
+      element: redirectScreen, hydrateFallbackElement: redirectScreen },
+    { path: "/tv/game", element: <RoomGameRoute app={model} room={roomModel} /> },
+    { path: "/room/practice", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
+    // The shared screen: the lobby, where phones join a room and the host checks the weather.
     { path: "/tv", loader: loadLobbyACB, element: lobby, hydrateFallbackElement: lobby },
     // The TV mode picker: the host compares every mode's still and rule before the players vote (#136).
     { path: "/tv/modes", element: <ModePickerPresenter model={model} room={roomModel} /> },
@@ -143,10 +147,10 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     lastPath = location.pathname;
   });
 
-  const boardUrl = "/room/game?mode=" + DOUBLE_SNAKE;
+  const boardUrl = "/tv/game?mode=" + DOUBLE_SNAKE;
   // The host screens a round or room test may take over. The mode picker counts, so a vote that ends while the
   // host browses modes still starts the board (#136).
-  const hostScreens = ["/room", "/tv", "/tv/modes", "/room/game"];
+  const hostScreens = ["/tv", "/tv/modes", "/tv/game"];
   function readHostWeatherACB() { return model.chosenWeatherState.data; }
 
   const stopRoundLaunch = reaction(
@@ -168,11 +172,11 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       }
       const saved = roomModel.voteForecast;
       const weather = saved?.id === id ? saved.forecast : readHostWeatherACB();
-      const url = "/room/game?mode=" + encodeURIComponent(modeId);
+      const url = "/tv/game?mode=" + encodeURIComponent(modeId);
       if (path + router.state.location.search !== url) await router.navigate(url);
       // Another notification can launch the round while navigation is still in flight.
       if (phase === "countdown" || roomModel.requestId !== requestId || !roomModel.canClaimVotedRound(id, modeId)) return;
-      if (router.state.location.pathname === "/room/game"
+      if (router.state.location.pathname === "/tv/game"
         && demoModel.startRound(modeId, weather, roomModel, readHostWeatherACB, id)) return;
       roomModel.finishVotedRound(id);
     },
@@ -191,7 +195,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       const path = router.state.location.pathname;
       if (!id || !hostScreens.includes(path)) return;
       if (path + router.state.location.search !== boardUrl) await router.navigate(boardUrl);
-      if (router.state.location.pathname === "/room/game") demoModel.startRoomTest(roomModel, id);
+      if (router.state.location.pathname === "/tv/game") demoModel.startRoomTest(roomModel, id);
     },
   );
   if (import.meta.hot) import.meta.hot.dispose(function stopNavigationACB() {

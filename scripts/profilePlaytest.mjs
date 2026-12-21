@@ -70,11 +70,14 @@ async function checkController(phone, leftHanded, vibration) {
 
 async function checkRoomController(browser, phone, url) {
   const host = await browser.newPage();
-  await host.goto(url + "room/login");
+  await host.goto(url + "tv/login");
   await signIn(host, "host-" + playerEmail, "Host");
   await host.getByRole("link", { name: "Continue to host a room" }).click();
   await host.getByRole("button", { name: "Create room" }).click();
-  const invite = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
+  const qrTitle = host.locator(".lobby-qr svg title");
+  await qrTitle.waitFor({ state: "attached" });
+  const code = (await qrTitle.textContent()).split(" ").at(-1);
+  const invite = "/play/join?code=" + code;
   await phone.setViewportSize(portrait);
   await phone.goto(new URL(invite, url).href);
   await phone.getByRole("button", { name: "Join room" }).tap();
@@ -130,7 +133,7 @@ async function checkProfiles(browser, url, captures) {
   await first.getByRole("button", { name: "Save name" }).tap();
   await first.getByRole("checkbox", { name: "Left-handed layout" }).check();
   await first.getByRole("checkbox", { name: "Controller vibration" }).uncheck();
-  await first.getByText("Profile saved.", { exact: true }).waitFor();
+  await first.waitForFunction(() => window.myModel.profileSaveStatus === "saved");
   await first.reload();
   await checkProfile(first);
   await first.screenshot({ path: join(captures, "profile-portrait.png") });

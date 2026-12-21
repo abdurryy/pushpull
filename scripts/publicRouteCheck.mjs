@@ -152,8 +152,10 @@ async function checkRoutes(page, baseUrl) {
   await page.goto(new URL("/components", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();
 
-  await page.goto(new URL("/room", baseUrl).href);
-  await page.getByRole("heading", { level: 1, name: "Host a room" }).waitFor();
+  for (const [oldPath, nextPath] of [["/room", "/tv"], ["/room/practice", "/tv"], ["/room/login", "/tv/login"]]) {
+    await page.goto(new URL(oldPath, baseUrl).href);
+    await page.waitForURL(new URL(nextPath, baseUrl).href);
+  }
 
   console.log("Checking /profile while signed out");
   await page.goto(new URL("/profile", baseUrl).href);
@@ -172,10 +174,11 @@ async function checkRoutes(page, baseUrl) {
   await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
 
   await page.goto(new URL("/room/game?mode=removed", baseUrl).href);
+  await page.waitForURL(new URL("/tv/game?mode=removed", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
   await page.getByRole("link", { name: "Open lobby" }).click();
-  await page.waitForURL(new URL("/room", baseUrl).href);
-  await page.getByRole("heading", { level: 1, name: "Host a room" }).waitFor();
+  await page.waitForURL(new URL("/tv", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Join on your phone" }).waitFor();
 
   await checkClosingWalls(page, baseUrl);
   console.log("Public routes and recovery links passed, and the demo round started.");

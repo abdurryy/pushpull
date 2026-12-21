@@ -70,8 +70,8 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   });
 
   await step("Tag the first checkpoint without moving the snake", async function tagACB() {
-    await steerTo("a", "right", 6, 6);
     try {
+      // Queue the call before moving. It confirms when the head reaches the cell before the marker.
       await tag.press("Enter");
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
       await waitForSlot("a", 0, "spent");
@@ -90,11 +90,12 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     try {
       await corner.press("Enter");
       await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
-      await waitForSlot("b", 1, "spent");
+      await host.waitForFunction(() => Boolean(window.checkpointActionLandings["checkpoint-corner-cut"]));
     } finally {
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
+    await waitForSlot("b", 1, "spent");
     await feed.getByText("B · Corner cut", { exact: true }).waitFor();
     await progress("b", 1).waitFor();
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),

@@ -70,6 +70,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       onPractice={props.practice.open}
       roundStarting={roomModel.roundStarting}
       voteStatus={roomModel.voteStatus}
+      interrupted={hosting && demoModel.interruptedRoomRound?.code === roomModel.code}
       ballot={hosting ? roomModel.voteDisplay : null}
       removingId={roomModel.removingUid}
       city={props.model.cityQuery}

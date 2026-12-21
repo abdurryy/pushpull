@@ -193,7 +193,7 @@ export function TvGameView(props) {
     return function cleanUpACB() { onExit(); };
   }, [onExit]);
 
-  if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
+  if (props.interrupted && !props.reconnecting) return <Navigate to="/tv" replace />;
 
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   const holdLabel = appleHoldLabel(props.appleHold);
@@ -216,7 +216,7 @@ export function TvGameView(props) {
     if (props.voteStatus) return <StatusMessage kind="waiting">{props.voteStatus}</StatusMessage>;
     if (props.roundResumed) return <StatusMessage kind="success">Ready to steer.</StatusMessage>;
     if (playing || round || props.interrupted || props.revealKey) return null;
-    // Rounds normally start from the TV lobby. A board opened from /room before any round can still start one;
+    // Rounds normally start from the TV lobby. A TV board opened directly before any round can still start one;
     // the button is gone as soon as the vote opens, so it never shows during play.
     return props.canStart
       ? <button className="button" type="button" onClick={props.onStart}>Start round</button>

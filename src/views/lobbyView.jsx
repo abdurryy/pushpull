@@ -194,6 +194,7 @@ export function LobbyView(props) {
     let status = <StatusMessage kind="empty">Create a room, then everyone joins on their phone.</StatusMessage>;
     if (props.restoringCode) status = <StatusMessage kind="loading">Reopening room {props.restoringCode}…</StatusMessage>;
     else if (props.creating) status = <StatusMessage kind="loading">Creating your room…</StatusMessage>;
+    else if (!props.connected) status = <StatusMessage kind="waiting">Connecting to rooms…</StatusMessage>;
     else if (props.roomError) status = <RecoveryMessage title="Couldn't open room" reason={props.roomError} />;
     // A temporary failure to reopen the room after a reload: retrying keeps the same code and players.
     if (props.restoreFailed) {
@@ -201,7 +202,7 @@ export function LobbyView(props) {
         <>
           {status}
           <div className="lobby-actions">
-            <button className="button button-secondary" type="button" onClick={createRoomACB}>Create new room</button>
+            <button className="button button-secondary" type="button" onClick={createRoomACB} disabled={!props.connected}>Create new room</button>
             <button className="button" type="button" onClick={retryRestoreACB}>Try again</button>
           </div>
         </>
@@ -211,7 +212,7 @@ export function LobbyView(props) {
     return (
       <>
         {status}
-        <button className="button" type="button" onClick={createRoomACB} disabled={props.creating} aria-busy={props.creating}>
+        <button className="button" type="button" onClick={createRoomACB} disabled={props.creating || !props.connected} aria-busy={props.creating}>
           Create room
         </button>
       </>
@@ -225,6 +226,7 @@ export function LobbyView(props) {
     else if (props.roomError) status = <StatusMessage kind="error">{props.roomError}</StatusMessage>;
     else if (props.voteStatus) status = <StatusMessage kind="loading">{props.voteStatus}</StatusMessage>;
     else if (props.startBlockedReason) status = <StatusMessage kind="waiting">{props.startBlockedReason}</StatusMessage>;
+    else if (props.interrupted) status = <StatusMessage kind="waiting">The interrupted round ended without a point. Play again from the lobby.</StatusMessage>;
     return (
       <>
         {status}
