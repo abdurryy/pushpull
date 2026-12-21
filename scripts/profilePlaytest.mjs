@@ -81,8 +81,10 @@ async function checkRoomController(browser, phone, url) {
   await phone.getByRole("button", { name: "Team A", exact: true }).tap();
   await phone.getByText("You're on Team A.", { exact: true }).waitFor();
   const partner = await openPhone(browser);
-  await partner.goto(new URL(invite, url).href);
+  await partner.goto(url + "play/login");
   await signIn(partner, "partner-" + playerEmail, "Partner");
+  await partner.getByText("Partner", { exact: true }).waitFor();
+  await partner.goto(new URL(invite, url).href);
   await partner.getByRole("button", { name: "Join room" }).tap();
   await partner.getByRole("button", { name: "Team A", exact: true }).tap();
   await partner.getByText("You're on Team A.", { exact: true }).waitFor();
