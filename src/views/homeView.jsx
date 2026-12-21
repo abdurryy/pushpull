@@ -12,6 +12,19 @@ import "./homeView.css";
 
 const PREVIEW_TICK_MS = 350;
 
+// A native cursor stays under the pointer even if the board drops a frame.
+function snakeCursor(style, colour) {
+  const ink = style.getPropertyValue("--color-ink");
+  const white = style.getPropertyValue("--color-surface");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+    <path d="M2 2L25 10Q27 11 25 12L16 16L12 25Q11 27 10 25Z"
+      fill="${style.getPropertyValue(colour)}" stroke="${white}" stroke-width="2" stroke-linejoin="round"/>
+    <g fill="${white}"><circle cx="9.5" cy="14" r="3"/><circle cx="14" cy="9.5" r="3"/></g>
+    <g fill="${ink}"><circle cx="9" cy="13.5" r="1.6"/><circle cx="13.5" cy="9" r="1.6"/></g>
+  </svg>`;
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '") 2 2';
+}
+
 // Keep the fruit behind the canvas so the snout can close over it without covering the eyes.
 function TitleApples({ board }) {
   function drawShapeCB({ d, fill, stroke, width }) {
@@ -123,8 +136,17 @@ function ModePreview() {
 }
 
 export function HomeView(props) {
+  const home = useRef(null);
   const dialog = useRef(null);
   const [guide, setGuide] = useState(null);
+
+  useEffect(function setCursorsACB() {
+    const element = home.current;
+    const style = getComputedStyle(element);
+    element.style.setProperty("--home-cursor", snakeCursor(style, "--color-ink"));
+    element.style.setProperty("--home-push", snakeCursor(style, "--color-team-a"));
+    element.style.setProperty("--home-pull", snakeCursor(style, "--color-team-b"));
+  }, []);
 
   function howToPlayACB() {
     setGuide("setup");
@@ -147,7 +169,7 @@ export function HomeView(props) {
   }
 
   return (
-    <main className="home">
+    <main className="home" ref={home}>
       <TitleBoard paused={guide !== null} />
       <header className="home-header">
         <PushMark variant="entry" />

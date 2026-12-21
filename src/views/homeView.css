@@ -18,6 +18,20 @@
   overflow-wrap: anywhere;
 }
 
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .home {
+    cursor: var(--home-cursor), auto;
+  }
+
+  .home .button:not(:disabled) {
+    cursor: var(--home-push), pointer;
+  }
+
+  .home .button-secondary:not(:disabled) {
+    cursor: var(--home-pull), pointer;
+  }
+}
+
 .home-stage {
   position: absolute;
   inset: 0;
