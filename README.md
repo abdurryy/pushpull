@@ -99,6 +99,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   ├── reactRoot.jsx             # navigation: maps each route (/, /tv) to its presenter
 │   ├── model/
 │   │   ├── PushPullModel.js      # application state and one action per user action
+│   │   ├── notificationTimer.js  # hides the notification pill after three seconds
 │   │   ├── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
 │   │   ├── RoomModel.js          # the active room: create, join, teams, Start round, synced through persistence
 │   │   ├── ControllerModel.js    # phone input feedback, forwarded to the room when there is one
@@ -127,6 +128,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── demoPresenter.jsx     # Double Snake board for the keyboard demo and room rounds
 │   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
 │   │   ├── testSuitePresenter.jsx  # /test-suite: start and follow a four-player room test
+│   │   ├── notificationPresenter.jsx  # the notification pill on top of every screen except a round
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
@@ -154,6 +156,8 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
 │   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
 │   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
+│   │   ├── notificationView.jsx/.css  # pill that confirms a one-off action, such as a saved profile
+│   │   ├── slowSaveStatus.jsx    # says "Saving…" when a profile save takes long
 │   │   ├── teamChip.jsx/.css     # a team's colour with its name, so colour is never the only cue
 │   │   ├── teamRoster.jsx/.css   # one team's seats, with player names or "Open seat"
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes

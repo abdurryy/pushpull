@@ -96,6 +96,7 @@ export function makeTestSuiteModel(sync, app) {
       try {
         await sync.stopTestRun(code, id);
         this.finish("stopped");
+        app.showNotification("Test stopped. The TV room is still open.");
       } catch (error) {
         this.setStopError(error);
       } finally {

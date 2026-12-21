@@ -321,6 +321,12 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 - **Empty** can read “No games yet. Join a room to play your first one.”
 - **Error** explains what went wrong. `StatusMessage` places the optional retry button below the message and aligns it with the text. Use `--color-error` for the message.
 
+**Notifications** confirm a one-off action that has finished, such as “Profile saved.” (#522). Call `model.showNotification(text)` once, when the action has succeeded. The pill slides up in the bottom-left corner (`--duration`), stays for three seconds and slides away. There is one pill at a time: a newer message replaces the text and starts the three seconds over. With reduced motion it appears and disappears without moving.
+
+- The pill is the one ink-filled surface with `--radius-round` that isn't a button, so it stands out on every fill. Presses go through it to the controls below. On screens from 1280px wide it stays inside `--tv-safe`.
+- Never use it for errors, for anything pending, or for something the player still needs to know in five seconds, such as their team. Those stay in place as a `StatusMessage`. Game events use the Game feel table.
+- It never shows on the controller or the game board, and it disappears when the player changes screen or account.
+
 ### Shared components
 
 Ready-made View components in `src/views/`. **Use them before writing your own**, and see every one in every state on `/components` (the props to copy are in `galleryView.jsx`). If one is missing something, extend it in its own small PR instead of copying it.
@@ -328,6 +334,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | Component | Props | For |
 |---|---|---|
 | `StatusMessage` | `kind` (`loading`, `waiting`, `searching`, `empty`, `success`, `error`), the sentence as children, `onRetry`, `retryLabel` | Every loading, empty and error state |
+| `NotificationView` | None to pass: it is mounted once, in `reactRoot.jsx`. Call `model.showNotification(text)` | Confirming a one-off action, see Notifications above. Try **Show notification** on `/components` |
 | `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
 | `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Lobby (#24), join (#25) |

@@ -352,6 +352,8 @@ export function GalleryView(props) {
   function replayImageLoadingACB() { setImagePreviewPending(true); }
 
   function retryACB() { setRetryKind("loading"); }
+  function showSavedACB() { props.onShowNotification("Profile saved."); }
+  function showLongNotificationACB() { props.onShowNotification("Test stopped. The TV room is still open."); }
   function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5 }); }
   function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 9 }); }
   // The effect goes where Team B's head is now, which moves after Step snakes.
@@ -639,6 +641,15 @@ export function GalleryView(props) {
         <StatusMessage kind={retryKind} onRetry={retryACB}>
           {retryKind === "error" ? "Couldn't reach the room. Check your internet connection before you try again." : "Trying again…"}
         </StatusMessage>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-notification">
+        <h3 id="gallery-notification">Notification pill</h3>
+        <p className="gallery-note">Confirms a one-off action in the bottom-left corner, then leaves after three seconds. Press again while it shows: it stays put and the three seconds start over.</p>
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" onClick={showSavedACB}>Show notification</button>
+          <button className="button button-secondary" type="button" onClick={showLongNotificationACB}>Show long notification</button>
+        </div>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-teams">
