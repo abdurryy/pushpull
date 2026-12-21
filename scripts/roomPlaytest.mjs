@@ -59,6 +59,7 @@ const USAGE = `Usage:
   npm run test:room -- --direction-buttons
   npm run test:room -- --pause-resume
   npm run test:room -- --seat-restore
+  npm run test:room -- --tied-vote
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
 
@@ -772,6 +773,48 @@ async function checkPauseAndResume(host, phones, baseUrl) {
   await waitForRoomSticks(host, neutral);
 }
 
+async function checkTiedVote(host, phones, baseUrl) {
+  await Promise.all(phones.map(rotateControllerWithSeatCB));
+  await host.goto(new URL("/tv", baseUrl).href);
+  await openTestBallot(host, phones, host.getByRole("button", { name: "Start match", exact: true }));
+  const { labels, winner } = await host.evaluate(function readBallotACB() {
+    const room = window.roomModel;
+    return {
+      labels: room.voteDisplay.choices.map(choice => choice.label),
+      winner: room.votedRound.choices[room.votedRound.tieBreakChoice],
+    };
+  });
+  assert.equal(labels.length, 2);
+  assert.equal(winner, DOUBLE_SNAKE);
+  await Promise.all(phones.map(function splitVoteCB(phone, index) {
+    return phone.getByRole("region", { name: "Vote for a game mode" })
+      .getByRole("button", { name: labels[index % 2], exact: true }).click();
+  }));
+  const screens = [host, ...phones];
+  await Promise.all(screens.map(function winnerVisibleCB(page) {
+    return page.getByText("Double Snake won the vote.", { exact: true }).and(page.locator(":visible")).waitFor();
+  }));
+  assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.voteResult })),
+    { modeId: winner, votesFirst: 2, votesSecond: 2 });
+
+  // Reproduce a stale TV clock estimate while the emulator still checks the real deadline.
+  await host.evaluate(function skewVoteClockACB() {
+    const room = window.roomModel;
+    room.setVoteClockOffset(room.voteClockOffset + 5_000);
+  });
+  await Promise.all(screens.map(function countdownCB(page) {
+    return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
+  }));
+  await roundLabel(host, 1).waitFor();
+  await host.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
+  await Promise.all(phones.map(function steeringReadyCB(phone) {
+    return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).waitFor();
+  }));
+  assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "playing");
+  assert.equal(await host.evaluate(() => window.roomModel.error), null);
+  await expectScore(host, 0, 0);
+}
+
 async function playRoom(browser, baseUrl, options) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
@@ -820,7 +863,7 @@ async function playRoom(browser, baseUrl, options) {
         assert.equal(await boardLink.count(), 0, `The board opened with only ${phones.length} players`);
       }
     });
-    if (phones.length === 2 && !options["direction-buttons"] && !options["pause-resume"]) {
+    if (phones.length === 2 && !options["direction-buttons"] && !options["pause-resume"] && !options["tied-vote"]) {
       await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
         await Promise.all(phones.map(rotateControllerWithSeatCB));
         await host.goto(new URL("/tv", baseUrl).href);
@@ -828,6 +871,14 @@ async function playRoom(browser, baseUrl, options) {
         await host.goto(new URL("/room", baseUrl).href);
       });
     }
+  }
+
+  if (options["tied-vote"]) {
+    await step("Resolve a 2–2 mode vote and start despite a stale TV clock", function tiedVoteACB() {
+      return checkTiedVote(host, phones, baseUrl);
+    });
+    await host.evaluate(() => window.roomModel.departRoom());
+    return;
   }
 
   if (options["direction-buttons"]) {
@@ -1672,6 +1723,7 @@ async function main() {
     "direction-buttons": { type: "boolean" },
     "pause-resume": { type: "boolean" },
     "seat-restore": { type: "boolean" },
+    "tied-vote": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -1694,6 +1746,10 @@ async function main() {
   assert.ok(!values["pause-resume"] || (!code && !hosted && !values.mode
     && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"] && !values["direction-buttons"]),
   "--pause-resume starts its own emulator room.");
+  assert.ok(!values["tied-vote"] || (!code && !hosted && !values.mode
+    && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"]
+    && !values["direction-buttons"] && !values["pause-resume"]),
+  "--tied-vote starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");

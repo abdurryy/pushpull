@@ -110,3 +110,28 @@ test("three votes can wait past eight seconds, but a room nearing expiry cancels
   assert.equal(activeVote(expired).voteResult, undefined);
   assert.equal(activeVote(open(expired, "retried")).number, 1);
 });
+
+test("a 2-2 vote keeps the pre-drawn winner through intro, countdown and play", function () {
+  const tied = { ...votes, kim: { choice: "first" } };
+
+  for (const tieBreakChoice of ["first", "second"]) {
+    const id = "tied-" + tieBreakChoice;
+    const vote = openVote(null, { epoch, id, eligible, modeIds, now: 1_000, expiresAt, tieBreakChoice });
+    const resolving = freezeVote(vote, epoch, id, tied, 9_000);
+    assert.equal(resolving.phase, "resolving");
+
+    const intro = acceptVote(resolving, { epoch, id, votes: tied, now: 10_000, expiresAt });
+    assert.equal(intro.phase, "modeIntro");
+    const result = { modeId: activeVote(vote).choices[tieBreakChoice], votesFirst: 2, votesSecond: 2 };
+    assert.deepEqual(activeVote(intro).voteResult, result);
+
+    const countdown = startVotedCountdown(intro, epoch, id, introEndsAt);
+    assert.equal(countdown.phase, "countdown");
+    assert.equal(startVotedPlay(countdown, epoch, id, playStartsAt - 1), undefined);
+
+    const playing = startVotedPlay(countdown, epoch, id, playStartsAt);
+    assert.equal(playing.phase, "playing");
+    assert.equal(playing.activeRoundId, id);
+    assert.deepEqual(activeVote(playing).voteResult, result);
+  }
+});

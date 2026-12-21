@@ -1414,11 +1414,21 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       clearTimeout(voteTimer);
       const schedule = ++voteSchedule;
       if (!transition) return;
-      const [, , deadline, offset] = transition;
+      const [, phase, deadline, offset] = transition;
       // Allow for small estimation errors at server deadlines. An all-voted ballot can close immediately.
       const delay = deadline ? Math.max(0, deadline - Date.now() - offset + 150) : 0;
       let retries = 0;
       async function advanceACB() {
+        if (deadline && (phase === "modeIntro" || phase === "countdown")) {
+          // Firebase checks the deadline against server time. Refresh the estimate before writing a timed phase.
+          const latestOffset = await sync.serverOffset().catch(function keepOffsetACB() { return offset; });
+          if (schedule !== voteSchedule) return;
+          if (latestOffset !== offset) {
+            // Updating the offset reschedules this phase without changing the saved vote result.
+            model.setVoteClockOffset(latestOffset);
+            return;
+          }
+        }
         const committed = await model.advanceRoundVote();
         if (!committed && schedule === voteSchedule && retries < 3) {
           retries += 1;
