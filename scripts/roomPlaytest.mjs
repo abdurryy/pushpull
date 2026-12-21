@@ -137,17 +137,16 @@ async function rotateController(phone, player) {
   assert.equal(await phone.getByRole("button", { name: "Enter controller" }).count(), 0);
 }
 
+function rotateControllerWithSeatCB(phone, index) {
+  return rotateController(phone, PLAYERS[index]);
+}
+
 async function captureJoinScreen(phone, name) {
   if (!joinCaptures) return;
   await mkdir(joinCaptures, { recursive: true });
   await phone.screenshot({ path: join(joinCaptures, name + ".png") });
 }
 
-async function openPractice(phone, player) {
-  await rotateController(phone, player);
-  await phone.getByRole("button", { name: "Practice steering", exact: true }).tap();
-  await phone.getByRole("group", { name: "Joystick: idle" }).waitFor();
-}
 
 async function holdStick(phone, direction) {
   const [dx, dy] = STICK_OFFSETS[direction];
@@ -649,9 +648,16 @@ async function checkInterruptedInput(host, phone, usingButtons = false) {
 }
 
 async function checkPractice(host, [first, second]) {
-  await host.getByRole("link", { name: "Practice steering" }).click();
+  for (const phone of [first, second]) {
+    assert.equal(await phone.getByRole("button", { name: "Practice steering", exact: true }).count(), 0);
+    assert.equal(await phone.getByRole("group", { name: "Joystick: idle" }).count(), 0);
+  }
+  await host.getByRole("button", { name: "Practice steering", exact: true }).click();
+  await Promise.all([first, second].map(phone => phone.getByRole("group", { name: "Joystick: idle" }).waitFor()));
   await host.getByRole("button", { name: "Practice with Team A" }).click();
   await host.getByRole("heading", { name: "Steer together" }).waitFor();
+  await captureJoinScreen(host, "steering-practice-tv");
+  await captureJoinScreen(first, "steering-practice-phone");
 
   await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
   await host.getByText("Your snake crashed.", { exact: false }).waitFor();
@@ -672,7 +678,8 @@ async function checkPractice(host, [first, second]) {
   await holdStick(second, "right");
   await host.getByRole("heading", { name: "Practice complete" }).waitFor();
   await second.mouse.up();
-  await host.getByRole("link", { name: "Return to room" }).click();
+  await host.getByRole("button", { name: "End practice" }).click();
+  await Promise.all([first, second].map(phone => phone.getByText("You're on Team A.", { exact: true }).waitFor()));
 }
 
 async function pausedRound(host) {
@@ -815,9 +822,10 @@ async function playRoom(browser, baseUrl, options) {
     });
     if (phones.length === 2 && !options["direction-buttons"] && !options["pause-resume"]) {
       await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
-        await openPractice(phones[0], PLAYERS[0]);
-        await openPractice(phones[1], PLAYERS[1]);
+        await Promise.all(phones.map(rotateControllerWithSeatCB));
+        await host.goto(new URL("/tv", baseUrl).href);
         await checkPractice(host, phones);
+        await host.goto(new URL("/room", baseUrl).href);
       });
     }
   }
@@ -865,17 +873,12 @@ async function playRoom(browser, baseUrl, options) {
     return;
   }
 
-  await step("Open the game board and all four controllers", async function openBoardACB() {
+  await step("Open the game board and rotate all four phones", async function openBoardACB() {
     await rosterA.getByText("2 of 2").waitFor();
     await rosterB.getByText("2 of 2").waitFor();
-    await host.getByRole("link", { name: "Practice steering" }).click();
-    await host.getByRole("button", { name: "Practice with Team B" }).click();
-    await host.getByRole("img", { name: "Practice game board for Team B" }).waitFor();
-    await host.getByRole("link", { name: "Skip practice" }).click();
+    await boardLink.click();
     await host.getByRole("img", { name: "Empty game board" }).waitFor();
-    for (const index of [2, 3]) {
-      await openPractice(phones[index], PLAYERS[index]);
-    }
+    await Promise.all(phones.map(rotateControllerWithSeatCB));
   });
 
   let finishForecast;
@@ -932,11 +935,13 @@ async function playRoom(browser, baseUrl, options) {
   });
 
   await step("Start at 0–0 in clear conditions and keep them when the forecast arrives", async function startRoundACB() {
-    await holdStick(phones[0], "left");
-    await holdStick(phones[1], "right");
-    await holdStick(phones[2], "up");
-    await holdStick(phones[3], "down");
+    await host.getByRole("button", { name: "Practice steering", exact: true }).click();
+    await Promise.all(phones.map(phone => phone.getByRole("group", { name: "Joystick: idle" }).waitFor()));
+    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right"),
+      holdStick(phones[2], "up"), holdStick(phones[3], "down")]);
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
+    await host.getByRole("button", { name: "End practice" }).click();
+    await waitForRoomSticks(host, [null, null, null, null]);
     // A new room offers the default best-of-three before the first round (#121).
     const bestOf = host.getByRole("group", { name: "Best of" });
     assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");
@@ -953,7 +958,7 @@ async function playRoom(browser, baseUrl, options) {
       return page.getByText("Double Snake won the vote.", { exact: true }).waitFor();
     }));
     await Promise.all([host, ...phones].map(function countdownCB(page) {
-      return page.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
+      return page.getByText("Double Snake starts in a moment…", { exact: true }).and(page.locator(":visible")).waitFor();
     }));
     const screens = [host, ...phones];
     function countdownValue(page, value) {
