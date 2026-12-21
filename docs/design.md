@@ -328,7 +328,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | Component | Props | For |
 |---|---|---|
 | `StatusMessage` | `kind` (`loading`, `waiting`, `searching`, `empty`, `success`, `error`), the sentence as children, `onRetry`, `retryLabel` | Every loading, empty and error state |
-| `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy` and `pending` | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
+| `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
 | `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Lobby (#24), join (#25) |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |
