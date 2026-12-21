@@ -128,7 +128,7 @@ function useControllerWakeLock(enabled) {
   }, [enabled]);
 }
 
-function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, showStickPreview }) {
+function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }) {
   const closed = ballot.winner || ballot.counting;
   const title = round ? (round.ready ? "Ready" : "Waiting for the next round")
     : ballot.winner ? ballot.winner + " won the vote." : ballot.counting ? "Counting votes…" : "Vote for a game mode";
@@ -148,7 +148,6 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
       {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
       <VoteOptions {...ballot} voterId={voterId} team={team} onVote={closed ? undefined : onVote} />
-      {ballot.winner && showStickPreview && <ControllerStickPreview />}
       {round && <p className="controller-round-turn">
         <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -175,14 +174,6 @@ function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, o
         voterId={voterId} team={team} />
       {hostStatus && <p className="controller-match-format">{hostStatus}</p>}
     </section>
-  );
-}
-
-function ControllerStickPreview() {
-  return (
-    <div className="controller-landscape controller-stick-preview" role="group" aria-label="Joystick: idle" aria-disabled="true">
-      <span className="controller-stick-ring" aria-hidden="true"><span className="controller-stick-thumb" /></span>
-    </div>
   );
 }
 
@@ -257,7 +248,7 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
   );
 }
 
-function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, showStickPreview }) {
+function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
@@ -276,7 +267,6 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, 
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
-      {round.mode && showStickPreview && <ControllerStickPreview />}
       <p className="controller-round-turn">
         <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -675,13 +665,13 @@ export function ControllerView({
 
   if (ballot) {
     return roomController(<ControllerBallot ballot={ballot} round={betweenRounds} voterId={voterId} team={team}
-      reconnecting={reconnecting || hostAway} onVote={onVote} showStickPreview={!buttonSteering} />);
+      reconnecting={reconnecting || hostAway} onVote={onVote} />);
   }
 
   if (betweenRounds) {
     return roomController(
       <ControllerRoundBreak round={betweenRounds} countdown={countdown}
-        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} showStickPreview={!buttonSteering} />,
+        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
     );
   }
 
