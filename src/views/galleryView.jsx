@@ -77,7 +77,7 @@ function describeSnakeCB(snake) {
 // Every mode action in the release roster (#27, #83 to #89). The id is the kind of the event the model sends
 // when an action goes through, and also the sound's name, so each button plays the cue a round will play.
 const MODE_ACTIONS = [
-  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "ping", label: "Ping" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
+  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
   { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
   { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
   { mode: "In Sync", actions: [{ id: "sync-echo-step", label: "Echo step" }, { id: "sync-unison", label: "Unison" }] },

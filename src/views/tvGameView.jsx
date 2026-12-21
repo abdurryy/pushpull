@@ -277,7 +277,6 @@ export function TvGameView(props) {
             checkpoints={props.checkpoints}
             box={props.box}
             effects={props.events}
-            pings={playing ? round?.pings : undefined}
             flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
             inputs={playing ? props.inputs : {}}
             weather={playing ? props.weather : null}
