@@ -1,6 +1,6 @@
 # Round modes
 
-The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s left/right flip before checking agreement.
+The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s direction flip before checking agreement.
 
 ## Best-of matches
 
@@ -161,9 +161,9 @@ Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.m
 
 ## Switcheroo
 
-Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. Left and right swap for one teammate every 24 ticks and the warning appears four ticks beforehand. The room TV names the current and upcoming players above the board. A second cue by each snake shows the next player's name and countdown, then the active player's name after the flip. The board cue appears only when there is space clear of both snakes, their arrows and pickups. Each phone says whose stick flips next. The result uses the usual Double Snake collision and timeout rules.
+Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. All directions reverse for one teammate every 24 ticks, with a warning four ticks beforehand. Up swaps with down and left swaps with right. The room TV names the current and upcoming players above the board. A second cue by each snake shows the next player's name and countdown, then the active player's name after the flip. The board cue appears only when there is space clear of both snakes, their arrows and pickups. Each phone says whose directions are reversed and whose turn is next. The result uses the usual Double Snake collision and timeout rules.
 
-- **Steady stick** restores normal steering for one tick when the teammates push the same horizontal direction while one stick is flipped.
+- **Steady stick** restores normal steering for one tick when the teammates push the same direction while one stick is flipped.
 - **Pass the flip** hands the next flip to the other teammate for one phase if both tap within the warning. A new round resets the order and both charges.
 
 Run `node --test test/switcherooRules.test.mjs test/switcherooActions.test.mjs` to check the timing, ties and action windows. With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode switcheroo --seed 42` to check two flips and the team input mapping with four browser controllers. For a device check, reload a controller during a warning and check that the affected seat is still shown.

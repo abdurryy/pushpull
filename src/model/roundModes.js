@@ -134,7 +134,7 @@ const orchardSprintCrates = {
 const switcheroo = {
   id: SWITCHEROO,
   label: "Switcheroo",
-  rule: "One teammate's left and right swap when the warning ends.",
+  rule: "One teammate's up, down, left and right all reverse after the warning.",
   goal: "Keep guiding the snake together and outlast the other team.",
   columns: COLUMNS,
   rows: ROWS,
@@ -243,7 +243,7 @@ const plannedModes = [
   { id: "wraparound", label: "Wraparound", rule: "Cross an edge to come back on the opposite side." },
   { id: "in-sync", label: "In Sync", rule: "Your snake moves only when both sticks agree." },
   { id: "closing-walls", label: "Closing Walls", rule: "The board shrinks. Escape before the wall closes in." },
-  { id: "switcheroo", label: "Switcheroo", rule: "Now and then one teammate's left and right swap." },
+  { id: "switcheroo", label: "Switcheroo", rule: "Now and then all four directions reverse for one teammate." },
 ];
 
 // The mode picker's catalogue (#136): every approved mode, with playable set only for modes that have rules.

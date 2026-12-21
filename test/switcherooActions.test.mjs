@@ -45,6 +45,17 @@ test("Steady stick uses one charge per team for one tick, including simultaneous
   assert.deepEqual(after.round.b.body, steady.round.b.body);
 });
 
+test("Steady stick also restores matching vertical inputs for one tick", () => {
+  const game = start();
+  const inputs = ["up", "up", "down", "down"];
+  const steady = step(game, flip, inputs, [tap(STEADY_STICK, "a1"), tap(STEADY_STICK, "b2")]);
+  assert.equal(steady.round.a.body[0].y, game.round.a.body[0].y - 1);
+  assert.equal(steady.round.b.body[0].y, game.round.b.body[0].y + 1);
+  const after = step(steady, flip + 1, inputs);
+  assert.deepEqual(after.round.a.body, steady.round.a.body);
+  assert.deepEqual(after.round.b.body, steady.round.b.body);
+});
+
 test("Steady stick rejects an early call and lets a mismatched request expire", () => {
   const early = step(start(), flip - 1, idle, [tap(STEADY_STICK, "a1")]);
   const active = step(early, flip, agree);
@@ -53,7 +64,7 @@ test("Steady stick rejects an early call and lets a mismatched request expire", 
 
   const first = step(start(), flip, idle, [tap(STEADY_STICK, "a1")]);
   assert.equal(first.snapshot.a[0].state, "pending");
-  const invalid = step(first, flip + 1, ["up", "up", null, null]);
+  const invalid = step(first, flip + 1, ["up", "down", null, null]);
   const expired = step(invalid, flip + FLIP_WARNING_TICKS, agree);
   assert.deepEqual(expired.accepted, []);
   assert.equal(expired.snapshot.a[0].state, "ready");

@@ -134,7 +134,7 @@ function boardFlipCues(cue, players) {
     if (seat === null) return [];
     const characters = Array.from(nameForSeat(players, team, seat));
     const name = characters.length > 12 ? characters.slice(0, 11).join("") + "…" : characters.join("");
-    const text = "↔ " + name + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
+    const text = "↔↕ " + name + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
     return [{ team, text }];
   });
 }
@@ -148,12 +148,12 @@ function SwitcherooStatus({ cue, players }) {
             role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>
             <span className="tv-game-flip-active">
               {activeSeat === null ? "Normal steering" : (
-                <><span className="tv-game-flipped-name">{nameForSeat(players, team, activeSeat)}</span> reversed ↔</>
+                <><span className="tv-game-flipped-name">{nameForSeat(players, team, activeSeat)}</span> · all directions reversed</>
               )}
             </span>
             {warningSeat !== null && (
               <span className="tv-game-flip-warning">
-                <span className="tv-game-flipped-name">{nameForSeat(players, team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔
+                <span className="tv-game-flipped-name">{nameForSeat(players, team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔↕
               </span>
             )}
           </div>

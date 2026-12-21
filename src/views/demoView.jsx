@@ -77,9 +77,9 @@ function SwitcherooStatus({ cue, players }) {
           <div key={team} className={"demo-flip demo-flip-" + team}>
             <TeamChip team={team} />
             <div className="demo-flip-text">
-              <p>{activeSeat === null ? "Normal steering" : describeSeat(team, activeSeat) + " reversed ↔"}</p>
+              <p>{activeSeat === null ? "Normal steering" : describeSeat(team, activeSeat) + " · all directions reversed"}</p>
               {warningSeat !== null && (
-                <p className="demo-flip-warning">{describeSeat(team, warningSeat)} flips in {warningSeconds}s ↔</p>
+                <p className="demo-flip-warning">{describeSeat(team, warningSeat)} flips in {warningSeconds}s ↔↕</p>
               )}
             </div>
           </div>
