@@ -133,11 +133,14 @@ async function checkRoutes(page, baseUrl) {
 }
 
 async function checkInSyncKeyboard(page, baseUrl) {
-  console.log("Checking In Sync keyboard agreement and replay");
-  await page.goto(new URL("/demo?mode=in-sync", baseUrl).href);
-  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "in-sync");
+  console.log("Choosing In Sync from keyboard practice and checking agreement and replay");
+  await page.goto(new URL("/demo", baseUrl).href);
+  const modePicker = page.getByRole("combobox", { name: "Game mode" });
+  assert.equal(await modePicker.inputValue(), "double-snake");
+  await modePicker.selectOption("in-sync");
+  await page.waitForURL(new URL("/demo?mode=in-sync", baseUrl).href);
   await fixBoard(page);
-  await page.getByRole("button", { name: "Start round", exact: true }).click();
+  await page.getByRole("button", { name: "Start round", exact: true }).press("Enter");
   await page.getByText("Round 1", { exact: true }).waitFor();
   await page.evaluate(async function observeInSyncACB() {
     const { demoModel } = await import("/src/model/DemoModel.js");
@@ -172,6 +175,7 @@ async function checkInSyncKeyboard(page, baseUrl) {
   await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
   await page.keyboard.up("w");
   await page.keyboard.up("t");
+  assert.equal(await modePicker.inputValue(), "in-sync");
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();
 }
