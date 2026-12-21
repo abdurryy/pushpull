@@ -1155,9 +1155,19 @@ async function playRoom(browser, baseUrl, options) {
 
     await rematch.and(host.locator(":enabled")).waitFor();
     await rematch.evaluate(function pressTwiceACB(button) { button.click(); button.click(); });
+    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "modeIntro");
+    assert.equal(await host.evaluate(() => window.roomModel.votedRound.number), 1);
+    await roundLabel(host, 1).waitFor();
+    await expectScore(host, 0, 0);
+    await Promise.all(phones.map(async function rematchIntroCB(phone) {
+      await phone.getByText("Round 1 · Double Snake. Steer at Go.", { exact: true })
+        .and(phone.locator(":visible")).waitFor();
+      assert.equal(await phone.evaluate(() => window.roomModel.liveMatch.phase), "modeIntro");
+    }));
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
     }));
+    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
     await roundLabel(host, 1).waitFor();
     await host.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
     await expectScore(host, 0, 0);
