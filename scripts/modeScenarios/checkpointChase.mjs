@@ -53,8 +53,8 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
       // Keep the landing of the action tick even if a phone is released after the next tick.
       window.checkpointActionLandings = {};
       window.stopCheckpointWatch = reaction(() => demoModel.ticks, function noteLandingACB() {
-        for (const { actionId, team } of demoModel.events) {
-          if (!["checkpoint-tag", "checkpoint-corner-cut"].includes(actionId)
+        for (const { kind, actionId, team } of demoModel.events) {
+          if (kind !== actionId || !["checkpoint-tag", "checkpoint-corner-cut"].includes(actionId)
             || Object.hasOwn(window.checkpointActionLandings, actionId)) continue;
           const state = window.readCheckpointChase();
           window.checkpointActionLandings[actionId] = { head: state.heads[team], checkpoints: state.progress[team] };
@@ -64,6 +64,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
 
     await tag.press("Enter");
     await tag.locator('[data-feedback="denied"]').waitFor();
+    await waitForSlot("a", 0, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
     await Promise.all([progress("a", 0).waitFor(), progress("b", 0).waitFor()]);
   });
