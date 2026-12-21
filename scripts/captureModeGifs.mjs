@@ -1,7 +1,7 @@
 // Dev tool (not app code): records one looping gameplay GIF per round mode for the picker and intro (#243).
 // It plays the real keyboard board (/demo?mode=...) in Playwright with a fake clock and a seeded Math.random,
 // so every run gives the same apples and the same clip. Each clip is a short script of held keys per tick.
-// Usage:  npm run gifs                    every clip, into docs/visual-direction/gifs/
+// Usage:  npm run gifs                    every clip, into public/modes/ (next to the stills)
 //         npm run gifs -- double-snake    one clip
 //         npm run gifs -- double-snake --trace   prints the board each tick instead, to plan a script
 // Needs:  the dev server running (npm run dev; set BASE_URL if it isn't on port 8080) and Playwright's browser.
@@ -14,7 +14,8 @@ import { modeClips } from "./modeClips.mjs";
 const { GIFEncoder, applyPalette, quantize } = gifenc;
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:8080/";
-const OUTPUT = new URL("../docs/visual-direction/gifs/", import.meta.url);
+// The app serves the clips from public/modes/, so the recorder writes them straight there (#540).
+const OUTPUT = new URL("../public/modes/", import.meta.url);
 // The same window and frame for every clip, so the board is the same size and in the same place in each GIF.
 // Above the board there is room for the tallest score bar (with an apple or checkpoint count), and below it
 // for the tallest status row (Switcheroo's flips). Shorter ones get the page background around them.
