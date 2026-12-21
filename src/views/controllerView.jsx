@@ -127,7 +127,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
 // "Play again?" after a match (#308): the same option cards as the mode vote. The chosen card takes the team colour
 // with a "You" avatar, and the others' avatars show who picked what. Tapping another card changes the choice.
 function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, onChoose }) {
-  let status = "Pick one. The TV shows everyone's choice.";
+  let status = "Pick one. The host starts the rematch on the TV.";
   if (rematch.savedChoice) status = "You picked " + rematch.savedChoice + ".";
   if (rematch.pending) status = "Saving your choice…";
   if (reconnecting) status = "Reconnecting…";
