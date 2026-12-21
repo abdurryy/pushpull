@@ -25,7 +25,7 @@ Tested `main` at `5cfbb60c99ed30d7dc1ce904037fcea23bc3c972` in local Chromium. O
 
 All eight modes started at 0 to 0. Opposite directions canceled before both players agreed on a move. Each win showed a score of 1 to 0. On replay, the snakes, round timer, sticks and action charges reset. The checkpoint order, apple count or holder, walls and Switcheroo phase also reset in the modes that use them.
 
-In each second round, both teams stayed idle until the timer reached zero. The trivia request was blocked in the browser to exercise the draw fallback. **Continue with a draw** kept the score at 1 to 0 in every mode. Each third round started and was playable. The Switcheroo run used the cue already on `main`. The board cue in [PR #489](https://github.com/abdurryy/pushpull/pull/489) still needs its separate test with players.
+In each second round, both teams stayed idle until the timer reached zero. The trivia request was blocked in the browser to exercise the draw fallback. **Continue with a draw** kept the score at 1 to 0 in every mode. Each third round started and was playable. The Switcheroo run used the cue already on `main`. The [hosted session notes](#hosted-session) cover the later test of the board cue from [PR #489](https://github.com/abdurryy/pushpull/pull/489).
 
 ## Local TV and controller results, 2026-12-17
 
@@ -38,3 +38,20 @@ With the emulators running, use `npm run test:room -- --mode all --seed 42` to r
 Record the build or URL, date, TV/browser, four phone/browser combinations and the result of each check. For a failure, add the affected mode, what each player did, what the TV and phones showed, and a link to the bug. Record any untested check as pending.
 
 After a Switcheroo round, vote for Double Snake in the same room. Check that the four seats and match score carry over, both teams steer normally, the flip cues clear and Double Snake starts with fresh action charges. Record the result here after the hosted session.
+
+### Results reported from real phones
+
+| Mode | Verified with real phones | Still to record |
+| --- | --- | --- |
+| Double Snake | Pending | Complete the mode checks above. |
+| Orchard Sprint | Pending | Complete the mode checks on the build with the five-cell Reel apple change. |
+| Wraparound | Pending | Complete the mode checks above. |
+| In Sync | Pending | Complete the mode checks above. |
+| Checkpoint Chase | Pending | Complete the mode checks on the build with generated five-checkpoint courses. |
+| Hot Apple | Pending | Complete the mode checks above. |
+| Closing Walls | Pending | Complete the mode checks above. |
+| Switcheroo | Up and down worked normally. Left and right flipped for the affected player. The group confirmed that the cue identified the affected player and that teammates could plan a turn without help. The change felt fast. | Record the result and score, timeout and draw, replay reset, and the same-room handoff to Double Snake. Recheck steering on any build that includes #553. |
+
+The Switcheroo observations come from [the #89 group test](https://github.com/abdurryy/pushpull/issues/89#issuecomment-7911723624). The notes do not identify the build or the phone models. Add those details if available.
+
+The [21 December formative evaluation](2026-12-21-formative-evaluation.md) recorded that a tied **mode vote** prevented the next round from starting ([#531](https://github.com/abdurryy/pushpull/issues/531)) and that a rematch appeared to resume an old round ([#535](https://github.com/abdurryy/pushpull/issues/535)). Recheck both on the build used for this matrix. A tied mode vote is separate from an in-game draw.
