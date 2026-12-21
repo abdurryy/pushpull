@@ -1222,15 +1222,16 @@ function addBendScaleRow(frame, centre, incoming, outgoing, t, offsets, spread) 
   addScaleRow(frame, point, angle, offsets, spread);
 }
 
+// The two team colours look almost the same in grayscale, so the scales tell the snakes apart (#583):
+// dark on Team A and white on Team B, the same ink colours as the team chips.
 function paintScales(frame, snake) {
   if (snake.flashing || snake.points.length < 2) return;
   const { context, cell, palette } = frame;
   const points = snake.points;
   const wideRow = [-0.23, 0, 0.23];
   const narrowRow = [-0.13, 0.13];
-  context.strokeStyle = palette.teamSoft[snake.team];
-  context.globalAlpha = 0.23;
-  context.lineWidth = cell * 0.035;
+  context.strokeStyle = palette.teamInk[snake.team];
+  context.lineWidth = cell * 0.05;
   context.lineCap = "round";
   context.beginPath();
   let incoming = scaleLink(frame, points[0], points[1]);
@@ -1251,28 +1252,6 @@ function paintScales(frame, snake) {
     addScaleRow(frame, pointAlong(frame, tail, 0.73), angle, wideRow);
   }
   context.stroke();
-  context.globalAlpha = 1;
-}
-
-// The team letter rides on the body just behind the head (#444), like the letter in the score rail's team chip.
-// The two team colours look almost the same in grayscale, so the letter is what tells the snakes apart.
-// It stays upright so it reads the same way whichever way the snake travels.
-const LETTER_PART = 2;
-
-function paintTeamLetter(frame, snake) {
-  const { context, cell, palette } = frame;
-  const point = snake.points[Math.min(LETTER_PART, snake.points.length - 1)];
-  if (!point || snake.points.length < 2) return;
-  context.save();
-  context.font = palette.bold + " " + Math.round(cell * 0.62) + "px " + palette.numbers;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  // During the crash flash the body turns ink, so the letter switches to the light surface colour to stay visible.
-  context.fillStyle = snake.flashing ? palette.surface : palette.teamInk[snake.team];
-  atWrappedPoint(frame, point, cell * 0.5, function paintLetterAtEdgeCB() {
-    context.fillText(snake.team.toUpperCase(), point.x, point.y + cell * 0.04);
-  });
-  context.restore();
 }
 
 function paintSnake(frame, snake) {
@@ -1287,7 +1266,6 @@ function paintSnake(frame, snake) {
     });
   });
   paintScales(frame, snake);
-  paintTeamLetter(frame, snake);
   paintHead(frame, snake, colour);
 }
 
