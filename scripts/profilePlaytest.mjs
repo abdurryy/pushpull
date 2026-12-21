@@ -186,6 +186,35 @@ async function checkAccountSwitch(browser, url) {
   assert.equal(await leftHanded.isChecked(), true);
 }
 
+async function checkLeaderboard(browser, url, captures) {
+  const first = await openPhone(browser);
+  const second = await openPhone(browser);
+  const players = [[first, "Ada Racer", 2], [second, "Bo Racer", 1]];
+  for (const [phone, name, wins] of players) {
+    await phone.goto(url + "profile");
+    await signIn(phone, randomUUID() + "@example.test", name);
+    await phone.getByRole("textbox", { name: "Display name" }).waitFor();
+    await phone.evaluate(function recordWinsACB(count) {
+      for (let win = 0; win < count; win += 1) {
+        window.myModel.addMatch({
+          id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome: "a",
+          finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0,
+        });
+      }
+    }, wins);
+  }
+  for (const [phone, name] of players) {
+    const leaderboard = phone.getByRole("region", { name: "Global leaderboard" });
+    const racers = leaderboard.getByRole("listitem").filter({ hasText: /Ada Racer|Bo Racer/ });
+    await leaderboard.getByText(name + " (you)", { exact: true }).waitFor();
+    await leaderboard.getByText(name === "Ada Racer" ? "Bo Racer" : "Ada Racer", { exact: true }).waitFor();
+    assert.match(await racers.first().innerText(), /Ada Racer[\s\S]+2 wins/);
+    assert.match(await racers.last().innerText(), /Bo Racer[\s\S]+1 win/);
+  }
+  const leaderboard = first.getByRole("region", { name: "Global leaderboard" });
+  await leaderboard.screenshot({ path: join(captures, "profile-leaderboard.png") });
+}
+
 process.env.VITE_USE_FIREBASE_EMULATORS = "true";
 const server = await createServer({ envDir: false, server: { host: "127.0.0.1", port: 0 } });
 let browser;
@@ -195,7 +224,8 @@ try {
   const captures = await mkdtemp(join(tmpdir(), "pushpull-profile-"));
   await checkProfiles(browser, server.resolvedUrls.local[0], captures);
   await checkAccountSwitch(browser, server.resolvedUrls.local[0]);
-  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry and account switch passed.");
+  await checkLeaderboard(browser, server.resolvedUrls.local[0], captures);
+  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry, account switch and leaderboard passed.");
   console.log("Screenshots saved to " + captures);
 } finally {
   await browser?.close();
