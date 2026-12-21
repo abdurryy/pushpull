@@ -104,7 +104,8 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       }
       await second.waitForFunction(() => window.roomModel.inputReady);
 
-      await host.getByRole("button", { name: "Continue now" }).click();
+      // A phone is still in portrait, so the vote opens when the waiting period expires.
+      await first.getByRole("region", { name: "Vote for a game mode" }).waitFor();
       // Keep the first phone's old pointer down while the other three send their votes.
       await voteForMode(phones.slice(1), "Double Snake");
       const lastAvatar = host.locator('.vote-waiting[data-last-voter="true"] .vote-avatar');

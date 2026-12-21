@@ -14,7 +14,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
-    await openTestBallot(host, phones, host.getByRole("button", { name: "Continue now" }));
+    await openTestBallot(host, phones, null);
     assert.equal(await actions.getByRole("button").count(), 0);
     await voteForMode(phones, "Orchard Sprint");
     await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();

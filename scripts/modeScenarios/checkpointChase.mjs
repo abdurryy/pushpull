@@ -1,5 +1,6 @@
 // Browser regression: clear the Checkpoint Chase course, exercise its calls and replay in the same room.
 import assert from "node:assert/strict";
+import { pressReady } from "./actionChecks.mjs";
 import { CHECKPOINT_COUNT } from "../../src/model/checkpointChaseRules.js";
 import { CHECKPOINT_CHASE } from "../../src/model/roundModes.js";
 
@@ -118,7 +119,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   });
 
   await step("Keep the score and reset the markers and charges for the next round", async function replayACB() {
-    await host.getByRole("button", { name: "Continue now" }).click();
+    await pressReady(phones);
     await voteForMode(phones, "Checkpoint Chase");
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     await expectScore(host, 0, 1);

@@ -1,5 +1,6 @@
 // Browser regression: a wall warning, confirmed team calls and a contraction defeat in a four-controller room.
 import assert from "node:assert/strict";
+import { pressReady } from "./actionChecks.mjs";
 import { HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL } from "../../src/model/closingWallsRules.js";
 
 const neutral = [null, null, null, null];
@@ -79,7 +80,7 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
   });
 
   await step("Replay Closing Walls with the score, full board and fresh charges", async function replayACB() {
-    await host.getByRole("button", { name: "Continue now" }).click();
+    await pressReady(phones);
     await voteForMode(phones, "Closing Walls");
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     await expectScore(host, 1, 0);

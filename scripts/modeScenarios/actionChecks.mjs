@@ -32,11 +32,19 @@ export async function callAction({ host, phones, holdStick, waitForRoomSticks },
   await waitForRoomSticks(host, neutral);
 }
 
+export async function pressReady(phones) {
+  await Promise.all(phones.map(async function readyPhoneCB(phone) {
+    const ready = phone.getByRole("button", { name: "Ready", exact: true });
+    const ballot = phone.getByRole("region", { name: "Vote for a game mode" });
+    await ready.or(ballot).first().waitFor();
+    if (await ready.isVisible()) await ready.click();
+  }));
+}
+
 export async function replay({ host, phones, expectScore, voteForMode, waitForRoomSticks }, { mode, score, labels, round = 2, draw, openTestBallot }) {
   const priorRound = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
-  const button = host.getByRole("button", { name: "Continue now" });
-  if (openTestBallot) await openTestBallot(host, phones, button, draw);
-  else await button.click();
+  if (openTestBallot) await openTestBallot(host, phones, null, draw);
+  else await pressReady(phones);
   await voteForMode(phones, mode);
   await host.getByText(new RegExp("^Round " + round + "( of \\d+)?$")).waitFor();
   await expectScore(host, ...score);
