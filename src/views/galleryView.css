@@ -211,32 +211,6 @@
   .gallery-tv .summary-rounds {
     grid-auto-flow: row;
   }
-
-  .gallery-tv .summary {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "result"
-      "podium"
-      "play"
-      "actions"
-      "rounds";
-  }
-
-  /* "Play again?" rows: the option, its detail and the avatars stack, so the words keep their width. */
-  .gallery-tv .summary-play-heading {
-    flex-wrap: wrap;
-  }
-
-  .gallery-tv .summary-play .vote-option {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
-  .gallery-tv .summary-play .vote-option :is(.vote-voters, .vote-option-detail) {
-    grid-column: 1;
-    justify-content: start;
-    white-space: normal;
-  }
 }
 
 @media (min-width: 60rem) {

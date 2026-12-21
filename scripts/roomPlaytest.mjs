@@ -1136,6 +1136,20 @@ async function playRoom(browser, baseUrl, options) {
     await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const rematch = host.getByRole("button", { name: "Rematch", exact: true });
+    assert.equal(await rematch.count(), 1);
+    assert.equal(await host.getByRole("heading", { name: "Play again?", exact: true }).count(), 0);
+    for (const [width, height] of [[1920, 1080], [1280, 720]]) {
+      await host.setViewportSize({ width, height });
+      const roomForSummary = await host.locator(".summary").evaluate(async function summaryFitsACB(summary) {
+        await document.fonts.ready;
+        const bounds = summary.getBoundingClientRect();
+        const page = document.scrollingElement;
+        return page.scrollWidth <= innerWidth && page.scrollHeight <= innerHeight &&
+          bounds.bottom <= innerHeight * 0.95;
+      });
+      assert.ok(roomForSummary, `Match summary must fit on the TV at ${width}×${height}`);
+    }
+    await host.setViewportSize({ width: 1920, height: 1080 });
     await phones[0].getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
     assert.equal(await host.getByRole("link", { name: "Back to lobby" }).getAttribute("href"), "/tv");
     const completed = await host.evaluate(function readCompletedMatchACB() {
