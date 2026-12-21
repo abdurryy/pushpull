@@ -55,7 +55,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await waitForRoomSticks(host, ["right", "right", "left", "left"]);
       await Promise.all([dash.press("Enter"), blueDash.press("Enter")]);
       await host.waitForFunction(() => Object.keys(window.dashTicks).length === 2);
-      await capture(host, "both-teams-dash");
+      await Promise.all([first, second, third, fourth].map(phone => phone.mouse.up()));
       await slot("spent");
       assert.equal(await eventCount(), 2);
       const ticks = await host.evaluate(() => window.dashTicks);
@@ -65,6 +65,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       const feed = host.getByRole("list", { name: "Latest events" });
       await feed.getByText("A · Dash", { exact: true }).waitFor();
       await feed.getByText("B · Dash", { exact: true }).waitFor();
+      await capture(host, "both-teams-dash");
       await host.emulateMedia({ reducedMotion: "reduce" });
       await capture(host, "both-teams-dash-reduced-motion");
       await host.emulateMedia({ reducedMotion: "no-preference" });
