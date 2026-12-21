@@ -61,9 +61,9 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
   });
 
   await step("Hold the wall for one tick, then lose the outer row", async function holdWallACB() {
-    await host.waitForFunction(function lastWarningTickACB(expected) {
-      return window.readClosingWalls().ticks === expected;
-    }, SHRINK_INTERVAL - 1);
+    await host.waitForFunction(function lastWarningSecondACB(expected) {
+      return window.readClosingWalls().ticks >= expected;
+    }, SHRINK_INTERVAL - 3);
     await Promise.all([thirdHold.press("Enter"), fourthHold.press("Enter")]);
 
     await host.waitForFunction(() => window.readClosingWalls().round.wallDelayed);

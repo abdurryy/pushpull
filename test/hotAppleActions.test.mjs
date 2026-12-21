@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HOT_APPLE_CALL_TICKS } from "../src/model/hotAppleRules.js";
-import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
+import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode, HOT_APPLE } from "../src/model/roundModes.js";
 
 const mode = getRoundMode(HOT_APPLE);
@@ -69,7 +69,7 @@ test("a chaser who crashes or misses the interception does not use a charge", fu
   assert.deepEqual(wide.accepted, []);
   assert.equal(roundActionSnapshot(wide.state, 1, []).b[1].state, "pending");
   const early = tick(wide.state, wide.round, idle, [press], 2);
-  const expired = tick(early.state, early.round, idle, [], 3);
+  const expired = tick(early.state, early.round, idle, [], 1 + CALL_WINDOW_TICKS);
   assert.equal(expired.state.b[1].charges, 1);
   assert.equal(expired.state.denied.b1[1], press.id);
 

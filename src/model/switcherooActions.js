@@ -3,7 +3,8 @@ import {
   FLIP_INTERVAL_TICKS, FLIP_WARNING_TICKS, isHorizontal, PASS_THE_FLIP, STEADY_STICK, switcherooPhase,
 } from "./switcherooRules.js";
 
-const WINDOW_TICKS = 2;
+// A call lasts as long as the warning, so two taps anywhere inside it count together.
+const WINDOW_TICKS = FLIP_WARNING_TICKS;
 
 function pressedDuring(press, firstTick) {
   // The shared action state keeps the last valid tick, so recover when the call started.

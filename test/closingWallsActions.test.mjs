@@ -64,15 +64,17 @@ test("Tuck tail needs a warning, two inward sticks and more than the minimum len
   assert.deepEqual(step(towardNeck, inward, closingTick, used.accepted).a.body[0], towardNeck.a.body[0]);
 });
 
-test("Hold wall requires both seats to tap on the last tick, without duplicates or early carry-over", function () {
+test("Hold wall requires both seats to tap in the last second, without duplicates or early carry-over", function () {
   const round = board();
   const first = press(HOLD_WALL);
   const partner = press(HOLD_WALL, "a2");
-  const early = advance(round, idle, [first, partner], closingTick - 1);
+  const early = advance(round, idle, [first, partner], closingTick - 3);
   assert.deepEqual(early.accepted, []);
   const missed = advance(round, idle, [partner], closingTick, early.state);
   assert.deepEqual(missed.accepted, []);
   assert.equal(missed.state.a[1].charges, 1);
+  const waiting = advance(round, idle, [first], closingTick - 2);
+  assert.equal(advance(round, idle, [partner], closingTick, waiting.state).accepted.length, 1);
   assert.deepEqual(advance(round, idle, [first, press(HOLD_WALL, "a1", "second-tap")]).accepted, []);
   assert.equal(advance(round, idle, [first, partner]).state.a[1].charges, 0);
   const narrowed = step(round, inward, closingTick, advance(round, idle, [first]).accepted);

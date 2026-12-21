@@ -1,7 +1,7 @@
 // Rules regressions: run Double Snake's confirmations and effects through the shared mode interface.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
+import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { COLUMNS, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
 
@@ -55,7 +55,7 @@ test("an expired request and a repeated press preserve the charge", () => {
   const press = tap("dash");
   const waiting = tick(setup(), 1, idle, [press]);
   const stillWaiting = tick(waiting, 2, idle, [press]);
-  const expired = tick(stillWaiting, 3, right, [press]);
+  const expired = tick(stillWaiting, 1 + CALL_WINDOW_TICKS, right, [press]);
   assert.equal(expired.round.a.body[0].x, 5);
   assert.equal(expired.slots[0].state, "ready");
   assert.equal(expired.slots[0].charges, 1);

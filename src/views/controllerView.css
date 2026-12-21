@@ -515,6 +515,7 @@
 .controller-action-state {
   color: var(--color-muted);
   font-size: var(--text-small);
+  text-wrap: balance;
 }
 
 .controller-action[data-action-state="pending"] .controller-action-state { color: var(--color-ink); }
