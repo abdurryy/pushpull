@@ -225,6 +225,7 @@ export function LobbyView(props) {
     else if (props.roomError) status = <StatusMessage kind="error">{props.roomError}</StatusMessage>;
     else if (props.voteStatus) status = <StatusMessage kind="loading">{props.voteStatus}</StatusMessage>;
     else if (props.startBlockedReason) status = <StatusMessage kind="waiting">{props.startBlockedReason}</StatusMessage>;
+    else if (props.interrupted) status = <StatusMessage kind="waiting">The interrupted round ended without a point. Play again from the lobby.</StatusMessage>;
     return (
       <>
         {status}

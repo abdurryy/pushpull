@@ -219,7 +219,7 @@ export function DemoView(props) {
   const { round, roundNumber, seconds, weather, teamStopReasons } = props;
   const score = round?.score || props.interruptedScore || { a: 0, b: 0 };
   const holdLabel = appleHoldLabel(props.appleHold);
-  if (props.interrupted && !props.reconnecting) return <Navigate to="/room" replace />;
+  if (props.interrupted && !props.reconnecting) return <Navigate to="/tv" replace />;
   const walls = wallTimer(round, props.tickMs);
   const choosingPracticeMode = Boolean(props.onChoosePracticeMode && !playing);
   const practiceModePicker = choosingPracticeMode && (
@@ -237,7 +237,7 @@ export function DemoView(props) {
       <MusicTrack name={musicFor(playing, round)} intensity={playing && seconds <= 10 ? 1 : 0} muted={!props.soundOn} />
       <div className="demo-intro">
         <header className="demo-header">
-          {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/room">Back to room</Link></nav>}
+          {roomMode && <nav className="demo-links" aria-label="Demo navigation"><Link to="/tv">Back to lobby</Link></nav>}
           <h1>{choosingPracticeMode ? "Keyboard practice" : modeName(props.modeId)}</h1>
           {choosingPracticeMode && <p>Share one keyboard to practise any mode. Start a round and use the key guide below to steer.</p>}
           {/* The rules card explains the mode before play. During the round, the goal stays here (#104). */}

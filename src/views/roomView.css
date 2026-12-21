@@ -1,4 +1,4 @@
-/* View styles: one column for phones and a shared roster on the host screen. */
+/* View styles: the TV board recovery screen. */
 .room {
   box-sizing: border-box;
   display: grid;
@@ -25,23 +25,6 @@
   text-wrap: balance;
 }
 
-.room-share,
-.room-teams {
-  display: grid;
-  gap: var(--space-3);
-  justify-self: stretch;
-}
-
-.room-share .room-code { font-size: var(--text-title); }
-.room-share .button { justify-self: start; }
-
-.room-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
 @media (min-width: 60rem) and (orientation: landscape) {
   .room-host {
     --recovery-title-size: var(--tv-title);
@@ -58,6 +41,4 @@
   }
 
   .room-host h1 { font-size: var(--tv-title); }
-  .room-host .room-code { font-size: var(--tv-score); }
-  .room-host .room-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

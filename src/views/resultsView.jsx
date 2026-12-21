@@ -250,7 +250,9 @@ export function ResultsView(props) {
       onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
       <MusicTrack name={props.pendingTie ? "trivia" : "results"} muted={!props.soundOn} />
       <div className="results-tools">
-        <Link to={props.roomCode ? "/room" : "/"}>{props.roomCode ? "Back to room" : "Back to home"}</Link>
+        {(!props.roomCode || !props.summary) && (
+          <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
+        )}
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
