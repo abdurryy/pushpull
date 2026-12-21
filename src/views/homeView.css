@@ -31,9 +31,54 @@
   --color-board-dot: color-mix(in srgb, var(--color-ink) 9%, transparent);
 }
 
+.home-stage .game-board,
+.home-fruit {
+  grid-area: 1 / 1;
+  width: 100%;
+}
+
 .home-stage .game-board-canvas {
   border-radius: 0;
   background: transparent;
+}
+
+.home-apple,
+.home-bite {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.home-apple {
+  animation: home-appear var(--duration) var(--ease-out);
+}
+
+.home-apple:has(+ .home-bite) {
+  animation: home-eat var(--duration) ease-in forwards;
+}
+
+.home-bite {
+  stroke: var(--color-team-a);
+  animation: home-crunch var(--duration-effect) ease-out forwards;
+}
+
+.home-fruit > g:last-child .home-bite {
+  stroke: var(--color-team-b);
+}
+
+@keyframes home-appear {
+  from { transform: scale(0); }
+  70% { transform: scale(1.08); }
+}
+
+@keyframes home-eat {
+  20% { transform: scale(1); }
+  to { transform: scale(0); }
+}
+
+@keyframes home-crunch {
+  0%, 15% { transform: scale(0.65); opacity: 0; }
+  30% { opacity: 1; }
+  80%, 100% { transform: scale(1.6); opacity: 0; }
 }
 
 .home-header {
@@ -81,7 +126,7 @@
 
 .home-start h1 {
   margin: 0;
-  font: var(--weight-display) calc(var(--tv-score) * 2.2) / 1 var(--font-display);
+  font: var(--weight-display) min(8.25vw, var(--tv-score) * 2.2) / 1 var(--font-display);
   letter-spacing: -0.055em;
   padding-inline-end: 0.055em;
 }
@@ -282,7 +327,7 @@
   }
 
   .home-start h1 {
-    font-size: calc(var(--tv-score) * 1.5);
+    font-size: min(8.25vw, var(--tv-score) * 1.5);
   }
 
   .home-start {
@@ -296,9 +341,19 @@
   }
 }
 
+@media (max-height: 27rem) and (max-width: 35rem) {
+  .home-start {
+    gap: var(--space-1);
+  }
+
+  .home-start h1 {
+    font-size: min(12vw, var(--text-hero));
+  }
+}
+
 @media (max-height: 24rem) and (orientation: landscape) {
-  .home-explore {
-    justify-self: start;
+  .home {
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
 
   .home-guide .game-board {

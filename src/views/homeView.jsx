@@ -3,38 +3,65 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AccountSignIn } from "./accountSignIn.jsx";
 import { GameBoard } from "./gameBoard.jsx";
+import { APPLE_ART, pickupColors } from "./pickupArt.js";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { modeName } from "./modeCopy.js";
 import { titleBoard, previews, previewBoard } from "./homeScenes.js";
 import "./homeView.css";
 
-function TitleBoard() {
+const PREVIEW_TICK_MS = 350;
+
+// Keep the fruit behind the canvas so the snout can close over it without covering the eyes.
+function TitleApples({ board }) {
+  function drawShapeCB({ d, fill, stroke, width }) {
+    return <path key={d} d={d} fill={fill ? "var(" + pickupColors[fill] + ")" : "none"}
+      stroke={stroke && "var(" + pickupColors[stroke] + ")"} strokeWidth={width} />;
+  }
+
+  function drawAppleCB({ x, y }) {
+    return (
+      <g key={x + ":" + y} transform={"translate(" + x * 32 + " " + y * 32 + ")"}>
+        <g className="home-apple">{APPLE_ART.map(drawShapeCB)}</g>
+        {board.biting && <path className="home-bite" d="M5 5l-4-4M27 5l4-4M5 27l-4 4M27 27l4 4" strokeWidth="3" />}
+      </g>
+    );
+  }
+
+  return (
+    <svg className="home-fruit" viewBox={"0 0 " + board.columns * 32 + " " + board.rows * 32}
+      strokeLinecap="round" strokeLinejoin="round">
+      {board.fruit.map(drawAppleCB)}
+    </svg>
+  );
+}
+
+function TitleBoard({ paused }) {
   const stage = useRef(null);
-  const [board, setBoard] = useState(null);
+  const [size, setSize] = useState(null);
+  const step = useSceneStep(0, paused);
 
   useEffect(function watchSizeACB() {
     const observer = new ResizeObserver(function resizeACB([entry]) {
       const { width, height } = entry.contentRect;
-      if (width && height) setBoard(titleBoard(width, height));
+      if (width && height) setSize({ width, height });
     });
     observer.observe(stage.current);
     return function stopACB() { observer.disconnect(); };
   }, []);
 
+  const board = size && titleBoard(size.width, size.height, step);
   return (
     <div ref={stage} className="home-stage" aria-hidden="true">
-      {board && <GameBoard key={board.columns + ":" + board.rows} {...board} />}
+      {board && <TitleApples board={board} />}
+      {board && <GameBoard key={board.columns + ":" + board.rows} columns={board.columns} rows={board.rows}
+        snakes={board.snakes} tickMs={PREVIEW_TICK_MS} />}
     </div>
   );
 }
 
-const PREVIEW_TICK_MS = 350;
-
-function ModePreview() {
-  const [index, setIndex] = useState(0);
+function useSceneStep(still = 0, paused = false) {
   const [step, setStep] = useState(0);
-  const mode = previews[index];
 
   // Advance only the poses. GameBoard handles the in-between frames at display speed.
   useEffect(function playACB() {
@@ -43,11 +70,12 @@ function ModePreview() {
     function updateMotionACB() {
       clearInterval(timer);
       if (reduced.matches) {
-        setStep(mode.still ?? 0);
+        setStep(still);
         return;
       }
+      if (paused) return;
       timer = setInterval(function nextPoseACB() {
-        setStep(function advanceACB(current) { return (current + 1) % 16; });
+        setStep(function advanceACB(current) { return current + 1; });
       }, PREVIEW_TICK_MS);
     }
     updateMotionACB();
@@ -56,16 +84,26 @@ function ModePreview() {
       clearInterval(timer);
       reduced.removeEventListener("change", updateMotionACB);
     };
-  }, [mode]);
+  }, [still, paused]);
+  return step;
+}
+
+function ModeBoard({ mode }) {
+  const step = useSceneStep(mode.still);
+  const board = previewBoard(mode, Math.min(step % 16, 12));
+  return <GameBoard {...board} tickMs={PREVIEW_TICK_MS} label={mode.rule} />;
+}
+
+function ModePreview() {
+  const [index, setIndex] = useState(0);
+  const mode = previews[index];
 
   function previousACB() {
     setIndex(index === 0 ? previews.length - 1 : index - 1);
-    setStep(0);
   }
 
   function nextACB() {
     setIndex(index === previews.length - 1 ? 0 : index + 1);
-    setStep(0);
   }
 
   return (
@@ -75,7 +113,7 @@ function ModePreview() {
         <h2 id="home-guide-title">{modeName(mode.id)}</h2>
         <p>{mode.rule}</p>
       </div>
-      <GameBoard key={mode.id} {...previewBoard(mode, Math.min(step, 12))} tickMs={PREVIEW_TICK_MS} label={mode.rule} />
+      <ModeBoard key={mode.id} mode={mode} />
       <div className="home-controls">
         <button className="button button-secondary" type="button" onClick={previousACB}>← Previous</button>
         <button className="button button-secondary" type="button" onClick={nextACB}>Next →</button>
@@ -110,7 +148,7 @@ export function HomeView(props) {
 
   return (
     <main className="home">
-      <TitleBoard />
+      <TitleBoard paused={guide !== null} />
       <header className="home-header">
         <PushMark variant="entry" />
         <button className="button button-secondary" type="button" onClick={howToPlayACB}>How to play</button>

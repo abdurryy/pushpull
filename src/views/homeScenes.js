@@ -1,27 +1,61 @@
 // View data: choreographed positions for the title and the mode previews, drawn by GameBoard.
-export function titleBoard(width, height) {
+export function titleBoard(width, height, step = 0) {
   // Keep the grid square and centre the title between two rows, even on a wide, short TV.
-  const portrait = height >= width;
-  const columns = portrait ? Math.max(9, Math.ceil(18 * width / height)) : Math.max(20, Math.ceil(11 * width / height));
+  const narrow = height >= width || width < 560;
+  const columns = narrow ? Math.max(9, Math.round(18 * width / height)) : Math.max(20, Math.ceil(11 * width / height));
   const rows = 2 * Math.ceil(height * columns / width / 2);
-  const x = Math.floor(columns / 2) - (portrait ? 0 : 7);
-  const y = rows / 2 - (portrait ? 5 : 4);
-  const body = portrait
-    ? [[x + 1, y], [x, y], [x - 1, y], [x - 2, y], [x - 2, y - 1], [x - 2, y - 2], [x - 3, y - 2], [x - 4, y - 2]]
-    : [[x + 3, y], [x + 2, y], [x + 1, y], [x, y], [x, y + 1], [x, y + 2], [x, y + 3], [x - 1, y + 3], [x - 2, y + 3], [x - 3, y + 3]];
-  const orange = body.map(cellCB);
+  const x = Math.floor(columns / 2) - (narrow ? 0 : 7);
+  const y = rows / 2 - (narrow ? 5 : 4);
   function mirrorCB({ x, y }) {
     return { x: columns - 1 - x, y: rows - 1 - y };
   }
-  const apple = { x: orange[0].x + 2, y };
+
+  // On wide screens the two halves join at the sides. Phones wrap above and below the text.
+  const edge = x === 3 ? 0 : 1;
+  const path = [narrow ? { x: 0, y } : { x: edge, y: y + 3 }];
+  function lineTo(endX, endY) {
+    let { x, y } = path.at(-1);
+    while (x !== endX || y !== endY) {
+      x += Math.sign(endX - x);
+      y += Math.sign(endY - y);
+      path.push({ x, y });
+    }
+  }
+  if (narrow) {
+    const top = y - (height < 520 ? 1 : 2);
+    lineTo(0, top);
+    lineTo(x - 2, top);
+    lineTo(x - 2, y);
+    lineTo(columns - 1, y);
+  } else {
+    lineTo(x, y + 3);
+    lineTo(x, y);
+    lineTo(columns - 1 - edge, y);
+    lineTo(columns - 1 - edge, rows / 2 - 1);
+    path.push(...path.map(mirrorCB));
+  }
+
+  const start = path.findIndex(function startCB(cell) {
+    return cell.x === x + (narrow ? 1 : 3) && cell.y === y;
+  });
+  function point(index) {
+    return path[(start + index + path.length) % path.length];
+  }
+  const body = Array.from({ length: narrow ? 8 : 10 }, function partCB(_, index) {
+    return point(step - index);
+  });
+  const a = snakePose("a", body);
+  const b = snakePose("b", body.map(mirrorCB));
+
+  // The first fruit is two moves ahead. Leave room for the tail before another appears.
+  const spacing = narrow ? 8 : Math.floor(path.length / 4);
+  const nextBite = 2 + Math.ceil((step - 2) / spacing) * spacing;
+  const apple = point(nextBite);
+  const tailClear = nextBite - step < path.length - body.length;
   return {
-    columns, rows,
-    snakes: [
-      { team: "a", heading: "right", body: orange },
-      { team: "b", heading: "left", body: orange.map(mirrorCB) },
-    ],
-    apples: [apple, mirrorCB(apple)],
-    inputs: { a: ["right", "right"], b: ["left", "left"] },
+    columns, rows, snakes: [a, b],
+    fruit: tailClear ? [apple, mirrorCB(apple)] : [],
+    biting: step === nextBite,
   };
 }
 
@@ -65,6 +99,10 @@ function oppositeCB([x, y]) {
 function pose(team, trail, step, length = 4) {
   const end = step + 4;
   const body = trail.slice(end - length, end).reverse().map(cellCB);
+  return snakePose(team, body);
+}
+
+function snakePose(team, body) {
   const [head, neck] = body;
   let heading = head.x > neck.x ? "right" : "left";
   if (head.y !== neck.y) heading = head.y > neck.y ? "down" : "up";
