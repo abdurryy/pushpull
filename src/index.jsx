@@ -5,7 +5,7 @@ import { model } from "./model/PushPullModel.js";
 import { ReactRoot, keepOldHashLinksWorking } from "./reactRoot.jsx";
 import { connectAuthToModel } from "./persistence/firebaseAuth.js";
 import { database } from "./persistence/firebaseConfig.js";
-import { connectMatchHistoryToModel, connectProfileToModel } from "./persistence/firebaseModel.js";
+import { connectLeaderboardToModel, connectMatchHistoryToModel, connectProfileToModel } from "./persistence/firebaseModel.js";
 import { makeRoomSync } from "./persistence/roomSync.js";
 import { makeRoomModel } from "./model/RoomModel.js";
 import { makeControllerModel } from "./model/ControllerModel.js";
@@ -27,6 +27,7 @@ const reactiveModel = makeAutoObservable(model, {}, { autoBind: true });
 const disposeAuth = connectAuthToModel(reactiveModel);
 const disposeProfile = connectProfileToModel(reactiveModel, database);
 const disposeHistorySync = connectMatchHistoryToModel(reactiveModel, database);
+const disposeLeaderboard = connectLeaderboardToModel(reactiveModel, database);
 
 const roomSync = makeRoomSync(database);
 const { model: roomModel, dispose: disposeRoom } = makeRoomModel(roomSync, reactiveModel);
@@ -38,6 +39,7 @@ if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
   disposeAuth?.();
   disposeProfile();
   disposeHistorySync();
+  disposeLeaderboard();
   disposePractice();
   disposeRoomProgress();
   disposeMatchHistory();

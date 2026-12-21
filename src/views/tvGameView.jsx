@@ -14,7 +14,7 @@ import { TvBallotView } from "./tvBallotView.jsx";
 import { formatTime } from "./scoreBar.jsx";
 import { ScoreCell, scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
-import { appleHoldLabel, boardLabel, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -95,7 +95,7 @@ function renderActionStateCB(actionState) {
 }
 
 // Under the team chip: action charges, race progress, steering stops and lasting actions.
-function TeamCell({ team, score, state, slots, progress, stopped, actionStates }) {
+function TeamCell({ team, score, state, slots, progress, heldSeconds, stopped, actionStates }) {
   return (
     <div className={"tv-game-team tv-game-team-" + team}>
       <div className="tv-game-team-name">
@@ -103,6 +103,8 @@ function TeamCell({ team, score, state, slots, progress, stopped, actionStates }
         <div className="tv-game-team-detail">
           {slots?.length > 0 && <ul className="tv-game-charges" aria-label={"Team " + team.toUpperCase() + " actions"}>{slots.map(renderChargeCB)}</ul>}
           {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
+          {/* No key: the total changes every tick, so it shouldn't pop. */}
+          {heldSeconds !== undefined && <span className="tv-game-progress numbers">{heldText(heldSeconds)}</span>}
           {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
           {actionStates?.map(renderActionStateCB)}
         </div>
@@ -225,6 +227,7 @@ export function TvGameView(props) {
       <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
       <header className="tv-game-rail">
         <TeamCell team="a" score={score.a} state={scoreState(score, "a", props.winsNeeded)} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
+          heldSeconds={props.appleHold?.seconds.a}
           stopped={playing && stopCopy[props.teamStopReasons?.a]}
           actionStates={playing ? teamActionStates(round, props.switcherooCue, "a") : []} />
         <div className="tv-game-news">
@@ -242,9 +245,9 @@ export function TvGameView(props) {
         <div className="tv-game-conditions">
           {conditions}
           {walls && <span className="tv-game-condition" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
-          {holdLabel && <span className="tv-game-condition">{holdLabel}</span>}
         </div>
         <TeamCell team="b" score={score.b} state={scoreState(score, "b", props.winsNeeded)} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
+          heldSeconds={props.appleHold?.seconds.b}
           stopped={playing && stopCopy[props.teamStopReasons?.b]}
           actionStates={playing ? teamActionStates(round, props.switcherooCue, "b") : []} />
         <div className="tv-game-controls">

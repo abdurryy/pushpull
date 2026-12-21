@@ -1,5 +1,6 @@
 // Browser regression: clear the Checkpoint Chase course, exercise its calls and replay in the same room.
 import assert from "node:assert/strict";
+import { CHECKPOINT_COUNT } from "../../src/model/checkpointChaseRules.js";
 import { CHECKPOINT_CHASE } from "../../src/model/roundModes.js";
 
 const neutral = [null, null, null, null];
@@ -10,6 +11,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   const corner = third.getByRole("button", { name: "Corner cut", exact: true });
   const feed = host.getByRole("list", { name: "Latest events" });
   let firstRoundId;
+  let firstCourse;
 
   function waitForSlot(team, index, state) {
     return host.waitForFunction(function slotACB(expected) {
@@ -18,7 +20,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   }
 
   function progress(team, count) {
-    return host.locator(".tv-game-team-" + team).getByText(count + " of 3 checkpoints", { exact: true });
+    return host.locator(".tv-game-team-" + team).getByText(count + " of " + CHECKPOINT_COUNT + " checkpoints", { exact: true });
   }
 
   async function steerTo(team, direction, x, y) {
@@ -97,13 +99,20 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),
       { head: { x: 16, y: 5 }, checkpoints: 1 });
 
-    await steerTo("b", "up", 16, 3);
-    await progress("b", 2).waitFor();
-    await steerTo("b", "left", 13, 3);
+    firstCourse = await host.evaluate(async function readCourseACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      return demoModel.round.course.b.map(cell => ({ ...cell }));
+    });
+    let head = { x: 16, y: 5 };
+    for (const target of firstCourse.slice(1)) {
+      const direction = target.x === head.x ? (target.y < head.y ? "up" : "down") : (target.x < head.x ? "left" : "right");
+      await steerTo("b", direction, target.x, target.y);
+      head = target;
+    }
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await expectScore(host, 0, 1);
     assert.deepEqual(await host.evaluate(() => window.readCheckpointChase().endCause),
-      { kind: "checkpointFinish", progress: { a: 1, b: 3 } });
+      { kind: "checkpointFinish", progress: { a: 1, b: CHECKPOINT_COUNT } });
     await host.evaluate(() => window.stopCheckpointWatch());
     await capture(host, "course-result");
   });
@@ -118,6 +127,11 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     const snapshot = await host.evaluate(() => window.roomModel.liveRoundActions);
     assert.equal(snapshot.modeId, CHECKPOINT_CHASE);
     assert.notEqual(snapshot.id, firstRoundId);
+    const nextCourse = await host.evaluate(async function readReplayCourseACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      return demoModel.round.course.b.map(cell => ({ ...cell }));
+    });
+    assert.notDeepEqual(nextCourse, firstCourse);
     assert.deepEqual([snapshot.a[0].charges, snapshot.b[1].charges], [1, 1]);
   });
   await step("Accept a tied timeout without awarding either team a point", async function tieACB() {

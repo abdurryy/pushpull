@@ -115,6 +115,31 @@ export function ProfileView(props) {
     );
   }
 
+  function renderLeaderboard() {
+    const { status, rows } = props.leaderboard;
+    if (status === "error") {
+      return <StatusMessage kind="error" onRetry={props.onRetryLeaderboard}>Couldn't load the leaderboard.</StatusMessage>;
+    }
+    if (status !== "loaded") return <StatusMessage>Loading the leaderboard…</StatusMessage>;
+    if (!rows.length) return <StatusMessage kind="empty">No ranked players yet.</StatusMessage>;
+    return (
+      <ol className="profile-leaderboard">
+        {rows.map(function playerCB(player) {
+          return (
+            <li key={player.id}>
+              <div className="profile-game">
+                <span className="profile-leaderboard-name">
+                  {player.displayName}{player.id === props.user.uid && <strong> (you)</strong>}
+                </span>
+                <span className="profile-game-result">{player.wins} {player.wins === 1 ? "win" : "wins"}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    );
+  }
+
   // Idle, saving and saved are one line each, so the controls don't jump when a save starts or finishes.
   function renderSaveStatus() {
     const { saveStatus } = props.profile;
@@ -204,6 +229,10 @@ export function ProfileView(props) {
           {renderSettings()}
         </section>
         {historyLoaded && props.games.lastGame && renderHistory()}
+        <section className="login-card" aria-labelledby="profile-leaderboard-heading">
+          <h2 className="profile-heading" id="profile-leaderboard-heading">Global leaderboard</h2>
+          {renderLeaderboard()}
+        </section>
         <button className="button button-secondary" type="button" onClick={props.onSignOut} disabled={pending} aria-busy={pending}>
           {pending ? "Signing out…" : "Sign out"}
         </button>

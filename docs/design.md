@@ -188,7 +188,7 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | Double Snake | Shed | The released tail piece drifts away, leaving a gap |
 | Double Snake | Hold up | A stop bracket pops up in front of the head |
 | Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
-| Orchard Sprint | Reel apple | The apple slides along the lane to the head, over a pull line from where it was with an arrow towards the head |
+| Orchard Sprint | Reel apple | The apple slides along the lane to the cell in front of the head, over a pull line from where it was with an arrow towards the head |
 | Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
 | Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
 | Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
@@ -196,7 +196,7 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | In Sync | Unison | Two chevrons slide in from both sides and meet ahead of the head |
 | Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
 | Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
-| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The hold mark shows the progress |
+| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total in the score rail jumps |
 | Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
 | Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
 | Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
@@ -310,7 +310,7 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 | Closing Walls | Closed cells | Dimmed floor with dense ink hatching, inside a solid ink wall line |
 | Closing Walls | Cells closing next | Sparse ink hatching leaning the other way, inside the dashed `--color-warning` line |
 | Hot Apple | Loose apple | The apple with a wavy ink heat line on each side |
-| Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring fills as the hold clock runs |
+| Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring is full while the carrier moves and empties while it stands still. Empty means the apple drops |
 | Orchard Sprint (crates) | Action crate | The crate with a return arrow on its front instead of the Lucky Box question mark |
 
 **Score bar (TV).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
@@ -328,7 +328,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | Component | Props | For |
 |---|---|---|
 | `StatusMessage` | `kind` (`loading`, `waiting`, `searching`, `empty`, `success`, `error`), the sentence as children, `onRetry`, `retryLabel` | Every loading, empty and error state |
-| `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy` and `pending` | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
+| `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
 | `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Lobby (#24), join (#25) |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |

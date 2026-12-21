@@ -177,13 +177,13 @@ const OBJECTIVE_STILLS = [
   {
     id: "hot-carried",
     name: "Hot Apple, carried",
-    symbol: "A white badge by the carrier's head fills a ring as the hold clock runs.",
+    symbol: "A white badge by the carrier's head has a ring that empties while the carrier stands still.",
     board: {
       snakes: [
         { team: "a", heading: "right", body: [{ x: 9, y: 6 }, { x: 8, y: 6 }, { x: 7, y: 6 }, { x: 6, y: 6 }] },
         START_SNAKES[1],
       ],
-      appleHold: { team: "a", ticks: 10, goal: 16 },
+      appleHold: { team: "a", ticksLeft: 4, limit: 6 },
     },
   },
   {
@@ -227,7 +227,7 @@ const SCOREBOARD_SAMPLES = {
   "Checkpoint race": {
     scoreA: 1, scoreB: 1, title: "Checkpoint Chase · Round 3", secondsLeft: 38, checkpointProgress: { a: 1, b: 2 }, checkpointGoal: 3,
   },
-  "Apple held": { scoreA: 0, scoreB: 1, title: "Hot Apple · Round 2", secondsLeft: 61, status: "Team A holds the apple · 10 of 16" },
+  "Apple held": { scoreA: 0, scoreB: 1, title: "Hot Apple · Round 2", secondsLeft: 61, status: "Team A holds the apple", holdSeconds: { a: 12.6, b: 8.4 } },
   "Round ended": { scoreA: 1, scoreB: 1, title: "Double Snake · Round ended", secondsLeft: null },
 };
 

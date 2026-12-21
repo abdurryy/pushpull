@@ -112,15 +112,15 @@ test("the keyboard guide lists each player's binding and 5 calls Team A's Corner
 
 test("both teams' actions can finish on the same tick without awarding either team the round", function () {
   const round = {
-    ...mode.setup(), a: snakeAt(9, 3), b: snakeAt(14, 3, "left"), progress: { a: 2, b: 2 },
+    ...mode.setup(undefined, () => 0), a: snakeAt(4, 8), b: snakeAt(19, 8, "left"), progress: { a: 4, b: 4 },
   };
   const result = tick(startRoundActions("race", mode), round, ["up", "up", "left", "left"], [
     request("a", corner), request("b", tag),
   ]);
   assert.equal(result.accepted.length, 2);
-  assert.deepEqual(result.round.progress, { a: 3, b: 3 });
+  assert.deepEqual(result.round.progress, { a: 5, b: 5 });
   assert.equal(result.round.outcome, "tie");
   assert.deepEqual(result.round.score, { a: 0, b: 0 });
-  assert.deepEqual(result.round.a.body[0], { x: 10, y: 2 });
-  assert.deepEqual(result.round.b.body[0], { x: 14, y: 3 });
+  assert.deepEqual(result.round.a.body[0], { x: 5, y: 7 });
+  assert.deepEqual(result.round.b.body[0], { x: 19, y: 8 });
 });

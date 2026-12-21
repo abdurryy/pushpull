@@ -425,8 +425,12 @@ function reelSlides(frame, effects, tickMs) {
     });
 }
 
-function isLandingCell(slides, apple) {
-  return slides.some(function landsHereCB(slide) { return slide.to.x === apple.x && slide.to.y === apple.y; });
+// The travelling apple stands in for the board's apple at both ends of the slide. In a game the start cell is already
+// empty; the component preview's fixed sample apple sits there, so it hides too.
+function isSlideEnd(slides, apple) {
+  return slides.some(function slidesHereCB(slide) {
+    return (slide.to.x === apple.x && slide.to.y === apple.y) || (slide.from.x === apple.x && slide.from.y === apple.y);
+  });
 }
 
 function paintReeledApple(frame, slide) {
@@ -996,6 +1000,7 @@ function paintHeatWaves(frame, apple, bob) {
   context.restore();
 }
 
+// The ring round the carried apple is full while the carrier moves and empties while it stands still.
 function paintAppleHold(frame, hold, snakes) {
   if (!hold?.team) return;
   const snake = snakes.find(function carrierCB(candidate) { return candidate.team === hold.team; });
@@ -1016,7 +1021,7 @@ function paintAppleHold(frame, hold, snakes) {
   context.stroke();
   const start = -Math.PI / 2;
   context.beginPath();
-  context.arc(centre.x, centre.y, radius, start, start + 2 * Math.PI * hold.ticks / hold.goal);
+  context.arc(centre.x, centre.y, radius, start, start + 2 * Math.PI * hold.ticksLeft / hold.limit);
   context.strokeStyle = palette.team[hold.team];
   context.stroke();
   context.restore();
@@ -1426,11 +1431,11 @@ export function paintBoard(context, memory, palette, now, calm) {
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   paintFlipCues(frame, board, snakes);
-  // A reeled apple is drawn on its way in, so the board's apple waits at the landing cell until the slide ends.
+  // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.
   const slides = reelSlides(frame, effects, board.tickMs);
   slides.forEach(function paintSlideCB(slide) { paintReeledApple(frame, slide); });
   board.apples.forEach(function paintAppleCB(apple) {
-    if (isLandingCell(slides, apple)) return;
+    if (isSlideEnd(slides, apple)) return;
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
     if (apple.kind === "hot") paintHeatWaves(frame, apple, bob);

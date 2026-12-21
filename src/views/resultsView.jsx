@@ -60,6 +60,15 @@ function checkpointText({ kind, progress }) {
   return "Time ran out and " + teamName(ahead) + " led " + progress[ahead] + " to " + progress[otherTeam(ahead)] + " on checkpoints";
 }
 
+// How a Hot Apple round ended (#551): the longest total hold, or equal totals.
+function holdText({ holdSeconds }) {
+  const { a, b } = holdSeconds;
+  if (a === b) return "Time ran out with both teams on " + a.toFixed(1) + " seconds of holding the apple";
+  const ahead = a > b ? "a" : "b";
+  return "Time ran out and " + teamName(ahead) + " held the apple longer, "
+    + holdSeconds[ahead].toFixed(1) + " to " + holdSeconds[otherTeam(ahead)].toFixed(1) + " seconds";
+}
+
 // Why the round ended, in one sentence (#356). A tied round that trivia decided says so. No cause, no sentence.
 function endCauseText(endCause, winner) {
   if (!endCause) return null;
@@ -72,11 +81,9 @@ function endCauseText(endCause, winner) {
     const crashed = teams.filter(function crashedCB(team) { return endCause.teams[team]; });
     reason = crashed.map(function describeCB(team) { return crashText(team, endCause.teams[team]); }).join(" and ");
     tied = crashed.length === 2;
-  } else if (endCause.kind === "hotAppleHeld") {
-    reason = teamName(winner) + " held the apple long enough";
-  } else if (endCause.kind === "hotAppleTimeout") {
-    reason = "Time ran out before either team completed a hold";
-    tied = true;
+  } else if (endCause.holdSeconds) {
+    reason = holdText(endCause);
+    tied = endCause.holdSeconds.a === endCause.holdSeconds.b;
   } else if (endCause.progress) {
     reason = checkpointText(endCause);
     tied = endCause.progress.a === endCause.progress.b;
@@ -117,7 +124,7 @@ function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, wai
       <div>
         <h1 id="results-title" tabIndex={-1} ref={headingRef}>{title}</h1>
         {result.endCause && <p className="results-cause">{endCauseText(result.endCause, result.winner)}</p>}
-        {!result.endCause?.kind?.startsWith("hotApple") && <p>{appleStat(result.apples)}</p>}
+        {!result.endCause?.holdSeconds && <p>{appleStat(result.apples)}</p>}
       </div>
       <div className="results-next">
         {waitingForPlayers

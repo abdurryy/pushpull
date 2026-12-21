@@ -9,7 +9,12 @@ export function outcomeText(outcome) {
 export function appleHoldLabel(hold) {
   if (!hold) return null;
   if (!hold.team) return "Apple is up for grabs";
-  return "Team " + hold.team.toUpperCase() + " holds the apple (" + hold.ticks + " of " + hold.goal + ")";
+  return "Team " + hold.team.toUpperCase() + " holds the apple";
+}
+
+// A team's total hold time in Hot Apple. Tenths, so two close totals never look the same.
+export function heldText(seconds) {
+  return "Held " + seconds.toFixed(1) + "s";
 }
 
 // The board is a picture, so screen readers get the same facts in words.

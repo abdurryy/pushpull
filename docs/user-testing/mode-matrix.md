@@ -15,7 +15,7 @@ Track keyboard play and a hosted TV room with four phones for [#105](https://git
 | Wraparound | Cross a seam and confirm the snake appears at the opposite edge. | Pass. Team A crossed the top seam, collected an apple and won at timeout. | Pass. Crossed the seam, used both calls, and replayed after a timeout win. |
 | In Sync | Try one stick alone, then move with matching sticks. | Pass. One stick left the snake still. The pair collected an apple and won at timeout. | Pass. Conflicting sticks held the team still. The same four seats and score carried into Double Snake. |
 | Checkpoint Chase | Clear the checkpoints in order and see the next marker change. | Pass. The next markers were A1, A2 and A3. The last marker won the round. | Pass. Cleared all checkpoints and reset the markers. A tied timeout left the score unchanged. |
-| Hot Apple | Pick up the hot apple and hold it until the meter fills. | Pass. Team A won after holding the apple for 16 ticks. | Pass. A contested hold awarded one point. Both calls reset on replay. |
+| Hot Apple | Pick up the hot apple and hold it longer than the other team by timeout. Results are from before the [#551](https://github.com/abdurryy/pushpull/issues/551) rules. | Pass. Team A won after holding the apple for 16 ticks. | Pass. A contested hold awarded one point. Both calls reset on replay. |
 | Closing Walls | See the warning and smaller safe area. Cross the new boundary to end the round. | Pass. The wall moved in by one cell. Team B crossed it and Team A won. | Pass. Showed the warning and reached the new boundary. Replay restored the full board and action charges. |
 | Switcheroo | See the warning and move with opposite physical horizontal inputs during the flip. | Pass. During the flip, A1 pressed left and A2 pressed right to move the snake right. Team A won when Team B hit a wall. | Pass. TV and phones showed the flip. Replay restored both calls and the vote to Double Snake kept the 1 to 1 score. |
 
@@ -25,7 +25,7 @@ Tested `main` at `5cfbb60c99ed30d7dc1ce904037fcea23bc3c972` in local Chromium. O
 
 All eight modes started at 0 to 0. Opposite directions canceled before both players agreed on a move. Each win showed a score of 1 to 0. On replay, the snakes, round timer, sticks and action charges reset. The checkpoint order, apple count or holder, walls and Switcheroo phase also reset in the modes that use them.
 
-In each second round, both teams stayed idle until the timer reached zero. The trivia request was blocked in the browser to exercise the draw fallback. **Continue with a draw** kept the score at 1 to 0 in every mode. Each third round started and was playable. The Switcheroo run used the cue already on `main`. The board cue in [PR #489](https://github.com/abdurryy/pushpull/pull/489) still needs its separate test with players.
+In each second round, both teams stayed idle until the timer reached zero. The trivia request was blocked in the browser to exercise the draw fallback. **Continue with a draw** kept the score at 1 to 0 in every mode. Each third round started and was playable. The Switcheroo run used the cue already on `main`. The [hosted session notes](#hosted-session) cover the later test of the board cue from [PR #489](https://github.com/abdurryy/pushpull/pull/489).
 
 ## Local TV and controller results, 2026-12-17
 
@@ -38,3 +38,22 @@ With the emulators running, use `npm run test:room -- --mode all --seed 42` to r
 Record the build or URL, date, TV/browser, four phone/browser combinations and the result of each check. For a failure, add the affected mode, what each player did, what the TV and phones showed, and a link to the bug. Record any untested check as pending.
 
 After a Switcheroo round, vote for Double Snake in the same room. Check that the four seats and match score carry over, both teams steer normally, the flip cues clear and Double Snake starts with fresh action charges. Record the result here after the hosted session.
+
+### Results reported from real phones
+
+The group reported completing the checks above with four phones across all eight modes. The rounds and replays worked in their session. The report did not include the build, phone models or individual round scores.
+
+| Mode | Reported result |
+| --- | --- |
+| Double Snake | Pass. |
+| Orchard Sprint | Pass. |
+| Wraparound | Pass. |
+| In Sync | Pass. |
+| Checkpoint Chase | Pass. |
+| Hot Apple | Pass. |
+| Closing Walls | Pass. |
+| Switcheroo | Pass. Up and down worked normally. Left and right flipped for the affected player. The cue identified the affected player and teammates could plan a turn without help. The change felt fast. |
+
+The group also confirmed the same-room handoff from Switcheroo to Double Snake as part of the checklist. The detailed Switcheroo observations are in [#89](https://github.com/abdurryy/pushpull/issues/89#issuecomment-7911723624). If the reversal rule changes in [#553](https://github.com/abdurryy/pushpull/issues/553), repeat the steering check.
+
+The [21 December formative evaluation](2026-12-21-formative-evaluation.md) recorded that a tied mode vote prevented the next round from starting ([#531](https://github.com/abdurryy/pushpull/issues/531)) and that a rematch appeared to resume an old round ([#535](https://github.com/abdurryy/pushpull/issues/535)). They have their own issue records.

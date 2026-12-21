@@ -1,8 +1,8 @@
-// Tests: fixed boards for Hot Apple possession, collisions, hold scoring and timeout.
+// Tests: fixed boards for Hot Apple possession, drops, total hold time and timeout.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  createHotAppleRound, HOT_APPLE_HOLD_TICKS, stepHotAppleRound, timeOutHotAppleRound,
+  createHotAppleRound, HOT_APPLE_IDLE_TICKS, stepHotAppleRound, timeOutHotAppleRound,
 } from "../src/model/hotAppleRules.js";
 import { COLUMNS, ROWS, startingSnakes } from "../src/model/doubleSnakeRules.js";
 import { hasCell } from "../src/model/luckyBoxRules.js";
@@ -20,53 +20,76 @@ test("a fresh round puts one neutral apple on either mirrored centre cell", func
   assert.deepEqual({ a: left.a, b: left.b }, startingSnakes());
   assert.deepEqual(left.apple, { x: COLUMNS - 1 - right.apple.x, y: right.apple.y });
   assert.equal(left.carrier, null);
-  assert.equal(left.holdTicks, 0);
+  assert.deepEqual(left.holds, { a: 0, b: 0 });
 });
 
-test("a clean pickup starts the clock at zero and a full hold adds one point", function () {
-  const { holdGoal } = getRoundMode(HOT_APPLE);
-  assert.equal(holdGoal, 16);
-  const round = { ...createHotAppleRound({ a: 2, b: 1 }), a: snake(9, 6), apple: { x: 10, y: 6 } };
-  let next = stepHotAppleRound(round, ["right", "right", null, null]);
-  assert.equal(next.carrier, "a");
-  assert.equal(next.holdTicks, 0);
-  assert.equal(next.apple, null);
-  for (let ticks = 1; ticks < holdGoal; ticks += 1) {
-    next = stepHotAppleRound(next, idle);
-    assert.equal(next.holdTicks, ticks);
-    assert.equal(next.outcome, null);
+// Moves Team A one cell to the right each tick.
+function carry(round, ticks) {
+  let next = round;
+  for (let tick = 0; tick < ticks; tick += 1) next = stepHotAppleRound(next, ["right", "right", null, null]);
+  return next;
+}
+
+test("rounds last 90 seconds and holding never ends one early", function () {
+  assert.equal(getRoundMode(HOT_APPLE).seconds, 90);
+  const round = { ...createHotAppleRound({ a: 2, b: 1 }), a: snake(1, 6), b: snake(20, 1), apple: { x: 2, y: 6 } };
+  const picked = carry(round, 1);
+  assert.equal(picked.carrier, "a");
+  assert.equal(picked.apple, null);
+  assert.deepEqual(picked.holds, { a: 0, b: 0 });
+  const held = carry(picked, 18);
+  assert.deepEqual(held.holds, { a: 18, b: 0 });
+  assert.equal(held.outcome, null);
+  assert.deepEqual(held.score, { a: 2, b: 1 });
+});
+
+test("a carrier that stands still drops the apple and keeps its total", function () {
+  let next = { ...createHotAppleRound(), a: snake(10, 6), apple: null, carrier: "a", holds: { a: 10, b: 4 } };
+  for (let tick = 1; tick < HOT_APPLE_IDLE_TICKS; tick += 1) {
+    // Opposite sticks cancel, so pulling apart counts as standing still.
+    next = stepHotAppleRound(next, tick % 2 ? idle : ["left", "right", null, null]);
+    assert.equal(next.carrier, "a");
+    assert.equal(next.idleTicks, tick);
   }
-  next = stepHotAppleRound(next, idle);
-  assert.equal(next.outcome, "a");
-  assert.equal(next.endCause.kind, "hotAppleHeld");
-  assert.equal(next.holdTicks, holdGoal);
-  assert.deepEqual(next.score, { a: 3, b: 1 });
-  assert.equal(stepHotAppleRound(next, idle), next);
-  assert.equal(timeOutHotAppleRound(next), next);
+  next = stepHotAppleRound(next, idle, () => 0);
+  assert.equal(next.carrier, null);
+  assert.equal(next.idleTicks, 0);
+  assert.equal(Math.abs(next.apple.x - 10) + Math.abs(next.apple.y - 6), 1);
+  assert.deepEqual(next.holds, { a: 9 + HOT_APPLE_IDLE_TICKS, b: 4 });
+  assert.deepEqual(next.stepEvents, []);
 });
 
-test("a last-tick carrier crash drops the apple before scoring and the other team can recover it", function () {
+test("one move starts the standing-still count over", function () {
+  const round = {
+    ...createHotAppleRound(), a: snake(10, 6), apple: null, carrier: "a", idleTicks: HOT_APPLE_IDLE_TICKS - 1,
+  };
+  const next = carry(round, 1);
+  assert.equal(next.carrier, "a");
+  assert.equal(next.idleTicks, 0);
+});
+
+test("a carrier crash drops the apple, keeps both totals and lets the other team recover it", function () {
   const round = {
     ...createHotAppleRound(), a: snake(0, 5, "left"), b: snake(1, 5, "left"),
-    apple: null, carrier: "a", holdTicks: HOT_APPLE_HOLD_TICKS - 1,
+    apple: null, carrier: "a", holds: { a: 15, b: 3 },
   };
   const dropped = stepHotAppleRound(round, ["left", "left", null, null], () => 0);
   assert.equal(dropped.outcome, null);
   assert.equal(dropped.carrier, null);
-  assert.equal(dropped.holdTicks, 0);
+  assert.deepEqual(dropped.holds, { a: 15, b: 3 });
   assert.deepEqual(dropped.apple, { x: 0, y: 5 });
   assert.deepEqual(dropped.stepEvents, [{ kind: "crash", team: "a", x: 0, y: 5 }]);
   assert.deepEqual(dropped.score, round.score);
   const recovered = stepHotAppleRound(dropped, [null, null, "left", "left"]);
   assert.equal(recovered.carrier, "b");
-  assert.equal(recovered.holdTicks, 0);
+  assert.deepEqual(recovered.holds, { a: 15, b: 3 });
 });
 
 test("a dropped apple stays off both bodies even when the previous head cell is occupied", function () {
   const round = {
     ...createHotAppleRound(), a: snake(10, 4),
     b: { heading: "up", body: [{ x: 10, y: 5 }, { x: 11, y: 5 }, { x: 11, y: 4 }, { x: 12, y: 4 }] },
-    apple: null, carrier: "a", holdTicks: 3,
+    apple: null, carrier: "a", holds: { a: 3, b: 0 },
   };
   // A hits B's body as B moves into A's old cell, so the drop needs a nearby free square.
   const next = stepHotAppleRound(round, ["right", "right", "up", "up"], () => 0);
@@ -75,7 +98,7 @@ test("a dropped apple stays off both bodies even when the previous head cell is 
   assert.equal(next.carrier, null);
   assert.ok(next.apple.x >= 0 && next.apple.x < COLUMNS && next.apple.y >= 0 && next.apple.y < ROWS);
   assert.ok(!hasCell([...next.a.body, ...next.b.body], next.apple));
-  assert.equal(next.holdTicks, 0);
+  assert.deepEqual(next.holds, { a: 3, b: 0 });
 });
 
 test("arriving at the neutral apple together crashes both snakes with neither taking possession", function () {
@@ -87,18 +110,27 @@ test("arriving at the neutral apple together crashes both snakes with neither ta
 });
 
 test("a chaser's collision does not interrupt the carrier's hold", function () {
-  const round = { ...createHotAppleRound(), a: snake(0, 0, "up"), apple: null, carrier: "b", holdTicks: 2 };
+  const round = { ...createHotAppleRound(), a: snake(0, 0, "up"), apple: null, carrier: "b", holds: { a: 0, b: 2 } };
   const next = stepHotAppleRound(round, ["up", "up", null, null]);
   assert.equal(next.carrier, "b");
-  assert.equal(next.holdTicks, 3);
+  assert.equal(next.holds.b, 3);
   assert.equal(next.stepEvents[0].team, "a");
 });
 
-test("timeout is a tie even when a team has an incomplete hold", function () {
-  const round = { ...createHotAppleRound({ a: 1, b: 2 }), carrier: "a", holdTicks: 7, stepEvents: [{ kind: "crash" }] };
+test("the longest total hold wins at timeout, whoever has the apple then", function () {
+  const round = { ...createHotAppleRound({ a: 1, b: 2 }), carrier: "a", holds: { a: 20, b: 40 }, stepEvents: [{ kind: "crash" }] };
   const result = timeOutHotAppleRound(round);
-  assert.equal(result.outcome, "tie");
-  assert.equal(result.endCause.kind, "hotAppleTimeout");
-  assert.deepEqual(result.score, { a: 1, b: 2 });
+  assert.equal(result.outcome, "b");
+  assert.deepEqual(result.endCause, { kind: "hotAppleTimeout", holdSeconds: { a: 7, b: 14 } });
+  assert.deepEqual(result.score, { a: 1, b: 3 });
   assert.deepEqual(result.stepEvents, []);
+  assert.equal(timeOutHotAppleRound(result), result);
+  assert.equal(stepHotAppleRound(result, idle), result);
+  assert.equal(timeOutHotAppleRound({ ...round, holds: { a: 41, b: 40 } }).outcome, "a");
+});
+
+test("equal totals at timeout are a tie", function () {
+  const result = timeOutHotAppleRound({ ...createHotAppleRound({ a: 1, b: 2 }), holds: { a: 12, b: 12 } });
+  assert.equal(result.outcome, "tie");
+  assert.deepEqual(result.score, { a: 1, b: 2 });
 });

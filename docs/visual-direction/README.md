@@ -53,7 +53,7 @@ The page is a design reference, not part of the app: `vite build` doesn't includ
 | Where | Size |
 |---|---|
 | Mode intro | The left 55% of the stage, next to the text, never behind it |
-| Mode picker tile (#136) | A quarter of the stage width, with the name under it as live text |
+| Mode picker (#136, #540) | A list of thumbnails four TV text sizes wide, with the name next to each as live text. The picked mode's clip takes 55% of the zone beside the list, with its name and rule next to it |
 | During play | The board fills all the height under the score bar |
 | Lobby, scoreboard, phone | No art. These screens are about people and numbers. |
 

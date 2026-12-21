@@ -6,6 +6,8 @@ Add one file per test session: `YYYY-MM-DD-<what>.md`, e.g. `2026-11-28-paper-mo
 
 - User test 1, prototype evaluation (2026-12-10): [write-up](2026-12-10-prototype-evaluation.md), [clickable prototype](prototype/index.html)
 
+- User test 2, formative evaluation (2026-12-21): [write-up](2026-12-21-formative-evaluation.md)
+
 - Pending release rehearsal for #132: [three-mode match plan](three-mode-rehearsal-plan.md)
 
 How much testing each grade needs ([grading criteria](../course/project/grading-criteria.md), usability):
