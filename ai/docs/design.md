@@ -1,0 +1,397 @@
+# Design guidelines
+
+**Status: decided (2026-11-25).** The team picked every value below. The values live in [`src/styles/tokens.css`](../src/styles/tokens.css). Views use `var(--token)` and never hard-code a colour, font, size, radius or duration.
+
+## Rules at a glance
+
+Read this first. It sums up the rules below without changing them. For the details, open only the sections your task touches (the ui-design skill, step 1, says which).
+
+- **Tokens only.** Every colour, font, size, space, radius, shadow and duration is a `var(--token)` from `tokens.css`. If one is missing, add it in its own small PR. ([Tokens](#tokens))
+- **Toy box look:** light, flat, warm. Surfaces are separated by fill (`--color-bg` → `--color-surface` → `--color-sunken`), never by shadows or card borders. ([Spacing, shape and depth](#spacing-shape-and-depth))
+- **Fonts:** Unbounded for the logo, headings and scores. Atkinson Hyperlegible Next for everything else. `--font-numbers` for codes, scores and timers. ([Typography](#typography))
+- **Team colours:** orange is never a text colour (ink on orange, white on blue), and a team colour always comes with the team's name or letter. ([Colour](#colour))
+- **Icons:** Material Symbols Rounded only, with the meaning in text or `aria-label`. No photos. ([Icons and images](#icons-and-images))
+- **States:** every View that shows data has loading (`StatusMessage` with a sentence; the rest of the screen stays usable), empty and error (with a retry). ([Components](#components))
+- **Shared components first:** check `/components` and the table in [Shared components](#shared-components) before writing your own.
+- **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed, and only the contrast pairs in the Colour table.
+- **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`), no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
+- **Controller:** landscape only. Act on `pointerdown`, an instant pressed state, a buzz where supported, confirmation from the TV, big zones, multi-touch by `pointerId`, `touch-action: none`. ([Controller](#controller-phone-landscape), rules 1–10)
+- **Motion:** short (`--duration-fast`, `--duration`), only when something changes, and nothing extra with reduced motion. ([Motion](#motion))
+- **Game events** answer on three channels: picture, TV sound and phone buzz. Effects are short, never cover a head or apple for more than a tick, and never flash more than three times a second. ([Game feel](#game-feel), [Sound](#sound))
+- **Before the PR:** the [PR checklist for UI changes](#pr-checklist-for-ui-changes).
+
+## Direction
+
+Push/Pull is a party game for four friends with one TV and their own phones. It should feel **warm, playful and chunky, like a board game on the living-room table** ("Toy box"), but calm enough that the snakes and the score are always the loudest thing on screen.
+
+- **Light everywhere:** the same light theme on the TV and the phones.
+- **Flat fills:** surfaces are separated by colour, not by borders or shadows.
+- **Two screens, two jobs.** The TV is read from the sofa, 2–3 m away. The phone is a controller that players use **without looking at it**.
+- **Whole screens:** [visual-direction/](visual-direction/README.md) shows how a full TV or phone screen is put together (frame, hierarchy, type and art scale, motion limits), with four reference screens to copy.
+
+## Layout and navigation
+
+**TV (`/tv`)**, designed for 1920×1080 (16:9):
+- Keep everything 5% in from each edge (TV safe area): `--tv-safe`.
+- **During a round the TV shows only two things** (`tvGameView.jsx`, #137): a one-row rail on top and the board under it. The rail holds Team A's chip, action charges and score, a feed of the last few events as team chips (newest first, older ones fade), the round ("Round 2 of 5") and timer, weather only when it changes play, Team B's score, charges and chip, and the sound button. The board fills everything under the rail and keeps its shape, with plain background around it. No room code, rosters, navigation buttons or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
+- Flow: Lobby → Game board → Round results → next round.
+- **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV. The lobby uses `max-height: 60rem`, because its spaces and buttons don't shrink and a 1536×864 window overlapped at full spacing.
+
+**Phone (`/play`)**:
+- Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
+- The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
+- Flow: Log in → Join a room → Controller. Profile and stats open from the menu.
+
+Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. The TV views don't need a phone layout, and the controller doesn't need a desktop layout.
+
+## Typography
+
+| Role | Font | Use |
+|---|---|---|
+| Display | **Unbounded** 500 and 800 | Logo, headings, scores, big numbers |
+| Text | **Atkinson Hyperlegible Next** 400 and 700 | Everything else: buttons, labels, sentences |
+| Numbers and codes | Atkinson Hyperlegible Next with `font-variant-numeric: tabular-nums` (`--font-numbers`) | Room codes, scores, timers. Equal-width digits stop numbers from jumping as they change. |
+
+Atkinson Hyperlegible was designed by the Braille Institute for readers with low vision, so letters like `I`, `l` and `1` are easy to tell apart. That matters for room codes.
+
+**Type scale.** On the phone, sizes are in px: 14 (small), 16 (body), 20, 24, 32. On the TV, sizes follow the screen's width or height, whichever is smaller, so they're the same on any 16:9 TV and calmer in a short laptop window: `--tv-text` (24px at 1080p, the minimum for body text on a TV; 16px at the smallest), `--tv-title` (48px at 1080p; 24px at the smallest), `--tv-score` (72px at 1080p; 32px at the smallest). No text on the TV is smaller than `--tv-text`.
+
+Load the fonts and icons once, in `index.html`:
+
+```html
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Unbounded:wght@500;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=block">
+```
+
+## Colour
+
+| Token | Value | Use |
+|---|---|---|
+| `--color-bg` | `#FFF6EA` | Page background (warm paper) |
+| `--color-surface` | `#FFFFFF` | Cards, panels, the controller |
+| `--color-sunken` | `#F7E8D5` | Inputs, secondary buttons, grouped areas |
+| `--color-ink` | `#2A2134` | Text, primary buttons, icons |
+| `--color-muted` | `#6D6377` | Secondary text |
+| `--color-line` | `#EBDCC8` | Dividers only (never the only way to see an edge) |
+| `--color-team-a` | `#FF5A1F` | Team A (orange) |
+| `--color-team-b` | `#2D5BFF` | Team B (blue) |
+| `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Team areas in the lobby |
+| `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
+| `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
+
+**Contrast** (WCAG AA: 4.5:1 for text, 3:1 for large text and UI parts), checked for every pair we use:
+
+| Pair | Ratio |
+|---|---|
+| Ink on bg / surface / sunken | 14.4 / 15.4 / 12.8 |
+| Muted on bg / surface / sunken | 5.3 / 5.7 / 4.7 |
+| Ink on Team A orange | 4.9 |
+| White on Team B blue | 5.2 |
+| Ink on Team A soft / Team B soft (older event chips on the TV) | 12.6 / 12.4 |
+| Team B blue as text on bg | 4.8 |
+| Orange snake on the board (graphic, needs 3:1) | 3.05 |
+| Success / warning / error on bg | 5.7 / 5.7 / 5.3 |
+| White on success (ready seats on the TV scoreboard) | 6.1 |
+
+Rules:
+- **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
+- **Never use team colour alone.** A team is always named too ("Team A", a letter or the player names), so colour-blind players can follow. Orange and blue is the safest pair for the common types of colour blindness.
+
+## Spacing, shape and depth
+
+- **Spacing:** 4px steps. `--space-1` to `--space-8` = 4, 8, 12, 16, 24, 32, 48, 64. Use `gap` on flex and grid layouts, not margins between siblings.
+- **Alignment:** Put the wordmark and account action in the same grid row and align their vertical centers. Give adjacent actions the same row and hit height. Let alerts wrap onto their own row so the controls stay aligned.
+- **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
+- **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
+- **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
+- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it.
+- **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
+
+## Motion
+
+**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators and the game board (see Game board below). Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
+
+The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for the cream highlight. The highlight sweeps at `--duration-loading` while the image loads. Once the image is decoded, the sweep pauses and the placeholder fades over the image using `--duration-fast` (120ms) and `--ease-out`. Reduced motion reveals the image immediately.
+
+On the TV vote screen, the last avatar in Still voting wiggles once. With reduced motion, the name and avatar stay visible and still. The phone highlights the saved choice in the player's team colour and labels their avatar “You”.
+
+### Animated push mark
+
+Use `PushMark` from `src/views/pushMark.jsx` in the app wordmark and at round start. The SVG is decorative, and the two arrows and round-start traces use `--color-ink`. With reduced motion, the mark stays static.
+
+| Variant | Motion | Use |
+|---|---|---|
+| `static` | None | Alongside the Push/Pull wordmark |
+| `entry` | Arrows glide together with a brief glint | On entering the homepage, and when the TV reveals the next mode (see [Between modes](#between-modes)) |
+| `game-start` | The outlines trace before the arrows fill | When the Double Snake round starts |
+
+Start the round and enable controls on their normal schedule, independently of the animation.
+
+## Game feel
+
+Every game event answers on three channels at once: something moves on the TV, the TV plays a sound, and the phones of the players involved buzz. A player looking at their phone still hears it, and a muted TV still shows it. Never use one channel alone for something that matters.
+
+| Event | On the TV | TV sound | Phone |
+|---|---|---|---|
+| Apple eaten | The apple bursts into six dots in the team colour, a ring grows from its cell, and a bulge travels down the snake's body | `eat`: two quick rising wooden notes, a little higher for Team B | Short buzz for both teammates |
+| Lucky Box opened | A short team-coloured ring marks the crate cell. A distinct icon, team name and written outcome appear below the scores, including with reduced motion. | Growth spurt springs up, Shrink zips down, Length heist rattles and flicks, Tail snip scrapes and snaps, Length swap crosses two pitches, Triple bite crunches three times, Freeze rings like ice, and Apple delivery whooshes and lands. A muted pop marks no change. | Short buzz for both teammates when played in a phone-controlled room |
+| Snake crashes | A spark at the crashed head, the board shakes once, the snake flashes ink twice and its eyes turn to "x" | `crash`: a low thud that slides down | Long buzz for the team that crashed |
+| Teammates start pulling apart (tug) | Three short ink strain lines fan out on each side of the head, across the pull, shiver once and fade. They sit where the input chevrons never are. The snake's eyes already look across while it is stuck | `tug`: two low plucks a semitone apart, like a rope creaking | None: the players are already holding the sticks that caused it |
+| Teammates push the same way for four ticks (in sync) | Two team-coloured chevrons, one per teammate, slide together into one bigger chevron beyond the input chevrons, ahead of the head | `sync`: two notes in unison, then the fifth above, a fourth higher for Team B | None |
+| Score changes | The score number pops once | `point`: three rising notes | None |
+| Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
+| Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
+| Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
+| Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | `nextMode` (#151): a soft swoosh as the arrows glide, then marimba D5 and A5 as the name rises. The open fifth sounds unfinished, and `go` answers it with a C major chord when the round starts. Once per round, keyed like the reveal, and only on the TV | None: each phone already shows the winning mode under the vote |
+| Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
+| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event feed names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
+
+A short buzz is `--press-vibration-ms`. A long buzz is three times that.
+
+Ping's route marks up to three cells for two ticks. The chevrons are still visible with reduced motion, which skips the confirmation ring.
+
+Rules:
+
+1. **The board stays readable.** Effects never cover a snake head or the apple for longer than one tick. At most eight particles per effect, small, gone within `--duration-effect`.
+2. **Short.** Event effects last `--duration-effect` or less, shorter than two ticks, so they never queue up. Only round-level moments (the countdown, the winner banner) take longer.
+3. **Team colour for team events, ink for the rest.** An orange burst means Team A did it. As everywhere, the team name or letter is never far away.
+4. **Bigger event, bigger effect.** Eating is small, a crash is medium, winning a round is the biggest. If everything is loud, nothing is.
+5. **Safe flashing.** No full-screen flashes, and nothing flashes more than three times a second (WCAG 2.3.1).
+6. **Reduced motion.** The effect tokens become 0: no particles, no shake, no pops. The board change and the sound still tell what happened.
+7. **Shared steering moments** (#149) fire once each: a tug when a team's sticks start to cancel, and in sync on the fourth tick of a shared push. A crashed or frozen snake has neither, so they never sit on top of a crash.
+8. **The model says what happened, the View shows it.** The model keeps a short list of recent events (`{ id, kind, team, x, y }`) and the View animates each new `id` once. A View never works out events by comparing the old and new board.
+
+### Between modes
+
+The handoff from one mode to the next is four beats (#124). Each beat is driven by the shared match phase and keyed by the round ID, never by a timer of its own, so a repeated phase update never plays a beat twice. A TV that reloads mid-beat starts that beat once more on its fresh page.
+
+| Beat | Phase | On the TV | Motion |
+|---|---|---|---|
+| 1. Finish | `playing` ends | "Team A wins the round!" (or "Round tied.") over the frozen board | Win or tie banner (Round won or tied above) |
+| 2. Score update | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
+| 3. Next-mode reveal | `modeIntro` | The next mode's empty board and rules card, with "Next mode" and its name in the middle | The arrows glide together in `--duration`, then the name rises in `--duration-effect` |
+| 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" take the middle of the board from the name. Rounds without a synced countdown (#93 owns which) keep the name until play starts | Each number enters once (Round starts above) |
+
+The next mode's name shows twice before play: in the board's heading and in the reveal. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
+
+### Mode action effects
+
+Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers, like Ping's route, still show.
+
+| Mode | Action | On the TV board |
+|---|---|---|
+| Double Snake | Dash | Two streaks trail back along both sides of the body |
+| Double Snake | Ping | A ring round the head and up to three chevrons ahead. The route stays for two ticks |
+| Double Snake | Shed | The released tail piece drifts away, leaving a gap |
+| Double Snake | Hold up | A stop bracket pops up in front of the head |
+| Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
+| Orchard Sprint | Reel apple | The apple slides along the lane to the cell in front of the head, over a pull line from where it was with an arrow towards the head |
+| Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
+| Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
+| Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
+| In Sync | Echo step | A faint outline of the extra step's cell that grows a little and fades |
+| In Sync | Unison | Two chevrons slide in from both sides and meet ahead of the head |
+| Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
+| Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
+| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total in the score rail jumps |
+| Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
+| Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
+| Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
+| Switcheroo | Steady stick | A straight arrow ahead of the head |
+| Switcheroo | Pass the flip | Two crossing arrows above the head, with both seats labelled (A1 and A2) |
+
+Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
+
+An action whose result lasts past its tick also gets an icon and a word or two under the team chip on the TV rail, beside the charges: "Ping up" while the route is on the board, and "Flip passed" until the flip it moved lands.
+
+### Mode action sounds
+
+The model adds an action event only when the host confirms the action, with the action ID as its `kind`: `{ id, kind: "orchard-sprint", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The action ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Each cue has its own rhythm or attack, and every one can be played for both teams on `/components` (Sound tests, Mode actions).
+
+| Mode | Action (ID) | TV sound |
+|---|---|---|
+| Double Snake | Dash (`dash`) | A quick flick of air sweeping up |
+| Double Snake | Ping (`ping`) | A bright bloop and a higher one answering |
+| Double Snake | Shed (`shed`) | Two dry snips |
+| Double Snake | Hold up (`hold`) | One muted wooden block with a soft kick |
+| Orchard Sprint | Sprint (`orchard-sprint`) | Two quick wooden footfalls |
+| Orchard Sprint | Reel apple (`orchard-reel`) | A pluck that drops, then pulls back up |
+| Orchard Sprint | Quick turn (`orchard-quick-turn`) | A short left-right pair of plucks |
+| Orchard Sprint | Action crate refill (`orchard-crate-refill`) | A latch and one quiet chime |
+| Orchard Sprint | Action crate replacement (`orchard-crate-replace`) | The refill with a second, higher note |
+| Wraparound | Edge hook (`wrap-edge-hook`) | A call, a tiny swoosh and a higher reply |
+| Wraparound | Slipstream (`wrap-slipstream`) | A soft whoosh ending on a sharp pluck |
+| In Sync | Echo step (`sync-echo-step`) | One soft note and its quieter echo |
+| In Sync | Unison (`sync-unison`) | Two voices slide together and land as one chord |
+| Checkpoint Chase | Tag from here (`checkpoint-tag`) | One stamp with a ringing tail |
+| Checkpoint Chase | Corner cut (`checkpoint-corner-cut`) | Two staggered knocks at different pitches |
+| Hot Apple | Steady grip (`hot-apple-steady-grip`) | Two close plucks that settle |
+| Hot Apple | Rattle (`hot-apple-rattle`) | Three fast wooden taps |
+| Closing Walls | Tuck tail (`walls-tuck-tail`) | A soft snip and a tap |
+| Closing Walls | Hold wall (`walls-hold-wall`) | A block hit with a short held pluck |
+| Switcheroo | Steady stick (`switch-steady-stick`) | A small wobble that settles on one clear note |
+| Switcheroo | Pass the flip (`switch-pass-flip`) | Two plucks sliding up and down past each other |
+
+## Sound
+
+**Toy box sound:** wooden, warm and plucky, like a marimba, a kalimba, wood blocks and a soft felt drum. No harsh beeps, no realistic recordings, no voices. Sound is a reward and a signal: a group should be able to play for an hour without anyone asking to turn it off.
+
+- **Only the TV plays sound.** Four phones beeping in four hands is noise, so the phones buzz instead (Controller rule 3).
+- **Made in code.** Every sound and every track is built with the Web Audio API, the same way the graphics are drawn with CSS. No audio files, nothing to license and nothing to download.
+- **One track per screen:**
+
+| Screen | Track | Feel | Tempo | Key |
+|---|---|---|---|---|
+| Lobby | `lobby` | Relaxed, waiting for friends | 92 BPM | F major |
+| Round | `round` | Bouncy and driving. In the last 10 seconds it adds a fast hi-hat and the melody jumps an octave | 124 BPM | A minor |
+| Trivia tie-break | `trivia` | Thinking, with a ticking clock | 84 BPM | D minor |
+| Round results | `results` | Warm and proud | 100 BPM | C major |
+
+- **A live room, phase by phase (#98).** The TV (`/tv` or `/room`) plays the sound. Phones never do. One sound button and one setting (`soundOn`) cover every phase, so muting in the lobby stays muted through the round and results.
+
+| Room phase | Music | Effects | Sound button |
+|---|---|---|---|
+| Lobby, before a room exists | None | None | None |
+| Lobby, room open | `lobby` | `join` or `leave` when a player enters or leaves. Players already in the room when the TV opens or reloads stay quiet | Next to Close room |
+| Round | `round`, with the last-10-seconds layer | The countdown, the board's events from the Game feel table, and `win` or `tie` as the round ends | In the round header |
+| Results, a team won | `results` | None | In the results header |
+| Results, tied (trivia tie-break) | `trivia` | None | In the results header |
+| Next-mode reveal | None: the results track stops, which leaves room for the cue | `nextMode` once as the reveal starts, then the countdown's `roundClash`, `count` and `go` | In the round header |
+
+- **No replays.** `SoundCues` treats the event ids already in the list when it mounts as played, so a TV that reloads or resumes a room doesn't replay old sounds.
+
+- **Melodies use the five notes of the key's pentatonic scale.** Effects use only C, D, E, G and A (and Team B's, a fourth higher, F, G, A, C and D). All four keys contain these notes, so an effect never clashes with the music.
+- **Mix:** effects sit clearly above the music (music at about half their level). Every effect is about as loud as the others, and a limiter on the output stops clipping.
+- **Variation:** a sound that repeats (eating, ticks) shifts its pitch slightly each time, and the same sound for the same team never starts twice within 50ms. Twenty apples shouldn't sound like a machine gun, but both teams acting on the same tick still play two cues.
+- **Turning sound on and off:** browsers only allow sound after a press, so the first press on the TV ("Create room", "Start round") turns it on. Whenever the TV can play sound (an open room, a round, results), it shows a sound button with an icon and a label ("Sound on" / "Sound off"). The setup screen before a room exists plays nothing, so it has no button. Whether sound is on is application state.
+- **Never sound alone.** Every sound has a picture that says the same thing (see the Game feel table), so deaf players and muted TVs miss nothing.
+- **Where it lives:** `src/sound/` (`instruments.js`, `effects.js` with one function per event, `actionEffects.js` with the mode action cues, `music.js` with the tracks as note patterns, `soundPlayer.js` with the mix and the music clock). Sound is output, like a View: Views use it through `MusicTrack`, `SoundCues` and `SoundToggle` (Shared components), and the model never imports it. Try every sound on `/components`.
+- **Check levels before you ship a sound:** `node .agents/skills/game-audio/scripts/render-audio.mjs` renders every effect and track to WAV files and warns about clipping and effects that are much louder or quieter than the rest.
+- **The next-mode cue (#151)** measured -8.0 dBFS peak and -16.6 dB loudness with no warnings: in the middle of the effects (median about -17 dB) and about 5 dB above the music (-21 to -23 dB). Nobody has listened to it on real speakers yet. The listening check in #110 covers it.
+
+## Components
+
+**Buttons.** Use the shared classes in `src/styles/buttons.css` on native buttons and on links styled as actions. Keep one primary action per screen and use a verb to name what each control does.
+
+| Role | Classes and attributes | When to use it |
+|---|---|---|
+| Primary | `button` | The main next step, such as “Start round”. Ink fill with white text. |
+| Secondary | `button button-secondary` | A supporting action, such as “Use phone” next to “Play on TV”. Sunken fill with ink text. |
+| Text | `button button-text` | A quiet action, such as “Try again” below an error. Underlined ink text. |
+| Toggle | `button button-secondary` with `aria-pressed={selected}` | A choice that stays set, such as a weather preview. The selected choice has an ink fill and underlined white text. |
+
+All roles have at least `--hit-min` height (48px), a keyboard focus ring and immediate press feedback. Use native `disabled` when an action is unavailable. For a pending request, set `aria-busy` on its disabled button and show what is happening in words.
+
+**Inputs.** A visible label above every input. Height 48px, `--color-sunken` fill, `--radius`. The room code is 4 separate boxes in `--font-numbers` that jump to the next box as you type and accept a pasted code.
+
+**Team chips.** Team colour fill, `--radius`, text in the team's ink (`--color-team-a-ink` / `--color-team-b-ink`), always with the team name or a player name.
+
+**Game board.** The board is where the fun is, so it is the one place that is always a little alive. `GameBoard` draws it on a canvas (`src/views/boardPainter.js`), with colours and timings read from the tokens:
+
+- **Floor:** `--color-board` with faint seams and a dot in each cell, both using `--color-board-dot`.
+- **Snakes** have continuous, rounded bodies in their team colours, 84% of a cell thick (`--tile-inset` on each side). Short, staggered rows of scales use each team's soft colour. The rows follow a rounded curve through turns and narrow at tight bends to keep the marks spaced apart. The smooth snout continues from the neck at the same width. Pupils look where the team steers, even before the body turns. When teammates pull apart the snake goes cross-eyed. A crashed snake has ink crosses on white eyes so they stay visible during the crash flash. Each snake carries its team letter, A or B, upright on the third body part (or the last part when the snake is shorter) in the team's ink colour (the same letter as the score rail's team chip), so the two snakes can be told apart without colour, even after they cross (#444). During the crash flash the letter turns white.
+- **Movement:** snakes glide from cell to cell over one tick. The gallery's wrapping snakes cross the rim smoothly and stay connected on both sides.
+- **Apples** have a red, two-lobed body, dark outline, green leaf and a white shine. They pop in when they appear and bob gently.
+- **Lucky Boxes** have a cream top, dark wood side and a question mark on the front. A box appears on a free square, including under its own pool of light at night. The notice under the scores shows which team opened it and what changed.
+- **Both teammates' sticks** show as ink chevrons by the head. Two the same way make a double chevron and opposite ones point apart, so everyone can see why a snake stopped.
+- **Weather from Open-Meteo** is painted behind the snakes, pickups and gameplay markers. Rain and wind move across the floor. At night the floor dims and stays lighter around the heads and the crate. Keep targets and playable boundaries above this layer.
+- **Reduced motion:** snakes jump cell to cell. Rain uses still strokes, wind uses still arrows, and night keeps the dim floor. The canvas label lists the active weather in both settings.
+- **Weather support belongs to the mode.** The model enables only its declared effects at round start. Double Snake supports rain, wind and night. Modes with no weather support use the clear board and ordinary movement.
+
+- **Mode objectives** (#148) each have their own shape, so none relies on colour alone, and they look the same with reduced motion. The model passes their labels and state (`checkpoints[].label` and `.active`, `apples[].kind`, `box.kind`). The painter never works them out itself. See them all under **Mode objectives on the board** on `/components`.
+
+| Mode | Objective | On the board |
+|---|---|---|
+| Checkpoint Chase | Next checkpoint | Team-coloured filled ring with its label (`A2`) inside four ink corner brackets |
+| Checkpoint Chase | Later checkpoints | Smaller dashed ring in the team colour, quieter label, no brackets |
+| Closing Walls | Closed cells | Dimmed floor with dense ink hatching, inside a solid ink wall line |
+| Closing Walls | Cells closing next | Sparse ink hatching leaning the other way, inside the dashed `--color-warning` line |
+| Hot Apple | Loose apple | The apple with a wavy ink heat line on each side |
+| Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring is full while the carrier moves and empties while it stands still. Empty means the apple drops |
+| Orchard Sprint (crates) | Action crate | The crate with a return arrow on its front instead of the Lucky Box question mark |
+
+**Score bar (TV).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
+
+**Status messages** use plain text for loading, waiting, searching, empty, success and error states. Write what is happening or what the player can do. Keep the rest of the screen usable while a request is pending.
+
+- **Loading** can read “Checking the weather in Stockholm…”. A pending button can use a label such as “Signing in…”.
+- **Empty** can read “No games yet. Join a room to play your first one.”
+- **Error** explains what went wrong. `StatusMessage` places the optional retry button below the message and aligns it with the text. Use `--color-error` for the message.
+
+### Shared components
+
+Ready-made View components in `src/views/`. **Use them before writing your own**, and see every one in every state on `/components` (the props to copy are in `galleryView.jsx`). If one is missing something, extend it in its own small PR instead of copying it.
+
+| Component | Props | For |
+|---|---|---|
+| `StatusMessage` | `kind` (`loading`, `waiting`, `searching`, `empty`, `success`, `error`), the sentence as children, `onRetry`, `retryLabel` | Every loading, empty and error state |
+| `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
+| `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
+| `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Lobby (#24), join (#25) |
+| `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |
+| `RoomCodeInput` | `value`, `onCodeChange(code)`, `disabled`, `invalid`, `label`. Put it inside a `<form>` so Enter submits | Join (#25) |
+| `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | Game board (#28) |
+| `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
+| `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | The next-mode reveal on the game board ([Between modes](#between-modes)). Try **Reveal next mode** on `/components` |
+| `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
+| `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |
+| `SoundCues` | `cues`: the same event list as `GameBoard`. Plays each new `id` once. Lucky Box cues use `outcome` and `amount`. Other cues use `kind` as the sound name. | Every TV screen with events |
+| `MusicTrack` | `name` (`lobby`, `round`, `trivia`, `results` or nothing), `intensity` (1 in the last 10 seconds), `muted`. One per screen | Every TV screen |
+| `SoundToggle` | `muted`, `onToggle` | Every TV screen |
+
+Every component sizes its text from the parent's font size, so the same piece works on the phone and, inside a parent with `font-size: var(--tv-text)`, on the TV.
+
+Replay the round intro on `/components`. The Push/Pull arrows meet with a spark and a short synthesized strike, then recoil to leave room for the first number. To use it on a TV screen, call `prepareSound()` from the start button and provide a new `introKey` during the pre-countdown phase. Keep that key through `"3"`. The animation opens the gap after `--duration-loading` (900ms) and fades out as `"3"` appears. The caller supplies each countdown value on the round's schedule. Omit the key if the screen joins a countdown in progress. Reduced motion skips the decorative intro and its impact cue.
+
+### Controller (phone, landscape)
+
+The Enter controller setup button uses click activation so a touch tap can grant the browser permission to enter fullscreen. During play, the four game actions start on pointerdown.
+
+Players watch the TV, not their phone. In remote-control party games, on-screen buttons often feel dead: nothing moves, nothing buzzes, and you can't tell whether a press counted. These rules make every press feel like it landed:
+
+1. **Act on press, not on release.** Start the action on `pointerdown`. A `click` only fires when the finger lifts, which feels slow.
+2. **Show the press instantly.** The pressed state appears with no transition: the button shrinks to `--press-scale` (0.92) and darkens. Only the release animates back (`--duration-fast`).
+3. **Buzz where the phone allows it.** Call `navigator.vibrate()` with `--press-vibration-ms` (20) on each press. It works in Chrome on Android, but **Safari on iPhone has no web vibration at all**. A known workaround toggles a hidden `<input type="checkbox" switch>` to trigger the iPhone's haptic engine, but it is undocumented, only works on some iOS versions and may stop working, so we treat it as a bonus, never something we depend on.
+4. **Confirm from the TV.** When the TV has handled the action, the phone flashes a ring around the button, and the TV plays the action's sound. This is the "it counted" signal on iPhones that can't vibrate.
+5. **Show cooldowns.** If an action can't be used again yet, the button shows a ring that fills up and is dimmed until it's ready. A press during cooldown gives a short "no" buzz and a shake, not silence.
+6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into four zones, one per button, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label under it: Dash `bolt`, Ping `radar`, Shed `content_cut`, Hold up `front_hand`.
+7. **Stick: drag anywhere on the left half.** Where the thumb lands becomes the centre, and a ring appears there. The drag direction is the input. A dead zone (`--stick-dead-zone`, 12% of the ring) in the middle means "idle", which lets the teammate steer. Releasing the thumb sends idle at once.
+8. **Stick and buttons at the same time.** Track each finger by its `pointerId` and use `setPointerCapture`, so a thumb sliding off a zone keeps steering, and a `pointercancel` resets the stick to idle.
+9. **Stop the browser from interfering:** `touch-action: none` (no scrolling, zoom or tap delay), `user-select: none`, `-webkit-touch-callout: none`, and block the long-press menu (`contextmenu`).
+10. **Keep the screen on and sideways.** Request a screen wake lock during a round. iPhones can't lock the orientation from a web page, so in portrait the controller shows "Turn your phone sideways" instead.
+
+**Test it on two real phones, one iPhone and one Android,** during the first user test. Ask testers whether they could tell their press counted without looking.
+
+## Icons and images
+
+- **One icon set: Material Symbols Rounded** (filled, weight 500), from Google Fonts. Write `<span class="icon" aria-hidden="true">bolt</span>` and put the meaning in the button's text or `aria-label`. It's listed under Third-party components in the README.
+- **Logo:** the push mark (two arrows meeting, orange and blue) next to "PUSH/PULL" in Unbounded 800.
+- **No photos.** Game graphics are drawn with CSS or inline SVG from the tokens.
+
+## Tokens
+
+All values are in [`src/styles/tokens.css`](../src/styles/tokens.css). Import it once in the app's root stylesheet. **Rule:** Views use `var(--token)` and never hard-code a colour, font, size, radius, shadow or duration. If a value is missing, add a token there first (and to this file), in its own small PR.
+
+## PR checklist for UI changes
+
+- [ ] Only `var(--token)` values: no hex colours, font names, px font sizes or durations in the View
+- [ ] Loading, empty and error states exist and read well
+- [ ] Every input has a visible label, every image or icon-only button has a text alternative, and the focus ring shows
+- [ ] Text contrast is from the table above (no orange text)
+- [ ] Team colour always comes with a name or letter
+- [ ] TV view: no text smaller than `--tv-text`, nothing inside the 5% edge
+- [ ] Controller: actions fire on `pointerdown`, the pressed state shows instantly, and it works with the stick and a button pressed together
+- [ ] Checked on a phone-sized screen (and on a real phone for controller changes)
+- [ ] Related controls align in their shared row, and the landing page fits the tested viewport without clipping content
+- [ ] Looked at screenshots at phone and TV size, in every state (`node .agents/skills/ui-design/scripts/screenshot.mjs "/route"` takes them)
+- [ ] Game events have the picture, sound and buzz from the Game feel table, and nothing flashes more than three times a second
+
+## Sources
+
+- MDN, [Mobile touch controls](https://developer.mozilla.org/en-US/docs/Games/Techniques/Control_mechanisms/Mobile_touch) and [Multi-touch interaction with pointer events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events/Multi-touch_interaction)
+- W3C, [Understanding WCAG: Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+- The iPhone haptics workaround and its limits: [ios-haptics README](https://unpkg.com/ios-haptics@3.1.1/README.md) and [WebKit bug 285120](https://bugs.webkit.org/show_bug.cgi?id=285120)
+- Touch target minimums: Apple's Human Interface Guidelines (44×44 pt) and Material Design (48×48 dp)
