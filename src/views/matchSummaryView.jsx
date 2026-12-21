@@ -1,9 +1,8 @@
-// View: the TV podium when a best-of match ends (#99, #127, #308): the result, both teams, "Play again?" and the modes played.
+// View: the TV podium when a best-of match ends (#99, #127, #534): the result, both teams and the modes played.
 import { Link } from "react-router-dom";
 import { modeName } from "./modeCopy.js";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
-import { VoteOptions } from "./voteOptions.jsx";
 import "./matchSummaryView.css";
 
 const teams = ["a", "b"];
@@ -64,32 +63,14 @@ function ModeStrip({ rounds }) {
   );
 }
 
-// "Play again?" leads the right side (#308): each option with the avatars of the players who picked it, and who is
-// still deciding. As in the tested prototype, the rows show initials and no counts: testers read bare numbers as
-// something other than votes. The names of players still deciding stay on screen.
-// headingLevel is one below the podium title, and the rows sit one below "Play again?".
-function PlayAgain({ choices, headingLevel }) {
-  const Heading = "h" + headingLevel;
-  return (
-    <section className="summary-play" aria-labelledby="summary-play-title">
-      <div className="summary-play-heading">
-        <Heading id="summary-play-title" className="summary-play-title">Play again?</Heading>
-        <p>Pick on your phone</p>
-      </div>
-      <VoteOptions choices={choices.options} waiting={choices.waiting} waitingTitle="Still deciding" showCounts={false} avatarsOnly
-        headingLevel={headingLevel + 1} />
-    </section>
-  );
-}
-
 // headingLevel lets a page that embeds the podium (the /components gallery) keep its heading order.
-export function MatchSummaryView({ summary, rosters, rematchChoices, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay,
+export function MatchSummaryView({ summary, rosters, roomCode, waitingForPlayers, roomError, replayDisabled, onReplay,
   headingRef, headingLevel = 1 }) {
   const { winner, score, bestOf, rounds } = summary;
   const Heading = "h" + headingLevel;
   const shownRounds = rounds.slice(-MAX_SHOWN_ROUNDS);
   return (
-    <section className="summary" aria-labelledby="results-title" data-phones={Boolean(rematchChoices)}>
+    <section className="summary" aria-labelledby="results-title">
       <div className="summary-result">
         <Heading id="results-title" className="summary-title" tabIndex={-1} ref={headingRef}>{teamName(winner)} wins the match</Heading>
         <p className="summary-played">
@@ -102,8 +83,6 @@ export function MatchSummaryView({ summary, rosters, rematchChoices, roomCode, w
           return <TeamPanel key={team} team={team} wins={score[team]} players={rosters?.[team] || []} winner={winner} />;
         })}
       </div>
-      {rematchChoices && <PlayAgain choices={rematchChoices} headingLevel={headingLevel + 1} />}
-      {/* The host's buttons fill the space under the podium. The status sits beside them, so it never adds a row. */}
       <div className="summary-actions">
         <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
           Rematch

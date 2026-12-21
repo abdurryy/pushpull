@@ -284,13 +284,6 @@ const MATCH_SAMPLES = {
     },
   },
 };
-// Who picked what on "Play again?": one option each, and Cy still deciding.
-const SAMPLE_REMATCH_VOTES = {
-  rematch: [{ id: "ada", name: "Ada", team: "a" }, { id: "bo", name: "Bo", team: "b" }],
-  shuffle: [{ id: "max", name: "Maximiliana Oxenstierna", team: "a" }],
-};
-const SAMPLE_REMATCH_WAITING = [{ id: "cy", name: "Cy", team: "b" }];
-
 // The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
 const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
 
@@ -468,14 +461,8 @@ export function GalleryView(props) {
   function renderResultSample() {
     const match = MATCH_SAMPLES[scorecardName];
     if (match) {
-      const rematchChoices = match.phones ? {
-        options: props.rematchOptions.map(function optionVotersCB(option) {
-          return { ...option, voters: SAMPLE_REMATCH_VOTES[option.id] || [] };
-        }),
-        waiting: SAMPLE_REMATCH_WAITING,
-      } : null;
       return (
-        <MatchSummaryView key={scorecardName} summary={match.summary} rosters={SCORECARD_TEAMS} rematchChoices={rematchChoices}
+        <MatchSummaryView key={scorecardName} summary={match.summary} rosters={SCORECARD_TEAMS}
           roomCode={match.phones ? "K7M4" : null} headingLevel={4} onReplay={function noReplayACB() {}} />
       );
     }
@@ -590,7 +577,7 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
         <h3 id="gallery-scorecard">Round and match results</h3>
-        <p className="gallery-note">Between rounds: the same score cells as the score bar, with the race to the match win as circles, and who is ready. When the match is won: the podium, "Play again?" and the rounds played.</p>
+        <p className="gallery-note">Between rounds: the same score cells as the score bar, with the race to the match win as circles, and who is ready. When the match is won: the podium, host actions and the rounds played.</p>
         <div className="gallery-row" role="group" aria-label="Result state">
           {RESULT_NAMES.map(renderScorecardButtonCB)}
         </div>
