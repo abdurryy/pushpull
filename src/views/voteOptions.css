@@ -41,6 +41,22 @@
   font-size: inherit;
 }
 
+/* The preview has room for the whole board, including its score bar, on a short TV window. */
+.vote-mode-preview {
+  block-size: min(40dvh, calc(var(--space-8) * 7));
+  background: var(--color-bg);
+  border-radius: var(--radius-small);
+}
+
+.vote-mode-preview .image-skeleton-image,
+.vote-mode-still {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+:is(.tv-ballot, .controller-vote) .vote-option-detail { margin: 0; }
+
 .vote-voters {
   display: flex;
   flex-wrap: wrap;
