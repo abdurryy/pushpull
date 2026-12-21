@@ -236,7 +236,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.parent().child('state').val() == 'cooldown'"
               },
               "missReason": {
-                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'too-early' || newData.val() == 'check-conditions')"
+                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'tail-too-short' || newData.val() == 'too-early' || newData.val() == 'check-conditions')"
               },
               "$other": {
                 ".validate": false
@@ -271,7 +271,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.parent().child('state').val() == 'cooldown'"
               },
               "missReason": {
-                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'too-early' || newData.val() == 'check-conditions')"
+                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'tail-too-short' || newData.val() == 'too-early' || newData.val() == 'check-conditions')"
               },
               "$other": {
                 ".validate": false

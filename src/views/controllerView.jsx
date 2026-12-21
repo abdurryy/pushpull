@@ -28,8 +28,21 @@ const missHint = {
   "path-blocked": "Path blocked.",
   "out-of-reach": "Out of reach.",
   "too-early": "Too early. Wait for the wall warning.",
+  "tail-too-short": "Your tail is too short.",
   frozen: "Wait until the snake moves again.",
   clash: "Both teams pulled the same apple.",
+};
+const conditionHint = {
+  "wrap-edge-hook": "Turn sideways at the edge.",
+  "wrap-slipstream": "Push together across the edge.",
+  "walls-tuck-tail": "Aim inward during the wall warning.",
+  "sync-echo-step": "Hold your last shared direction.",
+  "switch-steady-stick": "Tap while steering is flipped.",
+  "switch-pass-flip": "Both tap during the flip warning.",
+  "checkpoint-tag": "Aim from one cell away.",
+  "checkpoint-corner-cut": "Turn as you enter the checkpoint.",
+  "hot-apple-steady-grip": "You need to carry the apple.",
+  "hot-apple-rattle": "Finish beside the other carrier.",
 };
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
@@ -42,12 +55,12 @@ const seatRecovery = {
 };
 
 // What the player needs to know under an action's name: how to use it, or why it can't be used yet.
-function actionStatus({ state, call, missReason }, denial) {
-  if (state === "cooldown" && missReason) return "Missed. " + (missHint[missReason] ?? call);
+function actionStatus({ id, state, call, missReason }, denial) {
+  if (state === "cooldown" && missReason) return "Missed. " + (missHint[missReason] ?? conditionHint[id] ?? call);
   if (state === "spent" || state === "cooldown") return denialText[state];
   if (state === "pending") return "Waiting… " + call;
   if (denial?.reason === "unsent") return "Not sent. Try again.";
-  if (denial?.reason === "missed") return "Missed. " + (missHint[denial.hint] ?? call);
+  if (denial?.reason === "missed") return "Missed. " + (missHint[denial.hint] ?? conditionHint[id] ?? call);
   return call;
 }
 
