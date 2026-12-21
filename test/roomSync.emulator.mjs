@@ -1023,6 +1023,28 @@ async function checkPracticeSession() {
   console.log("Steering practice passed: a full pair, owner-only start and stop, and host reconnect recovery.");
 }
 
+async function checkRoomDisplayName() {
+  const host = client("room-name-host");
+  const renamed = client("room-name-edited", "Google Ada");
+  const defaultName = client("room-name-default", "Google Bo");
+  await eventually(() => host.model.connected && renamed.model.connected && defaultName.model.connected);
+  await host.model.createRoom();
+  const { code } = host.model;
+  await eventually(() => host.model.actionHostEpoch);
+  runInAction(() => { renamed.session.profile = { displayName: "Ada Horizon" }; });
+  await renamed.model.joinRoom(code);
+  await defaultName.model.joinRoom(code);
+  await eventually(() => host.model.teams.center.length === 2);
+  assert.deepEqual(host.model.teams.center.map(player => player.name), ["Ada Horizon", "Google Bo"]);
+
+  runInAction(() => { renamed.session.profile = { displayName: "Ada After Joining" }; });
+  await renamed.model.joinRoom(code);
+  const playerPath = "rooms/" + code + "/players/" + renamed.session.user.uid;
+  assert.equal((await get(ref(host.db, playerPath))).val().name, "Ada Horizon");
+  await host.model.departRoom();
+  console.log("Room display names passed: profile name, Google fallback, and stable existing seats.");
+}
+
 async function checkMatchFormat() {
   const host = client("format-host", "format-host");
   const phone = client("format-phone", "format-phone");
@@ -1062,6 +1084,7 @@ async function checkMatchFormat() {
 
 try {
   await checkMatchFormat();
+  await checkRoomDisplayName();
   await checkPracticeSession();
   await checkInSyncActions();
   await check();
