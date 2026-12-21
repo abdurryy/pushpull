@@ -6,6 +6,7 @@ import { AccountSignIn } from "../views/accountSignIn.jsx";
 import { LobbyView } from "../views/lobbyView.jsx";
 import { MatchSettingsView } from "../views/matchSettingsView.jsx";
 import { LoginPresenter } from "./loginPresenter.jsx";
+import { PracticePresenter } from "./practicePresenter.jsx";
 
 export const LobbyPresenter = observer(function LobbyPresenter(props) {
   const roomModel = props.roomModel;
@@ -45,6 +46,8 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
     demoModel.openMatchVote(roomModel, weatherState.data);
   }
 
+  if (hosting && roomModel.practiceActive) return <PracticePresenter model={props.practice} room={roomModel} />;
+
   // The sign-in control is the login presenter's, like on the home screen, so the lobby never calls the auth service.
   // Firebase signs in with a popup, so the host stays on /tv and the auth listener updates the model here.
   return (
@@ -63,6 +66,8 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       teams={roomModel.teams}
       startBlockedReason={roomModel.startBlockedReason}
       canPractice={Boolean(props.practice.readyTeams.length)}
+      practicePending={roomModel.practicePending}
+      onPractice={props.practice.open}
       roundStarting={roomModel.roundStarting}
       voteStatus={roomModel.voteStatus}
       ballot={hosting ? roomModel.voteDisplay : null}

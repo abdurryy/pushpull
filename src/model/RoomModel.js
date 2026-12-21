@@ -93,6 +93,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     lobbyEventCount: 0,
     voteRequest: null,
     pauseRequest: null,
+    practicePending: false,
     resumedUntil: null,
     voteSubmission: null,
     rematchSubmission: null,
@@ -148,6 +149,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     get teamSelectionOpen() {
       const phase = this.liveMatch?.phase;
       return this.joined && (!phase || phase === "lobby" || (phase === "results" && this.votedRound?.matchComplete === true));
+    },
+
+    get practiceAllowed() {
+      const phase = this.liveMatch?.phase;
+      return !this.activeTest && (!phase || phase === "lobby");
+    },
+
+    get practiceActive() {
+      const epoch = this.room?.hostInputEpoch;
+      return Boolean(epoch && this.room.practiceHostEpoch === epoch && this.room.hostOnline && this.practiceAllowed);
     },
 
     get canStart() {
@@ -697,6 +708,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       // roster on screen may already be stale, so a round must not start from it.
       if (this.reconnectingHost) return "Reconnecting this screen to the room… Start works again once it is back.";
       if (this.hostRecovery === "clearing") return "Waiting for the phones to clear their steering…";
+      if (this.practiceActive || this.practicePending) return "End steering practice to start a match.";
       // The roster on screen still shows the guest being removed, so a round must wait for the removal.
       if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
       return this.teamStartBlockedReason;
@@ -725,6 +737,24 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.seatRestoreRequested = false;
       if (this.role === "player" || this.seatRestore) this.leaveRoom();
       if (inviteCode !== null) this.setCodeInput(inviteCode);
+    },
+
+    async setPracticeActive(active) {
+      if (this.role !== "host" || this.reconnectingHost || this.practicePending || active === this.practiceActive) return;
+      if (active && (!this.practiceAllowed || this.loading || this.roundStarting || this.hostRecovery === "clearing"
+        || (this.teams.a.length !== TEAM_SIZE && this.teams.b.length !== TEAM_SIZE))) return;
+      const { code, requestId } = this;
+      this.error = null;
+      this.practicePending = true;
+      try {
+        await sync.setPracticeHostEpoch(code, active ? this.room.hostInputEpoch : null);
+      } catch (error) {
+        if (this.requestId === requestId) this.setError(error);
+      } finally {
+        runInAction(function finishPracticeWriteACB() {
+          if (model.requestId === requestId) model.practicePending = false;
+        });
+      }
     },
 
     async createRoom() {
@@ -845,6 +875,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.hostRecovery = null;
       this.voteRequest = null;
       this.pauseRequest = null;
+      this.practicePending = false;
       this.resumedUntil = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;
@@ -1136,6 +1167,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.removingUid = null;
       this.voteRequest = null;
       this.pauseRequest = null;
+      this.practicePending = false;
       this.resumedUntil = null;
       this.voteForecast = null;
       this.votedRoundStarted = null;

@@ -80,12 +80,23 @@ async function checkRoomController(browser, phone, url) {
   await phone.getByRole("button", { name: "Join room" }).tap();
   await phone.getByRole("button", { name: "Team A", exact: true }).tap();
   await phone.getByText("You're on Team A.", { exact: true }).waitFor();
+  const partner = await openPhone(browser);
+  await partner.goto(url + "play/login");
+  await signIn(partner, "partner-" + playerEmail, "Partner");
+  await partner.getByText("Partner", { exact: true }).waitFor();
+  await partner.goto(new URL(invite, url).href);
+  await partner.getByRole("button", { name: "Join room" }).tap();
+  await partner.getByRole("button", { name: "Team A", exact: true }).tap();
+  await partner.getByText("You're on Team A.", { exact: true }).waitFor();
+
+  await host.goto(url + "tv");
   await phone.setViewportSize(landscape);
-  await phone.getByRole("button", { name: "Practice steering" }).tap();
+  await host.getByRole("button", { name: "Practice steering", exact: true }).click();
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
   const actions = phone.getByRole("group", { name: "Actions" });
   assert.equal((await stick.boundingBox()).x > (await actions.boundingBox()).x, true);
   assert.equal(await phone.getByRole("button", { name: "Dash" }).count(), 0);
+  await partner.close();
 }
 
 async function checkProfileRecovery(phone) {

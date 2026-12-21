@@ -61,6 +61,10 @@
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && newData.exists()",
           ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)"
         },
+        "practiceHostEpoch": {
+          ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now",
+          ".validate": "newData.isString() && newData.val() == root.child('rooms').child($code).child('hostInputEpoch').val()"
+        },
         "matchFormat": {
           ".write": "auth != null && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && newData.exists()",
           ".validate": "newData.hasChildren(['bestOf', 'locked'])",

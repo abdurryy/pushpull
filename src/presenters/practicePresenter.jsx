@@ -3,7 +3,7 @@ import { observer } from "mobx-react-lite";
 import { COLUMNS, ROWS, TICK_MS } from "../model/doubleSnakeRules.js";
 import { PracticeView } from "../views/practiceView.jsx";
 
-export const PracticePresenter = observer(function PracticePresenter({ model, room }) {
+export const PracticePresenter = observer(function PracticePresenter({ model, room, direct }) {
   return (
     <PracticeView
       columns={COLUMNS}
@@ -23,7 +23,10 @@ export const PracticePresenter = observer(function PracticePresenter({ model, ro
       retry={model.retry}
       reconnecting={room.reconnectingHost || room.hostRecovery === "clearing"}
       error={room.error}
-      canStartRound={room.canStart}
+      active={room.practiceActive}
+      pending={room.practicePending}
+      direct={direct}
+      onOpen={model.open}
       onStart={model.start}
       onExit={model.exit}
     />
