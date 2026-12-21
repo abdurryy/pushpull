@@ -1,5 +1,4 @@
-/* View styles: lay out the device choices and shared game board on the landing page. */
-
+/* View styles: device choices beside a TV that previews the eight game modes. */
 .home {
   display: grid;
   grid-template-rows: auto 1fr;
@@ -10,11 +9,13 @@
   margin-inline: auto;
   padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
     max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  font-size: var(--tv-text);
+  overflow-wrap: anywhere;
 }
 
 .home-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
 }
@@ -24,7 +25,7 @@
   align-items: center;
   gap: var(--space-2);
   min-height: var(--hit-min);
-  font: var(--weight-display) var(--text-body) / 1.25 var(--font-display);
+  font: var(--weight-display) var(--tv-text) / 1.25 var(--font-display);
   white-space: nowrap;
 }
 
@@ -33,7 +34,7 @@
 }
 
 .home-account > * {
-  justify-self: end;
+  margin-inline-start: auto;
 }
 
 .home-account > .button {
@@ -49,270 +50,318 @@
 }
 
 .home-account > .status-message-error {
-  grid-column: 1 / -1;
-  max-width: 42ch;
+  flex-basis: 100%;
+  justify-items: end;
 }
 
 .home-hero,
-.home-intro,
-.home-choices {
+.home-intro {
   display: grid;
+  align-content: center;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .home-hero {
-  align-content: center;
-  gap: var(--space-4);
+  gap: var(--space-6);
+  padding-bottom: var(--space-5);
 }
 
-.home-intro {
-  align-content: center;
-  gap: var(--space-3);
+.home-race {
+  width: 100%;
+  fill: var(--color-ink);
+  font: var(--weight-display) var(--text-large) var(--font-display);
 }
 
-.home-title {
-  display: grid;
+.home-orange {
+  color: var(--color-team-a);
+}
+
+.home-blue {
+  color: var(--color-team-b);
+  fill: var(--color-team-b-ink);
+}
+
+.home-intro h1,
+.home-panel h2 {
   margin: 0;
-  font: var(--weight-display) var(--text-hero) / 1.12 var(--font-display);
+  font: var(--weight-display) var(--text-hero) / 1.1 var(--font-display);
+  text-wrap: balance;
 }
 
-.home-title-snake {
-  letter-spacing: var(--space-1);
-}
-
-.home-lead {
+.home-intro p {
+  margin: 0;
   max-width: 42ch;
-  margin: 0;
-  overflow-wrap: anywhere;
   color: var(--color-muted);
+  text-wrap: balance;
 }
 
 .home-choices {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  max-width: var(--phone-max-width);
+  gap: var(--space-3);
 }
 
 .home-choices .button {
-  padding: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+  gap: var(--space-1);
 }
 
-/* Each choice names the device, then what that device becomes during a game. */
-.home-choice-label {
-  display: grid;
-  min-width: 0;
+.home-choices .icon,
+.home-controls .icon {
+  font-size: max(var(--text-title), var(--tv-title) / 1.5);
 }
 
-.home-choice-role {
-  font-size: var(--text-small);
-  font-weight: var(--weight-regular);
+.home-text-only .icon,
+.home:not(.home-text-only) .home-control-label {
+  display: none;
 }
 
-/* A choice card has two lines. On hover, underline only its name, not the role under it. */
-@media (hover: hover) {
-  .home-choices .home-choice:hover:not(:focus-visible) {
-    text-decoration: none;
-  }
-
-  .home-choices .home-choice:hover:not(:focus-visible) .home-choice-name {
-    text-decoration: underline;
-    text-decoration-thickness: var(--focus-offset);
-  }
+.home-text-only .home-controls .button {
+  padding-inline: var(--space-1);
 }
 
-.home-extras a:active {
-  text-decoration-thickness: var(--focus-offset);
-}
-
-.home-choice > .icon {
-  flex: none;
-  font-size: var(--text-large);
-}
-
-.home-extras {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, max-content));
-  column-gap: var(--space-4);
-}
-
-.home-extras a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--hit-min);
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
-}
-
-.home-preview {
-  display: grid;
-  gap: var(--space-2);
+/* The bezel and feet belong to the TV. Keep its controls clear of the gameplay. */
+.home-tv {
+  position: relative;
+  isolation: isolate;
   box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius);
-  background: var(--color-surface);
+  padding: var(--space-2);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  border-radius: calc(var(--radius) * 2);
 }
 
-.home-preview-header {
+.home-tv::before,
+.home-tv::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: calc(-1 * var(--space-3));
+  width: 10%;
+  height: var(--space-5);
+  border-radius: var(--radius-small);
+  background: var(--color-ink);
+}
+
+.home-tv::before {
+  left: 12%;
+  transform: skew(-25deg);
+}
+
+.home-tv::after {
+  right: 12%;
+  transform: skew(25deg);
+}
+
+.home-screen {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 752 / 540;
+  background: var(--color-bg);
+  border-radius: var(--radius);
+}
+
+.home-screen .image-skeleton-image {
+  object-fit: contain;
+}
+
+.home-panel {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-.home-preview-header > span {
-  font: var(--weight-display) var(--text-body) / 1.25 var(--font-display);
-}
-
-.home-teams {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) var(--space-1);
 }
 
-.home-teams .team-chip {
-  padding-inline: var(--space-2);
+.home-panel > [aria-live] {
+  flex: 1 1 9ch;
 }
 
-.home-preview-copy {
-  margin: 0;
-  color: var(--color-muted);
-  text-wrap: pretty;
+.home-panel h2 {
+  font-size: var(--tv-text);
+  line-height: 1.25;
 }
 
-@media (34rem <= width < 60rem) and (orientation: landscape) {
+.home-controls {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.home-controls .button {
+  min-width: var(--hit-min);
+  padding: var(--space-2);
+  background: var(--color-bg);
+  border-radius: var(--radius-round);
+}
+
+.home-controls .button:focus-visible {
+  outline-color: var(--color-surface);
+}
+
+.home-controls .home-motion {
+  background: transparent;
+  color: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-controls .home-motion {
+    display: none;
+  }
+
+  .home-screen {
+    aspect-ratio: 2;
+  }
+}
+
+@media (min-height: 46rem) and (orientation: portrait) {
+  .home-intro h1 {
+    font-size: clamp(var(--text-hero), 10vw, calc(var(--text-hero) * 1.25));
+  }
+}
+
+@media (min-width: 40rem) and (orientation: landscape) {
   .home {
-    max-width: calc(var(--phone-max-width) * 2);
-    padding-inline: max(var(--space-5), env(safe-area-inset-left)) max(var(--space-5), env(safe-area-inset-right));
+    max-width: min(210svh, calc(var(--phone-max-width) * 8));
+    padding: var(--space-5) max(var(--tv-safe), env(safe-area-inset-right))
+      var(--space-5) max(var(--tv-safe), env(safe-area-inset-left));
   }
 
   .home-hero {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     align-items: center;
+    gap: var(--tv-safe);
+    padding-bottom: var(--space-7);
+  }
+
+  .home-intro h1 {
+    font-size: min(4vw, var(--tv-score));
+  }
+
+  .home-tv {
+    justify-self: center;
+    max-width: 94svh;
+    padding: var(--space-3);
+  }
+
+  .home-panel {
+    padding: var(--space-3) var(--space-2) var(--space-1);
+  }
+}
+
+@media (min-width: 72rem) and (orientation: landscape) {
+  .home {
+    padding-block: 5svh;
+  }
+
+  .home-intro {
     gap: var(--space-5);
   }
-}
 
-@media (min-width: 60rem) {
-  .home {
-    --home-max-width: calc(var(--phone-max-width) * 4);
-    gap: var(--space-6);
-    max-width: var(--home-max-width);
-    padding: var(--space-6) min(var(--tv-safe), calc(var(--home-max-width) * 0.05));
+  .home-intro p,
+  .home-choices,
+  .home-panel h2 {
+    font-size: max(var(--text-large), var(--tv-text));
   }
 
-  .home-hero {
-    align-self: center;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: center;
-    gap: var(--space-7);
+  .home-choices .button,
+  .home-controls .button {
+    padding: var(--space-4);
   }
 
-  .home-title {
-    font-size: max(var(--text-hero), var(--tv-title));
-  }
-
-  .home-preview {
-    justify-self: end;
-    width: min(100%, calc(100svh * 1.05));
-    padding: var(--space-5);
-  }
-}
-
-@media (min-width: 60rem) and (max-height: 42rem) {
-  .home {
-    gap: var(--space-4);
-    padding-block: var(--space-4);
-  }
-}
-
-/* In short viewports the board scales down before the controls or copy do. */
-@media (max-height: 42rem) and (orientation: portrait), (max-height: 29rem) and (orientation: landscape) {
-  .home {
+  .home-choices .button,
+  .home-controls {
     gap: var(--space-2);
-    padding-block: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-bottom));
+  }
+
+  .home-tv {
+    padding: var(--space-4);
+  }
+
+  .home-panel {
+    padding: var(--space-4) var(--space-2) 0;
+  }
+}
+
+/* Leave room for a sign-in error above the preview in short laptop windows. */
+@media (max-height: 60rem) and (orientation: landscape) {
+  .home {
+    padding-block: var(--space-4);
+    gap: var(--space-2);
   }
 
   .home-hero {
-    gap: var(--space-3);
+    padding-bottom: var(--space-5);
+  }
+
+  .home-tv {
+    max-width: 90svh;
+  }
+}
+
+@media (max-height: 30rem) and (orientation: landscape), (max-height: 48rem) and (orientation: portrait) {
+  .home {
+    padding-block: max(var(--space-1), env(safe-area-inset-top)) max(var(--space-1), env(safe-area-inset-bottom));
+    gap: var(--space-1);
   }
 
   .home-intro {
     gap: var(--space-2);
   }
 
-  /* The two-line choices keep their 48px hit area on padding this tight. */
-  .home-choices .button {
-    padding-block: var(--space-1);
+  .home-hero {
+    padding-bottom: var(--space-3);
   }
 
-  .home-preview {
-    gap: var(--space-1);
+  .home-panel {
+    padding: var(--space-2) 0 0;
+  }
+
+  .home:has(.home-account .status-message-error) .home-race {
+    display: none;
+  }
+}
+
+@media (orientation: portrait) {
+  .home:has(.home-account .status-message-error) .home-hero {
+    gap: var(--space-2);
+  }
+}
+
+@media (max-height: 48rem) and (orientation: portrait) {
+  .home-hero {
+    gap: var(--space-2);
+  }
+
+  .home-race {
+    width: 65%;
+  }
+
+  .home-tv {
+    justify-self: center;
+    max-width: 51svh;
+  }
+}
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  .home-hero {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .home-tv {
+    max-width: 80svh;
     padding: var(--space-2);
   }
 
-  .home-preview .game-board {
-    justify-self: center;
-  }
-}
-
-@media (max-height: 42rem) and (orientation: portrait) {
-  .home-preview .game-board {
-    width: clamp(min(100%, calc(var(--space-8) * 2)), calc(100svh - var(--space-8) * 5.5), 100%);
-  }
-
-  .home:has(.status-message-error) .home-preview .game-board {
-    width: clamp(min(100%, calc(var(--space-8) * 2)), calc(100svh - var(--space-8) * 6.5), 100%);
-  }
-}
-
-@media (max-height: 33rem) and (orientation: portrait), (34rem <= width < 40rem) and (orientation: landscape) {
-  .home-title {
-    font-size: var(--text-title);
-  }
-}
-
-@media (max-height: 33rem) and (orientation: portrait) {
-  .home-hero {
-    gap: var(--space-2);
-  }
-
-  .home-intro {
-    gap: var(--space-1);
-  }
-}
-
-@media (max-height: 29rem) and (orientation: landscape) and (min-width: 34rem) {
-  .home-preview {
-    justify-self: end;
-    width: min(100%, calc(100svh * 0.82));
-  }
-
-  .home-preview .game-board {
-    width: min(100%, calc(100svh * 0.64));
-  }
-
-  .home:has(.status-message-error) .home-preview .game-board {
-    width: min(100%, calc(100svh * 0.52));
-  }
-}
-
-@media (min-width: 80rem) and (orientation: landscape) {
-  /* The TV scale follows the viewport until the centered home layout stops growing. */
-  .home,
-  .home-logo,
-  .home-preview-header > span,
-  .home-choice > .icon,
-  .home-choice-role {
-    font-size: min(var(--tv-text), calc(var(--home-max-width) * 0.0125));
-  }
-
-  .home-title {
-    font-size: min(var(--tv-score), calc(var(--home-max-width) * 0.0375));
+  .home:has(.home-account .status-message-error) .home-screen {
+    max-height: 46svh;
   }
 
   .home-choices .button {
-    padding: var(--space-3) var(--space-4);
+    padding-inline: var(--space-1);
   }
 }

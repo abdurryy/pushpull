@@ -86,23 +86,51 @@ async function checkKeyboardWraparound(page, baseUrl) {
   await page.getByText("Round 2", { exact: true }).waitFor();
 }
 
-async function checkRoutes(page, baseUrl) {
-  console.log("Checking /");
+async function checkHome(page, baseUrl) {
+  console.log("Checking device choices and game previews");
   await page.goto(baseUrl);
-  await page.getByRole("heading", { level: 1, name: /Two friends.*One snake/ }).waitFor();
+  await page.getByRole("heading", { level: 1, name: /Four friends.*Two snakes/ }).waitFor();
+  assert.equal(await page.locator('a[href="/room"], a[href="/demo"], a[href="/components"]').count(), 0);
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.equal(await page.evaluate(function pageWidthACB() { return document.documentElement.scrollWidth; }), 360);
 
-  await openFromHome(page, baseUrl, "/demo", /^Keyboard demo$/);
+  const preview = page.getByRole("region", { name: "Game previews" });
+  const next = preview.getByRole("button", { name: "Next mode" });
+  await preview.getByRole("button", { name: "Previous mode" }).click();
+  await preview.getByText("Mode 8 of 8").waitFor();
+  await next.press("Enter");
+  await preview.getByRole("heading", { name: "Double Snake" }).waitFor();
+  await preview.locator('img[src="/modes/double-snake.gif"]').waitFor();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await preview.getByRole("button", { name: "Show still images" }).waitFor({ state: "hidden" });
+  await page.waitForFunction(function stillReadyACB() {
+    const image = document.querySelector(".home-screen img");
+    return image?.currentSrc.endsWith("/double-snake.svg") && image.naturalWidth > 0;
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await openFromHome(page, baseUrl, "/tv", /^Host on TV$/);
+  await page.getByText("Sign in to host a room on this screen.").waitFor();
+  await openFromHome(page, baseUrl, "/play/login", /^Join on phone$/);
+  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+}
+
+async function checkRoutes(page, baseUrl) {
+  await checkHome(page, baseUrl);
+
+  await page.goto(new URL("/demo", baseUrl).href);
   await page.getByRole("img", { name: "Empty game board" }).waitFor();
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByRole("status").getByText("Round 1", { exact: true }).waitFor();
 
   await checkKeyboardWraparound(page, baseUrl);
 
-  await openFromHome(page, baseUrl, "/components", /^Component gallery$/);
+  await page.goto(new URL("/components", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();
 
-  await openFromHome(page, baseUrl, "/play/login", /^Use phone\b/);
-  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+  await page.goto(new URL("/room", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Host a room" }).waitFor();
 
   console.log("Checking /profile while signed out");
   await page.goto(new URL("/profile", baseUrl).href);

@@ -1,47 +1,131 @@
-// View: introduces Push/Pull and lets visitors choose this device's role.
+// View: choose a device and browse gameplay without changing the room's mode.
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "./homeView.css";
 import { AccountSignIn } from "./accountSignIn.jsx";
-import { GameBoard } from "./gameBoard.jsx";
+import { ImageSkeleton } from "./imageSkeleton.jsx";
+import { modeArt } from "./modeArt.js";
+import { modeName } from "./modeCopy.js";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
-import { TeamChip } from "./teamChip.jsx";
 
-// A sample turn shows one pair agreeing and the other pair pulling apart.
-const PREVIEW_SNAKES = [
-  {
-    team: "a",
-    heading: "right",
-    body: [
-      { x: 5, y: 2 },
-      { x: 4, y: 2 },
-      { x: 3, y: 2 },
-      { x: 2, y: 2 },
-      { x: 2, y: 3 },
-      { x: 2, y: 4 },
-      { x: 3, y: 4 },
-    ],
-  },
-  {
-    team: "b",
-    heading: "left",
-    torn: true,
-    body: [
-      { x: 8, y: 5 },
-      { x: 9, y: 5 },
-      { x: 10, y: 5 },
-      { x: 11, y: 5 },
-      { x: 11, y: 4 },
-      { x: 11, y: 3 },
-      { x: 10, y: 3 },
-    ],
-  },
-];
+const previews = Object.keys(modeArt);
 
-const PREVIEW_APPLES = [{ x: 8, y: 2 }, { x: 5, y: 6 }];
-const PREVIEW_INPUTS = { a: ["right", "right"], b: ["up", "down"] };
+// Both teams look at the same apple. Rotate the second snake, keeping its letter upright.
+function Snake({ team }) {
+  const flipped = team === "B";
+  return (
+    <g className={flipped ? "home-blue" : "home-orange"} transform={flipped ? "rotate(180 240 60)" : undefined}>
+      <path d="M22 48V41Q22 22 42 22H60Q80 22 80 43V76Q80 97 101 97H120Q139 97 139 77V70Q139 51 158 51H181"
+        fill="none" stroke="currentColor" strokeWidth="40" strokeLinecap="round" />
+      <path d="M35 17l5 5-5 5m10-10 5 5-5 5M75 53l5 5 5-5m-10 10 5 5 5-5m49 17 5-5 5 5"
+        stroke="var(--color-surface)" strokeOpacity=".4" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <text x="109" y="105" textAnchor="middle" transform={flipped ? "rotate(180 109 97)" : undefined}>{team}</text>
+      <rect x="149" y="26" width="57" height="50" rx="25" fill="currentColor" />
+      <circle cx="181" cy="38" r="13" fill="var(--color-surface)" />
+      <circle cx="181" cy="64" r="13" fill="var(--color-surface)" />
+      <circle cx="186" cy="42" r="7" fill="var(--color-ink)" />
+      <circle cx="187" cy="63" r="7" fill="var(--color-ink)" />
+    </g>
+  );
+}
+
+function SnakeRace() {
+  return (
+    <svg className="home-race" viewBox="0 0 480 120" aria-hidden="true">
+      <Snake team="A" />
+      <Snake team="B" />
+      <g stroke="var(--color-ink)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M240 52q1-12-9-18" fill="none" />
+        <path d="M240 48q0-16 17-16-1 16-17 16" fill="var(--color-success)" />
+        <path d="M240 53c-29-17-30 38 0 29 30 9 29-46 0-29Z" fill="var(--color-apple)" />
+        <path d="M227 63q0-4 4-5" stroke="var(--color-surface)" />
+        <path d="M210 27l-6-9m14 4-2-12m54 83 6 9m-14-4 2 12" />
+      </g>
+    </svg>
+  );
+}
+
+function ModePreview() {
+  const [index, setIndex] = useState(0);
+  const [still, setStill] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const id = previews[index];
+  const name = modeName(id);
+  const art = modeArt[id];
+
+  function previousACB() {
+    setIndex(index === 0 ? previews.length - 1 : index - 1);
+  }
+
+  function nextACB() {
+    setIndex(index === previews.length - 1 ? 0 : index + 1);
+  }
+
+  function toggleMotionACB() {
+    setStill(!still);
+  }
+
+  function retryACB() {
+    setAttempt(attempt + 1);
+  }
+
+  const unavailable = (
+    <StatusMessage kind="error" onRetry={retryACB}>Preview unavailable.</StatusMessage>
+  );
+  const stillImage = (
+    <ImageSkeleton className="home-screen" src={art.src} alt={art.alt} fallback={unavailable} />
+  );
+
+  return (
+    <section className="home-tv" aria-label="Game previews">
+      <ImageSkeleton
+        key={attempt}
+        className="home-screen"
+        src={still ? art.src : art.clip}
+        stillSrc={art.src}
+        alt={name + " game board with Team A and Team B."}
+        fallback={still ? unavailable : stillImage}
+      />
+      <div className="home-panel">
+        <div aria-live="polite" aria-atomic="true">
+          <span className="numbers">Mode {index + 1} of {previews.length}</span>
+          <h2>{name}</h2>
+        </div>
+        <div className="home-controls">
+          <button type="button" className="button button-secondary home-motion" onClick={toggleMotionACB}
+            aria-label={still ? "Play previews" : "Show still images"}>
+            <span className="icon" translate="no" aria-hidden="true">{still ? "play_arrow" : "pause"}</span>
+            <span className="home-control-label">{still ? "Play" : "Still"}</span>
+          </button>
+          <button type="button" className="button button-secondary" onClick={previousACB} aria-label="Previous mode">
+            <span className="icon" translate="no" aria-hidden="true">arrow_back</span>
+            <span className="home-control-label">Prev</span>
+          </button>
+          <button type="button" className="button button-secondary" onClick={nextACB} aria-label="Next mode">
+            <span className="icon" translate="no" aria-hidden="true">arrow_forward</span>
+            <span className="home-control-label">Next</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function HomeView(props) {
+  const [iconsReady, setIconsReady] = useState(false);
+
+  // Keep short labels if the icon font is blocked instead of printing names like "arrow_forward".
+  useEffect(function loadIconsACB() {
+    const styles = getComputedStyle(document.documentElement);
+    const font = styles.getPropertyValue("--text-body") + " " + styles.getPropertyValue("--font-icons");
+    document.fonts.load(font).then(function loadedACB(faces) {
+      setIconsReady(faces.length > 0);
+    }).catch(function failedACB() {
+      setIconsReady(false);
+    });
+  }, []);
+
   function renderAccountAction() {
     if (!props.authChecked) {
       return <StatusMessage>Checking sign-in…</StatusMessage>;
@@ -58,7 +142,7 @@ export function HomeView(props) {
   }
 
   return (
-    <main className="home">
+    <main className={iconsReady ? "home" : "home home-text-only"}>
       <header className="home-header">
         <div className="home-logo" translate="no">
           <PushMark variant="entry" />
@@ -69,55 +153,21 @@ export function HomeView(props) {
 
       <div className="home-hero">
         <section className="home-intro" aria-labelledby="home-title">
-          <h1 id="home-title" className="home-title">
-            <span>Two friends.</span>
-            <span>One <span className="home-title-snake">snake</span>.</span>
-          </h1>
-          <p className="home-lead">
-            Four friends, one TV. Two of you steer each snake, so you have to agree which way to go.
-          </p>
-
+          <SnakeRace />
+          <h1 id="home-title">Four friends.<br />Two snakes.</h1>
+          <p>Two phones steer each snake. Can you agree before you hit the wall?</p>
           <nav className="home-choices" aria-label="Choose this device’s role">
-            <Link className="button home-choice" to="/tv">
+            <Link className="button" to="/tv">
               <span className="icon" translate="no" aria-hidden="true">tv</span>
-              <span className="home-choice-label">
-                <span className="home-choice-name">Play on TV</span>
-                <span className="home-choice-role">Shared board</span>
-              </span>
+              Host on TV
             </Link>
-            <Link className="button button-secondary home-choice" to="/play/login">
+            <Link className="button button-secondary" to="/play/login">
               <span className="icon" translate="no" aria-hidden="true">smartphone</span>
-              <span className="home-choice-label">
-                <span className="home-choice-name">Use phone</span>
-                <span className="home-choice-role">Your controller</span>
-              </span>
+              Join on phone
             </Link>
-          </nav>
-          <nav className="home-extras" aria-label="Demo and testing">
-            <Link to="/room">Host a room playtest</Link>
-            <Link to="/demo">Keyboard demo</Link>
-            <Link to="/components">Component gallery</Link>
           </nav>
         </section>
-
-        <figure className="home-preview">
-          <figcaption className="home-preview-header">
-            <span>Double Snake</span>
-            <div className="home-teams">
-              <TeamChip team="a" />
-              <TeamChip team="b" />
-            </div>
-          </figcaption>
-          <GameBoard
-            columns={14}
-            rows={8}
-            snakes={PREVIEW_SNAKES}
-            apples={PREVIEW_APPLES}
-            inputs={PREVIEW_INPUTS}
-            label="Team A steers its snake toward an apple. Team B’s two players steer in opposite directions, stopping their snake."
-          />
-          <p className="home-preview-copy">Team A agrees. Team B pulls apart.</p>
-        </figure>
+        <ModePreview />
       </div>
     </main>
   );
