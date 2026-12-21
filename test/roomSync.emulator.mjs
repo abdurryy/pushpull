@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase/app";
-import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, serverTimestamp, set } from "firebase/database";
+import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
@@ -825,6 +825,8 @@ async function checkCompleteBallot() {
   await assert.rejects(set(ref(phones[3].db, votePath), { choice: "first" }), /permission.denied/i);
   await eventually(() => host.model.liveMatch?.phase === "playing");
 
+  const expiredResults = { phase: "results", ["rounds/" + id + "/readyClosesAt"]: Date.now() - 1000 };
+  await assert.rejects(update(ref(host.db, roomPath + "/match"), expiredResults), /permission.denied/i);
   await host.model.finishVotedRound(id, false, true);
   await eventually(() => host.model.liveMatch?.phase === "results" && phones.every(phone => phone.model.readyWindowRoundId === id));
   const deadline = host.model.nextRoundReadyDeadline;

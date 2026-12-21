@@ -1180,6 +1180,8 @@ test("three rounds keep their distinct vote winners and launch once with the sam
       assert.deepEqual(model.readyPlayerIds, ["ada", "max", "bo"]);
       assert.equal(model.readyWait.names, "Kim");
       game.playNextRound();
+      game.tick();
+      assert.equal(model.voteRequest, null, "No vote is requested while Kim is waiting");
       assert.equal(model.liveMatch.phase, "results");
 
       if (index === 1) {

@@ -1023,7 +1023,10 @@ async function playRoom(browser, baseUrl, options) {
     await captureJoinScreen(host, "ready-waiting-for-kim");
     assert.equal(await host.getByRole("button", { name: "Continue now" }).isDisabled(), true);
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
+    const deadline = await host.evaluate(() => window.roomModel.nextRoundReadyDeadline);
     await openTestBallot(host, [phones[3]], null);
+    const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
+    assert.ok(openedAt < deadline, "The fourth Ready opens the vote before the deadline");
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");

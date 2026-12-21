@@ -262,11 +262,11 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, 
 
 function useBetweenRoundReady(roundId, autoReady, active, paused, onReady) {
   useEffect(function watchReadinessACB() {
-    if (!roundId || !autoReady || !onReady) return;
+    if (!roundId || !onReady) return;
     const landscape = window.matchMedia("(orientation: landscape)");
     function updateReadyACB() {
       if (!active || paused || document.hidden || !landscape.matches) onReady(false);
-      else onReady(true);
+      else if (autoReady) onReady(true);
     }
     function clearReadyACB() { onReady(false); }
 
