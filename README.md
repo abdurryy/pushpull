@@ -17,6 +17,10 @@ A party game for four friends, two teams and one shared screen. Group project fo
 
 If the lookup is unavailable, the demo shows a status message and you can still start a round.
 
+## Course submission
+
+See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md) and the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the eight released modes and their controls.
+
 ## About
 
 Push/Pull turns a large screen into a game board and phones into controllers. Four players split into two teams. **Both players in a team steer the same snake with their own joystick.** Pushing the same way moves the snake, opposite directions cancel, and an idle stick lets the partner steer.
@@ -50,7 +54,7 @@ Copy `.env.example` to `.env.local` and fill in the Firebase web config (Firebas
 Without Firebase config, the home screen and the TV weather search still work and sign-in shows a setup message. Rooms also need `VITE_FIREBASE_DATABASE_URL`. Sign in from the home page and choose **View profile** to see your account at `/profile`.
 
 ```sh
-npm install
+npm ci
 npm run dev      # http://localhost:8080
 npm run build    # production build in dist/ (not minified, a course rule)
 ```
@@ -63,7 +67,7 @@ Building a screen? Open http://localhost:8080/components first: it shows every s
 
 ### Room playtest
 
-On the host screen, open `/room` directly, sign in with Google, and create a room. On four phones, choose **Join on phone** on the homepage, sign in with four separate accounts, and enter the host's code. You can also share **Open phone invite** from the host lobby to prefill the code on a phone. Put two players on each team and open their controllers. On the host, open the game board and start the round. Hold opposite directions on one team to stop its snake.
+Open [the TV lobby](https://pushpull.live/tv), sign in with Google and create a room. Join on four phones with separate Google accounts, using the QR code or the room code. Put two players on each team. Select **Start match** on the TV and have everyone vote for a mode. Hold opposite directions on one team to stop its snake. When the round ends, open **View profile** to check the player's history.
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
@@ -73,7 +77,7 @@ When a phone drops offline, its last direction becomes idle once Firebase detect
 
 If the TV loses its connection during a round, phones clear their controls and show a recovery message. When that TV reconnects, it returns to the lobby with the score from completed rounds. Players can also go back to room setup and leave if the TV stays offline.
 
-Publish the matching Realtime Database rules with `npx firebase-tools deploy --only database --project pushpull-1df2e` before releasing a Hosting build that needs new room fields. The TV requires these rules to confirm its connection. The Hosting workflow publishes the web build.
+The [production workflow](.github/workflows/firebase-hosting.yml) publishes the Realtime Database rules before the Hosting build. Use the [deployment runbook](docs/deployment-recovery.md) to identify the release being served.
 
 A deploy reaches everyone on their next page load. The `headers` in `firebase.json` set this: the page and the manifest are `no-cache`, so the browser asks for them every time and Hosting sends them, about 400 bytes compressed for the page. The files in `/assets/` are cached for a year instead, because Vite puts the content's hash in their names, and they answer `304 Not Modified` when a browser checks. Without these headers, Hosting's default of one hour meant a fix could take an hour to reach a phone or a teammate who had opened the site already.
 
@@ -268,10 +272,10 @@ _Required in the mid-project review._
 - The TV match summary fits on one screen with the winner, both teams, the recent rounds and the host actions Rematch and Back to lobby. Players can still pick Rematch, Shuffle teams or Leave on their phones.
 - Orchard Sprint, Switcheroo, In Sync, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
 
-**Planned**
-- Run the [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) with scoring, a mode change and a rematch.
-- Finish Wraparound and Closing Walls. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Checkpoint Chase and Hot Apple.
-- Run the [formative user test](https://github.com/abdurryy/pushpull/issues/107) on the deployed app and [retest the fixes](https://github.com/abdurryy/pushpull/issues/108).
+**Release checks**
+- The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for all eight modes.
+- The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. [#108](https://github.com/abdurryy/pushpull/issues/108) tracks follow-up checks.
+- The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 
 ## Third-party components
 
