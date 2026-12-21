@@ -8,7 +8,7 @@ export function SoundToggle(props) {
 
   return (
     <button className="sound-toggle" type="button" onClick={toggleClickACB}>
-      <span className="icon" aria-hidden="true">{props.muted ? "volume_off" : "volume_up"}</span>
+      <span className="icon" translate="no" aria-hidden="true">{props.muted ? "volume_off" : "volume_up"}</span>
       {props.muted ? "Sound off" : "Sound on"}
     </button>
   );

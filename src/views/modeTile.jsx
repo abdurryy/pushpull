@@ -7,7 +7,7 @@ export function ModeTile(props) {
   const mode = props.mode;
   // A mode without a still yet shows a plain board-coloured tile with a grid icon, so the grid keeps its shape.
   const art = modeArt[mode.id];
-  const fallback = <span className="icon mode-tile-fallback" aria-hidden="true">grid_on</span>;
+  const fallback = <span className="icon mode-tile-fallback" translate="no" aria-hidden="true">grid_on</span>;
 
   function pickACB() {
     props.onPick(mode.id);
@@ -19,7 +19,7 @@ export function ModeTile(props) {
       <ImageSkeleton className="mode-tile-art" src={art?.src} alt={art ? art.alt : ""} fallback={fallback} />
       <span className="mode-tile-label">
         <span className="mode-tile-name">
-          {props.picked && <span className="icon" aria-hidden="true">check_circle</span>}
+          {props.picked && <span className="icon" translate="no" aria-hidden="true">check_circle</span>}
           {mode.label}
         </span>
         {/* Said in words, not only by the faded still, so the host never mistakes it for a mode in the vote. */}

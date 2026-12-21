@@ -89,7 +89,7 @@ export function LobbyView(props) {
           {props.hasRoom
             ? <QRCode value={joinUrl(props.code)} title={"QR code that opens the join screen for room " + props.code}
                 fgColor="var(--color-ink)" bgColor="var(--color-surface)" viewBox="0 0 256 256" />
-            : <span className="icon lobby-qr-empty" aria-hidden="true">qr_code_2</span>}
+            : <span className="icon lobby-qr-empty" translate="no" aria-hidden="true">qr_code_2</span>}
         </div>
       </section>
     );
@@ -250,7 +250,7 @@ export function LobbyView(props) {
       {/* A pop when a player joins or leaves (design.md, Game feel). The rosters show the same change. */}
       <SoundCues cues={props.lobbyEvents} />
       <header className="lobby-rail">
-        <Link className="lobby-brand" to="/"><PushMark /> PUSH/PULL</Link>
+        <Link className="lobby-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
         {renderWeather()}
       </header>
       <div className="lobby-stage">

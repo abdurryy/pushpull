@@ -25,7 +25,7 @@ function renderWeatherPartCB(part) {
     <Fragment key={part.icon}>
       {" "}
       <span className="demo-weather-part">
-        <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
+        <span className="icon" translate="no" aria-hidden="true">{part.icon}</span>{part.text}
       </span>
     </Fragment>
   );

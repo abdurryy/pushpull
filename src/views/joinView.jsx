@@ -59,7 +59,7 @@ export function JoinView(props) {
             className="button"
             to={{ pathname: "/play/login", search: props.codeInput ? "?" + new URLSearchParams({ code: props.codeInput }) : "" }}
           >
-            <span className="icon" aria-hidden="true">login</span>
+            <span className="icon" translate="no" aria-hidden="true">login</span>
             Sign in with Google
           </Link>
         </>
@@ -79,7 +79,7 @@ export function JoinView(props) {
   return (
     <main className="join">
       <header className="join-header">
-        <Link className="button button-text" to="/" aria-label="Push/Pull home"><PushMark /> PUSH/PULL</Link>
+        <Link className="button button-text" to="/" aria-label="Push/Pull home"><PushMark /> <span translate="no">PUSH/PULL</span></Link>
         {props.user && <span className="join-name">{props.user.name}</span>}
       </header>
       <div className="join-content">{renderContent()}</div>

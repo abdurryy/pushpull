@@ -6,7 +6,7 @@ import "./modeIntro.css";
 function renderActionCB(action) {
   return (
     <li key={action.id} className="mode-intro-action">
-      <span className="icon" aria-hidden="true">{action.icon}</span>
+      <span className="icon" translate="no" aria-hidden="true">{action.icon}</span>
       <span><strong>{action.label}:</strong> {action.call} {action.when}</span>
     </li>
   );

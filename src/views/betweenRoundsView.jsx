@@ -56,7 +56,7 @@ function Race({ score, winner, winsNeeded }) {
       {/* Only the team that just won the round pops. The other score did not change. */}
       <RaceCard team="a" wins={score.a} winsNeeded={winsNeeded} pop={winner === "a"} />
       <p className="between-goal">
-        <span className="icon" aria-hidden="true">emoji_events</span>
+        <span className="icon" translate="no" aria-hidden="true">emoji_events</span>
         First to {winsNeeded} wins
       </p>
       <RaceCard team="b" wins={score.b} winsNeeded={winsNeeded} pop={winner === "b"} />

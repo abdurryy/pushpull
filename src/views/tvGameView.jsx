@@ -73,7 +73,7 @@ function renderChargeCB(slot) {
   return (
     <li key={slot.id} className={"tv-game-charge" + (used ? " tv-game-charge-used" : "") + (waiting ? " tv-game-charge-waiting" : "")}
       aria-label={label}>
-      <span className="icon" aria-hidden="true">{slot.icon}</span>
+      <span className="icon" translate="no" aria-hidden="true">{slot.icon}</span>
       {slot.charges > 1 && <span className="numbers" aria-hidden="true">{slot.charges}</span>}
     </li>
   );
@@ -89,7 +89,7 @@ const stopCopy = {
 function renderActionStateCB(actionState) {
   return (
     <span key={actionState.text} className="tv-game-progress tv-game-action-state">
-      <span className="icon" aria-hidden="true">{actionState.icon}</span>{actionState.text}
+      <span className="icon" translate="no" aria-hidden="true">{actionState.icon}</span>{actionState.text}
     </span>
   );
 }
@@ -172,7 +172,7 @@ function playWeather(weather) {
 function renderConditionCB(part) {
   return (
     <span key={part.icon} className="tv-game-condition">
-      <span className="icon" aria-hidden="true">{part.icon}</span>{part.text}
+      <span className="icon" translate="no" aria-hidden="true">{part.icon}</span>{part.text}
     </span>
   );
 }
