@@ -290,6 +290,10 @@
   line-height: 1.25;
 }
 
+.lobby-next > .status-message-success {
+  font-size: var(--tv-text);
+}
+
 .lobby-next .status-message-text {
   text-wrap: balance;
 }
@@ -305,7 +309,7 @@
   gap: var(--space-3);
 }
 
-/* The one primary button is as big as the status next to it. */
+/* Keep the primary action easy to spot from the sofa. */
 .lobby-next > .button,
 .lobby-actions > .button:not(.button-secondary, .button-text) {
   min-height: calc(var(--hit-min) * 1.5);

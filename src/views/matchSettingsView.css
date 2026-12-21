@@ -1,37 +1,11 @@
-/* View styles: the host's preset and best-of controls at the TV text size. */
+/* View styles: the host's match length and mode controls at the TV text size. */
 .match-settings {
-  display: grid;
+  display: flex;
   flex-basis: 100%;
-  grid-template-columns: minmax(0, 1fr) auto;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
   gap: var(--space-2) var(--space-5);
-}
-
-/* The TV lobby has no height to spare (design.md, Laptop hosts), so Best of and Mode format stack
-   beside the tall preset cards instead of taking full-width rows of their own. */
-.match-settings-column {
-  display: grid;
-  align-content: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.match-settings-presets {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.match-settings-preset.button {
-  display: grid;
-  justify-content: start;
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  text-align: start;
-}
-
-.match-settings-preset > span {
-  font-weight: var(--weight-regular);
 }
 
 /* Keep the manual lengths grouped beside their current win target. */
@@ -92,7 +66,7 @@
   font-weight: var(--weight-regular);
 }
 
-/* Without a playlist the line is empty, and it should not add a gap under the presets. */
+/* Keep the next mode on the settings row only when a playlist has one. */
 .match-settings-next:empty {
   display: none;
 }

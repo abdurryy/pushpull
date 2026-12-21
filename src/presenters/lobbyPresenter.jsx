@@ -15,7 +15,6 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   const hosting = roomModel.role === "host";
   // Best of 1, 3, 5 or 7 for this room, and whether a started match has locked it.
   const matchSettings = demoModel.matchSettingsFor(roomModel.code);
-  const preset = demoModel.presetFor(roomModel.code);
   const playlist = demoModel.playlistSettingsFor(roomModel.code);
 
   function createRoomACB() {
@@ -32,10 +31,6 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
 
   function chooseBestOfACB(bestOf) {
     demoModel.setMatchLength(bestOf, roomModel.code);
-  }
-
-  function choosePresetACB(id) {
-    demoModel.applyPreset(id, roomModel.code);
   }
 
   function chooseFormatACB(format) {
@@ -84,8 +79,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       matchStarted={matchSettings.locked}
       matchSettings={<MatchSettingsView options={matchSettings.options} bestOf={matchSettings.bestOf}
         winsNeeded={matchSettings.winsNeeded} locked={matchSettings.locked}
-        starting={roomModel.roundStarting} presets={demoModel.presetOptions}
-        preset={preset} onChoosePreset={choosePresetACB} onChooseBestOf={chooseBestOfACB}
+        starting={roomModel.roundStarting} onChooseBestOf={chooseBestOfACB}
         playlist={playlist} onChooseFormat={chooseFormatACB} onTogglePlaylistMode={togglePlaylistModeACB} />}
       onCreateRoom={createRoomACB}
       onRetryRestore={roomModel.retryRestore}
