@@ -777,20 +777,38 @@ async function checkTiedVote(host, phones, baseUrl) {
   await Promise.all(phones.map(rotateControllerWithSeatCB));
   await host.goto(new URL("/tv", baseUrl).href);
   await openTestBallot(host, phones, host.getByRole("button", { name: "Start match", exact: true }));
-  const { labels, winner } = await host.evaluate(function readBallotACB() {
-    const room = window.roomModel;
+  await host.waitForFunction(function ballotSyncedACB() {
+    const match = window.roomModel.liveMatch;
+    return match?.phase === "voting" && Boolean(match.rounds[match.activeRoundId]?.choices);
+  });
+  const { choices, winner } = await host.evaluate(function readBallotACB() {
+    const match = window.roomModel.liveMatch;
+    const round = match.rounds[match.activeRoundId];
     return {
-      labels: room.voteDisplay.choices.map(choice => choice.label),
-      winner: room.votedRound.choices[room.votedRound.tieBreakChoice],
+      choices: { ...round.choices },
+      winner: round.choices[round.tieBreakChoice],
     };
   });
-  assert.equal(labels.length, 2);
+  assert.deepEqual(Object.keys(choices).sort(), ["first", "second"]);
+  assert.notEqual(choices.first, choices.second);
   assert.equal(winner, DOUBLE_SNAKE);
+
+  const modes = listRoundModes();
+  const labels = [choices.first, choices.second].map(id => modes.find(mode => mode.id === id).label);
+  const screens = [host, ...phones];
+  await Promise.all(screens.map(async function checkBallotOptionsCB(page, index) {
+    const cards = page.locator(".vote-option:visible");
+    await cards.first().waitFor();
+    const names = await cards.evaluateAll(function readCardNamesCB(nodes) {
+      return nodes.map(node => node.querySelector(".vote-option-title, button")?.textContent.trim());
+    });
+    const screen = index === 0 ? "TV" : PLAYERS[index - 1].name + "'s phone";
+    assert.deepEqual(names, labels, screen + " shows the saved ballot choices in order");
+  }));
   await Promise.all(phones.map(function splitVoteCB(phone, index) {
     return phone.getByRole("region", { name: "Vote for a game mode" })
       .getByRole("button", { name: labels[index % 2], exact: true }).click();
   }));
-  const screens = [host, ...phones];
   await Promise.all(screens.map(function winnerVisibleCB(page) {
     return page.getByText("Double Snake won the vote.", { exact: true }).and(page.locator(":visible")).waitFor();
   }));
