@@ -794,7 +794,8 @@ async function checkTiedVote(host, phones, baseUrl) {
   assert.equal(winner, DOUBLE_SNAKE);
 
   const modes = listRoundModes();
-  const labels = [choices.first, choices.second].map(id => modes.find(mode => mode.id === id).label);
+  const ballotModes = [choices.first, choices.second].map(id => modes.find(mode => mode.id === id));
+  const labels = ballotModes.map(mode => mode.label);
   const screens = [host, ...phones];
   await Promise.all(screens.map(async function checkBallotOptionsCB(page, index) {
     const cards = page.locator(".vote-option:visible");
@@ -804,7 +805,21 @@ async function checkTiedVote(host, phones, baseUrl) {
     });
     const screen = index === 0 ? "TV" : PLAYERS[index - 1].name + "'s phone";
     assert.deepEqual(names, labels, screen + " shows the saved ballot choices in order");
+    for (const mode of ballotModes) {
+      await page.getByRole("region", { name: mode.label + " votes", exact: true })
+        .getByText(mode.rule, { exact: true }).waitFor();
+    }
   }));
+  for (const [reducedMotion, extension] of [["no-preference", "gif"], ["reduce", "svg"]]) {
+    await host.emulateMedia({ reducedMotion });
+    await host.waitForFunction(function previewsLoadedACB(paths) {
+      const images = [...document.querySelectorAll(".tv-ballot .vote-mode-preview img")];
+      return images.length === paths.length && images.every(function matchesCB(image, index) {
+        return image.complete && image.naturalWidth > 0 && image.currentSrc.endsWith(paths[index]);
+      });
+    }, ballotModes.map(mode => "/modes/" + mode.id + "." + extension));
+  }
+  await host.emulateMedia({ reducedMotion: "no-preference" });
   await Promise.all(phones.map(function splitVoteCB(phone, index) {
     return phone.getByRole("region", { name: "Vote for a game mode" })
       .getByRole("button", { name: labels[index % 2], exact: true }).click();
