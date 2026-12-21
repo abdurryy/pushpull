@@ -15,7 +15,7 @@ async function fixBoard(page) {
 async function checkClosingWalls(page, baseUrl) {
   console.log("Checking Closing Walls warning, contraction and keyboard replay");
   await page.goto(new URL("/demo?mode=closing-walls", baseUrl).href);
-  await page.getByRole("heading", { name: "Closing Walls", exact: true }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "closing-walls");
   await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText(/^Walls close in/).waitFor();
@@ -47,7 +47,7 @@ async function openFromHome(page, baseUrl, path, linkName) {
 async function checkKeyboardWraparound(page, baseUrl) {
   console.log("Checking /demo?mode=wraparound and replay");
   await page.goto(new URL("/demo?mode=wraparound", baseUrl).href);
-  await page.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "wraparound");
   await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText("Round 1", { exact: true }).waitFor();
@@ -91,7 +91,9 @@ async function checkRoutes(page, baseUrl) {
   await page.goto(baseUrl);
   await page.getByRole("heading", { level: 1, name: /Two friends.*One snake/ }).waitFor();
 
-  await openFromHome(page, baseUrl, "/demo", /^Keyboard demo$/);
+  console.log("Checking direct /demo access");
+  await page.goto(new URL("/demo", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Keyboard practice" }).waitFor();
   await page.getByRole("img", { name: "Empty game board" }).waitFor();
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByRole("status").getByText("Round 1", { exact: true }).waitFor();
@@ -133,7 +135,7 @@ async function checkRoutes(page, baseUrl) {
 async function checkInSyncKeyboard(page, baseUrl) {
   console.log("Checking In Sync keyboard agreement and replay");
   await page.goto(new URL("/demo?mode=in-sync", baseUrl).href);
-  await page.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "in-sync");
   await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText("Round 1", { exact: true }).waitFor();
