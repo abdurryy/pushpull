@@ -106,7 +106,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
-│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Ping, Shed and Hold up
+│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Shed and Hold up
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
 │   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
@@ -232,7 +232,7 @@ _Required in the mid-project review._
 - Homepage: explains Double Snake, links to the shared screen and phone setup, and offers Google sign-in
 - Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
-- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
+- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Global leaderboard on the profile: the ten highest win totals, with the signed-in player marked when ranked.

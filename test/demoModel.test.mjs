@@ -178,7 +178,7 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
   assert.notEqual(model.actionSnapshot.id, firstRound);
   assert.equal(model.mode.id, DOUBLE_SNAKE);
-  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "ping", "shed", "hold"]);
+  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "shed", "hold"]);
   assert.deepEqual(model.actionSnapshot.events, {});
   model.leaveDemo();
 });

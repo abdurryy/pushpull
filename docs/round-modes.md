@@ -54,6 +54,10 @@ At round start the model filters the selected forecast through that mode's `weat
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 
+## Double Snake
+
+The keyboard demo and hosted room both offer three team actions. **Dash** moves an extra step when both teammates aim the same way. **Shed** trims the tail before an agreed turn. **Hold up** brakes for one tick when the caller steers and their teammate lets go.
+
 ## In Sync
 
 In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.

@@ -151,8 +151,6 @@ Every game event answers on three channels at once: something moves on the TV, t
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
 
-Ping's route marks up to three cells for two ticks. The chevrons are still visible with reduced motion, which skips the confirmation ring.
-
 Rules:
 
 1. **The board stays readable.** Effects never cover a snake head or the apple for longer than one tick. At most eight particles per effect, small, gone within `--duration-effect`.
@@ -179,12 +177,11 @@ The next mode's name shows twice before play: in the board's heading and in the 
 
 ### Mode action effects
 
-Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers, like Ping's route, still show.
+Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers still show.
 
 | Mode | Action | On the TV board |
 |---|---|---|
 | Double Snake | Dash | Two streaks trail back along both sides of the body |
-| Double Snake | Ping | A ring round the head and up to three chevrons ahead. The route stays for two ticks |
 | Double Snake | Shed | The released tail piece drifts away, leaving a gap |
 | Double Snake | Hold up | A stop bracket pops up in front of the head |
 | Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
@@ -205,7 +202,7 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 
 Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
 
-An action whose result lasts past its tick also gets an icon and a word or two under the team chip on the TV rail, beside the charges: "Ping up" while the route is on the board, and "Flip passed" until the flip it moved lands.
+An action whose result lasts past its tick also gets an icon and a word or two under the team chip on the TV rail, beside the charges. "Flip passed" stays until the flip it moved lands.
 
 ### Mode action sounds
 
@@ -214,7 +211,6 @@ The model adds an action event only when the host confirms the action, with the 
 | Mode | Action (ID) | TV sound |
 |---|---|---|
 | Double Snake | Dash (`dash`) | A quick flick of air sweeping up |
-| Double Snake | Ping (`ping`) | A bright bloop and a higher one answering |
 | Double Snake | Shed (`shed`) | Two dry snips |
 | Double Snake | Hold up (`hold`) | One muted wooden block with a soft kick |
 | Orchard Sprint | Sprint (`orchard-sprint`) | Two quick wooden footfalls |
@@ -357,7 +353,7 @@ Players watch the TV, not their phone. In remote-control party games, on-screen 
 3. **Buzz where the phone allows it.** Call `navigator.vibrate()` with `--press-vibration-ms` (20) on each press. It works in Chrome on Android, but **Safari on iPhone has no web vibration at all**. A known workaround toggles a hidden `<input type="checkbox" switch>` to trigger the iPhone's haptic engine, but it is undocumented, only works on some iOS versions and may stop working, so we treat it as a bonus, never something we depend on.
 4. **Confirm from the TV.** When the TV has handled the action, the phone flashes a ring around the button, and the TV plays the action's sound. This is the "it counted" signal on iPhones that can't vibrate.
 5. **Show cooldowns.** If an action can't be used again yet, the button shows a ring that fills up and is dimmed until it's ready. A press during cooldown gives a short "no" buzz and a shake, not silence. The words under the action say how to use it, or why it can't be used right now, never only "unavailable" (#537).
-6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into four zones, one per button, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label under it: Dash `bolt`, Ping `radar`, Shed `content_cut`, Hold up `front_hand`.
+6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into zones, one per action, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label. Double Snake uses Dash `bolt`, Shed `content_cut` and Hold up `front_hand`.
 7. **Stick: drag anywhere on the left half.** Where the thumb lands becomes the centre, and a ring appears there. The drag direction is the input. A dead zone (`--stick-dead-zone`, 12% of the ring) in the middle means "idle", which lets the teammate steer. Releasing the thumb sends idle at once.
 8. **Stick and buttons at the same time.** Track each finger by its `pointerId` and use `setPointerCapture`, so a thumb sliding off a zone keeps steering, and a `pointercancel` resets the stick to idle.
 9. **Stop the browser from interfering:** `touch-action: none` (no scrolling, zoom or tap delay), `user-select: none`, `-webkit-touch-callout: none`, and block the long-press menu (`contextmenu`).

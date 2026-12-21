@@ -48,7 +48,6 @@ export function GameBoard(props) {
       checkpoints: props.checkpoints || [],
       box: props.box ?? null,
       effects: props.effects || [],
-      pings: props.pings || [],
       flipCues: props.flipCues || [],
       weather: props.weather || null,
       safeArea: props.safeArea,
@@ -105,15 +104,11 @@ export function GameBoard(props) {
   const { weather } = props;
   const weatherLabel = [weather?.wet && "Rain", weather?.wind && "Wind " + weather.wind,
     weather?.night && "Night"].filter(Boolean);
-  const pingLabels = (props.pings || []).map(function describePingCB({ team, direction, cells }) {
-    const distance = cells.length + (cells.length === 1 ? " cell" : " cells");
-    return "Team " + team.toUpperCase() + " Ping points " + direction + " for " + distance;
-  });
   const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, label, active, x, y }) {
     const which = active ? " next checkpoint " : " later checkpoint ";
     return "Team " + team.toUpperCase() + which + label + " at column " + (x + 1) + ", row " + (y + 1);
   });
-  const boardLabel = [props.label || "Game board", ...weatherLabel, ...pingLabels, ...checkpointLabels].join(". ");
+  const boardLabel = [props.label || "Game board", ...weatherLabel, ...checkpointLabels].join(". ");
 
   return (
     <div className="game-board" style={{ "--columns": props.columns, "--rows": props.rows }}>

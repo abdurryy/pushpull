@@ -11,7 +11,7 @@ import {
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
-const BUTTONS = ["dash", "ping", "shed", "hold"];
+const BUTTONS = ["dash", "shed", "hold"];
 // A phone confirms a held direction every second. After three silent seconds the TV lets go of it.
 const HOLD_SIGNAL_MS = 1000;
 const HOLD_TIMEOUT_MS = 3000;

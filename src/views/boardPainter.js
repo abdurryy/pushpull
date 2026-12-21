@@ -253,48 +253,6 @@ function paintDash(frame, mark) {
   });
 }
 
-function paintPingArrow(frame, tip, step, side) {
-  const { context, cell } = frame;
-  const size = cell * 0.22;
-  context.beginPath();
-  context.moveTo(tip.x - step.x * size + side.x * size, tip.y - step.y * size + side.y * size);
-  context.lineTo(tip.x, tip.y);
-  context.lineTo(tip.x - step.x * size - side.x * size, tip.y - step.y * size - side.y * size);
-  context.stroke();
-}
-
-// The mode supplies the cells and their lifetime. The route stays visible with reduced motion.
-function paintPingRoute(frame, { team, direction, cells }) {
-  const { context, cell, palette } = frame;
-  const step = DIRECTIONS[direction];
-  const side = { x: -step.y, y: step.x };
-  context.save();
-  context.strokeStyle = palette.team[team];
-  context.lineWidth = cell * 0.1;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  cells.forEach(function paintCellCB(point) {
-    paintPingArrow(frame, toPixels(frame, point), step, side);
-  });
-  context.restore();
-}
-
-// Ping's confirmation ring and the animated route used by the component preview.
-function paintPing(frame, mark) {
-  const { context, cell } = frame;
-  context.beginPath();
-  context.arc(mark.centre.x, mark.centre.y, cell * lerp(0.52, 0.8, mark.progress), 0, Math.PI * 2);
-  context.stroke();
-  if (mark.hasRoute) return;
-  [1, 2, 3].forEach(function paintCallCB(distance) {
-    // The chevrons step out one after another, within the first third of the effect.
-    if (mark.progress < (distance - 1) * 0.1) return;
-    const tip = { x: mark.centre.x + mark.step.x * cell * distance, y: mark.centre.y + mark.step.y * cell * distance };
-    if (tip.x < 0 || tip.y < 0 || tip.x > frame.boardWidth || tip.y > frame.boardHeight) return;
-    paintPingArrow(frame, tip, mark.step, mark.side);
-  });
-}
-
 // Shed: the released tail cell drifts away from the snake as a small piece of body, leaving a gap, and fades.
 // Here "step" points from the released cell towards the new tail.
 function paintShed(frame, mark) {
@@ -701,7 +659,7 @@ function paintPassTheFlip(frame, mark) {
 }
 
 const ACTION_PAINTERS = {
-  dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
+  dash: paintDash, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
   "orchard-sprint": paintSprint, "orchard-reel": paintReel,
   "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
   "sync-echo-step": paintEchoStep, "sync-unison": paintUnison,
@@ -735,7 +693,7 @@ function paintAction(frame, effect, snakes, board) {
   context.lineCap = "round";
   context.lineJoin = "round";
   paint(frame, {
-    centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress, hasRoute: Boolean(effect.cells),
+    centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress,
     effect, snake, snakes, board,
   });
   context.globalAlpha = 1;
@@ -1427,7 +1385,6 @@ export function paintBoard(context, memory, palette, now, calm) {
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   context.restore();
   paintWalls(frame, board);
-  board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   paintFlipCues(frame, board, snakes);

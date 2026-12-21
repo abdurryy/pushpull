@@ -48,7 +48,7 @@ const PLAYERS = [
 ];
 const STICK_OFFSETS = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 40] };
 const joinCaptures = process.env.PUSHPULL_JOIN_CAPTURES;
-const ACTIONS = { Dash: "dash", Ping: "ping", Shed: "shed", "Hold up": "hold" };
+const ACTIONS = { Dash: "dash", Shed: "shed", "Hold up": "hold" };
 const USAGE = `Usage:
   npm run test:room
   npm run test:room -- --mode all
@@ -192,7 +192,7 @@ async function checkDoubleSnakeFeedback(host, phones) {
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const dash = actions.getByRole("button", { name: "Dash", exact: true });
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 4);
+  assert.equal(await actions.getByRole("button").count(), 3);
   await caller.evaluate(function recordVibrationACB() {
     window.actionVibrations = [];
     Object.defineProperty(navigator, "vibrate", {
@@ -213,20 +213,17 @@ async function checkDoubleSnakeFeedback(host, phones) {
     await caller.evaluate(function restoreVibrationACB() { delete navigator.vibrate; delete window.actionVibrations; });
   }
 
-  const ping = actions.getByRole("button", { name: "Ping", exact: true });
-  await holdStick(caller, "right");
-  await holdStick(partner, "right");
+  await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
+  await Promise.all([holdStick(caller, "right"), holdStick(partner, "right")]);
   try {
     await waitForRoomSticks(host, ["right", "right", null, null]);
-    await ping.press("Enter");
-    await ping.and(caller.locator('[data-action-state="cooldown"]')).waitFor();
-    await ping.locator(".controller-action-meter").waitFor();
-    await ping.locator('[data-feedback="confirmed"]').waitFor();
-    await partner.getByRole("button", { name: "Ping", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+    await dash.press("Enter");
+    await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
+    await dash.locator('[data-feedback="confirmed"]').waitFor();
+    await partner.getByRole("button", { name: "Dash", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
   } finally {
     await Promise.all([caller.mouse.up(), partner.mouse.up()]);
   }
-  await ping.and(caller.locator('[data-action-state="ready"]')).waitFor();
   await waitForRoomSticks(host, [null, null, null, null]);
 }
 
@@ -976,7 +973,7 @@ async function playRoom(browser, baseUrl, options) {
   }
 
   if (options["action-feedback"]) {
-    await step("Confirm Double Snake feedback and cooldown on both teammates’ phones", async function doubleSnakeACB() {
+    await step("Confirm missed and successful Double Snake calls on the phones", async function doubleSnakeACB() {
       await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
       await voteForMode(phones, "Double Snake");
       await roundLabel(host, 1).waitFor();
@@ -1374,14 +1371,15 @@ async function playOnPhones(players, signal) {
 
   signal.throwIfAborted();
   const labels = Object.keys(ACTIONS);
-  await runForPhones(players, function actionCB(index) { return `Tap ${labels[index]}`; }, async function tapACB(phone, index) {
-    await phone.getByRole("button", { name: labels[index], exact: true }).tap();
+  await runForPhones(players, function actionCB(index) { return `Tap ${labels[index % labels.length]}`; }, async function tapACB(phone, index) {
+    const label = labels[index % labels.length];
+    await phone.getByRole("button", { name: label, exact: true }).tap();
     // Read the action on the next phone. Its snapshot only holds writes the server accepted,
     // while the tapping phone also shows its own writes before the server answers.
     const observer = players[(index + 1) % players.length].phone;
     await observer.waitForFunction(function buttonArrivedACB({ uid, button }) {
       return window.roomModel.room?.inputs?.[uid]?.button === button;
-    }, { uid: players[index].uid, button: ACTIONS[labels[index]] });
+    }, { uid: players[index].uid, button: ACTIONS[label] });
   });
 }
 

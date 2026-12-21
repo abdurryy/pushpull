@@ -117,7 +117,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
     await voteForMode(phones, "Double Snake");
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     await expectScore(host, 1, 0);
-    const labels = ["Dash", "Ping", "Shed", "Hold up"];
+    const labels = ["Dash", "Shed", "Hold up"];
     await Promise.all(phones.flatMap(phone => labels.map(label => waitForActionState(phone, label, "ready"))));
     await waitForRoomSticks(host, neutral);
     const next = await host.evaluate(() => ({
@@ -130,7 +130,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
     for (const team of ["a", "b"]) {
       const actions = Object.values(next.snapshot[team]);
       assert.deepEqual(actions.map(({ label }) => label), labels);
-      assert.deepEqual(actions.map(({ charges }) => charges), [1, 2, 1, 1]);
+      assert.deepEqual(actions.map(({ charges }) => charges), [1, 1, 1]);
     }
   });
 }

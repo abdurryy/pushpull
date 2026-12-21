@@ -177,16 +177,7 @@ function shedTail(snake, action) {
   return { ...snake, body: snake.body.slice(0, -1) };
 }
 
-function keepPings(round, actions, tick) {
-  if (!actions.length && !round.pings?.length) return round;
-  const pings = (round.pings ?? []).filter(function visibleCB(ping) { return ping.untilTick > tick; });
-  for (const { kind, team, direction, cells } of actions) {
-    if (kind === "ping") pings.push({ team, direction, cells, untilTick: tick + 2 });
-  }
-  return { ...round, pings };
-}
-
-export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], tick = 0, crates = true } = {}) {
+export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], crates = true } = {}) {
   if (round.outcome) return round;
   const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
@@ -202,7 +193,6 @@ export function stepRound(round, inputs, random = Math.random, { slide = false, 
     next = stepSnakeMovement(next, [nextSnakeMove(next.a, headingA), nextSnakeMove(next.b, headingB)], random);
     events.push(...next.stepEvents);
   }
-  if (!crates) return keepPings({ ...next, stepEvents: events }, actions, tick);
-  next = advanceLuckyBox({ ...next, stepEvents: events }, COLUMNS, ROWS, random);
-  return keepPings(next, actions, tick);
+  const stepped = { ...next, stepEvents: events };
+  return crates ? advanceLuckyBox(stepped, COLUMNS, ROWS, random) : stepped;
 }

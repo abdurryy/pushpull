@@ -304,7 +304,6 @@ export function DemoView(props) {
               checkpoints={props.checkpoints}
               box={props.box}
               effects={props.events}
-              pings={playing ? round?.pings : undefined}
               inputs={playing ? props.inputs : {}}
               weather={playing ? weather : null}
               safeArea={round?.safeArea}
