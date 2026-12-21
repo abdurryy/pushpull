@@ -1,5 +1,5 @@
 // Root component: navigation. Maps each route to its presenter. Plain paths (/tv) work because Firebase Hosting serves index.html for every route.
-import { createBrowserRouter, Navigate, RouterProvider, useSearchParams } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useSearchParams } from "react-router-dom";
 import { reaction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { HomePresenter } from "./presenters/homePresenter.jsx";
@@ -12,6 +12,7 @@ import { DemoPresenter } from "./presenters/demoPresenter.jsx";
 import { ControllerPresenter } from "./presenters/controllerPresenter.jsx";
 import { GalleryPresenter } from "./presenters/galleryPresenter.jsx";
 import { ProfilePresenter } from "./presenters/profilePresenter.jsx";
+import { NotificationPresenter } from "./presenters/notificationPresenter.jsx";
 import { NotFoundView } from "./views/notFoundView.jsx";
 import { TestSuitePresenter } from "./presenters/testSuitePresenter.jsx";
 import { DOUBLE_SNAKE, getRoundMode } from "./model/roundModes.js";
@@ -38,6 +39,20 @@ export function keepOldHashLinksWorking() {
   window.addEventListener("hashchange", function hashChangedACB() {
     if (window.location.hash.startsWith("#/")) window.location.replace(hashAsUrl());
   });
+}
+
+// A save can finish just after the player has moved on to a round. The pill must never cover the stick or the board.
+const PLAY_SCREENS = ["/play/controller", "/play/room-controller", "/room/game"];
+
+// Wraps every route: the screen itself, with the notification pill on top.
+function AppLayout({ model }) {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <Outlet />
+      {!PLAY_SCREENS.includes(pathname) && <NotificationPresenter model={model} />}
+    </>
+  );
 }
 
 function PhoneLoginRoute({ model }) {
@@ -90,7 +105,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const lobby = <LobbyPresenter model={model} roomModel={roomModel} practice={practiceModel} />;
   const liveController = <ControllerPresenter key="live" app={model} room={roomModel} controller={roomController} />;
 
-  const router = createBrowserRouter([
+  const routes = [
     { path: "/", element: <HomePresenter model={model} /> },
     { path: "/profile", element: <ProfilePresenter model={model} /> },
     { path: "/demo", element: <DemoRoute model={model} /> },
@@ -108,10 +123,18 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/play/controller", element: <ControllerPresenter app={model} /> },
     { path: "/play/room-controller", loader: loadControllerACB, element: liveController, hydrateFallbackElement: liveController },
     // Dev page: every shared component in every state.
-    { path: "/components", element: <GalleryPresenter /> },
+    { path: "/components", element: <GalleryPresenter model={model} /> },
     { path: "/test-suite", element: <TestSuitePresenter app={model} testSuite={testSuiteModel} /> },
     { path: "*", element: <NotFoundView /> },
-  ]);
+  ];
+  const router = createBrowserRouter([{ element: <AppLayout model={model} />, children: routes }]);
+
+  // A message belongs to the screen where it appeared, so it doesn't follow the player to the next one.
+  let lastPath = router.state.location.pathname;
+  const stopClearing = router.subscribe(function navigatedACB({ location }) {
+    if (location.pathname !== lastPath) model.clearNotification();
+    lastPath = location.pathname;
+  });
 
   const boardUrl = "/room/game?mode=" + DOUBLE_SNAKE;
   // The host screens a round or room test may take over. The mode picker counts, so a vote that ends while the
@@ -167,6 +190,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   if (import.meta.hot) import.meta.hot.dispose(function stopNavigationACB() {
     stopRoundLaunch();
     stopTestLaunch();
+    stopClearing();
   });
   return router;
 }

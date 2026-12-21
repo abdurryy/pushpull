@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom";
 import { AccountAvatar } from "./accountAvatar.jsx";
 import { AccountSignIn } from "./accountSignIn.jsx";
+import { SlowSaveStatus } from "./slowSaveStatus.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./loginView.css";
 import "./profileView.css";
@@ -140,12 +141,9 @@ export function ProfileView(props) {
     );
   }
 
-  // Idle, saving and saved are one line each, so the controls don't jump when a save starts or finishes.
+  // The hint stays put while a save starts and finishes. "Profile saved." shows in the notification pill.
   function renderSaveStatus() {
-    const { saveStatus } = props.profile;
-    if (saveStatus === "saving") return <StatusMessage>Saving profile…</StatusMessage>;
-    if (saveStatus === "saved") return <StatusMessage kind="success">Profile saved.</StatusMessage>;
-    if (saveStatus === "error") {
+    if (props.profile.saveStatus === "error") {
       return (
         <StatusMessage kind="error" onRetry={props.onRetryProfile}>
           Couldn't save your changes. Check your connection.
@@ -225,7 +223,10 @@ export function ProfileView(props) {
           {renderLatest()}
         </section>
         <section className="login-card" aria-labelledby="profile-settings-heading">
-          <h2 className="profile-heading" id="profile-settings-heading">Settings</h2>
+          <div className="profile-game">
+            <h2 className="profile-heading" id="profile-settings-heading">Settings</h2>
+            {props.profile.saveStatus === "saving" && <SlowSaveStatus />}
+          </div>
           {renderSettings()}
         </section>
         {historyLoaded && props.games.lastGame && renderHistory()}

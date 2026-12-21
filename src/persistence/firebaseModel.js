@@ -53,7 +53,7 @@ function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
     }
 
     saving = false;
-    if (isCurrentACB()) runInAction(function savedACB() { model.profileSaveStatus = "saved"; });
+    if (isCurrentACB()) runInAction(function savedACB() { model.confirmProfileSaved(); });
   }
 
   const stopSaving = reaction(
