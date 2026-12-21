@@ -1,6 +1,9 @@
 /* View styles: a team's seats on the team's soft colour. A filled seat pops in once (design.md, Game feel). */
 .team-roster {
   display: grid;
+  /* minmax(0, ...) here and on the seats keeps them as wide as the card, so a long name ends in "…"
+     instead of pushing the seat and its Remove button outside (#533). */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -24,6 +27,7 @@
 
 .team-roster-seats {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   margin: 0;
   padding: 0;

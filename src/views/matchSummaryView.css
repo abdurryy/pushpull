@@ -34,8 +34,11 @@
   gap: var(--space-4);
 }
 
+/* minmax(0, ...) keeps the column as wide as the panel, so a long name ends in "…" instead of pushing
+   the names and the score out over the other team (#533). */
 .summary-team {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-3);
   min-inline-size: 0;
