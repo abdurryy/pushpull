@@ -1,367 +1,312 @@
-/* View styles: device choices beside a TV that previews the eight game modes. */
+/* View styles: the whole start screen is a board, with a clear lane for the device choices. */
 .home {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: var(--space-4);
+  isolation: isolate;
+  position: relative;
   box-sizing: border-box;
   min-height: 100svh;
-  max-width: var(--phone-max-width);
-  margin-inline: auto;
-  padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
-    max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
-  font-size: var(--tv-text);
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
+  padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--tv-safe), env(safe-area-inset-right))
+    max(var(--space-5), env(safe-area-inset-bottom)) max(var(--tv-safe), env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse at 50% 50%, var(--color-board) 12%, transparent 65%),
+    radial-gradient(ellipse at top left, color-mix(in srgb, var(--color-team-a) 16%, transparent), transparent 60%),
+    radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--color-team-b) 19%, transparent), transparent 60%),
+    var(--color-bg);
+  font-size: max(var(--text-body), var(--tv-text));
   overflow-wrap: anywhere;
 }
 
-.home-header {
-  display: flex;
-  flex-wrap: wrap;
+.home-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  --color-board: transparent;
+  --color-board-dot: color-mix(in srgb, var(--color-ink) 9%, transparent);
 }
 
-.home-logo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit-min);
-  font: var(--weight-display) var(--tv-text) / 1.25 var(--font-display);
-  white-space: nowrap;
-}
-
-.home-account {
-  display: contents;
-}
-
-.home-account > * {
-  margin-inline-start: auto;
-}
-
-.home-account > .button {
-  padding-inline: var(--space-3);
+.home-stage .game-board-canvas {
+  border-radius: 0;
   background: transparent;
 }
 
-@media (hover: hover) {
-  .home-account > .button:hover:not(:disabled) {
-    background: var(--color-sunken);
-    text-decoration: none;
-  }
+.home-header {
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
 }
 
-.home-account > .status-message-error {
+.home-header .push-mark {
+  margin-inline-end: auto;
+  font-size: max(var(--text-title), var(--tv-text));
+}
+
+.home-header .status-message-error {
   flex-basis: 100%;
   justify-items: end;
 }
 
-.home-hero,
-.home-intro {
-  display: grid;
-  align-content: center;
-  gap: var(--space-4);
-  min-width: 0;
+.home-header .button,
+.home .home-explore {
+  padding-inline: var(--space-2);
+  background: transparent;
 }
 
-.home-hero {
-  gap: var(--space-6);
-  padding-bottom: var(--space-5);
-}
-
-.home-race {
-  width: 100%;
-  fill: var(--color-ink);
-  font: var(--weight-display) var(--text-large) var(--font-display);
-}
-
-.home-orange {
-  color: var(--color-team-a);
-}
-
-.home-blue {
-  color: var(--color-team-b);
-  fill: var(--color-team-b-ink);
-}
-
-.home-intro h1,
-.home-panel h2 {
-  margin: 0;
-  font: var(--weight-display) var(--text-hero) / 1.1 var(--font-display);
-  text-wrap: balance;
-}
-
-.home-intro p {
-  margin: 0;
-  max-width: 42ch;
-  color: var(--color-muted);
-  text-wrap: balance;
-}
-
-.home-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.home-choices .button {
-  padding: var(--space-3) var(--space-2);
-  gap: var(--space-1);
-}
-
-.home-choices .icon,
-.home-controls .icon {
-  font-size: max(var(--text-title), var(--tv-title) / 1.5);
-}
-
-.home-text-only .icon,
-.home:not(.home-text-only) .home-control-label {
+.home-header .icon {
   display: none;
 }
 
-.home-text-only .home-controls .button {
-  padding-inline: var(--space-1);
+/* Keep the sign-in message legible when it wraps over the top of the board. */
+@media (max-width: 70rem), (max-height: 45rem) {
+  .home:has(.status-message-error) .home-stage {
+    visibility: hidden;
+  }
 }
 
-/* The bezel and feet belong to the TV. Keep its controls clear of the gameplay. */
-.home-tv {
-  position: relative;
-  isolation: isolate;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-2);
-  background: var(--color-ink);
-  color: var(--color-surface);
-  border-radius: calc(var(--radius) * 2);
-}
-
-.home-tv::before,
-.home-tv::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  bottom: calc(-1 * var(--space-3));
-  width: 10%;
-  height: var(--space-5);
-  border-radius: var(--radius-small);
-  background: var(--color-ink);
-}
-
-.home-tv::before {
-  left: 12%;
-  transform: skew(-25deg);
-}
-
-.home-tv::after {
-  right: 12%;
-  transform: skew(25deg);
-}
-
-.home-screen {
+.home-start {
   display: grid;
-  width: 100%;
-  aspect-ratio: 752 / 540;
-  background: var(--color-bg);
-  border-radius: var(--radius);
+  justify-items: center;
+  gap: var(--space-5);
+  text-align: center;
 }
 
-.home-screen .image-skeleton-image {
-  object-fit: contain;
+.home-start h1 {
+  margin: 0;
+  font: var(--weight-display) calc(var(--tv-score) * 2.2) / 1 var(--font-display);
+  letter-spacing: -0.055em;
+  padding-inline-end: 0.055em;
 }
 
-.home-panel {
+.home-hook {
+  font-size: max(var(--text-large), calc(var(--tv-text) * 1.25));
+  margin: 0;
+  text-wrap: balance;
+}
+
+.home-choices,
+.home-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-1) var(--space-1);
+  justify-content: center;
+  gap: var(--space-4);
 }
 
-.home-panel > [aria-live] {
-  flex: 1 1 9ch;
+.home-choices .button {
+  font-size: max(var(--text-large), var(--tv-text));
+  padding: var(--space-4) var(--space-5);
+  gap: var(--space-5);
 }
 
-.home-panel h2 {
-  font-size: var(--tv-text);
-  line-height: 1.25;
+.home-choices .button-secondary {
+  background: var(--color-surface);
+}
+
+.home-choices span,
+.home-explore span {
+  font-size: var(--text-title);
+  font-weight: var(--weight-regular);
+  line-height: 1;
+}
+
+.home-explore {
+  align-self: end;
+}
+
+.home-guide {
+  box-sizing: border-box;
+  width: min(112svh, 90vw);
+  max-height: 94svh;
+  padding: var(--space-5);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.home-guide::backdrop {
+  background: var(--color-ink);
+  opacity: 0.55;
+}
+
+.home-guide form {
+  float: right;
+}
+
+.home-guide form .button {
+  background: transparent;
+  padding-inline: var(--space-2);
+}
+
+.home-guide .game-board {
+  clear: both;
+}
+
+.home-guide:has(.home-steps) {
+  width: min(54ch, 90vw);
+}
+
+.home-guide h2 {
+  margin: 0;
+  font: var(--weight-display) var(--tv-title) / 1.15 var(--font-display);
+}
+
+.home-caption {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-end: var(--space-4);
+}
+
+.home-caption p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.home-steps {
+  max-width: 42ch;
+  margin-inline: auto;
+}
+
+.home-steps ol {
+  clear: both;
+  margin-block: var(--space-5);
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-4);
 }
 
 .home-controls {
-  display: flex;
-  gap: var(--space-1);
+  margin-block-start: var(--space-4);
+  justify-content: space-between;
 }
 
-.home-controls .button {
-  min-width: var(--hit-min);
-  padding: var(--space-2);
-  background: var(--color-bg);
-  border-radius: var(--radius-round);
-}
-
-.home-controls .button:focus-visible {
-  outline-color: var(--color-surface);
-}
-
-.home-controls .home-motion {
-  background: transparent;
-  color: var(--color-surface);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-controls .home-motion {
-    display: none;
-  }
-
-  .home-screen {
-    aspect-ratio: 2;
-  }
-}
-
-@media (min-height: 46rem) and (orientation: portrait) {
-  .home-intro h1 {
-    font-size: clamp(var(--text-hero), 10vw, calc(var(--text-hero) * 1.25));
-  }
-}
-
-@media (min-width: 40rem) and (orientation: landscape) {
-  .home {
-    max-width: min(210svh, calc(var(--phone-max-width) * 8));
-    padding: var(--space-5) max(var(--tv-safe), env(safe-area-inset-right))
-      var(--space-5) max(var(--tv-safe), env(safe-area-inset-left));
-  }
-
-  .home-hero {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    align-items: center;
-    gap: var(--tv-safe);
-    padding-bottom: var(--space-7);
-  }
-
-  .home-intro h1 {
-    font-size: min(4vw, var(--tv-score));
-  }
-
-  .home-tv {
-    justify-self: center;
-    max-width: 94svh;
-    padding: var(--space-3);
-  }
-
-  .home-panel {
-    padding: var(--space-3) var(--space-2) var(--space-1);
-  }
-}
-
-@media (min-width: 72rem) and (orientation: landscape) {
+@media (min-width: 80rem) and (min-height: 50rem) and (orientation: landscape) {
   .home {
     padding-block: 5svh;
-  }
-
-  .home-intro {
-    gap: var(--space-5);
-  }
-
-  .home-intro p,
-  .home-choices,
-  .home-panel h2 {
-    font-size: max(var(--text-large), var(--tv-text));
-  }
-
-  .home-choices .button,
-  .home-controls .button {
-    padding: var(--space-4);
-  }
-
-  .home-choices .button,
-  .home-controls {
-    gap: var(--space-2);
-  }
-
-  .home-tv {
-    padding: var(--space-4);
-  }
-
-  .home-panel {
-    padding: var(--space-4) var(--space-2) 0;
-  }
-}
-
-/* Leave room for a sign-in error above the preview in short laptop windows. */
-@media (max-height: 60rem) and (orientation: landscape) {
-  .home {
-    padding-block: var(--space-4);
-    gap: var(--space-2);
-  }
-
-  .home-hero {
-    padding-bottom: var(--space-5);
-  }
-
-  .home-tv {
-    max-width: 90svh;
-  }
-}
-
-@media (max-height: 30rem) and (orientation: landscape), (max-height: 48rem) and (orientation: portrait) {
-  .home {
-    padding-block: max(var(--space-1), env(safe-area-inset-top)) max(var(--space-1), env(safe-area-inset-bottom));
-    gap: var(--space-1);
-  }
-
-  .home-intro {
-    gap: var(--space-2);
-  }
-
-  .home-hero {
-    padding-bottom: var(--space-3);
-  }
-
-  .home-panel {
-    padding: var(--space-2) 0 0;
-  }
-
-  .home:has(.home-account .status-message-error) .home-race {
-    display: none;
   }
 }
 
 @media (orientation: portrait) {
-  .home:has(.home-account .status-message-error) .home-hero {
-    gap: var(--space-2);
+  .home-start h1 {
+    font-size: min(13vw, calc(var(--text-hero) * 4));
+  }
+
+  .home-choices .button:first-child {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  .home-choices .button:last-child {
+    background: var(--color-ink);
+    color: var(--color-surface);
   }
 }
 
-@media (max-height: 48rem) and (orientation: portrait) {
-  .home-hero {
+@media (max-width: 50rem), (max-height: 34rem) {
+  .home {
+    padding-block: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-bottom));
+  }
+
+  .home-header,
+  .home-controls,
+  .home-choices {
     gap: var(--space-2);
   }
 
-  .home-race {
-    width: 65%;
-  }
-
-  .home-tv {
-    justify-self: center;
-    max-width: 51svh;
-  }
-}
-
-@media (max-height: 30rem) and (orientation: landscape) {
-  .home-hero {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .home-start {
     gap: var(--space-4);
   }
 
-  .home-tv {
-    max-width: 80svh;
-    padding: var(--space-2);
-  }
-
-  .home:has(.home-account .status-message-error) .home-screen {
-    max-height: 46svh;
+  .home-hook,
+  .home-choices .button {
+    font-size: var(--text-body);
   }
 
   .home-choices .button {
-    padding-inline: var(--space-1);
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .home-guide {
+    padding: var(--space-4);
+    width: 94vw;
+  }
+
+  .home-controls .button {
+    padding-inline: var(--space-2);
+  }
+
+  .home-caption {
+    display: block;
+  }
+
+  .home-caption h2 {
+    margin-block: var(--space-2);
+  }
+}
+
+@media (max-height: 34rem) and (orientation: landscape) {
+  .home-guide[open]:has(.home-caption) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-3);
+    align-items: center;
+  }
+
+  .home-guide:has(.home-caption) form {
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+
+  .home-caption {
+    grid-area: 2 / 1;
+  }
+
+  .home-guide .game-board {
+    grid-area: 1 / 2 / 3;
+    width: min(100%, 120svh);
+    justify-self: center;
+  }
+
+  .home-controls {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .home-start h1 {
+    font-size: calc(var(--tv-score) * 1.5);
+  }
+
+  .home-start {
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 22rem) {
+  .home-choices span {
+    display: none;
+  }
+}
+
+@media (max-height: 24rem) and (orientation: landscape) {
+  .home-explore {
+    justify-self: start;
+  }
+
+  .home-guide .game-board {
+    width: min(100%, 112svh);
+  }
+
+  .home-guide[open]:has(.home-caption) {
+    padding-block: var(--space-2);
+    gap: var(--space-1);
   }
 }

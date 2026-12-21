@@ -89,24 +89,32 @@ async function checkKeyboardWraparound(page, baseUrl) {
 async function checkHome(page, baseUrl) {
   console.log("Checking device choices and game previews");
   await page.goto(baseUrl);
-  await page.getByRole("heading", { level: 1, name: /Four friends.*Two snakes/ }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "PUSH/PULL" }).waitFor();
   assert.equal(await page.locator('a[href="/room"], a[href="/demo"], a[href="/components"]').count(), 0);
   await page.setViewportSize({ width: 360, height: 640 });
   assert.equal(await page.evaluate(function pageWidthACB() { return document.documentElement.scrollWidth; }), 360);
 
-  const preview = page.getByRole("region", { name: "Game previews" });
-  const next = preview.getByRole("button", { name: "Next mode" });
-  await preview.getByRole("button", { name: "Previous mode" }).click();
+  await page.getByRole("button", { name: "Explore 8 game modes" }).click();
+  const preview = page.getByRole("dialog");
+  const next = preview.getByRole("button", { name: /Next/ });
+  await preview.getByRole("button", { name: /Previous/ }).click();
   await preview.getByText("Mode 8 of 8").waitFor();
   await next.press("Enter");
   await preview.getByRole("heading", { name: "Double Snake" }).waitFor();
-  await preview.locator('img[src="/modes/double-snake.gif"]').waitFor();
+  await preview.getByRole("img", { name: /Eat apples to grow/ }).waitFor();
+  assert.equal(await preview.locator(".score-bar, video, img").count(), 0);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await preview.getByRole("button", { name: "Show still images" }).waitFor({ state: "hidden" });
-  await page.waitForFunction(function stillReadyACB() {
-    const image = document.querySelector(".home-screen img");
-    return image?.currentSrc.endsWith("/double-snake.svg") && image.naturalWidth > 0;
-  });
+  const modes = new Set();
+  for (let index = 0; index < 8; index++) {
+    await preview.getByText("Mode " + (index + 1) + " of 8").waitFor();
+    modes.add(await preview.getByRole("heading").innerText());
+    await next.click();
+  }
+  assert.equal(modes.size, 8);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "How to play" }).click();
+  await preview.getByRole("heading", { name: "How to play" }).waitFor();
+  await preview.getByRole("button", { name: /Close/ }).click();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 1280, height: 720 });
 
