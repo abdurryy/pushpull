@@ -29,7 +29,7 @@ export function ModePickerView(props) {
       : <span className="icon mode-picker-clip-empty" translate="no" aria-hidden="true">grid_on</span>;
     return (
       <ImageSkeleton className="mode-picker-clip" src={art?.clip} stillSrc={art?.src} alt={art ? art.clipAlt : ""}
-        fallback={still} />
+        stillAlt={art?.alt} fallback={still} />
     );
   }
 

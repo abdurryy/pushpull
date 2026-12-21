@@ -9,10 +9,12 @@ export function ImageSkeleton(props) {
 
 // stillSrc is optional: a still picture the browser shows instead of src when the player asks for reduced motion,
 // for example a mode's SVG instead of its looping GIF (#540). The browser picks it through <picture>, so no JavaScript.
-function ImageSkeletonContent({ src, stillSrc, alt, width, height, className = "", fallback, referrerPolicy, pending = false }) {
+// <source> can't carry its own text, so stillAlt describes the still and is chosen here with the same media query (#569).
+function ImageSkeletonContent({ src, stillSrc, alt, stillAlt, width, height, className = "", fallback, referrerPolicy, pending = false }) {
   const [status, setStatus] = useState("loading");
   const imageState = src ? status : "error";
   const state = pending ? "loading" : imageState;
+  const showsStill = stillSrc && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   async function imageLoadedACB(event) {
     // Keep the placeholder visible until the browser has pixels ready to paint.
@@ -37,7 +39,7 @@ function ImageSkeletonContent({ src, stillSrc, alt, width, height, className = "
             <img
               className="image-skeleton-image"
               src={src}
-              alt={alt}
+              alt={showsStill ? stillAlt : alt}
               referrerPolicy={referrerPolicy}
               onLoad={imageLoadedACB}
               onError={imageFailedACB}
