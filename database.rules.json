@@ -86,12 +86,15 @@
           },
           "rounds": {
             "$id": {
-              ".validate": "$id.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['number', 'choices', 'eligible', 'voteClosesAt', 'tieBreakChoice']) && (!data.child('voteResult').exists() || newData.hasChildren(['voteResult', 'countdownEndsAt'])) && (!data.hasChild('matchComplete') || newData.hasChild('matchComplete')) && (!data.hasChild('rematchOf') || newData.hasChild('rematchOf')) && (!data.hasChild('bestOf') || newData.hasChild('bestOf')) && (!data.hasChild('inputId') || newData.hasChild('inputId'))",
+              ".validate": "$id.matches(/^[a-f0-9-]{36}$/) && newData.hasChildren(['number', 'choices', 'eligible', 'voteClosesAt', 'tieBreakChoice']) && (!data.child('voteResult').exists() || newData.hasChildren(['voteResult', 'countdownEndsAt'])) && (!data.hasChild('matchComplete') || newData.hasChild('matchComplete')) && (!data.hasChild('rematchOf') || newData.hasChild('rematchOf')) && (!data.hasChild('bestOf') || newData.hasChild('bestOf')) && (!data.hasChild('inputId') || newData.hasChild('inputId')) && (!data.hasChild('readyClosesAt') || newData.hasChild('readyClosesAt'))",
               "inputId": {
                 ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/) && newData.val() != $id && (newData.val() == data.val() || ($id == newData.parent().parent().parent().child('activeRoundId').val() && root.child('rooms').child($code).child('match').child('phase').val() == 'playing' && newData.parent().parent().parent().child('phase').val() == 'paused'))"
               },
               "matchComplete": {
                 ".validate": "newData.val() == true && (data.exists() || (root.child('rooms').child($code).child('match').child('phase').val() == 'playing' && root.child('rooms').child($code).child('match').child('activeRoundId').val() == $id && newData.parent().parent().parent().child('phase').val() == 'results'))"
+              },
+              "readyClosesAt": {
+                ".validate": "newData.isNumber() && (newData.val() == data.val() || (!data.exists() && newData.val() <= now + 15000 && root.child('rooms').child($code).child('match/phase').val() == 'playing' && root.child('rooms').child($code).child('match/activeRoundId').val() == $id && newData.parent().parent().parent().child('phase').val() == 'results' && !newData.parent().hasChild('matchComplete')))"
               },
               "rematchOf": {
                 ".validate": "data.exists() ? newData.val() == data.val() : (newData.isString() && root.child('rooms').child($code).child('match').child('phase').val() == 'results' && root.child('rooms').child($code).child('match').child('activeRoundId').val() == newData.val() && root.child('rooms').child($code).child('match').child('rounds').child(newData.val()).child('matchComplete').val() == true && newData.parent().child('choices/first').val() == root.child('rooms').child($code).child('match').child('rounds').child(newData.val()).child('voteResult/modeId').val() && !newData.parent().child('choices/second').exists())"

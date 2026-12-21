@@ -6,7 +6,7 @@ import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 import {
-  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
+  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, READY_WINDOW_MS, startVotedCountdown, startVotedPlay, updateVote,
 } from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
@@ -220,7 +220,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return ["modeIntro", "countdown"].includes(match.phase) ? match.activeRoundId : null;
     },
 
-    // The scoreboard can read the same readiness snapshot as the phone without affecting when play starts.
+    // Use the room's acknowledged Ready writes, scoped to this round and host connection.
     get readyPlayerIds() {
       const roundId = this.readyWindowRoundId;
       if (!roundId || this.reconnectingHost) return [];
@@ -228,6 +228,24 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return [...this.teams.a, ...this.teams.b].filter(function readyPlayerCB({ id }) {
         return inputs?.[id]?.hostInputEpoch === hostInputEpoch && inputs?.[id]?.readyRoundId === roundId;
       }).map(function playerIdCB({ id }) { return id; });
+    },
+
+    get nextRoundReadyDeadline() {
+      return this.liveMatch?.phase === "results" ? this.votedRound?.readyClosesAt ?? null : null;
+    },
+
+    get readyWait() {
+      const deadline = this.nextRoundReadyDeadline;
+      if (deadline === null) return null;
+      const remaining = deadline - this.countdownTime - this.voteClockOffset;
+      if (remaining <= 0) return null;
+      const ready = this.readyPlayerIds;
+      const waiting = [...this.teams.a, ...this.teams.b]
+        .filter(function waitingCB(player) { return !ready.includes(player.id); })
+        .map(function nameCB(player) { return player.name; });
+      if (!waiting.length) return null;
+      const names = new Intl.ListFormat("en").format(waiting);
+      return { names, seconds: Math.ceil(remaining / 1000) };
     },
 
     get phoneBetweenRounds() {
@@ -632,10 +650,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
     },
 
-    finishVotedRound(id, matchComplete = false) {
+    finishVotedRound(id, matchComplete = false, scored = false) {
       if (!id) return;
-      return changeMatch(function finishVoteRoundACB(match, epoch) {
-        const fields = matchComplete ? { matchComplete: true } : undefined;
+      return changeMatch(function finishVoteRoundACB(match, epoch, now) {
+        const fields = matchComplete ? { matchComplete: true } : scored ? { readyClosesAt: now + READY_WINDOW_MS } : undefined;
         const phase = !matchComplete && match?.phase === "paused" ? "paused" : "playing";
         return updateVote(match, epoch, id, phase, "results", fields);
       });
@@ -711,7 +729,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (this.practiceActive || this.practicePending) return "End steering practice to start a match.";
       // The roster on screen still shows the guest being removed, so a round must wait for the removal.
       if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
-      return this.teamStartBlockedReason;
+      return this.teamStartBlockedReason ?? (this.readyWait ? "Waiting for " + this.readyWait.names + " to press Ready." : null);
     },
 
     get teamStartBlockedReason() {
@@ -1432,7 +1450,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   let countdownTimer;
   const stopCountdownClock = reaction(
     function countdownVisibleACB() {
-      return !model.reconnectingHost && (model.countdownInputPaused
+      return !model.reconnectingHost && (model.nextRoundReadyDeadline !== null || model.countdownInputPaused
         || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime) || model.roundResumed);
     },
     function updateCountdownClockACB(visible) {

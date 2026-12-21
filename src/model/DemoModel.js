@@ -685,7 +685,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.regularScore = this.round.score;
       const result = sharedRoundResult(this.round.outcome, this.appleCounts, this.teamwork);
       this.remoteRoom?.publishRoundResult?.(this.roundActions.id, result);
-      this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner));
+      this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner), true);
       if (this.matchSeries?.winner) return;
       this.resultSeconds = RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
@@ -769,7 +769,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
         this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-        if (this.resultSeconds) return;
+        if (this.resultSeconds && !this.remoteRoom?.nextRoundReadyDeadline) return;
         if (this.remoteRoom?.openRoundVote) {
           if (!this.remoteRoom.canOpenVote || this.autoVoteRequested) return;
           this.autoVoteRequested = true;
