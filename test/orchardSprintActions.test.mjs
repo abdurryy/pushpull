@@ -70,24 +70,29 @@ test("an early Sprint can crash on its second step, which burns the charge and c
   assert.equal(result.round.outcome, null);
 });
 
-test("Reel apple pulls an apple three cells ahead by one free cell before the snake moves", () => {
-  const result = tick(setup({ apple: { x: TEAM_A_START_X + 3, y: 6 } }), 1, right, [tap("orchard-reel")]);
-  assert.deepEqual(result.accepted.map(({ kind, to }) => [kind, to]), [["orchard-reel", { x: TEAM_A_START_X + 2, y: 6 }]]);
-  assert.deepEqual(result.round.apple, { x: TEAM_A_START_X + 2, y: 6 });
+test("Reel apple pulls an apple five cells ahead to the head, and the snake eats it that tick", () => {
+  const result = tick(setup({ apple: { x: TEAM_A_START_X + 5, y: 6 } }), 1, right, [tap("orchard-reel")]);
+  assert.deepEqual(result.accepted.map(({ kind, apple, to }) => [kind, apple, to]),
+    [["orchard-reel", { x: TEAM_A_START_X + 5, y: 6 }, { x: TEAM_A_START_X + 1, y: 6 }]]);
   assert.equal(result.round.a.body[0].x, TEAM_A_START_X + 1);
-  assert.deepEqual(result.round.pickups, { a: 0, b: 0 });
+  assert.deepEqual(result.round.pickups, { a: 1, b: 0 });
   assert.equal(result.slots[REEL].state, "spent");
 });
 
-test("a reeled apple two cells ahead lands in front of the head and is eaten that tick", () => {
-  const result = tick(setup({ apple: { x: TEAM_A_START_X + 2, y: 6 } }), 1, right, [tap("orchard-reel")]);
-  assert.deepEqual(result.round.pickups, { a: 1, b: 0 });
+test("Reel apple reaches two to five cells ahead, and no further", () => {
+  for (const distance of [2, 3, 4, 5]) {
+    const result = tick(setup({ apple: { x: TEAM_A_START_X + distance, y: 6 } }), 1, right, [tap("orchard-reel")]);
+    assert.deepEqual(result.round.pickups, { a: 1, b: 0 }, "apple " + distance + " cells ahead");
+  }
+  const tooFar = tick(setup({ apple: { x: TEAM_A_START_X + 6, y: 6 } }), 1, right, [tap("orchard-reel")]);
+  assert.deepEqual(tooFar.accepted, []);
+  assert.equal(tooFar.slots[REEL].state, "pending");
 });
 
 test("a blocked pull leaves the apple and the charge where they were", () => {
-  const apple = { x: TEAM_A_START_X + 3, y: 6 };
-  // Team B's head sits in the cell the apple would move into.
-  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 2, y: 6 }, { x: TEAM_A_START_X + 2, y: 5 }, { x: TEAM_A_START_X + 2, y: 4 }] };
+  const apple = { x: TEAM_A_START_X + 5, y: 6 };
+  // Team B's head sits in the lane the apple would slide along.
+  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 3, y: 6 }, { x: TEAM_A_START_X + 3, y: 5 }, { x: TEAM_A_START_X + 3, y: 4 }] };
   const result = tick(setup({ apple, b }), 1, right, [tap("orchard-reel")]);
   assert.deepEqual(result.accepted, []);
   assert.deepEqual(result.round.apple, apple);
