@@ -241,6 +241,7 @@ _Required in the mid-project review._
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - TV mode picker (`/tv/modes`, linked from the lobby): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
+- The TV mode vote previews both choices with gameplay clips, or still pictures with reduced motion. The TV and phones show each mode's short rule.
 - The host starts and ends steering practice on the TV. Seated phones switch automatically between the controller and team seats.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
