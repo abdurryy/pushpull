@@ -41,17 +41,19 @@ After a Switcheroo round, vote for Double Snake in the same room. Check that the
 
 ### Results reported from real phones
 
-| Mode | Verified with real phones | Still to record |
-| --- | --- | --- |
-| Double Snake | Pending | Complete the mode checks above. |
-| Orchard Sprint | Pending | Complete the mode checks on the build with the five-cell Reel apple change. |
-| Wraparound | Pending | Complete the mode checks above. |
-| In Sync | Pending | Complete the mode checks above. |
-| Checkpoint Chase | Pending | Complete the mode checks on the build with generated five-checkpoint courses. |
-| Hot Apple | Pending | Complete the mode checks above. |
-| Closing Walls | Pending | Complete the mode checks above. |
-| Switcheroo | Up and down worked normally. Left and right flipped for the affected player. The group confirmed that the cue identified the affected player and that teammates could plan a turn without help. The change felt fast. | Record the result and score, timeout and draw, replay reset, and the same-room handoff to Double Snake. Recheck steering on any build that includes #553. |
+The group reported completing the checks above with four phones across all eight modes. The rounds and replays worked in their session. The report did not include the build, phone models or individual round scores.
 
-The Switcheroo observations come from [the #89 group test](https://github.com/abdurryy/pushpull/issues/89#issuecomment-7911723624). The notes do not identify the build or the phone models. Add those details if available.
+| Mode | Reported result |
+| --- | --- |
+| Double Snake | Pass. |
+| Orchard Sprint | Pass. |
+| Wraparound | Pass. |
+| In Sync | Pass. |
+| Checkpoint Chase | Pass. |
+| Hot Apple | Pass. |
+| Closing Walls | Pass. |
+| Switcheroo | Pass. Up and down worked normally. Left and right flipped for the affected player. The cue identified the affected player and teammates could plan a turn without help. The change felt fast. |
 
-The [21 December formative evaluation](2026-12-21-formative-evaluation.md) recorded that a tied **mode vote** prevented the next round from starting ([#531](https://github.com/abdurryy/pushpull/issues/531)) and that a rematch appeared to resume an old round ([#535](https://github.com/abdurryy/pushpull/issues/535)). Recheck both on the build used for this matrix. A tied mode vote is separate from an in-game draw.
+The group also confirmed the same-room handoff from Switcheroo to Double Snake as part of the checklist. The detailed Switcheroo observations are in [#89](https://github.com/abdurryy/pushpull/issues/89#issuecomment-7911723624). If the reversal rule changes in [#553](https://github.com/abdurryy/pushpull/issues/553), repeat the steering check.
+
+The [21 December formative evaluation](2026-12-21-formative-evaluation.md) recorded that a tied mode vote prevented the next round from starting ([#531](https://github.com/abdurryy/pushpull/issues/531)) and that a rematch appeared to resume an old round ([#535](https://github.com/abdurryy/pushpull/issues/535)). They have their own issue records.
