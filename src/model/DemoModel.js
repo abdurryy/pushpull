@@ -407,10 +407,11 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (remoteRoom && !remoteRoom.canStart) return;
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
+      const rematch = Boolean(!test && votedRoundId && remoteRoom?.votedRound?.rematchOf);
       const series = remoteRoom && !test ? this.seriesForRoom(remoteRoom.code) : null;
-      const setup = !test ? this.playlistSetupFor(remoteRoom?.code, series) : null;
+      const setup = !test && !rematch ? this.playlistSetupFor(remoteRoom?.code, series) : null;
       const playlist = setup?.playlist;
-      const scheduledModeId = nextPlaylistMode(series) ?? playlist?.[0];
+      const scheduledModeId = rematch ? null : nextPlaylistMode(series) ?? playlist?.[0];
       if (scheduledModeId && modeId !== scheduledModeId) return;
       if (!test && remoteRoom?.claimVotedRound && !remoteRoom.claimVotedRound(votedRoundId, modeId)) return;
       const savedRound = remoteRoom ? this.savedRoundFor(remoteRoom.code) : null;
@@ -419,11 +420,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (remoteRoom && !test) {
         if (savedRound) this.matchSeries = savedRound.series ?? null;
         const completed = this.matchSeries?.winner;
-        if ((!savedRound && !sameRoom) || completed || (!this.matchSeries && playlist)) {
-          const bestOf = remoteRoom.votedRound?.bestOf ?? this.configuredMatchLength(remoteRoom.code)
+        if (rematch || (!savedRound && !sameRoom) || completed || (!this.matchSeries && playlist)) {
+          const rematchBestOf = rematch ? this.matchSeries?.bestOf : null;
+          const bestOf = remoteRoom.votedRound?.bestOf ?? rematchBestOf ?? this.configuredMatchLength(remoteRoom.code)
             ?? (completed ? this.matchSeries.bestOf : preset?.bestOf ?? DEFAULT_MATCH_LENGTH);
           this.matchSeries = createMatchSeries(bestOf, playlist, setup?.format);
-          if (playlist) this.matchPlaylistSetup = null;
+          if (playlist || (rematch && this.matchPlaylistSetup?.code === remoteRoom.code)) this.matchPlaylistSetup = null;
           if (preset) this.matchSeries.presetId = preset.id;
           this.matchLength = null;
         }
