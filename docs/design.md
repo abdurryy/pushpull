@@ -147,7 +147,8 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | `nextMode` (#151): a soft swoosh as the arrows glide, then marimba D5 and A5 as the name rises. The open fifth sounds unfinished, and `go` answers it with a C major chord when the round starts. Once per round, keyed like the reveal, and only on the TV | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
 | A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event feed names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
-| Press during a cooldown, or one that expires or is refused | Nothing | None | `denied`: two short buzzes and a shake (Controller rule 5) |
+| A valid mode action runs out of time | A short team-coloured effect at the snake or intended target. The feed names the attempt and team. See [Mode action misses](#mode-action-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
+| A press is refused or cannot be sent | No board effect | None | Keep the local feedback from Controller rule 5 |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
 
@@ -203,6 +204,21 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
 
 An action whose result lasts past its tick also gets an icon and a word or two under the team chip on the TV rail, beside the charges. "Flip passed" stays until the flip it moved lands.
+
+### Mode action misses
+
+Keep the attempt visible for at most `--duration-effect`. Draw under the apples and snakes. The TV feed and phone text show the result with reduced motion. A valid attempt that uses its full confirmation window keeps its charge and starts a short cooldown on that team's action slot. If both teams try to pull the same apple, show a clash and keep both charges.
+
+| Mode | Miss effect |
+| --- | --- |
+| Double Snake | Dash gives a puff at the head. Shed outlines the last segment. Hold up leaves short brake marks. |
+| Orchard Sprint | Sprint shows short streaks that fade. Reel apple sends an empty hook out and back along the attempted lane, up to five cells or the first obstacle. Without shared aim, it drops at the head. |
+| Wraparound | Edge hook uncurls. Slipstream shows a trail that breaks at the edge. |
+| Closing Walls | Tuck tail outlines the last segment. Hold wall shows a brace that folds away. |
+| In Sync | Echo step leaves a footprint. Unison shows two arrows that fall apart. |
+| Switcheroo | Steady stick shows an unsteady arrow. Pass the flip sends a swap arrow that turns back. |
+| Checkpoint Chase | Tag from here draws a dashed line that falls short. Corner cut shows a bend that straightens. |
+| Hot Apple | Steady grip shows a grip opening. Rattle shows a short wave that fades before it reaches the carrier. |
 
 ### Mode action sounds
 
