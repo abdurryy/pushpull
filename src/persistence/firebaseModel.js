@@ -1,6 +1,6 @@
 // Persistence: load the current account's profile and match history, and save changes as MobX side effects.
-import { get, ref, runTransaction } from "firebase/database";
-import { compareStructural, reaction, runInAction, when } from "mobx";
+import { get, limitToLast, onValue, orderByChild, query, ref, runTransaction } from "firebase/database";
+import { compareStructural, observable, reaction, runInAction, when } from "mobx";
 
 // How long a sign-out waits for a profile edit on a slow or lost connection.
 const SAVE_BEFORE_SIGN_OUT_MS = 3000;
@@ -138,6 +138,79 @@ export function waitForProfileSave(model) {
   function saveFinishedACB() { return model.profileSaveStatus !== "saving"; }
   function tooSlowACB() {}
   return when(saveFinishedACB, { timeout: SAVE_BEFORE_SIGN_OUT_MS }).catch(tooSlowACB);
+}
+
+export function connectLeaderboardToModel(model, database) {
+  let stopRanking;
+  let stopHistory;
+  const savedWins = observable.box(null);
+
+  const stopReading = reaction(
+    function leaderboardAccountACB() { return [model.user?.uid, model.leaderboardRetry]; },
+    function watchRankingACB([uid]) {
+      stopRanking?.();
+      if (!uid) {
+        model.setLeaderboard("idle");
+        return;
+      }
+      model.setLeaderboard(database ? "loading" : "error");
+      if (!database) return;
+      const topPlayers = query(ref(database, "leaderboard"), orderByChild("wins"), limitToLast(10));
+      stopRanking = onValue(topPlayers, function rankedACB(snapshot) {
+        const rows = [];
+        snapshot.forEach(function rowCB(child) {
+          const { displayName, wins } = child.val();
+          rows.push({ id: child.key, displayName, wins });
+        });
+        model.setLeaderboard("loaded", rows.reverse());
+      }, function loadErrorACB() { model.setLeaderboard("error"); });
+    },
+    { fireImmediately: true, equals: compareStructural },
+  );
+
+  const stopPublishing = reaction(
+    function ownRankingACB() {
+      const score = savedWins.get();
+      const saved = model.profileSaveStatus === "idle" || model.profileSaveStatus === "saved";
+      if (!model.profile || !saved || !score || score.uid !== model.user?.uid) return null;
+      return [score.uid, model.profile.displayName, score.wins];
+    },
+    function publishACB(player) {
+      if (!player) return;
+      const [uid, displayName, wins] = player;
+      void runTransaction(ref(database, "leaderboard/" + uid), function publishRowACB(current) {
+        if (model.user?.uid !== uid || (current && current.wins > wins)) return;
+        return { displayName, wins };
+      }, { applyLocally: false }).catch(function publishErrorACB() {
+        // Old production rules can reject publication until the leaderboard rules are deployed.
+      });
+    },
+    { equals: compareStructural },
+  );
+
+  const stopAccount = reaction(
+    function accountACB() { return model.user?.uid; },
+    function watchSavedHistoryACB(uid) {
+      stopHistory?.();
+      runInAction(function resetWinsACB() { savedWins.set(null); });
+      if (!uid || !database) return;
+      stopHistory = onValue(ref(database, "users/" + uid + "/matchHistory"), function historyACB(snapshot) {
+        if (model.user?.uid !== uid) return;
+        const matches = Object.values(snapshot.val() ?? {});
+        const wins = matches.filter(function wonCB(row) { return row.outcome === row.team; }).length;
+        runInAction(function receiveWinsACB() { savedWins.set(matches.length ? { uid, wins } : null); });
+      }, function historyErrorACB() {});
+    },
+    { fireImmediately: true },
+  );
+
+  return function disposeACB() {
+    stopReading();
+    stopPublishing();
+    stopAccount();
+    stopRanking?.();
+    stopHistory?.();
+  };
 }
 
 // A saved round never changes. If another device or an earlier visit saved it first, that row is kept.

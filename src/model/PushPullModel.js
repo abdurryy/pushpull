@@ -37,6 +37,9 @@ export const model = {
   profileLoadStatus: "idle",
   profileSaveStatus: "idle",
   profileRetry: 0,
+  leaderboard: [],
+  leaderboardStatus: "idle",
+  leaderboardRetry: 0,
 
   // The player's finished room rounds, one row per round: { id, modeId, team, outcome, finishedAt, teamApples,
   // teamCancellations }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
@@ -64,6 +67,15 @@ export const model = {
     }
     this.user = user;
     this.authChecked = true;
+  },
+
+  retryLeaderboard() {
+    this.leaderboardRetry += 1;
+  },
+
+  setLeaderboard(status, rows = []) {
+    this.leaderboardStatus = status;
+    this.leaderboard = rows;
   },
 
   receiveProfile(savedProfile) {

@@ -5,7 +5,7 @@ import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, s
 import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, set } from "firebase/database";
 import { autorun, makeAutoObservable, when } from "mobx";
 import { model as appModel } from "../src/model/PushPullModel.js";
-import { connectMatchHistoryToModel, connectProfileToModel, waitForProfileSave } from "../src/persistence/firebaseModel.js";
+import { connectLeaderboardToModel, connectMatchHistoryToModel, connectProfileToModel, waitForProfileSave } from "../src/persistence/firebaseModel.js";
 
 const clients = [];
 
@@ -258,6 +258,47 @@ async function checkMatchHistory() {
 }
 
 // #100: two players share one browser. Each gets their own data back and never sees the other's.
+async function checkLeaderboard() {
+  const firstUser = { uid: "rank-" + crypto.randomUUID(), name: "Ada" };
+  const secondUser = { uid: firstUser.uid + "-other", name: "Bo" };
+  const first = client(firstUser.uid);
+  const second = client(secondUser.uid);
+  const stopFirst = connectLeaderboardToModel(first.model, first.db);
+  const stopSecond = connectLeaderboardToModel(second.model, second.db);
+
+  try {
+    first.model.setUser(firstUser);
+    second.model.setUser(secondUser);
+    await Promise.all([accountLoaded(first.model), accountLoaded(second.model)]);
+    for (const [model, outcome] of [[first.model, "a"], [first.model, "a"], [second.model, "b"]]) {
+      model.addMatch({
+        id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome,
+        finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0,
+      });
+    }
+    function expectedRows(model) {
+      return model.leaderboard.filter(row => row.id === firstUser.uid || row.id === secondUser.uid);
+    }
+    await eventually(() => expectedRows(second.model).some(row => row.id === firstUser.uid && row.wins === 2)
+      && expectedRows(second.model).some(row => row.id === secondUser.uid && row.wins === 0));
+    assert.deepEqual(expectedRows(second.model), [
+      { id: firstUser.uid, displayName: "Ada", wins: 2 },
+      { id: secondUser.uid, displayName: "Bo", wins: 0 },
+    ]);
+    const row = ref(second.db, "leaderboard/" + firstUser.uid);
+    await assert.rejects(set(row, { displayName: "Bo", wins: 10 }), /permission.denied/i);
+    await assert.rejects(set(ref(first.db, "leaderboard/" + firstUser.uid + "/email"), "private@example.test"), /permission.denied/i);
+
+    first.model.setDisplayName("Ada Pilot");
+    await eventually(() => expectedRows(second.model)[0]?.displayName === "Ada Pilot");
+    second.model.setUser(null);
+    assert.deepEqual(second.model.leaderboard, []);
+  } finally {
+    stopFirst();
+    stopSecond();
+  }
+}
+
 async function checkAccountSwitch() {
   const run = crypto.randomUUID();
   const ada = { id: "ada-" + run, name: "Ada" };
@@ -371,7 +412,8 @@ try {
   await checkSteeringPreference();
   await checkMatchHistory();
   await checkAccountSwitch();
-  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account switches, account isolation and database rules passed.");
+  await checkLeaderboard();
+  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account switches, account isolation, leaderboard and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();
