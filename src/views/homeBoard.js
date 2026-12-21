@@ -44,7 +44,7 @@ function prepareLayer(canvas, area, board, memory, tickMs, now) {
 
 export function animateTitle(canvases, memories, board, previous, tickMs, paused) {
   const now = performance.now();
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const layers = board.snakes.map(function layerCB(snake, index) {
     const canvas = canvases[index];
     const area = snakeWindow(snake, previous.snakes[index]);
@@ -55,10 +55,11 @@ export function animateTitle(canvases, memories, board, previous, tickMs, paused
 
   let frame;
   function drawACB(time) {
+    const still = reduced.matches || paused;
     for (const layer of layers) {
-      paintBoard(layer.context, layer.memory, layer.palette, Math.max(time, now), calm || paused);
+      paintBoard(layer.context, layer.memory, layer.palette, Math.max(time, now), still);
     }
-    if (!calm && !paused) frame = requestAnimationFrame(drawACB);
+    if (!still) frame = requestAnimationFrame(drawACB);
   }
   drawACB(now);
   return function stopACB() { cancelAnimationFrame(frame); };
