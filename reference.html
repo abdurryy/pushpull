@@ -16,19 +16,15 @@
 }
 .winner :is(h1, p) { margin: 0; }
 
-.winner-tools, .winner-heading, .winner-score, .winner-team, .winner-countdown {
+.winner-heading, .winner-score, .winner-team, .winner-countdown {
   display: flex;
   align-items: center;
 }
-.winner-tools { gap: var(--space-6); min-height: var(--hit-min); }
-.winner-tools a { color: var(--color-ink); }
-.winner-tools label { display: flex; align-items: center; gap: var(--space-3); font-weight: var(--weight-bold); }
-.winner-tools select {
-  min-height: var(--hit-min); padding-inline: var(--space-3); border: 0; border-radius: var(--radius);
-  background: var(--color-sunken); color: var(--color-ink); font: inherit;
-}
+.winner-tools { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-6); min-height: var(--hit-min); }
+.winner-tools a { justify-self: start; color: var(--color-ink); }
+.winner-mode { font-weight: var(--weight-bold); }
 .winner-tools .sound-toggle {
-  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--hit-min); margin-inline-start: auto;
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--hit-min); justify-self: end;
   padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-bold);
 }
 
@@ -151,12 +147,12 @@ const states = {
   11: { mode: "Double Snake", winner: null, reason: "Both snakes were the same length.", values: { a: 7, b: 7 }, unit: both("tiles"), score: [1, 1] },
   12: { mode: "Double Snake", winner: null, reason: "Both snakes crashed.", kind: "words", values: { a: 6, b: 5 }, crashed: ["a", "b"], words: { a: "Crashed", b: "Crashed" }, score: [1, 1] },
   13: { mode: "Double Snake", winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], seconds: 1 },
-  14: { room: true, winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], message: "Waiting for 1 more player on Team B." },
-  15: { room: true, winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], error: "Couldn't open the vote. Check your internet." },
+  14: { room: true, mode: "Double Snake", winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], message: "Waiting for 1 more player on Team B." },
+  15: { room: true, mode: "Double Snake", winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], error: "Couldn't open the vote. Check your internet." },
 };
 const s = states[new URLSearchParams(location.search).get("s") ?? 1];
 document.body.innerHTML = `<main class="winner">
-  <div class="winner-tools"><a href="#">${s.room ? "Back to lobby" : "Back to home"}</a>${s.room ? "" : `<label>Game mode <select><option>${s.mode}</option></select></label>`}<button class="sound-toggle"><span class="icon">volume_off</span>Sound off</button></div>
+  <div class="winner-tools"><a href="#">${s.room ? "Back to lobby" : "Back to home"}</a><p class="winner-mode">${s.mode}</p><button class="sound-toggle"><span class="icon">volume_off</span>Sound off</button></div>
   <div class="winner-heading"><div class="winner-words"><h1 class="winner-title">${s.winner ? `Team ${s.winner.toUpperCase()} wins round 3` : "Round 3 is a draw"}</h1><p class="winner-reason">${s.reason}</p>${s.answer ? `<p>${s.answer}</p>` : ""}</div>${countdown(s)}</div>
   <div class="winner-board"><svg viewBox="0 0 1728 528" preserveAspectRatio="xMinYMid meet">${floor()}${lane("a", 132, s)}${lane("b", 396, s)}</svg></div>
   <div class="winner-score"><span class="winner-team"><span class="winner-wins">${s.score[0]}</span><span class="winner-chip winner-chip-a">Team A</span></span><span class="winner-label">Rounds won</span><span class="winner-team"><span class="winner-chip winner-chip-b">Team B</span><span class="winner-wins">${s.score[1]}</span></span></div>
