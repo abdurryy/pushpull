@@ -32,7 +32,7 @@
   display: grid;
   grid-template-columns: 1.5em minmax(0, 1fr);
   align-items: center;
-  column-gap: var(--space-4);
+  column-gap: var(--space-5);
   row-gap: var(--space-3);
   color: var(--color-muted);
 }
@@ -101,6 +101,12 @@
   margin-block-start: 0.15em;
 }
 
+/* The step's button has Start match's size: it is the one primary action before a room exists. */
+.lobby-setup-action .button {
+  min-height: calc(var(--hit-min) * 1.5);
+  padding-inline: var(--space-6);
+}
+
 .lobby-setup-signin {
   display: grid;
   justify-items: start;
@@ -127,5 +133,9 @@
 
   .lobby-setup-steps {
     gap: var(--space-4);
+  }
+
+  .lobby-setup-action .button {
+    min-height: var(--hit-min);
   }
 }

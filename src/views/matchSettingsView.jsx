@@ -22,15 +22,18 @@ export function MatchSettingsView(props) {
     ? "First to " + props.winsNeeded + " wins. Locked until this match ends."
     : "First to " + props.winsNeeded + " wins.";
 
+  // The win target is read out when it changes but not shown: the buttons already show the length.
+  // The lock note is shown, and hidden from screen readers because the live sentence already says it.
   return (
     <section className="match-settings" aria-label="Match settings">
       <div className="match-settings-length">
-        <span id="match-settings-length-label">Best of</span>
+        <span id="match-settings-length-label" className="match-settings-label">Best of</span>
         <div className="match-settings-options" role="group" aria-labelledby="match-settings-length-label">
           {props.options.map(renderOptionCB)}
         </div>
-        <p className="match-settings-summary" aria-live="polite">{summary}</p>
       </div>
+      <p className="visually-hidden" aria-live="polite">{summary}</p>
+      {props.locked && <p className="match-settings-locked" aria-hidden="true">Locked until this match ends</p>}
     </section>
   );
 }

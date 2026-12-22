@@ -1,19 +1,19 @@
-/* View styles: the host's match length at the TV text size. */
+/* View styles: the host's match length at the TV text size: "Best of" and four buttons, with the lock note under them. */
 .match-settings {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 
-/* Keep the manual lengths grouped beside their current win target. */
 .match-settings-length {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-3);
+}
+
+.match-settings-label {
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 
 .match-settings-options {
@@ -21,20 +21,21 @@
   gap: var(--space-2);
 }
 
-/* Square choices, so 1, 3, 5 and 7 read as one set of equal buttons. */
+/* Equal choices, so 1, 3, 5 and 7 read as one set. */
 .match-settings-option.button {
-  min-width: var(--hit-min);
+  min-width: max(var(--hit-min), 2.5em);
   margin: 0;
   padding-inline: var(--space-3);
 }
 
-/* A locked choice keeps its ink fill, so the room can still see which format is being played. */
-.match-settings [aria-pressed="true"]:disabled {
-  background: var(--color-ink);
-  color: var(--color-surface);
+/* A short laptop window: the four buttons sit a little closer, like the rest of the lobby (lobbyView.css). */
+@media (max-height: 60rem) {
+  .match-settings-options {
+    gap: var(--space-1);
+  }
 }
 
-.match-settings-summary {
+.match-settings-locked {
   margin: 0;
-  font-weight: var(--weight-bold);
+  color: var(--color-muted);
 }

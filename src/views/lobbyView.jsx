@@ -1,6 +1,6 @@
-// View (TV): the lobby. Shows the room code and QR code, both teams filling up live, the weather search, the match settings
-// and Start match.
-// Layout from docs/visual-direction (lobby reference): rail on top, join strip, teams, and the next step at the bottom.
+// View (TV): the lobby. A white card with the QR code and room code in the middle, a snake for each team on either
+// side, and a bottom row with the match length, who is still picking a side, the status and Start match.
+// Before a room exists the card is the setup steps instead. Design: issue #632.
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { JoinQrCode } from "./joinQrCode.jsx";
@@ -12,8 +12,8 @@ import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
-import { TeamRoster } from "./teamRoster.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
+import { TeamSnake } from "./teamSnake.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
 import "./lobbyView.css";
 
@@ -30,47 +30,17 @@ export function LobbyView(props) {
     props.onStartRound();
   }
 
-  function renderJoinStrip() {
-    return (
-      <section className="lobby-join" aria-labelledby="lobby-join-title">
-        <div className="lobby-join-text">
-          <h1 id="lobby-join-title" className="lobby-title">Join on your phone</h1>
-          <p className="lobby-muted">
-            {props.hasRoom
-              ? "Scan the QR code, or type this code at " + window.location.host + "."
-              : "Create a room and its code appears here."}
-          </p>
-        </div>
-        <div className="lobby-code"><RoomCode code={props.hasRoom ? props.code : ""} /></div>
-        <div className="lobby-qr">
-          {props.hasRoom
-            ? <JoinQrCode code={props.code} />
-            :<span className="icon lobby-qr-empty" translate="no" aria-hidden="true">qr_code_2</span>}
-        </div>
-      </section>
-    );
-  }
-
   // The host can't remove anyone while the room is closing, offline, starting a round or already removing someone.
   const removeDisabled = props.closing || !props.connected || props.roundStarting || Boolean(props.removingId);
 
-  function renderUndecidedCB(player) {
+  // The loudest thing: the QR code, with the address and the room code for typing it in by hand.
+  function renderJoinCard() {
     return (
-      <li key={player.id} className="lobby-undecided-player">
-        {player.name}
-        <RemovePlayerButton player={player} removing={player.id === props.removingId}
-          disabled={removeDisabled} onRemove={props.onRemoveGuest} />
-      </li>
-    );
-  }
-
-  function renderUndecided() {
-    const undecided = props.teams.center;
-    if (!props.hasRoom || undecided.length === 0) return null;
-    return (
-      <section className="lobby-undecided" aria-labelledby="lobby-undecided-title">
-        <h2 id="lobby-undecided-title" className="lobby-muted lobby-undecided-title">Still picking a side</h2>
-        <ul className="lobby-undecided-list">{undecided.map(renderUndecidedCB)}</ul>
+      <section className="lobby-card lobby-join" aria-labelledby="lobby-join-title">
+        <h1 id="lobby-join-title" className="lobby-title">Join on your phone</h1>
+        <div className="lobby-qr"><JoinQrCode code={props.code} /></div>
+        <p className="lobby-join-hint">Scan, or type the code at <strong>{window.location.host}</strong></p>
+        <div className="lobby-code"><RoomCode code={props.code} /></div>
       </section>
     );
   }
@@ -85,26 +55,77 @@ export function LobbyView(props) {
     );
   }
 
-  // With a room: why Start match is still disabled, or that everyone's in.
-  function renderStartStep() {
-    let status = <StatusMessage kind="success">Everyone's in. Start when you're ready.</StatusMessage>;
-    if (props.closing) status = <StatusMessage kind="loading">Closing room…</StatusMessage>;
-    else if (props.roomError) status = <StatusMessage kind="error">{props.roomError}</StatusMessage>;
-    else if (props.voteStatus) status = <StatusMessage kind="loading">{props.voteStatus}</StatusMessage>;
-    else if (props.startBlockedReason) status = <StatusMessage kind="waiting">{props.startBlockedReason}</StatusMessage>;
-    else if (props.interrupted) status = <StatusMessage kind="waiting">The interrupted round ended without a point. Play again from the lobby.</StatusMessage>;
+  function renderSnake(team) {
     return (
-      <>
-        {status}
-        <div className="lobby-actions">
-          <CloseRoomButton disabled={props.closing || !props.connected} onCloseRoom={props.onCloseRoom} />
-          <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
-          <button className="button" type="button" onClick={startRoundACB}
-            disabled={Boolean(props.startBlockedReason) || props.roundStarting} aria-busy={props.roundStarting}>
-            {props.matchStarted ? "Continue match" : "Start match"}
-          </button>
+      <TeamSnake team={team} players={props.hasRoom ? props.teams[team] : []} removingId={props.removingId}
+        removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
+    );
+  }
+
+  function renderRemove(player) {
+    return (
+      <RemovePlayerButton player={player} removing={player.id === props.removingId}
+        disabled={removeDisabled} onRemove={props.onRemoveGuest} />
+    );
+  }
+
+  function renderPickerCB(player) {
+    return (
+      <li key={player.id} className="lobby-picker">
+        <strong>{player.name}</strong>
+        {renderRemove(player)}
+      </li>
+    );
+  }
+
+  // Players who joined but haven't picked a team yet. One gets a sentence, two or more a label and a pill each.
+  function renderPickers() {
+    const pickers = props.teams.center;
+    if (pickers.length === 0) return null;
+    if (pickers.length === 1) {
+      const player = pickers[0];
+      return (
+        <p className="lobby-picker lobby-picker-one">
+          <span className="lobby-picker-initial" aria-hidden="true">{(player.name || "?").charAt(0)}</span>
+          <span><strong>{player.name}</strong> is picking a side</span>
+          {renderRemove(player)}
+        </p>
+      );
+    }
+    return (
+      <div className="lobby-pickers">
+        <span id="lobby-pickers-label" className="lobby-pickers-label">Picking a side</span>
+        <ul className="lobby-picker-list" aria-labelledby="lobby-pickers-label">{pickers.map(renderPickerCB)}</ul>
+      </div>
+    );
+  }
+
+  // Why Start match is still disabled, or that everyone's in. StatusMessage reads each change out.
+  function renderStatus() {
+    if (props.closing) return <StatusMessage kind="loading">Closing room…</StatusMessage>;
+    if (props.roomError) return <StatusMessage kind="error">{props.roomError}</StatusMessage>;
+    if (props.voteStatus) return <StatusMessage kind="loading">{props.voteStatus}</StatusMessage>;
+    if (props.startBlockedReason) return <StatusMessage kind="waiting">{props.startBlockedReason}</StatusMessage>;
+    if (props.interrupted) {
+      return <StatusMessage kind="waiting">The interrupted round ended without a point. Play again from the lobby.</StatusMessage>;
+    }
+    return <StatusMessage kind="success">Everyone's in. Start when you're ready.</StatusMessage>;
+  }
+
+  // The match settings come from the lobby presenter, like the sign-in control.
+  function renderBottomRow() {
+    return (
+      <footer className="lobby-bottom">
+        <div className="lobby-settings">{props.matchSettings}</div>
+        <div className="lobby-status">
+          {renderPickers()}
+          {renderStatus()}
         </div>
-      </>
+        <button className="button lobby-start" type="button" onClick={startRoundACB}
+          disabled={Boolean(props.startBlockedReason) || props.roundStarting} aria-busy={props.roundStarting}>
+          {props.matchStarted ? "Continue match" : "Start match"}
+        </button>
+      </footer>
     );
   }
 
@@ -112,36 +133,27 @@ export function LobbyView(props) {
     <main className="lobby">
       {/* The relaxed lobby track plays while friends join an open room (design.md, Sound). */}
       <MusicTrack name={props.hasRoom ? "lobby" : null} muted={!props.soundOn} />
-      {/* A pop when a player joins or leaves (design.md, Game feel). The rosters show the same change. */}
+      {/* A pop when a player joins or leaves (design.md, Game feel). The snakes show the same change. */}
       <SoundCues cues={props.lobbyEvents} />
-      <header className="lobby-rail">
+      <header className="lobby-top">
         <Link className="lobby-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
-        <LobbyWeather city={props.city} weatherSource={props.weatherSource} weatherStatus={props.weatherStatus}
-          weatherResult={props.weatherResult} weatherPlaceStatus={props.weatherPlaceStatus} weatherPlaces={props.weatherPlaces}
-          weatherPlaceRequiresSelection={props.weatherPlaceRequiresSelection} selectedWeatherPlaceId={props.selectedWeatherPlaceId}
-          onCityChange={props.onCityChange} onSearchWeather={props.onSearchWeather} onChoosePlace={props.onChoosePlace}
-          onRetryLocalWeather={props.onRetryLocalWeather} />
-      </header>
-      <div className="lobby-stage">
-        {props.hasRoom ? renderJoinStrip() : renderSetup()}
-        <div className="lobby-teams">
-          <TeamRoster team="a" players={props.teams.a} removingId={props.removingId}
-            removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
-          <TeamRoster team="b" players={props.teams.b} removingId={props.removingId}
-            removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
+        <div className="lobby-top-actions">
+          <LobbyWeather city={props.city} weatherSource={props.weatherSource} weatherStatus={props.weatherStatus}
+            weatherResult={props.weatherResult} weatherPlaceStatus={props.weatherPlaceStatus} weatherPlaces={props.weatherPlaces}
+            weatherPlaceRequiresSelection={props.weatherPlaceRequiresSelection} selectedWeatherPlaceId={props.selectedWeatherPlaceId}
+            onCityChange={props.onCityChange} onSearchWeather={props.onSearchWeather} onChoosePlace={props.onChoosePlace}
+            onRetryLocalWeather={props.onRetryLocalWeather} />
+          {props.hasRoom && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
+          {props.hasRoom && <CloseRoomButton disabled={props.closing || !props.connected} onCloseRoom={props.onCloseRoom} />}
         </div>
-        {/* Players still picking a side and the match settings share one row, so a short laptop window still fits.
-            The match settings come from the lobby presenter, like the sign-in control. */}
-        {props.hasRoom && (
-          <div className="lobby-extras">
-            {renderUndecided()}
-            {props.matchSettings}
-          </div>
-        )}
+      </header>
+      {/* The card comes first, so its heading is read first. CSS puts it between the two snakes. */}
+      <div className="lobby-middle">
+        {props.hasRoom ? renderJoinCard() : renderSetup()}
+        {renderSnake("a")}
+        {renderSnake("b")}
       </div>
-      <footer className="lobby-next">
-        {props.hasRoom && renderStartStep()}
-      </footer>
+      {props.hasRoom && renderBottomRow()}
     </main>
   );
 }
