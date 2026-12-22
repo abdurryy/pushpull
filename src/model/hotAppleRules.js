@@ -2,6 +2,7 @@
 import {
   COLUMNS, ROWS, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
+import { driftApple } from "./demoWeather.js";
 import { freeCells, pickCell, sameCell } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
 
@@ -87,7 +88,7 @@ function nextHoldTotal(round, moved, actions) {
   return Math.max(0, total);
 }
 
-export function stepHotAppleRound(round, inputs, random = Math.random, actions = []) {
+export function stepHotAppleRound(round, inputs, random = Math.random, actions = [], { wind, tick } = {}) {
   if (round.outcome) return round;
   const movement = hotAppleMovement(round, inputs);
   const { carrier } = round;
@@ -102,7 +103,8 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
     const collector = TEAMS.find(function collectsCB(team) {
       return round.apple && movement[team].moved && !movement.crashed[team] && sameCell(next[team].body[0], round.apple);
     });
-    return collector ? { ...next, apple: null, carrier: collector } : next;
+    if (collector) return { ...next, apple: null, carrier: collector };
+    return driftApple(next, wind, tick);
   }
 
   const total = nextHoldTotal(round, movement[carrier].moved, actions);
