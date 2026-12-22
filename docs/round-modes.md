@@ -30,7 +30,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | --- | --- |
 | `id`, `columns`, `rows`, `seconds`, `tickMs` | Stable ID, board size and clock settings. |
 | `weather`, `combineSticks(first, second)` | Which weather effects the mode supports and how two directions combine. Use an empty weather list for a calm board. |
-| `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. |
+| `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. Orchard Sprint also reads the filtered forecast from a third argument, `{ weather }`. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
 | `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.7 seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
@@ -52,7 +52,8 @@ At round start the model filters the host's local or selected city forecast thro
 | Mode | Weather during play |
 | --- | --- |
 | Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 450 ms tick in all conditions. |
-| Checkpoint Chase, Closing Walls, Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear in every forecast. |
+| Orchard Sprint | Rain places the first and later apples in a free cell in the two centre columns whenever possible. A full centre falls back to any free cell, like clear weather. |
+| Checkpoint Chase, Closing Walls, Hot Apple, In Sync, Switcheroo and Wraparound | Clear in every forecast. |
 | Orchard Sprint with crates (opt-in pilot) | Clear in every forecast. |
 
 ### Proposals for group review ([#548](https://github.com/abdurryy/pushpull/issues/548))
@@ -64,7 +65,6 @@ At round start the model filters the host's local or selected city forecast thro
 | In Sync | Rain | Show a small ripple around a snake's head when both teammates hold the same valid direction. This reinforces the agreement cue with the same movement rule. |
 | Switcheroo | Night | Light the ground around a team's snake head during its pre-flip warning so players can pick out the upcoming flip cue. Keep the existing warning duration, seat order and direction changes. |
 | Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
-| Orchard Sprint | Rain | When placing a new apple, prefer free cells in the two centre columns. If both columns have no free cells, use the usual free-cell selection. This changes where teams race to, while the five-apple goal, crate rules and respawn rules stay the same. |
 | Hot Apple | Wind | Every fifth tick, a loose apple can drift one cell downwind into a free cell. Resolve pickups and drops first, and let a newly dropped apple settle until a later tick. The carrier and both hold totals follow the usual rules. |
 | Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
 
@@ -118,7 +118,7 @@ Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stic
 
 ## Orchard Sprint
 
-Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
+Orchard Sprint (`orchard-sprint`, #83) is a race to five apples. Rain changes where apples appear, while ordinary movement stays one cell per 450 ms tick. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
 
 - Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
 - A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.

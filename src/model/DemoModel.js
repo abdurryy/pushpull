@@ -451,11 +451,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.nextWeatherSource = nextWeatherSource;
       const previousScore = savedRound?.score ?? (sameRoom || !remoteRoom ? this.regularScore : undefined);
       const score = this.matchSeries?.score ?? previousScore;
+      const startingScore = test ? undefined : score;
+      const random = test ? () => 0 : Math.random;
       if (mode.id === CHECKPOINT_CHASE) {
-        this.round = mode.setup(test ? undefined : score, test ? () => 0 : Math.random, this.lastCheckpointCourse);
+        this.round = mode.setup(startingScore, random, this.lastCheckpointCourse);
         this.lastCheckpointCourse = this.round.course.a;
       } else {
-        this.round = test ? mode.setup(undefined, () => 0) : mode.setup(score);
+        this.round = mode.setup(startingScore, random, { weather: this.weather });
       }
       const previousIndex = savedRound?.roundNumber ?? (sameRoom || !remoteRoom ? this.roundNumber : 0);
       this.roundNumber = !test && this.matchSeries ? this.matchSeries.nextRoundIndex : previousIndex + 1;

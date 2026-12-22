@@ -63,16 +63,21 @@ function respawn(team, blocked) {
   return { heading: startHeading(team), body: safeSpawn(team, blocked), frozenTicks: RESPAWN_TICKS + 1 };
 }
 
-function spawnApple(round, random) {
-  return pickCell(freeCells(round, COLUMNS, ROWS, [round.box]), random);
+function spawnApple(round, random, wet) {
+  const open = freeCells(round, COLUMNS, ROWS, [round.box]);
+  if (!wet) return pickCell(open, random);
+  const middle = open.filter(function inCentreCB({ x }) {
+    return Math.abs(x + 0.5 - COLUMNS / 2) < 1;
+  });
+  return pickCell(middle.length ? middle : open, random);
 }
 
-export function createOrchardRound(score = { a: 0, b: 0 }, random = Math.random) {
+export function createOrchardRound(score = { a: 0, b: 0 }, random = Math.random, { weather } = {}) {
   const a = { heading: "right", body: bodyAt("a", TEAM_A_START_X, START_ROW) };
   const b = { heading: "left", body: bodyAt("b", TEAM_B_START_X, START_ROW) };
   return {
     a, b, score,
-    apple: spawnApple({ a, b }, random),
+    apple: spawnApple({ a, b }, random, weather?.wet),
     pickups: { a: 0, b: 0 },
     // The actions each team has used, so a crate knows which slot it can refill.
     spent: { a: [], b: [] },
@@ -125,7 +130,7 @@ export function timeOutOrchardRound(round) {
 }
 
 // One substep for both snakes at once. moving says which teams take this substep.
-function moveRound(round, inputs, random, moving) {
+function moveRound(round, inputs, random, moving, wet) {
   const headings = {
     a: moving.a ? combineSticks(inputs[0], inputs[1], round.a.heading) : null,
     b: moving.b ? combineSticks(inputs[2], inputs[3], round.b.heading) : null,
@@ -171,7 +176,7 @@ function moveRound(round, inputs, random, moving) {
     if (next.pickups[eater] >= WINNING_PICKUPS) {
       return finishRound(next, eater, { kind: "orchardFive", pickups: next.pickups });
     }
-    next.apple = spawnApple(next, random);
+    next.apple = spawnApple(next, random, wet);
   }
   return next;
 }
@@ -227,14 +232,14 @@ function sprints(actions, team) {
 }
 
 // crates turns on the Lucky Box pilot. tick is the game tick, which decides when the crate drops.
-export function stepOrchardRound(round, inputs, random = Math.random, actions = [], { crates = false, tick = 0 } = {}) {
+export function stepOrchardRound(round, inputs, random = Math.random, actions = [], { crates = false, tick = 0, weather } = {}) {
   if (round.outcome) return round;
   const steps = { a: 1 + Number(sprints(actions, "a")), b: 1 + Number(sprints(actions, "b")) };
   let next = reelApple(recordSpent(round, actions), actions);
   const events = [];
   // A Sprint takes a second substep. Each substep checks both snakes for apples and crashes.
   for (let step = 0; step < Math.max(steps.a, steps.b) && !next.outcome; step += 1) {
-    next = moveRound(next, inputs, random, { a: step < steps.a, b: step < steps.b });
+    next = moveRound(next, inputs, random, { a: step < steps.a, b: step < steps.b }, weather?.wet);
     events.push(...next.stepEvents);
   }
   if (next.outcome) return { ...next, stepEvents: events };
