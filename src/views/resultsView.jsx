@@ -1,18 +1,16 @@
-// View: shows the TV result or lets two teammates steer each trivia cursor.
+// View: shows the TV result, or the trivia tie-break while a tied round waits for an answer.
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { VoteAvatar } from "./accountAvatar.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
-import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
+import { TriviaView } from "./triviaView.jsx";
 import "./resultsView.css";
 
-const arrows = { up: "↑", left: "←", down: "↓", right: "→" };
 const teams = ["a", "b"];
 
 function teamName(team) { return "Team " + team.toUpperCase(); }
@@ -102,108 +100,6 @@ function ScoreStrip({ score, roundNumber }) {
   );
 }
 
-function triviaTeamStatus(cursor, cancelled) {
-  if (cursor.wrong !== null) {
-    return cursor.needsRelease ? "Wrong answer · Release both sticks" : "Wrong answer · Choose another direction";
-  }
-  if (cursor.needsRelease) return "Release both sticks to aim";
-  if (cancelled) return "Directions conflict · Match sticks";
-  if (cursor.ticks > 0) return "Locking in · Keep holding";
-  if (cursor.index !== null) return "Aiming · Match directions";
-  return "Choose a direction";
-}
-
-function TriviaAnswers({ question, directions, cursors, cancelled, triviaInputs, rosters }) {
-  return (
-    <>
-      <h2 className="results-question">{question.question}</h2>
-      <p>Use the arrow next to an answer. Both teammates hold that direction until it goes through.</p>
-      <ol className="results-answers" aria-label="Answers">
-        {question.answers.map(function answerCB(answer, index) {
-          const direction = directions[index];
-          return (
-            <li key={direction} className="results-answer">
-              <span className="results-direction">
-                <span aria-hidden="true">{arrows[direction]}</span> {direction}
-              </span>
-              <span>{answer}</span>
-              <div className="results-cursors">
-                {teams.map(function cursorCB(team) {
-                  const cursor = cursors[team];
-                  const teamAtAnswer = cursor.wrong === index || (!cancelled[team] && cursor.index === index);
-                  const playersAiming = cursor.needsRelease ? [] : (rosters?.[team] ?? []).filter(
-                    function aimsHereCB(player, seat) { return triviaInputs?.[team]?.[seat] === direction; }
-                  );
-                  if (!teamAtAnswer && !playersAiming.length) return null;
-                  return (
-                    <div className="results-player-aims" key={team}>
-                      {teamAtAnswer && <TeamChip team={team}>{teamName(team)}</TeamChip>}
-                      {playersAiming.map(function playerAimCB(player) {
-                        return (
-                          <span key={player.id} role="img" aria-label={player.name + " aims " + direction} title={player.name}>
-                            <VoteAvatar team={team} name={player.name} />
-                          </span>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="results-trivia-cues" role="status">
-        {teams.map(function cueCB(team) {
-          const cursor = cursors[team];
-          return (
-            <p key={team} className="results-team-cue" data-wrong={cursor.wrong !== null}>
-              <TeamChip team={team}>{teamName(team)}</TeamChip>
-              <span>{triviaTeamStatus(cursor, cancelled[team])}</span>
-            </p>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function Trivia({ triviaStatus, triviaQuestion, triviaError, retryIn, triviaRematch, directions, cursors, cancelled, triviaInputs, teams: rosters, onRetry, onAcceptTie }) {
-  if (triviaStatus === "done") {
-    return (
-      <TriviaAnswers question={triviaQuestion} directions={directions} cursors={cursors} cancelled={cancelled}
-        triviaInputs={triviaInputs} rosters={rosters} />
-    );
-  }
-  if (triviaStatus === "error") {
-    const empty = triviaError === "empty";
-    const message = {
-      "rate-limit": "Trivia is busy. Give it a moment.",
-      empty: "No trivia question came back.",
-    }[triviaError] || "Couldn't load the trivia question.";
-    return (
-      <div className="results-trivia-fallback">
-        <StatusMessage kind={empty ? "empty" : "error"}>{message}</StatusMessage>
-        {retryIn > 0 && <p role="timer">Try again in {retryIn} {retryIn === 1 ? "second" : "seconds"}.</p>}
-        <div className="results-trivia-actions">
-          <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>Try again</button>
-          {onAcceptTie && (
-            <button className="button button-secondary" type="button" onClick={onAcceptTie}>
-              Continue with a draw
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <StatusMessage kind="loading">
-      {triviaRematch && "Both teams answered correctly. "}
-      {triviaStatus === "idle" && retryIn ? "Next question in " + retryIn + "s…" : "Loading a trivia question…"}
-    </StatusMessage>
-  );
-}
-
 export function ResultsView(props) {
   const heading = useRef(null);
   const keyboardTrivia = !props.roomCode && props.pendingTie;
@@ -220,8 +116,20 @@ export function ResultsView(props) {
   function keyDownACB(event) { steerACB(event, true); }
   function keyUpACB(event) { steerACB(event, false); }
 
+  // A tied round waits for the trivia tie-break, which has its own full screen (#634).
+  if (props.pendingTie) {
+    return (
+      <main aria-labelledby="trivia-title" onKeyDown={keyboardTrivia ? keyDownACB : undefined}
+        onKeyUp={keyboardTrivia ? keyUpACB : undefined} onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
+        <MusicTrack name="trivia" muted={!props.soundOn} />
+        <TriviaView {...props} keyboard={keyboardTrivia} inRoom={Boolean(props.roomCode)} headingRef={heading}
+          causeText={props.result.endCause && endCauseText(props.result.endCause, null)} />
+      </main>
+    );
+  }
+
   // A round outside a best-of match, as in keyboard play, has its own full screen (#635).
-  if (!props.pendingTie && !props.summary && !props.series) {
+  if (!props.summary && !props.series) {
     return (
       <main aria-labelledby="winner-title">
         <MusicTrack name="results" muted={!props.soundOn} />
@@ -235,11 +143,8 @@ export function ResultsView(props) {
   }
 
   return (
-    <main className="results" aria-labelledby="results-title"
-      onKeyDown={keyboardTrivia ? keyDownACB : undefined}
-      onKeyUp={keyboardTrivia ? keyUpACB : undefined}
-      onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
-      <MusicTrack name={props.pendingTie ? "trivia" : "results"} muted={!props.soundOn} />
+    <main className="results" aria-labelledby="results-title">
+      <MusicTrack name="results" muted={!props.soundOn} />
       <div className="results-tools">
         {(!props.roomCode || !props.summary) && (
           <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
@@ -247,7 +152,7 @@ export function ResultsView(props) {
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
-      {!props.pendingTie && props.result.winner && questionReady && (
+      {props.result.winner && questionReady && (
         <p className="results-cause" role="status">
           {teamName(props.result.winner)} answered correctly. The answer was {props.triviaQuestion.correctAnswer}.
         </p>
@@ -255,24 +160,11 @@ export function ResultsView(props) {
       {props.summary ? (
         <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
-      ) : !props.pendingTie ? (
+      ) : (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
           teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
           waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
           onReplay={props.onReplay} headingRef={heading} />
-      ) : (
-        <section className="results-trivia" aria-labelledby="results-title">
-          <h1 id="results-title" tabIndex={-1} ref={heading}>Trivia tie-break</h1>
-          {props.result.endCause && <p className="results-cause">{endCauseText(props.result.endCause, null)}</p>}
-          <Trivia {...props} />
-          {keyboardTrivia && props.triviaStatus === "done" && (
-            <ul className="results-keys" aria-label="Keyboard controls in up, left, down, right order">
-              {props.keyGroups.map(function keysCB(group) {
-                return <li key={group.player}><strong>{group.player}</strong> {group.keys.join(" ")}</li>;
-              })}
-            </ul>
-          )}
-        </section>
       )}
       <Countdown value={props.countdown} />
     </main>

@@ -10,7 +10,7 @@ import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, 
 import { buildPlaylist } from "./playlist.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
-import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
+import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
 import {
   advanceRoundActions, clearPendingRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -270,14 +270,6 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const steering = this.playing ? this.mode?.steeringInputs?.(this.round, inputs, this.ticks) : null;
       const [a1, a2, b1, b2] = steering ?? inputs;
       return { a: [a1, a2], b: [b1, b2] };
-    },
-
-    get triviaCancelled() {
-      const { a, b } = this.teamInputs;
-      return {
-        a: Boolean(a[0] && a[1] && triviaAim(a) === -1),
-        b: Boolean(b[0] && b[1] && triviaAim(b) === -1),
-      };
     },
 
     get teamStopReasons() {

@@ -44,7 +44,8 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 **Phone (`/play`)**:
 - Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
 - The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
-- Flow: Log in → Join a room → Controller. Profile and stats open from the menu.
+- Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the home page.
+- **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the logo, the grid and the panel.
 
 Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. The TV views don't need a phone layout, and the controller doesn't need a desktop layout.
 
@@ -111,12 +112,12 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
-- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
+- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635, and `.trivia-title`, #634). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
 ## Motion
 
-**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators, the game board (see Game board below) and the picked mode's gameplay clip on the TV mode picker (`/tv/modes`). With reduced motion, the picker shows the mode's still picture instead of the clip, with alt text that describes the still. Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
+**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators, the game board (see Game board below), the two snakes on the sign-in screen (still in their first pose with reduced motion) and the picked mode's gameplay clip on the TV mode picker (`/tv/modes`). With reduced motion, the picker shows the mode's still picture instead of the clip, with alt text that describes the still. Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
 
 The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for the cream highlight. The highlight sweeps at `--duration-loading` while the image loads. Once the image is decoded, the sweep pauses and the placeholder fades over the image using `--duration-fast` (120ms) and `--ease-out`. Reduced motion reveals the image immediately.
 
@@ -274,7 +275,7 @@ The model adds an action event only when the host confirms the action, with the 
 | Lobby, room open | `lobby` | `join` or `leave` when a player enters or leaves. Players already in the room when the TV opens or reloads stay quiet | Next to Close room |
 | Round | `round`, with the last-10-seconds layer | The countdown, the board's events from the Game feel table, and `win` or `tie` as the round ends | In the round header |
 | Results, a team won | `results` | None | In the results header |
-| Results, tied (trivia tie-break) | `trivia` | None | In the results header |
+| Results, tied (trivia tie-break) | `trivia` | None | In the trivia screen's top row, next to Back to lobby |
 | Next-mode reveal | None: the results track stops, which leaves room for the cue | `nextMode` once as the reveal starts, then the countdown's `roundClash`, `count` and `go` | In the round header |
 
 - **No replays.** `SoundCues` treats the event ids already in the list when it mounts as played, so a TV that reloads or resumes a room doesn't replay old sounds.
@@ -365,6 +366,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
 | `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635). See **Round winner** on `/components` |
 | `WinnerLanes` | `winner` (`"a"`, `"b"` or `null` for a draw), `compared` and `beside`, both from `winnerCopy.js`. It only draws | The round winner screen (#635) |
+| `TriviaLane` | `answer` (`null` while the question loads, which shows a pale arrow), `direction`, `wrong`, and `snakes`: `{ a, b }`, each `null` or `{ head, tail, state, ticks }`. `state` is `"joined"` (both teammates hold it, with `3 - ticks` apples left), `"alone"` (the tail is a dashed box asking for the teammate) or `"wrong"` (the team waits here after a wrong answer). Put it in an `<ol>` that gives it its height. It only draws | The trivia tie-break (#634). See **TriviaLane** and **Trivia tie-break** on `/components` |
 | `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | The next-mode reveal on the game board ([Between modes](#between-modes)). Try **Reveal next mode** on `/components` |
 | `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
 | `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |

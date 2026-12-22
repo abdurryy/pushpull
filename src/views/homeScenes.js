@@ -101,7 +101,7 @@ function pose(team, trail, step, length = 4) {
   return snakePose(team, body);
 }
 
-function snakePose(team, body) {
+export function snakePose(team, body) {
   const [head, neck] = body;
   let heading = head.x > neck.x ? "right" : "left";
   if (head.y !== neck.y) heading = head.y > neck.y ? "down" : "up";

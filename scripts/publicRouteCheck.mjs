@@ -143,8 +143,14 @@ async function checkHome(page, baseUrl) {
   // Signed out, the lobby is the setup card with sign-in as its first step (#632).
   await page.getByRole("heading", { level: 1, name: "Host a match on this screen" }).waitFor();
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
-  await openFromHome(page, baseUrl, "/play/login", /^Join on phone$/);
+  // Signed out, the join address shows the sign-in screen first (#638).
+  await openFromHome(page, baseUrl, "/play/join", /^Join on phone$/);
+  await page.getByRole("heading", { level: 1, name: "Sign in to play" }).waitFor();
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+  console.log("Checking that an old sign-in link keeps its room code");
+  await page.goto(new URL("/play/login?code=K7M4", baseUrl).href);
+  await page.waitForURL(new URL("/play/join?code=K7M4", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Sign in to join room K7M4" }).waitFor();
 }
 
 async function checkRoutes(page, baseUrl) {
@@ -162,16 +168,16 @@ async function checkRoutes(page, baseUrl) {
   await page.goto(new URL("/components", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();
 
-  for (const [oldPath, nextPath] of [["/room", "/tv"], ["/room/practice", "/tv"], ["/room/login", "/tv/login"]]) {
+  for (const [oldPath, nextPath] of [["/room", "/tv"], ["/room/practice", "/tv"], ["/room/login", "/tv"], ["/tv/login", "/tv"]]) {
     await page.goto(new URL(oldPath, baseUrl).href);
     await page.waitForURL(new URL(nextPath, baseUrl).href);
   }
 
   console.log("Checking /profile while signed out");
   await page.goto(new URL("/profile", baseUrl).href);
-  await page.getByRole("heading", { level: 1, name: "Your profile" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Sign in to see your profile" }).waitFor();
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
-  await page.getByRole("link", { name: "Back to home", exact: true }).click();
+  await page.getByRole("link", { name: "Push/Pull home", exact: true }).click();
   await page.waitForURL(baseUrl);
 
   console.log("Checking recovery routes");
