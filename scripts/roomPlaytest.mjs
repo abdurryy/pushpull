@@ -1190,11 +1190,10 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForURL(/\/tv\/game/);
     await roundLabel(host, 2).waitFor();
     await expectScore(host, 0, 1);
-    await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
+    await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
-    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const rematch = host.getByRole("button", { name: "Rematch", exact: true });
     assert.equal(await rematch.count(), 1);

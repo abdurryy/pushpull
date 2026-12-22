@@ -15,7 +15,7 @@ export async function finishLengthRound(page, winner) {
   await page.evaluate(async side => {
     const { demoModel } = await import("/src/model/DemoModel.js");
     const round = demoModel.round;
-    if (!demoModel.playing) throw new Error("Expected the round to keep playing after a wall crash.");
+    if (!demoModel.playing) throw new Error("Expected an active round to finish at timeout.");
     const other = round[side === "a" ? "b" : "a"];
     const ahead = Math.max(1, other.body.length + (other.growth ?? 0) - round[side].body.length + 1);
     round[side].growth = ahead;
