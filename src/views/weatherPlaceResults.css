@@ -17,6 +17,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The dropdown fills its own row, so the hint and the forecast line always sit under it. */
+.weather-place-choice {
+  flex-basis: 100%;
+}
+
 .weather-place-choice label {
   font-weight: var(--weight-bold);
 }

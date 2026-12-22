@@ -193,15 +193,6 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       assert.equal(await blueCard.getAttribute("data-picked-team"), "b");
       await capture(phones[2], "team-b-vote-portrait");
 
-      const alternate = second.locator(".vote-option button").filter({ hasNotText: "Double Snake" });
-      const alternateName = await alternate.innerText();
-      const otherVoters = host.getByRole("region", { name: alternateName + " votes" });
-      await alternate.tap();
-      await otherVoters.getByText("Max", { exact: true }).waitFor();
-      await playerCard.getByRole("button", { name: "Double Snake", exact: true }).tap();
-      await host.getByRole("region", { name: "Double Snake votes" }).getByText("Max", { exact: true }).waitFor();
-      assert.equal(await otherVoters.getByText("Max", { exact: true }).count(), 0);
-
       await delay(8_200);
       for (const screen of [host, ...phones]) {
         await screen.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true }).waitFor();

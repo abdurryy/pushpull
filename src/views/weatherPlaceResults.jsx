@@ -10,6 +10,8 @@ export function formatWeatherPlace(place) {
 export function WeatherPlaceResults({ searchStatus, places, requiresSelection, selectedId, forecastStatus, onSearch, onChoosePlace, children }) {
   const selectId = useId();
   const placeLabels = places.map(formatWeatherPlace);
+  // The dropdown only appears when the host has to pick one of the matching places.
+  const needsChoice = places.length > 1 || (requiresSelection && places.length === 1);
 
   function choosePlaceACB(event) {
     onChoosePlace(Number(event.currentTarget.value));
@@ -43,13 +45,17 @@ export function WeatherPlaceResults({ searchStatus, places, requiresSelection, s
     if (searchStatus === "done" && places.length === 0) {
       return <StatusMessage kind="empty">No city found. Try another city or start in clear conditions.</StatusMessage>;
     }
+    if (searchStatus === "done" && needsChoice && selectedId === null) {
+      // role="status" lets a screen reader announce the hint when the search finishes.
+      return <p role="status">Choose a city to see its weather.</p>;
+    }
     if (searchStatus === "idle") return <p>Search for a city to use its weather in the next round.</p>;
     return null;
   }
 
   return (
     <div className="weather-place-results">
-      {(places.length > 1 || (requiresSelection && places.length === 1)) && (
+      {needsChoice && (
         <div className="weather-place-choice">
           <label htmlFor={selectId}>Matching cities</label>
           <select id={selectId} value={selectedId ?? ""} onChange={choosePlaceACB}>

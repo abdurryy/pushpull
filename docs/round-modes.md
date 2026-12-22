@@ -18,6 +18,8 @@ The keyboard playground keeps its open-ended replay. Run `node --test test/match
 
 Since #632 the TV lobby has no format choice: every new match uses **Mode vote**, the round-by-round ballot. The phones vote on the next mode before each round. A normal vote offers three different modes and leaves out the last one played. The draw prioritizes the least offered modes in the current match and shuffles their positions. The host locks the tie-break order before accepting votes. A 2–1–1 vote has an outright winner, and a 2–2 vote uses the higher-priority tied choice. A rematch keeps the teams and the match length and opens the same kind of vote for round 1 at 0–0, without the mode the last match ended with. Playlist rounds still offer one choice.
 
+With the local Auth and Database emulators running, use `npm run test:room -- --tied-vote` for three normal ballots with four phone browsers. The test checks a changed vote, a TV reload, a 2–2 tie between the second and third choices, and coverage of the released modes. Mode-specific tests use playlists when they need to replay a particular mode.
+
 The model still has the playlist code (`setMatchPlaylist`, `toggleMatchPlaylistMode` and `playlist.js`). A playlist uses each selected mode once before cycling, and the same seed and catalogue give the same order. A match that was already stored with a playlist keeps it, so reopening that room keeps the next mode. Run `node --test test/playlist.test.mjs test/roomModel.test.mjs` to check the order, unavailable modes and reload recovery.
 
 ## Add a mode

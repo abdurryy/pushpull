@@ -228,7 +228,7 @@ export function HomeView(props) {
         <p className="home-hook">Grab three friends and pair up.<br />Two phones steer each snake.</p>
         <nav className="home-choices" aria-label="Choose this device’s role">
           <Link className="button" to="/tv">Host on TV <span aria-hidden="true">→</span></Link>
-          <Link className="button button-secondary" to="/play/login">Join on phone <span aria-hidden="true">→</span></Link>
+          <Link className="button button-secondary" to="/play/join">Join on phone <span aria-hidden="true">→</span></Link>
         </nav>
       </section>
 
