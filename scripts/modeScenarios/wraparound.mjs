@@ -1,5 +1,6 @@
 // Browser regression: four room controllers cross a seam, call both actions and replay Wraparound.
 import assert from "node:assert/strict";
+import { pressReady } from "./actionChecks.mjs";
 import { COLUMNS, ROWS } from "../../src/model/doubleSnakeRules.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../../src/model/wraparoundRules.js";
 
@@ -102,7 +103,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
     });
     await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
     await expectScore(host, 1, 0);
-    await host.getByRole("button", { name: "Continue now" }).click();
+    await pressReady(phones);
     await voteForMode(phones, "Wraparound");
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     await expectScore(host, 1, 0);

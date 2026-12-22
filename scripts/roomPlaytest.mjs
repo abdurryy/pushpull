@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
+import { pressReady } from "./modeScenarios/actionChecks.mjs";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playInSync } from "./modeScenarios/inSync.mjs";
@@ -179,7 +180,8 @@ async function openTestBallot(host, phones, button, draw = 0) {
     return random;
   }, draw);
   try {
-    await button.click();
+    if (button) await button.click();
+    else await pressReady(phones);
     await phones[0].getByRole("region", { name: "Vote for a game mode" }).waitFor();
   } finally {
     await original.evaluate(function restoreDrawACB(random) { Math.random = random; });
@@ -1116,7 +1118,15 @@ async function playRoom(browser, baseUrl, options) {
     await Promise.all([phones[0].mouse.up(), phones[2].mouse.up(), phones[3].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const firstVoteId = await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; });
-    await openTestBallot(host, phones, host.getByRole("button", { name: "Continue now" }));
+    await pressReady(phones.slice(0, 3));
+    await host.getByText("Waiting for Kim to press Ready.", { exact: true }).waitFor();
+    await captureJoinScreen(host, "ready-waiting-for-kim");
+    assert.equal(await host.getByRole("button", { name: "Continue now" }).isDisabled(), true);
+    assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
+    const deadline = await host.evaluate(() => window.roomModel.nextRoundReadyDeadline);
+    await openTestBallot(host, [phones[3]], null);
+    const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
+    assert.ok(openedAt < deadline, "The fourth Ready opens the vote before the deadline");
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");

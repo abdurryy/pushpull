@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase/app";
-import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, serverTimestamp, set } from "firebase/database";
+import { connectDatabaseEmulator, get, getDatabase, goOffline, goOnline, ref, remove, serverTimestamp, set, update } from "firebase/database";
 import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
@@ -594,7 +594,10 @@ async function checkRoundActions() {
     game.tick();
     assert.equal(game.playing, false);
     await eventually(() => host.model.room.roundActions?.active === false);
-    await eventually(() => host.model.liveMatch?.phase === "results");
+    await eventually(() => host.model.liveMatch?.phase === "results"
+      && phones.every(phone => phone.model.readyWindowRoundId === secondVoteId));
+    for (const phone of phones) phone.model.setReady(true);
+    await eventually(() => host.model.readyPlayerIds.length === 4);
     game.playNextRound();
     assert.notEqual(await waitForVote(DOUBLE_SNAKE), secondVoteId);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.id
@@ -819,8 +822,23 @@ async function checkCompleteBallot() {
   const votePath = roomPath + "/ballots/" + id + "/" + pendingId;
   await assert.rejects(set(ref(phones[3].db, votePath), { choice: "first" }), /permission.denied/i);
   await eventually(() => host.model.liveMatch?.phase === "playing");
-  await host.model.finishVotedRound(id);
-  await eventually(() => host.model.liveMatch?.phase === "results");
+
+  const expiredResults = { phase: "results", ["rounds/" + id + "/readyClosesAt"]: Date.now() - 1000 };
+  await assert.rejects(update(ref(host.db, roomPath + "/match"), expiredResults), /permission.denied/i);
+  await host.model.finishVotedRound(id, false, true);
+  await eventually(() => host.model.liveMatch?.phase === "results" && phones.every(phone => phone.model.readyWindowRoundId === id));
+  const deadline = host.model.nextRoundReadyDeadline;
+  assert.ok(deadline > Date.now());
+  const deadlineRef = ref(host.db, roomPath + "/match/rounds/" + id + "/readyClosesAt");
+  await assert.rejects(set(deadlineRef, deadline + 1000), /permission.denied/i);
+  await assert.rejects(remove(deadlineRef), /permission.denied/i);
+  for (const phone of phones.slice(0, 3)) phone.model.setReady(true);
+  await eventually(() => host.model.readyPlayerIds.length === 3);
+  assert.equal(host.model.readyWait.names, phones[3].session.user.name);
+  assert.equal(await host.model.openRoundVote(null), false);
+  assert.equal(host.model.liveMatch.phase, "results");
+  phones[3].model.setReady(true);
+  await eventually(() => host.model.readyPlayerIds.length === 4);
 
   assert.equal(await host.model.openRoundVote(null), true);
   const retriedId = host.model.liveMatch.activeRoundId;

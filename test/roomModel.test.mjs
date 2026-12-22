@@ -7,7 +7,7 @@ import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { makeRoomSync, playerRoomStatus } from "../src/persistence/roomSync.js";
 import { connectRoomProgress, makeDemoModel } from "../src/model/DemoModel.js";
 import { buildPlaylist } from "../src/model/playlist.js";
-import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
+import { MODE_INTRO_MS, READY_WINDOW_MS } from "../src/model/roomVoting.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
@@ -1173,8 +1173,25 @@ test("three rounds keep their distinct vote winners and launch once with the sam
       assert.equal(await model.openRoundVote(null), true);
     } else {
       choices = [DOUBLE_SNAKE, winner];
+      const id = ids[index - 1];
+      const readyInput = { stick: "idle", hostInputEpoch: model.actionHostEpoch, readyRoundId: id };
+      const threeReady = { ada: readyInput, max: readyInput, bo: readyInput };
+      model.receiveRoom({ ...model.room, inputs: { ...threeReady, kim: { ...readyInput, readyRoundId: "old-round" } } });
+      assert.deepEqual(model.readyPlayerIds, ["ada", "max", "bo"]);
+      assert.equal(model.readyWait.names, "Kim");
       game.playNextRound();
-      game.playNextRound();
+      game.tick();
+      assert.equal(model.voteRequest, null, "No vote is requested while Kim is waiting");
+      assert.equal(model.liveMatch.phase, "results");
+
+      if (index === 1) {
+        model.receiveRoom({ ...model.room, inputs: { ...threeReady, kim: readyInput } });
+      } else {
+        t.mock.timers.tick(READY_WINDOW_MS);
+        model.updateCountdownTime();
+      }
+      game.tick();
+      game.tick();
       await when(() => model.liveMatch.phase === "voting", { timeout: 1000 });
     }
     const id = model.liveMatch.activeRoundId;
@@ -1307,6 +1324,8 @@ test("the hosted playlist advances and survives TV and phone reloads", async fun
   assert.equal(phone.steeringRoundId, resumedId);
   assert.equal(phone.votedRound.voteResult.modeId, playlist[1]);
   finishRound(duringRound.game);
+  t.mock.timers.tick(READY_WINDOW_MS);
+  duringRound.room.updateCountdownTime();
   await startScheduledRound(duringRound.room, duringRound.game, playlist[0]);
   assert.equal(duringRound.game.roundNumber, 3);
   assert.deepEqual({ ...duringRound.game.round.score }, { a: 0, b: 2 });

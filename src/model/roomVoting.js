@@ -7,6 +7,7 @@ export const SINGLE_CHOICE_VOTE_MS = 1_500;
 // TV and phones both wait for the same modeIntroEndsAt, so the countdown still starts once for everyone.
 export const MODE_INTRO_MS = 25_000;
 export const COUNTDOWN_MS = 3_000;
+export const READY_WINDOW_MS = 10_000;
 
 export function currentMatch(room) {
   const match = room?.match;

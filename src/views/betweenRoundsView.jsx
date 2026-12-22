@@ -91,9 +91,10 @@ function ReadyRow({ teams, readyPlayerIds }) {
   );
 }
 
-function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+function Next({ seconds, readyWait, waitingForPlayers, roomError, replayDisabled, onReplay }) {
   return (
     <div className="between-next">
+      {readyWait && !roomError && <p>Ready time left <strong className="numbers" role="timer">{readyWait.seconds}s</strong></p>}
       {waitingForPlayers
         ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
         : !roomError && <p>Voting opens in <strong className="numbers" role="timer">{seconds}s</strong></p>}
@@ -106,7 +107,7 @@ function Next({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay 
 }
 
 // headingLevel lets a page that embeds the scorecard (the /components gallery) keep its heading order.
-export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, seconds, waitingForPlayers, roomError,
+export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, readyWait, seconds, waitingForPlayers, roomError,
   replayDisabled, onReplay, headingRef, headingLevel = 1 }) {
   const { winner } = result;
   const Heading = "h" + headingLevel;
@@ -119,7 +120,7 @@ export function BetweenRoundsView({ result, series, roundNumber, teams, readyPla
       </p>
       <Race score={score} winner={winner} winsNeeded={series.winsNeeded} />
       <div className="between-bottom">
-        <Next seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
+        <Next seconds={seconds} readyWait={readyWait} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
           onReplay={onReplay} />
         <ReadyRow teams={teams} readyPlayerIds={readyPlayerIds} />
       </div>
