@@ -3,13 +3,12 @@ import { circle, lerp, popIn, paintPickup, paintSnake, paintHead, paintScales, s
 import { APPLE_ART } from "../src/views/pickupArt.js";
 
 export const clamp = v => Math.min(1, Math.max(0, v));
-const easeOut = v => 1 - (1 - clamp(v)) ** 3;
+export const easeOut = v => 1 - (1 - clamp(v)) ** 3;
 const easeIn = v => clamp(v) ** 2.2;
-const easeInOut = v => { v = clamp(v); return v < .5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2; };
-const fade = p => clamp(p < .55 ? 1 : (1 - p) / .45);
+export const easeInOut = v => { v = clamp(v); return v < .5 ? 2 * v * v : 1 - (2 - 2 * v) ** 2 / 2; };
 
 // local drawing space: x runs along the snake's direction, y across it, one unit is one cell
-function local(g, point, paint, turn = 0) {
+export function local(g, point, paint, turn = 0) {
   const { c, cell } = g;
   c.save();
   c.translate(point.x, point.y);
@@ -19,9 +18,9 @@ function local(g, point, paint, turn = 0) {
   paint(c);
   c.restore();
 }
-function rounded(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
-function outlined(c, fill, ink, width = .05) { c.fillStyle = fill; c.fill(); c.strokeStyle = ink; c.lineWidth = width; c.stroke(); }
-const away = (g, point, forward, across = 0) => ({
+export function rounded(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+export function outlined(c, fill, ink, width = .05) { c.fillStyle = fill; c.fill(); c.strokeStyle = ink; c.lineWidth = width; c.stroke(); }
+export const away = (g, point, forward, across = 0) => ({
   x: point.x + g.cell * (g.step.x * forward + g.side.x * across), y: point.y + g.cell * (g.step.y * forward + g.side.y * across) });
 
 function apple(g, forward, tilt = 0) {
@@ -47,9 +46,9 @@ function badge(g, at, size, label) {
 // ---------- DASH ----------
 const dashTiles = { floor(g) {
   const { c } = g;
-  c.globalAlpha = g.still ? 1 : fade(g.p);
+  c.globalAlpha = g.still ? 1 : clamp((1 - g.p) / .18);
   [1, 2].forEach(k => {
-    const grow = g.still ? 1 : popIn(clamp((g.age - (k - 1) * 45) / 90));
+    const grow = g.still ? 1 : popIn(clamp((g.age - (k - 1) * 110) / 110));
     if (grow <= 0) return;
     local(g, away(g, g.start, k), () => {
       c.scale(1, grow);
@@ -68,7 +67,7 @@ const dashRubber = {
     if (g.still) return Array.from({ length: n }, (_, i) => at(g.to - i * 1.12));
     return Array.from({ length: n }, (_, i) => {
       const f = i / (n - 1);
-      const go = clamp(g.q * 1.75 - f * .75);
+      const go = clamp(g.q * 2 - f * .8);
       return at(g.from - i + 2 * easeInOut(go));
     });
   },
@@ -77,7 +76,7 @@ const dashRubber = {
     const points = snake.points; let total = 0;
     for (let i = 1; i < points.length; i++) total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
     const stretch = g.still ? .8 : clamp((total / cell - (points.length - 1)) / 1.5);
-    const settle = g.age > 240 ? Math.sin((g.age - 240) / 180 * Math.PI) * .13 * clamp(1 - (g.age - 240) / 180) : 0;
+    const settle = g.age > 340 ? Math.sin((g.age - 340) / 80 * Math.PI) * .1 : 0;
     const steps = 90;
     c.fillStyle = g.colour;
     for (let i = 0; i <= steps; i++) {
@@ -127,10 +126,10 @@ const EFFECT_END = 420;
 const dashWake = { floor(g) {
   const { c } = g;
   [0, 1, 2].forEach(k => {
-    const born = k * 70;
+    const born = k * 125;
     const life = g.still ? [.75, .5, .22][k] : clamp((g.age - born) / (EFFECT_END - born));
     if (life <= 0 || life >= 1) return;
-    local(g, away(g, g.start, .55 + k * .85), () => {
+    local(g, away(g, g.start, .55 + k * .7), () => {
       const w = lerp(.5, 1.28, easeOut(life)), back = w * 1.05, thick = lerp(.3, .1, life);
       c.globalAlpha = life < .55 ? 1 : (1 - life) / .45;
       c.fillStyle = g.colour;
@@ -151,7 +150,7 @@ const hookBelt = {
     const end = at + .5, start = .55;
     const left = g.still ? 1 : clamp((g.q >= 1 ? 0 : 1));
     if (!left || end - start < .3) return;
-    const open = g.still ? 1 : easeOut(g.age / 60);
+    const open = g.still ? 1 : easeOut(g.age / 90);
     local(g, g.start, () => {
       c.scale(1, open);
       rounded(c, start, -.47, end - start, .94, .18); c.fillStyle = g.soft; c.fill();
@@ -167,7 +166,7 @@ const hookBelt = {
   mid(g) { if (g.still) wasHere(g, away(g, g.start, g.reach)); else if (g.q < 1) apple(g, pull(g, .08, easeInOut)); },
 };
 
-function tongueLine(c, from, to, wave) {
+export function tongueLine(c, from, to, wave) {
   c.beginPath(); c.moveTo(from, 0);
   const n = 14; for (let i = 1; i <= n; i++) { const f = i / n; c.lineTo(lerp(from, to, f), Math.sin(f * Math.PI * 2) * wave * Math.sin(f * Math.PI)); }
 }
@@ -194,7 +193,7 @@ const hookTongue = {
   },
 };
 
-function hookShape(c) { // the shank swings past the apple and the bend closes round its far side
+export function hookShape(c) { // the shank swings past the apple and the bend closes round its far side
   c.beginPath(); c.moveTo(-.98, 0); c.bezierCurveTo(-.7, -.02, -.55, -.52, -.05, -.55); c.arc(0, 0, .55, -Math.PI * .53, Math.PI * .73); c.stroke();
   c.beginPath(); c.moveTo(-.36, .41); c.lineTo(-.38, .6); c.stroke();
 }
@@ -257,11 +256,11 @@ const hookMagnet = {
 // ---------- REACH ---------- (the head arrives beside the flag as the tick ends; "lat" is the side the flag is on)
 const taken = g => g.still || g.age >= g.grabAt;
 
-const reachTiles = { grabAt: 190,
+const reachTiles = { grabAt: 300,
   floor(g) {
     const { c, pal } = g;
-    const spread = g.still ? 1 : easeOut(g.age / 130);
-    c.globalAlpha = g.still ? 1 : fade(g.p);
+    const spread = g.still ? 1 : easeOut(g.age / 190);
+    c.globalAlpha = g.still ? 1 : clamp((1 - g.p) / .1);
     local(g, away(g, g.start, 1), () => {
       const half = lerp(.45, 1.47, spread);
       rounded(c, -.47, -half, .94, half * 2, .2); c.fillStyle = g.soft; c.fill(); c.strokeStyle = g.colour; c.lineWidth = .07; c.stroke();
@@ -279,9 +278,9 @@ const reachTiles = { grabAt: 190,
     c.globalAlpha = 1;
   } };
 
-const reachBite = { grabAt: 200,
+const reachBite = { grabAt: 290,
   row: [],
-  lean(g) { return g.still ? 1 : g.age < 235 ? easeInOut((g.age - 50) / 185) : 1 - easeInOut((g.age - 260) / 160); },
+  lean(g) { return g.still ? 1 : g.age < 310 ? easeInOut((g.age - 60) / 245) : 1 - easeInOut((g.age - 325) / 95); },
   body(g, at) {
     const n = g.snake.length, l = this.lean(g), s = g.now;
     const bend = back => { const f = clamp(1 - back / 1.7); return away(g, at(s - back), -.12 * l * f, g.lat * .74 * l * f * f * (3 - 2 * f)); };
@@ -295,13 +294,13 @@ const reachBite = { grabAt: 200,
     const turn = Math.atan2(g.step.y, g.step.x) + g.lat * l * 1.2;
     const h = snake.points[0], mouth = { x: h.x + Math.cos(turn) * cell * .42, y: h.y + Math.sin(turn) * cell * .42 };
     paintHead(g.frame, { ...snake, points: [h], face: { facing: turn, looking: turn } }, g.colour);
-    const bite = g.still ? 1 : clamp(1 - Math.abs(g.age - 215) / 100);
+    const bite = g.still ? 1 : clamp(1 - Math.abs(g.age - 300) / 115);
     if (bite > 0) { c.save(); c.translate(mouth.x, mouth.y); c.rotate(turn); c.scale(cell, cell); c.fillStyle = g.pal.ink; c.beginPath(); c.ellipse(-.02, 0, .13 * bite, .27 * bite, 0, 0, 7); c.fill(); c.restore(); }
-    const left = g.still ? .72 : taken(g) ? 1 - clamp((g.age - 200) / 110) : 0;
+    const left = g.still ? .72 : taken(g) ? 1 - clamp((g.age - 290) / 100) : 0;
     if (left > 0) badge(g, { x: mouth.x + Math.cos(turn) * cell * .3 * left, y: mouth.y + Math.sin(turn) * cell * .3 * left }, left, g.flagLabel);
   } };
 
-function glove(g, c, open) {
+export function glove(g, c, open) {
   const { pal } = g;
   const parts = () => {
     c.beginPath(); c.roundRect(-.2, -.24, .4, .48, .16);
@@ -312,10 +311,10 @@ function glove(g, c, open) {
   c.strokeStyle = pal.surface; c.fillStyle = pal.surface; c.lineWidth = .16; parts(); c.stroke(); c.beginPath(); c.roundRect(-.2, -.24, .4, .48, .16); c.fill();
   c.beginPath(); c.roundRect(-.36, -.26, .14, .52, .05); outlined(c, g.soft, pal.ink, .05);
 }
-const reachGlove = { grabAt: 200,
+const reachGlove = { grabAt: 285,
   top(g) {
     const { c, cell, pal } = g;
-    const out = g.still ? 1 : g.age < 170 ? easeOut((g.age - 10) / 160) : g.age < 225 ? 1 : 1 - easeInOut((g.age - 225) / 185);
+    const out = g.still ? 1 : g.age < 265 ? easeOut((g.age - 10) / 250) : g.age < 305 ? 1 : 1 - easeInOut((g.age - 305) / 112);
     if (out <= .03) return;
     const shoulder = g.along(g.now - 1.05);
     const flag = away(g, g.start, 1, g.lat);
@@ -332,8 +331,8 @@ const reachGlove = { grabAt: 200,
     glove(g, c, open); c.restore();
   } };
 
-const reachJump = { grabAt: 70,
-  flight(g) { return g.still ? 1 : clamp((g.age - 70) / 230); },
+const reachJump = { grabAt: 130,
+  flight(g) { return g.still ? 1 : clamp((g.age - 130) / 230); },
   curve(g, f) {
     const flag = away(g, g.start, 1, g.lat), neck = g.along(g.now - 1);
     const mid = away(g, { x: (flag.x + neck.x) / 2, y: (flag.y + neck.y) / 2 }, -.25, g.lat * .75);
@@ -345,7 +344,7 @@ const reachJump = { grabAt: 70,
     const { c, cell } = g; const f = this.flight(g), e = easeInOut(f);
     for (let k = 1; k <= 4; k++) { const back = g.still ? k * .19 : e - k * .13; if (back <= .02 || back > .98) continue; const p = this.curve(g, g.still ? back : back); c.globalAlpha = g.still ? 1 : clamp(1.4 - f); circle(c, p.x, p.y, cell * (.1 - .014 * k), g.colour); c.globalAlpha = 1; }
     const gone = g.still ? 1 : clamp((EFFECT_END - g.age) / 60);
-    const land = g.still ? .55 : clamp((g.age - 300) / 120);
+    const land = g.still ? .55 : clamp((g.age - 345) / 75);
     const at = this.curve(g, e);
     if (land > 0 && land < 1) { c.strokeStyle = g.pal.surface; c.lineWidth = cell * .08; c.globalAlpha = 1 - land * .6; c.beginPath(); c.arc(at.x, at.y, cell * lerp(.36, .62, land), 0, 7); c.stroke(); c.strokeStyle = g.colour; c.globalAlpha = 1; }
     badge(g, at, (1 + .4 * Math.sin(f * Math.PI)) * gone * (g.still ? .95 : 1), g.flagLabel);
@@ -356,7 +355,7 @@ export const looks = {
     a: { name: "Boost tiles", family: "Floor", icon: "keyboard_double_arrow_right", line: "The two tiles light up like boost pads. The second one is the extra tile.", fx: dashTiles,
       steps: ["Both steer right. One taps Dash.", "Two pads light up ahead.", "The snake lands on the second pad."] },
     b: { name: "Rubber snake", family: "Body", icon: "bolt", line: "The head shoots off, the body stretches thin and the tail snaps after it.", fx: dashRubber,
-      steps: ["Both steer right. One taps Dash.", "The head goes first and the body stretches.", "The tail snaps back in place."] },
+      steps: ["Both steer right. One taps Dash.", "The head goes first, the body stretches.", "The tail snaps back in."] },
     c: { name: "Rocket tail", family: "Gadget", icon: "rocket_launch", line: "A rocket clips onto the tail, fires once and leaves puffs of smoke.", fx: dashRocket,
       steps: ["Both steer right. One taps Dash.", "The rocket fires behind the tail.", "Smoke stays where it took off."] },
     d: { name: "Bow wave", family: "Force", icon: "airwave", line: "The snake cuts through the floor like a speedboat, with waves on both sides.", fx: dashWake,
@@ -384,10 +383,10 @@ export const looks = {
   },
 };
 // what Team B's panel shows when the third moment is almost over
-export const teamB = { "dash-b": 110 };
+export const teamB = { "dash-b": 185 };
 export const usual = { dash: "bolt", hook: "phishing", reach: "front_hand" };
 export const moments = {
-  dash: { a: [-1, 75, 205], b: [-1, 100, 180], c: [-1, 80, 215], d: [-1, 95, 225] },
-  hook: { a: [-1, 60, 165], b: [-1, 60, 160], c: [-1, 65, 165], d: [-1, 70, 170] },
-  reach: { a: [-1, 120, 228], b: [-1, 130, 222], c: [-1, 95, 222], d: [-1, 170, 330] },
+  dash: { a: [-1, 130, 330], b: [-1, 150, 290], c: [-1, 110, 320], d: [-1, 150, 320] },
+  hook: { a: [-1, 100, 275], b: [-1, 100, 265], c: [-1, 110, 275], d: [-1, 115, 285] },
+  reach: { a: [-1, 180, 375], b: [-1, 200, 305], c: [-1, 150, 310], d: [-1, 230, 350] },
 };
