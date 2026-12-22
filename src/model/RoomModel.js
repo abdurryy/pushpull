@@ -2,6 +2,7 @@
 import { makeAutoObservable, reaction, runInAction, when } from "mobx";
 import { activeRoomTest, normalizeRoomCode, playerRoomStatus, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
+import { BALLOT_SLOTS, shuffleBallot } from "./ballot.js";
 import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
@@ -334,7 +335,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
-        choices: Object.values(round.choices).map(function modeOptionCB(id) {
+        choices: BALLOT_SLOTS.filter(slot => round.choices[slot]).map(function modeOptionCB(slot) {
+          const id = round.choices[slot];
           const mode = findMode(id);
           return { id, label: mode?.label ?? id, detail: mode?.rule, voters: voters.filter(player => player.mode === id) };
         }),
@@ -375,8 +377,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     async castVote(modeId) {
       if (!this.canCastVote || this.playerVote === modeId) return false;
-      const { first, second } = this.votedRound.choices;
-      const choice = modeId === first ? "first" : second && modeId === second ? "second" : null;
+      const choice = BALLOT_SLOTS.find(slot => this.votedRound.choices[slot] === modeId && Boolean(modeId));
       if (!choice) return false;
 
       const { code, requestId } = this;
@@ -562,10 +563,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
           return false;
         }
         // A scheduled mode uses the existing single-choice confirmation with all four seats.
-        const modes = rematchOf ? [] : scheduledModeId ? [scheduledModeId] : modeIds(featured).filter(id => findMode(id));
+        const modes = rematchOf ? [] : scheduledModeId ? [scheduledModeId] : modeIds(featured, this.liveMatch?.rounds, Boolean(notice)).filter(id => findMode(id));
         if (!rematchOf && !modes.length) modes.push(DOUBLE_SNAKE);
         const tieBreakChoice = Math.random() < 0.5 ? "first" : "second";
-        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, rematchOf, bestOf };
+        const tieBreakOrder = modes.length > 2 ? shuffleBallot(BALLOT_SLOTS).join(",") : undefined;
+        const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, tieBreakOrder, rematchOf, bestOf };
         const written = await writeOpeningVote(code, requestId, vote);
         if (!written && this.requestId === requestId && this.liveMatch?.activeRoundId !== id) {
           this.setError(new Error("Couldn't open the vote. Try again or create a new room."));

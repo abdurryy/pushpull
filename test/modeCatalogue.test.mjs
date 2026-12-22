@@ -24,14 +24,13 @@ test("a mode is playable only when the model has rules for it", function () {
   }
 });
 
-test("a host can put Checkpoint Chase on a two-mode ballot without enabling the crate pilot", function () {
+test("the first vote includes the host's mode in a shuffled three-mode ballot", function () {
   const choices = roundVoteChoices(CHECKPOINT_CHASE);
-  assert.equal(choices.length, 2);
-  assert.equal(choices[0], CHECKPOINT_CHASE);
-  assert.notEqual(choices[1], CHECKPOINT_CHASE);
-  assert.notEqual(choices[1], ORCHARD_SPRINT_CRATES);
-  assert.ok(getRoundMode(choices[1]));
-  assert.equal(roundVoteChoices(ORCHARD_SPRINT_CRATES)[0], ORCHARD_SPRINT_CRATES);
+  assert.equal(choices.length, 3);
+  assert.equal(new Set(choices).size, 3);
+  assert.ok(choices.includes(CHECKPOINT_CHASE));
+  assert.ok(!choices.includes(ORCHARD_SPRINT_CRATES));
+  assert.ok(roundVoteChoices(ORCHARD_SPRINT_CRATES).includes(ORCHARD_SPRINT_CRATES));
 });
 
 test("picking a mode in the picker remembers it", function () {
