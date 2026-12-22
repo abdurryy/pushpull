@@ -4,10 +4,10 @@
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { JoinQrCode } from "./joinQrCode.jsx";
+import { LobbySetup } from "./lobbySetup.jsx";
 import { LobbyWeather } from "./lobbyWeather.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
-import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { SoundCues } from "./soundCues.jsx";
@@ -26,16 +26,8 @@ export function LobbyView(props) {
     );
   }
 
-  function createRoomACB() {
-    props.onCreateRoom();
-  }
-
   function startRoundACB() {
     props.onStartRound();
-  }
-
-  function retryRestoreACB() {
-    props.onRetryRestore();
   }
 
   function renderJoinStrip() {
@@ -83,53 +75,13 @@ export function LobbyView(props) {
     );
   }
 
-  // Before a room exists: what to do first, with Create room (or Sign in) as the one button.
-  function renderSetupStep() {
-    if (!props.authChecked) {
-      return <StatusMessage kind="loading">Checking if you're signed in…</StatusMessage>;
-    }
-    if (!props.signedIn) {
-      // The sign-in control comes from the login presenter and signs in here, so the host never leaves the TV.
-      return (
-        <>
-          <StatusMessage kind="empty">Sign in to host a room on this screen.</StatusMessage>
-          <div className="lobby-signin">{props.signIn}</div>
-        </>
-      );
-    }
-    if (!props.roomsAvailable) {
-      return (
-        <>
-          <RecoveryMessage title="Rooms unavailable" reason="This copy of Push/Pull can't connect to rooms." />
-          <Link className="button" to="/">Back to home</Link>
-        </>
-      );
-    }
-    let status = <StatusMessage kind="empty">Create a room, then everyone joins on their phone.</StatusMessage>;
-    if (props.restoringCode) status = <StatusMessage kind="loading">Reopening room {props.restoringCode}…</StatusMessage>;
-    else if (props.creating) status = <StatusMessage kind="loading">Creating your room…</StatusMessage>;
-    else if (!props.connected) status = <StatusMessage kind="waiting">Connecting to rooms…</StatusMessage>;
-    else if (props.roomError) status = <RecoveryMessage title="Couldn't open room" reason={props.roomError} />;
-    // A temporary failure to reopen the room after a reload: retrying keeps the same code and players.
-    if (props.restoreFailed) {
-      return (
-        <>
-          {status}
-          <div className="lobby-actions">
-            <button className="button button-secondary" type="button" onClick={createRoomACB} disabled={!props.connected}>Create new room</button>
-            <button className="button" type="button" onClick={retryRestoreACB}>Try again</button>
-          </div>
-        </>
-      );
-    }
-    // After an error the button still creates a room: a lost room's message asks for a new one.
+  // Before a room exists: sign in and create a room. The sign-in control comes from the login presenter.
+  function renderSetup() {
     return (
-      <>
-        {status}
-        <button className="button" type="button" onClick={createRoomACB} disabled={props.creating || !props.connected} aria-busy={props.creating}>
-          Create room
-        </button>
-      </>
+      <LobbySetup authChecked={props.authChecked} signedIn={props.signedIn} signIn={props.signIn}
+        roomsAvailable={props.roomsAvailable} connected={props.connected} creating={props.creating}
+        restoringCode={props.restoringCode} restoreFailed={props.restoreFailed} roomError={props.roomError}
+        onCreateRoom={props.onCreateRoom} onRetryRestore={props.onRetryRestore} />
     );
   }
 
@@ -171,7 +123,7 @@ export function LobbyView(props) {
           onRetryLocalWeather={props.onRetryLocalWeather} />
       </header>
       <div className="lobby-stage">
-        {renderJoinStrip()}
+        {props.hasRoom ? renderJoinStrip() : renderSetup()}
         <div className="lobby-teams">
           <TeamRoster team="a" players={props.teams.a} removingId={props.removingId}
             removeDisabled={removeDisabled} onRemove={props.hasRoom ? props.onRemoveGuest : null} />
@@ -188,7 +140,7 @@ export function LobbyView(props) {
         )}
       </div>
       <footer className="lobby-next">
-        {props.hasRoom ? renderStartStep() : renderSetupStep()}
+        {props.hasRoom && renderStartStep()}
       </footer>
     </main>
   );
