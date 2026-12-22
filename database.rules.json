@@ -79,6 +79,7 @@
             ".validate": "newData.isString()"
           },
           "hostInputEpoch": {
+            ".write": "auth != null && newData.exists() && root.child('rooms').child($code).child('meta/hostUid').val() == auth.uid && root.child('rooms').child($code).child('meta/expiresAt').val() > now && root.child('rooms').child($code).child('hostOnline').val() == true && newData.val() == root.child('rooms').child($code).child('hostInputEpoch').val() && data.parent().child('activeRoundId').exists() && (data.parent().child('phase').val() == 'voting' || data.parent().child('phase').val() == 'resolving') && !data.parent().child('rounds').child(data.parent().child('activeRoundId').val()).child('rematchOf').exists()",
             ".validate": "newData.isString()"
           },
           "activeRoundId": {
