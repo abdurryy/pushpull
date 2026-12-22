@@ -83,3 +83,12 @@ export function besideSnake(team, endCause, winner, { unit, values, crashed }) {
   if (unit === "seconds") return { number: value.toFixed(1), unit };
   return { number: String(value), unit: value === 1 ? singularUnits[unit] : unit };
 }
+
+// The picture in words, for screen readers: "Team A 9 tiles. Team B 5 tiles."
+export function lanesLabel(beside) {
+  return ["a", "b"].map(function laneCB(team) {
+    const { words, number, unit } = beside[team];
+    const text = words ? words[0].toLowerCase() + words.slice(1) : number + " " + unit;
+    return teamName(team) + " " + text + ".";
+  }).join(" ");
+}

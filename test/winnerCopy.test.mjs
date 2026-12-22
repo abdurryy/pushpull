@@ -1,7 +1,7 @@
 // View text test (#635): the reason and the text beside each snake, for every way a round can end.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { besideSnake, comparedInRound, winnerReason, winnerTitle } from "../src/views/winnerCopy.js";
+import { besideSnake, comparedInRound, lanesLabel, winnerReason, winnerTitle } from "../src/views/winnerCopy.js";
 
 const snakeLengths = { a: 6, b: 5 };
 
@@ -70,4 +70,10 @@ test("when both snakes crash, only the trivia winner gets its own words", functi
     assert.deepEqual(wordsFor(endCause, "a"), ["Both snakes crashed, so trivia decided it.", "Won the trivia", "Crashed"]);
     assert.deepEqual(wordsFor(endCause, null), ["Both snakes crashed.", "Crashed", "Crashed"]);
   }
+});
+
+test("a screen reader gets the picture as two short sentences", function () {
+  assert.equal(lanesLabel({ a: { number: "9", unit: "tiles" }, b: { number: "1", unit: "tile" } }), "Team A 9 tiles. Team B 1 tile.");
+  assert.equal(lanesLabel({ a: { words: "Crashed into Team B" }, b: { words: "Still going" } }),
+    "Team A crashed into Team B. Team B still going.");
 });

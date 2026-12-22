@@ -1,0 +1,21 @@
+/* TV View styles: the round winner screen (#635). Tokens only. */
+
+/* The board clips its grid, which is drawn larger than any window needs. */
+.winner-board {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-board);
+}
+
+.winner-board svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The .icon class sets the same icon font for HTML. In SVG it would also reset the text's position. */
+.winner-trophy {
+  font-family: var(--font-icons);
+  font-feature-settings: "liga";
+}
