@@ -698,15 +698,14 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.remoteRoom?.publishRoundResult?.(this.roundActions.id, result);
       this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner), true);
       if (this.matchSeries?.winner) return;
-      this.resultSeconds = RESULT_SECONDS;
+      this.resultSeconds = this.remoteRoom?.openRoundVote ? 0 : RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
     },
 
     playNextRound() {
       if (!this.roundResult || this.pendingTie) return;
       if (this.remoteRoom?.openRoundVote) {
-        this.openMatchVote(this.remoteRoom, this.nextForecast, this.modeId);
-        return;
+        return this.openMatchVote(this.remoteRoom, this.nextForecast, this.modeId);
       }
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
     },
@@ -779,12 +778,16 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (this.pendingTie) {
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
-        this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-        const waitingForNextRound = this.remoteRoom?.nextRoundReadyDeadline ? this.remoteRoom.readyWait : this.resultSeconds;
-        if (waitingForNextRound) return;
         if (this.remoteRoom?.openRoundVote) {
-          if (!this.remoteRoom.canOpenVote || this.autoVoteRequested) return;
+          if (!this.remoteRoom.canOpenVote || this.autoVoteRequested || this.remoteRoom.error) return;
           this.autoVoteRequested = true;
+          Promise.resolve(this.playNextRound()).then(action(function voteFinishedACB(opened) {
+            if (!opened) this.autoVoteRequested = false;
+          }.bind(this)));
+          return;
+        } else {
+          this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
+          if (this.resultSeconds) return;
         }
         this.playNextRound();
       }
@@ -821,7 +824,7 @@ function sameFormat(first, second) {
 
 // Side effects between the rounds and the hosted room: save the progress whenever it changes,
 // and take it back once the room reopens after a reload. index.jsx connects this once.
-export function connectRoomProgress(room, game = demoModel) {
+export function connectRoomProgress(room, game = demoModel, readWeather = () => game.nextForecast) {
   const stopSaving = reaction(
     function progressACB() { return game.roomProgress; },
     function saveProgressACB(progress) {
@@ -834,6 +837,16 @@ export function connectRoomProgress(room, game = demoModel) {
     function restoredProgressACB() { return room.restoredProgress; },
     function restoreProgressACB(progress) {
       if (progress) game.restoreRoomProgress(progress);
+    },
+  );
+  // A reloaded TV has no local results screen to tick. Let the same Ready rule resume the match.
+  const stopRestoredReady = reaction(
+    function restoredReadyACB() {
+      return room.awaitingRoundReady && room.canOpenVote && !room.error && game.remoteRoom !== room
+        ? room.liveMatch.activeRoundId : null;
+    },
+    function openRestoredVoteACB(id) {
+      if (id) game.openMatchVote(room, readWeather(), room.winningModeLabel);
     },
   );
   // Save the TV's match format to the room so the phones can show it. The lobby still only calls setMatchLength.
@@ -851,6 +864,7 @@ export function connectRoomProgress(room, game = demoModel) {
   return function disconnectACB() {
     stopSaving();
     stopRestoring();
+    stopRestoredReady();
     stopFormat();
   };
 }
