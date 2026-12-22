@@ -137,7 +137,7 @@ async function checkHome(page, baseUrl) {
   await openFromHome(page, baseUrl, "/tv", /^Host on TV$/);
   // Signed out, the lobby is the setup card with sign-in as its first step (#632).
   await page.getByRole("heading", { level: 1, name: "Host a match on this screen" }).waitFor();
-  await page.getByText("Sign in", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
   await openFromHome(page, baseUrl, "/play/login", /^Join on phone$/);
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
 }
