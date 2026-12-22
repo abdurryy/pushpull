@@ -15,14 +15,14 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
     <ResultsView
       result={game.roundResult}
       pendingTie={game.pendingTie}
-      matchWinner={game.matchSeries?.winner}
+      snakeLengths={game.snakeLengths}
+      modeId={game.modeId}
       series={game.matchSeries}
       summary={summary}
       teams={room?.teams}
       readyPlayerIds={room?.readyPlayerIds}
       readyWait={room?.readyWait}
       roundNumber={game.roundNumber}
-      nextWeather={game.nextRoundWeather}
       seconds={game.resultSeconds}
       roomCode={room?.code}
       waitingForPlayers={room?.voteStatus || room?.startBlockedReason}

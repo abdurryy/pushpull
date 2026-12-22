@@ -1,4 +1,4 @@
-/* TV View: a score strip, one outcome or question, and the next action. */
+/* TV View: a score strip, the scorecard, podium or trivia question, and the next action. */
 .results {
   position: relative;
   box-sizing: border-box;
@@ -44,7 +44,6 @@
   line-height: 1;
 }
 
-.results-winner,
 .results-trivia {
   display: grid;
   justify-items: start;
@@ -62,24 +61,9 @@
   text-wrap: balance;
 }
 
-.results-winner {
-  gap: var(--space-7);
-  padding-block: var(--space-7);
-}
-
-.results-winner h1 { font-size: var(--tv-score); }
 .results-trivia h1 { font-size: var(--tv-text); }
 
-.results-next,
-.results-winner > div:first-child {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: start;
-}
-
-.results-next p + p { color: var(--color-muted); }
-
-/* Why the round ended: the first thing to read after the winner. */
+/* Why the round ended, and the trivia answer. */
 .results-cause { font-weight: var(--weight-bold); }
 .results .button { font-size: inherit; }
 

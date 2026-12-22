@@ -6,6 +6,7 @@ import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
+import { RoundWinnerView } from "./roundWinnerView.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
@@ -15,14 +16,6 @@ const arrows = { up: "↑", left: "←", down: "↓", right: "→" };
 const teams = ["a", "b"];
 
 function teamName(team) { return "Team " + team.toUpperCase(); }
-
-function appleStat({ a, b }) {
-  if (!a && !b) return "The apples survived this round.";
-  if (a === b) return "Apple tally tied at " + a + " each.";
-  const team = a > b ? "a" : "b";
-  const count = Math.max(a, b);
-  return teamName(team) + " ate the most apples (" + count + ").";
-}
 
 function otherTeam(team) { return team === "a" ? "b" : "a"; }
 
@@ -99,44 +92,12 @@ function endCauseText(endCause, winner) {
   return reason + ".";
 }
 
-function weatherLabel(weather) {
-  if (!weather) return "Clear conditions";
-  return [
-    weather.city, weather.night ? "Night" : "Daylight", weather.wet ? "Rain" : "Dry",
-    weather.wind ? "Wind " + weather.wind : "Calm",
-  ].join(" · ");
-}
-
 function ScoreStrip({ score, roundNumber }) {
   return (
     <div className="results-score">
       <TeamChip team="a">Team A <span className="results-score-number numbers">{score.a}</span></TeamChip>
       <span>Round <strong className="numbers">{roundNumber}</strong></span>
       <TeamChip team="b">Team B <span className="results-score-number numbers">{score.b}</span></TeamChip>
-    </div>
-  );
-}
-
-function RoundOutcome({ result, matchWinner, seconds, nextWeather, onReplay, waitingForPlayers, roomError, replayDisabled, headingRef }) {
-  const title = matchWinner ? teamName(matchWinner) + " wins the match!"
-    : result.winner ? teamName(result.winner) + " wins the round!" : "Round drawn";
-  return (
-    <div className="results-winner">
-      <div>
-        <h1 id="results-title" tabIndex={-1} ref={headingRef}>{title}</h1>
-        {result.endCause && <p className="results-cause">{endCauseText(result.endCause, result.winner)}</p>}
-        {!result.endCause?.holdSeconds && <p>{appleStat(result.apples)}</p>}
-      </div>
-      <div className="results-next">
-        {waitingForPlayers
-          ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
-          : !matchWinner && <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
-        {!matchWinner && <p>Next round weather · {weatherLabel(nextWeather)}</p>}
-        {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
-        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
-          {matchWinner ? "Start a new match" : "Play another round"}
-        </button>
-      </div>
     </div>
   );
 }
@@ -259,6 +220,19 @@ export function ResultsView(props) {
   function keyDownACB(event) { steerACB(event, true); }
   function keyUpACB(event) { steerACB(event, false); }
 
+  // A round outside a best-of match, as in keyboard play, has its own full screen (#635).
+  if (!props.pendingTie && !props.summary && !props.series) {
+    return (
+      <main aria-labelledby="winner-title">
+        <MusicTrack name="results" muted={!props.soundOn} />
+        <RoundWinnerView result={props.result} snakeLengths={props.snakeLengths} modeId={props.modeId} roundNumber={props.roundNumber}
+          correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
+          seconds={props.seconds} inRoom={Boolean(props.roomCode)} soundOn={props.soundOn} onToggleSound={props.onToggleSound}
+          headingRef={heading} />
+      </main>
+    );
+  }
+
   return (
     <main className="results" aria-labelledby="results-title"
       onKeyDown={keyboardTrivia ? keyDownACB : undefined}
@@ -280,13 +254,9 @@ export function ResultsView(props) {
       {props.summary ? (
         <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
-      ) : !props.pendingTie && props.series && !props.matchWinner ? (
+      ) : !props.pendingTie ? (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
           teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
-          waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
-          onReplay={props.onReplay} headingRef={heading} />
-      ) : !props.pendingTie ? (
-        <RoundOutcome result={props.result} matchWinner={props.matchWinner} seconds={props.seconds} nextWeather={props.nextWeather}
           waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
           onReplay={props.onReplay} headingRef={heading} />
       ) : (

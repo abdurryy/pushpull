@@ -21,8 +21,7 @@ import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { modeArt } from "./modeArt.js";
-import { WinnerLanes } from "./winnerLanes.jsx";
-import { besideSnake, comparedInRound } from "./winnerCopy.js";
+import { RoundWinnerView } from "./roundWinnerView.jsx";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -312,6 +311,7 @@ const WINNER_SAMPLES = {
   },
   "Draw, same length": { modeId: "double-snake", winner: null, endCause: { kind: "timeout", lengths: { a: 7, b: 7 } } },
   "Draw, both crashed": { modeId: "double-snake", winner: null, endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 } },
+  "One second left": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } }, seconds: 1 },
 };
 
 export function GalleryView(props) {
@@ -509,10 +509,14 @@ export function GalleryView(props) {
     return <button className="button button-secondary" key={name} type="button" data-winner={name} aria-pressed={winnerName === name} onClick={winnerClickACB}>{name}</button>;
   }
   function renderWinnerSample() {
-    const { winner, endCause, snakeLengths } = WINNER_SAMPLES[winnerName];
-    const compared = comparedInRound(endCause, snakeLengths);
-    const beside = { a: besideSnake("a", endCause, winner, compared), b: besideSnake("b", endCause, winner, compared) };
-    return <WinnerLanes winner={winner} compared={compared} beside={beside} />;
+    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7 } = WINNER_SAMPLES[winnerName];
+    // The winner has one round more, as after two rounds that went one each.
+    const score = { a: winner === "a" ? 2 : 1, b: winner === "b" ? 2 : 1 };
+    return (
+      <RoundWinnerView key={winnerName} result={{ winner, endCause, score }} snakeLengths={snakeLengths} modeId={modeId}
+        roundNumber={3} correctAnswer={correctAnswer} seconds={seconds} soundOn={!soundOff} onToggleSound={toggleSoundACB}
+        headingLevel={4} />
+    );
   }
 
   // A button that waits keeps waiting until Reset, so the pending state can be looked at without a timer.
@@ -627,11 +631,11 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-winner">
         <h3 id="gallery-winner">Round winner</h3>
-        <p className="gallery-note">After a round in keyboard play: both snakes side by side, for each way a round can end.</p>
+        <p className="gallery-note">After a round in keyboard play, for each way a round can end. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
         <div className="gallery-row" role="group" aria-label="Round winner state">
           {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
         </div>
-        {renderWinnerSample()}
+        <div className="gallery-full-screen">{renderWinnerSample()}</div>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-code">
