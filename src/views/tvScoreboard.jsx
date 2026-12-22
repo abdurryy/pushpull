@@ -3,7 +3,7 @@ import { formatTime } from "./scoreBar.jsx";
 import { ScoreCell } from "./scoreCell.jsx";
 import "./tvScoreboard.css";
 
-// A spent action is crossed out. One that is only cooling down is dimmed and keeps its charge.
+// A spent action is crossed out. One that is only cooling down has a faded icon and keeps its charge.
 function renderSlotCB(slot) {
   const spent = slot.state === "spent";
   const cooling = slot.state === "cooldown";

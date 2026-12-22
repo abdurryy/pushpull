@@ -10,7 +10,17 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
   const [first, second, third, fourth] = phones;
   const hook = first.getByRole("button", { name: "Edge hook", exact: true });
   const slipstream = third.getByRole("button", { name: "Slipstream", exact: true });
-  const pill = host.getByRole("status", { name: "Latest event" });
+
+  // Both calls can land on different ticks, so the newest event decides which sentence the pill must show.
+  function waitForNewestPill() {
+    return host.waitForFunction(function newestPillACB(texts) {
+      const calls = Object.values(window.roomModel.liveRoundActions.events ?? {}).filter(event => texts[event?.kind]);
+      const newest = calls.sort((first, second) => second.id - first.id)[0];
+      const pill = document.querySelector('[role="status"][aria-label="Latest event"]');
+      return calls.length === 2 && pill?.textContent.endsWith(texts[newest.kind]);
+    }, { [EDGE_HOOK]: "Team A used Edge hook", [SLIPSTREAM]: "Team B used Slipstream" });
+  }
+
   const release = () => Promise.all(phones.map(phone => phone.mouse.up()));
   let roundId;
 
@@ -85,8 +95,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
       ]);
       await waitForRoomSticks(host, ["up", "up", "up", "up"]);
       // One event at a time: the newest of the two calls is in the pill.
-      await Promise.all([waitForSlot("a", 0, "spent"), waitForSlot("b", 1, "spent"),
-        pill.getByText(/^Team (A used Edge hook|B used Slipstream)$/).waitFor()]);
+      await Promise.all([waitForSlot("a", 0, "spent"), waitForSlot("b", 1, "spent"), waitForNewestPill()]);
     } finally {
       await release();
     }

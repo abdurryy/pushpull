@@ -68,8 +68,9 @@
   font-size: 1.5em;
 }
 
-.tv-scoreboard-spent,
-.tv-scoreboard-cooling { opacity: .65; }
+/* Only the icon fades. The name keeps its full contrast against the team colour. */
+.tv-scoreboard-spent .tv-scoreboard-icon,
+.tv-scoreboard-cooling .tv-scoreboard-icon { opacity: .65; }
 
 .tv-scoreboard-spent .tv-scoreboard-label {
   text-decoration: line-through;

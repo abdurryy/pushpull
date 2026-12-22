@@ -5,6 +5,8 @@
   align-items: center;
   gap: .5em;
   width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
   margin: 0;
   padding: .25em 1em .25em .25em;
   border-radius: var(--radius-round);
@@ -13,12 +15,12 @@
   font-size: calc(var(--tv-text) * 1.17);
   font-weight: var(--weight-bold);
   line-height: 1.2;
-  white-space: nowrap;
   animation: event-pill-in var(--duration) var(--ease-out);
 }
 
 .event-pill-icon {
   display: grid;
+  flex: none;
   place-items: center;
   width: 1.65em;
   height: 1.65em;

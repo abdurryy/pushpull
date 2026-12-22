@@ -23,8 +23,9 @@ export function EventPill({ events, actions }) {
 
   // Event ids only go up, so a cleared event never comes back.
   const message = newestId > clearedId ? eventMessage(newest, actions) : null;
+  // The TV plays a sound for each event, so a screen reader doesn't also read out every pill.
   return (
-    <div role="status" aria-label="Latest event">
+    <div role="status" aria-live="off" aria-label="Latest event">
       {message && (
         <p key={newestId} className="event-pill">
           <span className={"icon event-pill-icon event-pill-icon-" + newest.team} translate="no" aria-hidden="true">{message.icon}</span>
