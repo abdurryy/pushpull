@@ -844,9 +844,12 @@ async function checkCompleteBallot() {
   await phones[3].model.departRoom();
   await eventually(() => host.model.teams.b.length === 1);
   assert.equal(await host.model.openRoundVote(null), false);
-  await phones[3].model.joinRoom(host.model.code);
-  await eventually(() => phones[3].model.inputReady);
-  await phones[3].model.pickSide("b");
+  const replacement = client("deadline-replacement");
+  await eventually(() => replacement.model.connected);
+  await replacement.model.joinRoom(host.model.code);
+  await eventually(() => replacement.model.inputReady);
+  await replacement.model.pickSide("b");
+  phones[3] = replacement;
   await eventually(() => host.model.teams.b.length === 2);
   assert.equal(host.model.readyPlayerIds.length, 3);
   phones[3].model.setReady(true);
@@ -857,8 +860,9 @@ async function checkCompleteBallot() {
   await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === retriedId));
   assert.equal(await phones[0].model.castVote(host.model.votedRound.choices.first), true);
   await phones[3].model.departRoom();
-  await eventually(() => host.model.liveMatch?.phase === "lobby");
-  assert.equal(host.model.votedRound.voteResult, undefined);
+  await eventually(() => host.model.liveMatch?.phase === "results");
+  assert.equal(host.model.liveMatch.activeRoundId, id);
+  assert.equal(await host.model.openRoundVote(null), false);
   await host.model.departRoom();
   console.log("Complete ballot passed: waits for all four, reveals a 2–2 result, locks it, and cancels after a voter leaves.");
 }

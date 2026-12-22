@@ -665,6 +665,34 @@ test("older database rules can still open the vote without the optional match le
   assert.equal(game.matchSettingsFor(model.code).bestOf, 1);
 });
 
+test("retrying a failed next-round write still requires every seat to be ready", async function (t) {
+  const id = "finished-round";
+  const epoch = COUNTDOWN_ROOM.hostInputEpoch;
+  const { model, sync, writes } = await hostWithMatch(t, {
+    hostInputEpoch: epoch, phase: "results", activeRoundId: id,
+    rounds: { [id]: { number: 1, awaitingReady: true, voteResult: { modeId: DOUBLE_SNAKE } } },
+  });
+  const ready = { stick: "idle", hostInputEpoch: epoch, readyRoundId: id };
+  const three = { ada: ready, max: ready, bo: ready };
+  model.receiveRoom({ ...model.room, inputs: { ...three, kim: ready } });
+  const originalUpdate = sync.updateMatch;
+  sync.updateMatch = async function unavailableACB() { throw new Error("Vote write unavailable."); };
+  assert.equal(await model.openRoundVote(null), false);
+  assert.equal(model.error, "Vote write unavailable.");
+  assert.equal(writes.length, 0);
+  assert.equal(model.liveMatch.phase, "results");
+
+  sync.updateMatch = originalUpdate;
+  model.receiveRoom({ ...model.room, inputs: { ...three, kim: { ...ready, hostInputEpoch: "old-tv" } } });
+  assert.equal(await model.openRoundVote(null), false);
+  model.receiveRoom({ ...model.room, inputs: { ...three, kim: ready } });
+  const retry = model.openRoundVote(null);
+  assert.equal(await model.openRoundVote(null), false);
+  assert.equal(await retry, true);
+  assert.equal(writes.length, 1);
+  assert.equal(model.votedRound.readyAfter, id);
+});
+
 function hostAfterMatch(t) {
   return hostWithMatch(t, {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,

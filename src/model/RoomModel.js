@@ -7,7 +7,7 @@ import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 import {
-  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
+  acceptVote, activeVote, cancelRematch, cancelRoundVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
   voteOutcome,
 } from "./roomVoting.js";
 
@@ -594,7 +594,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (!this.voteRosterReady) {
         return changeMatch(function abandonVoteACB(match, epoch) {
           if (votedRound.rematchOf) return cancelRematch(match, epoch, id, phase);
-          return updateVote(match, epoch, id, phase, "lobby");
+          return cancelRoundVote(match, epoch, id, phase);
         });
       }
       if (phase === "voting") {
@@ -1363,10 +1363,11 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   async function retryUnavailableMode(id, phase, rematchOf) {
     const { requestId, voteForecast } = model;
     const bestOf = model.votedRound?.bestOf;
-    const resetPhase = rematchOf ? "results" : "lobby";
-    const resetId = rematchOf ?? id;
+    const priorId = model.votedRound?.readyAfter;
+    const resetPhase = rematchOf || priorId ? "results" : "lobby";
+    const resetId = rematchOf ?? priorId ?? id;
     const committed = await changeMatch(function resetUnavailableModeACB(match, epoch) {
-      return rematchOf ? cancelRematch(match, epoch, id, phase) : updateVote(match, epoch, id, phase, resetPhase);
+      return rematchOf ? cancelRematch(match, epoch, id, phase) : cancelRoundVote(match, epoch, id, phase);
     });
     if (!committed) return false;
     function resetArrivedACB() {
@@ -1379,7 +1380,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (model.requestId === requestId) model.setError(new Error("The winning mode is unavailable. Start a new vote."));
       return true;
     }
-    if (model.requestId === requestId && resetArrivedACB()) {
+    if (model.requestId === requestId && resetArrivedACB() && (!priorId || model.canOpenVote)) {
       const forecast = voteForecast?.id === id ? voteForecast.forecast : null;
       await model.openRoundVote(forecast, DOUBLE_SNAKE, null, "The winning mode is unavailable. Voting again…", bestOf);
     }

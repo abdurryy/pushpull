@@ -60,6 +60,8 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   const matchLength = rematchOf ? previous.bestOf : bestOf;
   if (MATCH_LENGTHS.includes(matchLength)) round.bestOf = matchLength;
   if (rematchOf) round.rematchOf = rematchOf;
+  if (!rematchOf && match?.phase === "results" && !previous?.matchComplete
+    && (previous?.awaitingReady || previous?.readyClosesAt)) round.readyAfter = match.activeRoundId;
   return {
     ...match,
     hostInputEpoch: epoch,
@@ -76,6 +78,13 @@ export function cancelRematch(match, epoch, id, phase) {
   if (cancelled) return { ...cancelled, activeRoundId: round.rematchOf };
 }
 
+// A cancelled next-round ballot returns to the finished round, so a replacement seat must be ready too.
+export function cancelRoundVote(match, epoch, id, phase) {
+  const priorId = activeVote(match)?.readyAfter;
+  const cancelled = updateVote(match, epoch, id, phase, priorId ? "results" : "lobby");
+  return cancelled && priorId ? { ...cancelled, activeRoundId: priorId } : cancelled;
+}
+
 export function updateVote(match, epoch, id, phase, next, fields = {}) {
   const round = activeVote(match);
   if (!round || match.hostInputEpoch !== epoch || match.activeRoundId !== id || match.phase !== phase) return;
@@ -86,7 +95,7 @@ export function freezeVote(match, epoch, id, votes, now) {
   const round = activeVote(match);
   if (!round) return;
   if (ballotClosed(round, tallyBallot(round, votes), now)) return updateVote(match, epoch, id, "voting", "resolving");
-  if (now >= round.voteClosesAt) return updateVote(match, epoch, id, "voting", "lobby");
+  if (now >= round.voteClosesAt) return cancelRoundVote(match, epoch, id, "voting");
 }
 
 // introMs is only shorter in the emulator tests, so they don't wait out a full intro every round.
@@ -97,7 +106,7 @@ export function acceptVote(match, { epoch, id, votes, now, expiresAt, introMs = 
   if (!round || round.voteResult) return;
   if ((!round.rematchOf && !tallyBallot(round, votes).allVoted) || countdownEndsAt >= expiresAt) {
     if (round.rematchOf) return cancelRematch(match, epoch, id, "resolving");
-    return updateVote(match, epoch, id, "resolving", "lobby");
+    return cancelRoundVote(match, epoch, id, "resolving");
   }
   return updateVote(match, epoch, id, "resolving", "modeIntro", {
     voteResult: ballotResult(round, votes),

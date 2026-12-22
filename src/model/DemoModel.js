@@ -781,8 +781,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         if (this.remoteRoom?.openRoundVote) {
           if (!this.remoteRoom.canOpenVote || this.autoVoteRequested || this.remoteRoom.error) return;
           this.autoVoteRequested = true;
-          Promise.resolve(this.playNextRound()).then(action(function voteFinishedACB(opened) {
-            if (!opened) this.autoVoteRequested = false;
+          Promise.resolve(this.playNextRound()).then(action(function voteFinishedACB() {
+            this.autoVoteRequested = false;
           }.bind(this)));
           return;
         } else {
