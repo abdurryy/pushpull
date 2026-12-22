@@ -25,9 +25,10 @@ const comic = {
   reach: ["Drive past the flag", "One of you taps Reach", "You get the flag"],
 };
 const LOOK = "c", icon = id => looks[id][LOOK].icon;
-const PRESS = 330; // the press shows just before the snake answers
+const PRESS = 620; // the press shows just before the snake answers
+let on = "apples"; // the kind of mode the page is showing
 const board = (id, t, view = { x: 0, y: 0, w: 16, h: 8 }, width = 1280) =>
-  <Scene width={width} height={Math.round(width * view.h / view.w)} view={view} rows={8} ability={id} look={LOOK} t={t} />;
+  <Scene width={width} height={Math.round(width * view.h / view.w)} view={view} rows={8} ability={id} look={LOOK} t={t} on={on} />;
 
 function AbilityButton({ id, active, pressed, big }) {
   return (
@@ -86,7 +87,7 @@ function Comic({ pair, id, t }) {
   const pictures = [
     board(id, Math.min(t, EVENT_AT - 1), view, 820),
     <div className="comic-phone"><span className="comic-card"><b><Icon>{icon(id)}</Icon></b><strong>{scenes[id].label}</strong><Icon className="comic-finger">touch_app</Icon></span></div>,
-    board(id, Math.max(t, EVENT_AT + { dash: 185, hook: 130, reach: 130 }[id]), view, 820),
+    board(id, Math.max(t, EVENT_AT + { dash: 285, hook: 215, reach: 210 }[id]), view, 820),
   ];
   return (
     <div className="teach teach-c">
@@ -100,7 +101,7 @@ function Comic({ pair, id, t }) {
 
 // D: one big board and a playlist of three short clips
 function Playlist({ pair, id, t }) {
-  const done = Math.min(1, t / 1200);
+  const done = Math.min(1, t / 2000);
   const clips = [["mode", "Overview", "How a round works"], ...pair.map(p => [p, scenes[p].label, scenes[p].text])];
   return (
     <div className="teach teach-d">
@@ -109,7 +110,7 @@ function Playlist({ pair, id, t }) {
         const view = { dash: { x: 1.6, y: 2 }, hook: { x: 4.7, y: 2 }, reach: { x: 5, y: 2.6 } }[key];
         return (
           <button type="button" key={key} className="clip" aria-pressed={key === id}>
-            <span className="clip-picture">{view ? board(key, EVENT_AT + (key === "dash" ? 100 : 140), { ...view, w: 5.6, h: 5 }, 336) : <HomeModeArt mode={pair[1] === "reach" ? "checkpoint-chase" : "orchard-sprint"} />}</span>
+            <span className="clip-picture">{view ? board(key, EVENT_AT + (key === "dash" ? 160 : 230), { ...view, w: 5.6, h: 5 }, 336) : <HomeModeArt mode={pair[1] === "reach" ? "checkpoint-chase" : "orchard-sprint"} />}</span>
             <span className="clip-text"><strong>{key !== "mode" && <Icon>{icon(key)}</Icon>}{name}</strong><span>{text}</span></span>
             {key === id && <span className="clip-bar"><i style={{ width: done * 100 + "%" }} /></span>}
           </button>
@@ -122,12 +123,13 @@ function Playlist({ pair, id, t }) {
 
 const layouts = { a: OnTheBoard, b: TwoPhones, c: Comic, d: Playlist };
 
-export function Modes({ t, layout, ability, auto }) {
+export function Modes({ t, layout, ability, auto, checkpoints }) {
   const clip = 2100; // moving picture: Dash, then Hook, at the preview's own pace (one tile every 350 ms)
-  const id = auto ? (t < clip ? "dash" : "hook") : ability;
-  const time = auto ? Math.min(1200, (t % clip) * 240 / 350) : t;
-  const modeId = id === "reach" ? "checkpoint-chase" : "orchard-sprint";
-  const pair = ["dash", id === "reach" ? "reach" : "hook"], at = modes.findIndex(m => m[0] === modeId), Layout = layouts[layout];
+  const id = auto ? (t < clip ? "dash" : checkpoints ? "reach" : "hook") : ability;
+  const time = auto ? Math.min(2000, (t % clip) * 400 / 350) : t;
+  const flags = checkpoints || id === "reach"; on = flags ? "flags" : "apples";
+  const modeId = flags ? "checkpoint-chase" : "orchard-sprint";
+  const pair = ["dash", flags ? "reach" : "hook"], at = modes.findIndex(m => m[0] === modeId), Layout = layouts[layout];
   return (
     <main className="mode-picker" data-shot>
       <header className="mode-picker-rail"><Link className="mode-picker-brand" to="/"><PushMark /> PUSH/PULL</Link><Link className="button button-secondary" to="/tv">Back to lobby</Link></header>
