@@ -1,5 +1,6 @@
 // View component: one team in the TV lobby, drawn as a snake bent around the QR code. Player 1 is the head half,
 // player 2 the tail half, and an open half says "Open seat". With onRemove, each player gets a round × button.
+// A snake has two seats: the lobby lists a third or fourth player on the team in its bottom row.
 import { useId } from "react";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import "./teamSnake.css";

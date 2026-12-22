@@ -211,7 +211,7 @@
   vertical-align: bottom;
 }
 
-/* Two or more: a muted label and one pill per name. */
+/* Otherwise: one group per kind ("Picking a side", "Also on Team A"), each a muted label and one pill per name. */
 .lobby-picker-list .lobby-picker {
   gap: var(--space-2);
   padding-inline-start: var(--space-4);
@@ -220,8 +220,15 @@
 .lobby-pickers {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-5);
   max-width: 100%;
+  min-width: 0;
+}
+
+.lobby-picker-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 0;
 }
 

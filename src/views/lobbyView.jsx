@@ -78,11 +78,29 @@ export function LobbyView(props) {
     );
   }
 
-  // Players who joined but haven't picked a team yet. One gets a sentence, two or more a label and a pill each.
+  // One labelled row of pills, such as "Picking a side" or "Also on Team A".
+  function renderGroupCB(group) {
+    const labelId = "lobby-pickers-label-" + group.id;
+    return (
+      <div key={group.id} className="lobby-picker-group">
+        <span id={labelId} className="lobby-pickers-label">{group.label}</span>
+        <ul className="lobby-picker-list" aria-labelledby={labelId}>{group.players.map(renderPickerCB)}</ul>
+      </div>
+    );
+  }
+
+  // Players without a seat on a snake: those who haven't picked a team yet, and a third or fourth player on a team
+  // (a snake has two seats). One picker alone gets a sentence; otherwise each kind gets a label and a pill each,
+  // so the host can always see and remove everyone.
   function renderPickers() {
     const pickers = props.teams.center;
-    if (pickers.length === 0) return null;
-    if (pickers.length === 1) {
+    const groups = [
+      { id: "center", label: "Picking a side", players: pickers },
+      { id: "a", label: "Also on Team A", players: props.teams.a.slice(2) },
+      { id: "b", label: "Also on Team B", players: props.teams.b.slice(2) },
+    ].filter(function hasPlayersCB(group) { return group.players.length > 0; });
+    if (groups.length === 0) return null;
+    if (groups.length === 1 && pickers.length === 1) {
       const player = pickers[0];
       return (
         <p className="lobby-picker lobby-picker-one">
@@ -92,12 +110,7 @@ export function LobbyView(props) {
         </p>
       );
     }
-    return (
-      <div className="lobby-pickers">
-        <span id="lobby-pickers-label" className="lobby-pickers-label">Picking a side</span>
-        <ul className="lobby-picker-list" aria-labelledby="lobby-pickers-label">{pickers.map(renderPickerCB)}</ul>
-      </div>
-    );
+    return <div className="lobby-pickers">{groups.map(renderGroupCB)}</div>;
   }
 
   // Why Start match is still disabled, or that everyone's in. StatusMessage reads each change out.
