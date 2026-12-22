@@ -2,7 +2,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
-import { Countdown } from "./countdown.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
@@ -142,31 +141,35 @@ export function ResultsView(props) {
     );
   }
 
+  if (props.summary) {
+    return (
+      <main aria-labelledby="results-title">
+        <MusicTrack name="results" muted={!props.soundOn} />
+        <MatchSummaryView summary={props.summary} teams={props.teams} vote={props.rematchVote} wait={props.rematchWait}
+          blockedReason={props.rematchBlockedReason} starting={props.rematchStarting} ending={props.endingMatch}
+          error={props.roomError} canLeave={props.canEndMatch} onRetry={props.onRetryRematch} onBackToLobby={props.onBackToLobby}
+          onReplay={props.onReplay} soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
+      </main>
+    );
+  }
+
   return (
     <main className="results" aria-labelledby="results-title">
       <MusicTrack name="results" muted={!props.soundOn} />
       <div className="results-tools">
-        {(!props.roomCode || !props.summary) && (
-          <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
-        )}
+        <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
-      {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
+      <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
       {props.result.winner && questionReady && (
         <p className="results-cause" role="status">
           {teamName(props.result.winner)} answered correctly. The answer was {props.triviaQuestion.correctAnswer}.
         </p>
       )}
-      {props.summary ? (
-        <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
-          roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
-      ) : (
-        <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
-          teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
-          waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
-          onReplay={props.onReplay} headingRef={heading} />
-      )}
-      <Countdown value={props.countdown} />
+      <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
+        teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
+        waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
+        onReplay={props.onReplay} headingRef={heading} />
     </main>
   );
 }

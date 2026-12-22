@@ -13,7 +13,7 @@ import { makePracticeModel } from "./model/PracticeModel.js";
 import { makeTestSuiteModel } from "./model/TestSuiteModel.js";
 import { connectMatchHistory } from "./model/matchHistory.js";
 import { connectNotificationTimer } from "./model/notificationTimer.js";
-import { connectRoomProgress } from "./model/DemoModel.js";
+import { connectRematchVote, connectRoomProgress } from "./model/DemoModel.js";
 import "./styles/buttons.css";
 
 // An old /#/tv link becomes /tv before the router starts, so it lands on the right screen.
@@ -33,6 +33,7 @@ const disposeNotifications = connectNotificationTimer(reactiveModel);
 const roomSync = makeRoomSync(database);
 const { model: roomModel, dispose: disposeRoom } = makeRoomModel(roomSync, reactiveModel);
 const disposeRoomProgress = connectRoomProgress(roomModel);
+const disposeRematchVote = connectRematchVote(roomModel);
 const disposeMatchHistory = connectMatchHistory(roomModel, reactiveModel);
 const { model: practiceModel, dispose: disposePractice } = makePracticeModel(roomModel);
 const { model: testSuiteModel, dispose: disposeTestSuite } = makeTestSuiteModel(roomSync, reactiveModel);
@@ -44,6 +45,7 @@ if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
   disposeNotifications();
   disposePractice();
   disposeRoomProgress();
+  disposeRematchVote();
   disposeMatchHistory();
   disposeRoom();
   disposeTestSuite();

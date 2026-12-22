@@ -226,17 +226,16 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
     grid-area: team-b;
   }
 
-  /* The scorecard and the podium are TV screens too: on a phone their columns stack so nothing runs off the side. */
-  .gallery-tv :is(.between, .summary) {
+  /* The scorecard is a TV screen too: on a phone its columns stack so nothing runs off the side. */
+  .gallery-tv .between {
     padding: var(--space-4);
   }
 
-  .gallery-tv :is(.between-race, .between-bottom, .summary-podium) {
+  .gallery-tv :is(.between-race, .between-bottom) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .gallery-tv .between-seats,
-  .gallery-tv .summary-rounds {
+  .gallery-tv .between-seats {
     grid-auto-flow: row;
   }
 }

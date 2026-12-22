@@ -230,9 +230,9 @@
     column-gap: var(--space-3);
   }
 
-  /* "Play again?" (#308): the three choices side by side, like the tested prototype. */
-  .controller-rematch { max-inline-size: calc(3 * var(--phone-max-width)); }
-  .controller-rematch .vote-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* "Play again?" (#308): the two choices side by side. */
+  .controller-rematch { max-inline-size: calc(2 * var(--phone-max-width)); }
+  .controller-rematch .vote-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
   .controller-portrait,
   .controller-round-turn { display: none; }

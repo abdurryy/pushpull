@@ -472,7 +472,7 @@ async function expectScore(host, scoreA, scoreB) {
   // Each score screen shows Team A's score first and Team B's last. After a round the TV shows the round's result
   // and the between-rounds scorecard together, so every Team A, Team B pair on screen must match.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const scores = document.querySelectorAll(".score-bar-score, .score-cell-number, .results-score-number, .summary-score");
+    const scores = document.querySelectorAll(".score-bar-score, .score-cell-number, .results-score-number, .summary-score-number");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
     if (shown.length === 0 || shown.length % 2 !== 0) return false;
     for (let index = 0; index < shown.length; index += 2) {
@@ -1188,45 +1188,48 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
     await host.getByRole("img", { name: /Team A has/ }).waitFor();
     await finishLengthRound(host, "b");
-    await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Team B wins!", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
     await waitForRoomSticks(host, [null, null, null, null]);
-    const rematch = host.getByRole("button", { name: "Rematch", exact: true });
-    assert.equal(await rematch.count(), 1);
-    assert.equal(await host.getByRole("heading", { name: "Play again?", exact: true }).count(), 0);
-    for (const [width, height] of [[1920, 1080], [1280, 720]]) {
+    // The phones decide what happens next (#640), so the TV has no Rematch button.
+    assert.equal(await host.getByRole("button", { name: "Rematch", exact: true }).count(), 0);
+    await host.getByText("Vote on your phone. The first vote starts the clock.", { exact: true }).waitFor();
+    for (const [width, height] of [[1920, 1080], [1536, 864], [1366, 635], [1280, 720]]) {
       await host.setViewportSize({ width, height });
       const roomForSummary = await host.locator(".summary").evaluate(async function summaryFitsACB(summary) {
         await document.fonts.ready;
-        const bounds = summary.getBoundingClientRect();
+        const bounds = summary.querySelector(".summary-bottom").getBoundingClientRect();
         const page = document.scrollingElement;
-        return page.scrollWidth <= innerWidth && page.scrollHeight <= innerHeight &&
-          bounds.bottom <= innerHeight * 0.95;
+        return page.scrollWidth <= innerWidth && page.scrollHeight <= innerHeight && bounds.bottom <= innerHeight;
       });
       assert.ok(roomForSummary, `Match summary must fit on the TV at ${width}×${height}`);
     }
     await host.setViewportSize({ width: 1920, height: 1080 });
-    await phones[0].getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
-    assert.equal(await host.getByRole("link", { name: "Back to lobby" }).getAttribute("href"), "/tv");
+    await phones[0].getByText("Tap one. It starts when everyone has voted.", { exact: true }).waitFor();
+    await host.getByRole("button", { name: "Back to lobby" }).and(host.locator(":enabled")).waitFor();
     const completed = await host.evaluate(function readCompletedMatchACB() {
       return { id: window.roomModel.liveMatch.activeRoundId, seats: { ...window.roomModel.room.seats } };
     });
+    await phones[0].getByRole("button", { name: "Rematch", exact: true }).click();
+    await host.getByText("Vote on your phone. Waiting for Max, Bo, and Kim…", { exact: true }).waitFor();
+    await host.getByRole("timer", { name: /^Vote ends in/ }).waitFor();
+    await phones[1].getByRole("button", { name: "New teams", exact: true }).click();
+    await captureJoinScreen(host, "match-end-vote-tv");
+    await captureJoinScreen(phones[1], "match-end-vote-phone");
     const departingPhone = phones[3];
     const departingUid = await departingPhone.evaluate(function uidACB() { return window.roomModel.user.uid; });
     await leavePlayer({ phone: departingPhone, uid: departingUid }, new URL(invite, baseUrl).href, code);
-    const missingPlayer = "Waiting for 1 more player on Team B…";
-    await host.getByText(missingPlayer, { exact: true }).waitFor();
-    await phones[0].getByText(missingPlayer, { exact: true }).waitFor();
-    assert.equal(await rematch.isDisabled(), true);
+    // The last vote is in, but the rematch waits for the open seat.
+    await phones[2].getByRole("button", { name: "Rematch", exact: true }).click();
+    await host.getByText("Waiting for 1 more player on Team B. Join with code " + code + ".", { exact: true }).waitFor();
+    await phones[0].getByText(/Waiting for 1 more player on Team B…$/).waitFor();
+    assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
     assert.equal(await phones[0].getByRole("button", { name: "Dash" }).count(), 0);
-    await joinTeam(departingPhone, baseUrl, invite, PLAYERS[3]);
+    // The filled seat starts the rematch by itself. Nobody touches the TV.
+    const fillSeat = { click() { return joinTeam(departingPhone, baseUrl, invite, PLAYERS[3]); } };
+    await openTestBallot(host, phones, fillSeat, 0.99);
     await rotateController(departingPhone, PLAYERS[3]);
-    await departingPhone.getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
-
-    await rematch.and(host.locator(":enabled")).waitFor();
-    const pressTwice = { click() { return rematch.evaluate(function pressTwiceACB(button) { button.click(); button.click(); }); } };
-    await openTestBallot(host, phones, pressTwice, 0.99);
     const winner = await voteInRematch(host, phones, "Double Snake");
     await Promise.all([host, ...phones].map(function winnerCB(page) {
       return page.getByText(new RegExp("^" + winner + " won the vote")).first().waitFor();

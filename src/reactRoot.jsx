@@ -198,7 +198,15 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
       if (router.state.location.pathname === "/tv/game") demoModel.startRoomTest(roomModel, id);
     },
   );
+  // The match is over: "New teams" won the vote or the host pressed Back to lobby (#640).
+  const stopLobbyReturn = reaction(
+    function hostPhaseACB() { return roomModel.role === "host" ? roomModel.liveMatch?.phase : null; },
+    function showLobbyACB(phase, previousPhase) {
+      if (previousPhase === "results" && phase === "lobby" && router.state.location.pathname === "/tv/game") router.navigate("/tv");
+    },
+  );
   if (import.meta.hot) import.meta.hot.dispose(function stopNavigationACB() {
+    stopLobbyReturn();
     stopRoundLaunch();
     stopTestLaunch();
     stopClearing();

@@ -20,8 +20,10 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
   // also after a round, so the results make way for the next mode's card.
   const nextMode = INTRO_PHASES.includes(room?.liveMatch?.phase) ? getRoundMode(room.votedRound?.voteResult?.modeId) : null;
   const mode = nextMode ?? demoModel.mode ?? getRoundMode(modeId);
-  const rematchIntro = Boolean(nextMode && room.votedRound.rematchOf);
-  const bestOf = (rematchIntro ? room.votedRound.bestOf : null) ?? demoModel.matchSeries?.bestOf;
+  // Round 1 of a new match: the finished match's score and round number stay off its intro.
+  const newMatchIntro = Boolean(nextMode && demoModel.seriesForRoom(room.code)?.winner);
+  const bestOf = (newMatchIntro ? room.votedRound.bestOf : null) ?? demoModel.matchSeries?.bestOf;
+  const winsNeeded = newMatchIntro ? room.matchFormat?.winsNeeded : demoModel.matchSeries?.winsNeeded;
   // The round ID keys the next-mode reveal (#124), so a repeated phase update never replays it.
   const revealKey = nextMode ? room.liveMatch.activeRoundId : null;
   const round = nextMode ? null : demoModel.round;
@@ -44,7 +46,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
   return (
     <GameView
       round={round}
-      results={demoModel.roundResult && !nextMode && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
+      results={(demoModel.roundResult || demoModel.finishedMatchFor(room)) && !nextMode && <ResultsPresenter game={demoModel} room={room} keyGroups={keyGroups} />}
       snakes={nextMode ? [] : demoModel.boardSnakes}
       apples={nextMode ? [] : demoModel.boardApples}
       appleHold={nextMode ? null : demoModel.boardAppleHold}
@@ -62,17 +64,17 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       switcherooCue={nextMode ? null : demoModel.switcherooDisplay}
       actionSlots={nextMode ? null : demoModel.actionSnapshot}
       bestOf={bestOf}
-      winsNeeded={demoModel.matchSeries?.winsNeeded}
+      winsNeeded={winsNeeded}
       crate={mode.crate}
       pickups={round?.pickups}
       pickupGoal={mode.pickupGoal}
       luckyResult={demoModel.luckyResult}
       inputs={demoModel.teamInputs}
-      events={rematchIntro ? [] : demoModel.events}
+      events={newMatchIntro ? [] : demoModel.events}
       tickMs={mode.tickMs}
       soundOn={demoModel.soundOn}
-      roundNumber={rematchIntro ? 1 : demoModel.roundNumber}
-      seconds={rematchIntro ? mode.seconds : demoModel.seconds}
+      roundNumber={newMatchIntro ? 1 : demoModel.roundNumber}
+      seconds={newMatchIntro ? mode.seconds : demoModel.seconds}
       playing={demoModel.playing}
       canPause={demoModel.canPauseMatch}
       matchPaused={demoModel.matchPaused}
@@ -86,7 +88,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       reconnecting={Boolean(room?.reconnectingHost)}
       roomError={room?.error}
       interrupted={Boolean(interruptedRound && demoModel.remoteRoom === room && !demoModel.round)}
-      interruptedScore={rematchIntro ? null : savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
+      interruptedScore={newMatchIntro ? null : savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
       ballot={room?.voteDisplay}

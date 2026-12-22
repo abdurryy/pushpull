@@ -9,7 +9,7 @@ import { autorun, makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
-import { connectMatchPause, connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
+import { connectMatchPause, connectRematchVote, connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
 import { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, roundVoteChoices, WRAPAROUND } from "../src/model/roundModes.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
@@ -888,7 +888,7 @@ async function checkHostedRematch() {
   await eventually(() => host.model.canRematch);
   const seats = { ...host.model.room.seats };
 
-  // #308: each seated phone saves its own "Play again?" answer while the podium shows, and can change it.
+  // #308: each seated phone saves its own "Play again?" answer on the results screen, and can change it.
   const choicesPath = "rooms/" + code + "/rematchChoices/";
   const thirdUid = phones[2].session.user.uid;
   await eventually(() => phones.every(phone => phone.model.canChooseRematch));
@@ -899,6 +899,9 @@ async function checkHostedRematch() {
   await assert.rejects(set(ref(phones[2].db, choicesPath + completedId + "/" + thirdUid), { choice: "stay" }), /permission.denied/i);
   await assert.rejects(set(ref(phones[2].db, choicesPath + crypto.randomUUID() + "/" + thirdUid), { choice: "leave" }), /permission.denied/i);
   await eventually(() => host.model.rematchDisplay.options[0].voters.length === 2 && host.model.rematchDisplay.waiting.length === 2);
+  await eventually(() => host.model.rematchWait?.seconds > 0 && phones[0].model.phoneRematchStatus.startsWith("Waiting for "));
+  // #640: only the TV can close the finished match, never a phone.
+  await assert.rejects(set(ref(phones[0].db, "rooms/" + code + "/match/phase"), "lobby"), /permission.denied/i);
 
   // #30: each phone gets a row for its own team, and only the TV can share a result, once.
   await eventually(() => phones.every(phone => phone.model.room.roundResults?.[completedId]));
@@ -1007,8 +1010,39 @@ async function checkHostedRematch() {
   assert.equal(game.matchSeries.results.length, 1);
   await eventually(() => host.model.room.roundResults?.[rematchId]?.outcome === "a");
   assert.equal(host.model.room.roundResults[completedId].outcome, "b");
+
+  // #640: four votes for New teams take the room to the lobby, and every phone picks a side again.
+  const disconnectVote = connectRematchVote(host.model, game);
+  try {
+    await eventually(() => phones.every(phone => phone.model.canChooseRematch));
+    await Promise.all(phones.map(phone => phone.model.chooseRematch("shuffle")));
+    await eventually(() => host.model.liveMatch?.phase === "lobby" && host.model.teams.center.length === 4);
+    await eventually(() => phones.every(phone => phone.model.side === "center" && !phone.model.pendingSide));
+    assert.equal(host.model.liveMatch.activeRoundId, rematchId);
+    assert.equal(host.model.error, null);
+
+    // The next match starts at round 1. While it is unfinished, the TV can't leave a round's results for the lobby.
+    for (const [index, phone] of phones.entries()) {
+      const side = index % 2 ? "a" : "b";
+      await phone.model.pickSide(side);
+      await eventually(() => phone.model.side === side);
+    }
+    await eventually(() => host.model.canOpenVote);
+    assert.equal(await host.model.openRoundVote(null), true);
+    assert.equal(host.model.votedRound.number, 1);
+    const [modeId] = Object.values(host.model.votedRound.choices);
+    await eventually(() => phones.every(phone => phone.model.canCastVote));
+    await Promise.all(phones.map(phone => phone.model.castVote(modeId)));
+    await when(() => host.model.liveMatch?.phase === "playing", { timeout: 12_000 });
+    await host.model.finishVotedRound(host.model.liveMatch.activeRoundId, false, true);
+    await eventually(() => host.model.liveMatch.phase === "results");
+    await assert.rejects(set(ref(host.db, matchPath + "/phase"), "lobby"), /permission.denied/i);
+    assert.equal(await host.model.endMatch(), false);
+  } finally {
+    disconnectVote();
+  }
   await host.model.departRoom();
-  console.log("Rematch passed: fresh three-mode vote, same seats, one request, TV outage, missing-seat recovery, score reset and fresh input.");
+  console.log("Rematch passed: fresh three-mode vote, same seats, one request, TV outage, missing-seat recovery, score reset, fresh input and new teams.");
 }
 
 async function checkHostRemoval() {

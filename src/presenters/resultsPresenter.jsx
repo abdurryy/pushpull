@@ -6,10 +6,12 @@ import { ResultsView } from "../views/resultsView.jsx";
 
 export const ResultsPresenter = observer(function ResultsPresenter({ game, room, keyGroups }) {
   const trivia = game.triviaPromiseState;
-  const summary = game.matchSummary;
+  const summary = game.finishedMatchFor(room);
 
   function retryACB() { game.retryTieBreak(); }
   function acceptTieACB() { game.acceptTie(); }
+  function replayACB() { game.playNextRound(); }
+  function retryRematchACB() { game.startVotedChoice(room); }
 
   return (
     <ResultsView
@@ -27,8 +29,13 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       roomCode={room?.code}
       waitingForPlayers={room?.voteStatus || room?.startBlockedReason}
       roomError={room?.error}
-      replayDisabled={Boolean(room && !(summary ? room.canRematch : room.canOpenVote))}
-      countdown={summary ? room?.roundCountdown : null}
+      replayDisabled={Boolean(room && !room.canOpenVote)}
+      rematchVote={room?.rematchDisplay}
+      rematchWait={room?.rematchWait}
+      rematchBlockedReason={room?.rematchBlockedReason}
+      rematchStarting={room?.rematchStarting}
+      endingMatch={room?.endingMatch}
+      canEndMatch={room?.canEndMatch}
       soundOn={game.soundOn}
       triviaStatus={promiseStatus(trivia)}
       triviaQuestion={trivia.data}
@@ -43,7 +50,9 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
       onClearKeys={game.clearKeys}
       onRetry={retryACB}
       onAcceptTie={game.canAcceptTie ? acceptTieACB : undefined}
-      onReplay={summary ? game.rematch : game.playNextRound}
+      onReplay={replayACB}
+      onRetryRematch={retryRematchACB}
+      onBackToLobby={room?.endMatch}
       onToggleSound={game.toggleSound}
     />
   );
