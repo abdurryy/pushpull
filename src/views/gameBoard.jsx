@@ -7,7 +7,7 @@ import { playerInitials } from "./playerInitials.js";
 import "./gameBoard.css";
 
 const DEFAULT_TICK_MS = 240;
-const inputArrows = { up: "↑", down: "↓", left: "←", right: "→" };
+const inputDirections = ["up", "down", "left", "right"];
 
 // Changes whenever a snake moves or grows, so the View knows a new tick arrived (not just a re-render).
 function snakesSignature(snakes) {
@@ -33,15 +33,14 @@ function rememberStarts(starts, keys, now) {
 
 export function GameBoard(props) {
   const canvas = useRef(null);
-  const inputCues = Object.entries(props.inputs ?? {}).flatMap(function teamCueCB([team, directions]) {
-    const aims = (props.inputPlayers?.[team] ?? []).flatMap(function aimCB(player, index) {
-      const direction = directions[index];
-      return inputArrows[direction] ? [{ name: player.name, direction }] : [];
+  const playerAims = Object.fromEntries(Object.entries(props.inputs ?? {}).map(function teamAimsCB([team, directions]) {
+    const aims = directions.flatMap(function aimCB(direction, seat) {
+      const player = props.inputPlayers?.[team]?.[seat];
+      if (!inputDirections.includes(direction) || !player?.name?.trim()) return [];
+      return [{ name: player.name, initials: playerInitials(player.name), direction }];
     });
-    if (!aims.length) return [];
-    const text = aims.map(aim => playerInitials(aim.name) + " " + inputArrows[aim.direction]).join(" · ");
-    return [{ team, text, aims }];
-  });
+    return [team, aims];
+  }));
   const memory = useRef({ board: null, previousBoard: null, changedAt: 0, effectStarts: new Map(), appleBirths: new Map(), boxBornAt: 0, faces: {} });
 
   // After every render: store the newest board. When the snakes moved, the old board becomes "previous" to slide from.
@@ -59,7 +58,8 @@ export function GameBoard(props) {
       checkpoints: props.checkpoints || [],
       box: props.box ?? null,
       effects: props.effects || [],
-      cues: [...(props.flipCues ?? []), ...inputCues],
+      flipCues: props.flipCues ?? [],
+      playerAims,
       weather: props.weather || null,
       safeArea: props.safeArea,
       nextSafeArea: props.nextSafeArea,
@@ -119,8 +119,8 @@ export function GameBoard(props) {
     const which = active ? " next checkpoint " : " later checkpoint ";
     return "Team " + team.toUpperCase() + which + label + " at column " + (x + 1) + ", row " + (y + 1);
   });
-  const inputLabels = inputCues.flatMap(cue => cue.aims.map(aim =>
-    "Team " + cue.team.toUpperCase() + " " + aim.name + " aims " + aim.direction));
+  const inputLabels = Object.entries(playerAims).flatMap(([team, aims]) => aims.map(aim =>
+    "Team " + team.toUpperCase() + " " + aim.name + " aims " + aim.direction));
   const boardLabel = [props.label || "Game board", ...weatherLabel, ...checkpointLabels, ...inputLabels].join(". ");
 
   return (
