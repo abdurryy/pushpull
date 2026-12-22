@@ -994,6 +994,9 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByRole("button", { name: "Try again" }).click();
     await host.getByText(/Checking the forecast/).waitFor();
     assert.equal(await start.isEnabled(), true);
+    // Close the panel, or its backdrop blocks the Best of and Start match clicks in the next step.
+    await host.getByRole("button", { name: "Done" }).click();
+    await host.getByRole("heading", { name: "Weather" }).waitFor({ state: "hidden" });
   });
 
   await step("Start at 0–0 in clear conditions and keep them when the forecast arrives", async function startRoundACB() {
