@@ -24,9 +24,10 @@
   padding-inline: 21% 17%;
 }
 
-/* The drawing's viewBox is 560 × 490. */
+/* The drawing's viewBox is 560 × 490. It is a size container, so a name's font can follow the snake's width (cqi). */
 .team-snake-body {
   position: relative;
+  container-type: inline-size;
   width: min(100%, 57svh);
   aspect-ratio: 560 / 490;
 }
@@ -76,7 +77,9 @@
    The round × reaches into that corner, so a full line of a long name would run under it. So the box starts
    where the × ends (--name-outer), and the inner side moves in as much, so a name keeps its centre
    (--name-inner). The inner side stops moving in where the box would get narrower than 6.4em, the width of an
-   11-letter name like Abdurrahman, so a short name never breaks. The inner side never passes 21%: the eyes. */
+   11-letter name like Abdurrahman, so a short name never breaks. The inner side never passes 21%: the eyes.
+   On a small window both sides are at their limits, and the narrowest box is 63.5% of the snake (100% - 15.5% - 21%)
+   minus half a ×. The font is never so big that 6.4em is wider than that box, so 11 letters still fit. */
 .team-snake-seat {
   --name-outer: max(17%, calc(15.5% + var(--hit-min) / 2));
   --name-inner: max(21%, min(calc(4% + var(--name-outer)), calc(100% - var(--name-outer) - 6.4em)));
@@ -85,7 +88,7 @@
   justify-content: center;
   min-width: 0;
   padding-inline: var(--name-outer) var(--name-inner);
-  font-size: var(--tv-title);
+  font-size: min(var(--tv-title), calc((63.5cqi - var(--hit-min) / 2) / 6.4));
   font-weight: var(--weight-bold);
   line-height: 1.15;
   text-align: center;
