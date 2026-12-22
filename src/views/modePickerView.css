@@ -112,6 +112,11 @@
   object-fit: contain;
 }
 
+/* The live board keeps its own shape and sits in the middle of the clip's box, like the still. */
+.mode-picker-live {
+  align-items: center;
+}
+
 .mode-picker-clip-empty {
   color: var(--color-muted);
   font-size: var(--tv-score);

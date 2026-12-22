@@ -1,8 +1,10 @@
 // View (TV): the mode picker (#136, #540). Every mode in a list on the left, and the picked mode's looping gameplay
 // clip with its name and rule on the right. Players still vote on each round's mode, so picking here only shows how a mode works.
 import { Link } from "react-router-dom";
+import { previews } from "./homeScenes.js";
 import { ImageSkeleton } from "./imageSkeleton.jsx";
 import { modeArt } from "./modeArt.js";
+import { ModePreviewBoard } from "./modePreviewBoard.jsx";
 import { ModeTile } from "./modeTile.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -20,9 +22,18 @@ export function ModePickerView(props) {
     );
   }
 
-  // The clip loops so the host sees the mode in motion. With reduced motion the browser shows the still instead,
+  // A mode with a scripted scene plays it on the live board, which glides as smoothly as the home page (#614).
+  // The other modes loop their recorded clip. With reduced motion the browser shows the still instead,
   // and if the clip can't load, the still takes its place. A mode with neither keeps the board-coloured box.
   function renderClip(mode) {
+    const preview = previews.find(function isModeCB(scene) { return scene.id === mode.id; });
+    if (preview) {
+      return (
+        <div className="mode-picker-clip mode-picker-live">
+          <ModePreviewBoard key={preview.id} mode={preview} />
+        </div>
+      );
+    }
     const art = modeArt[mode.id];
     const still = art
       ? <img className="mode-picker-clip-still" src={art.src} alt={art.alt} />
