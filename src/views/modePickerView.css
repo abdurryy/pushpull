@@ -231,9 +231,10 @@
   }
 }
 
-/* A phone can open this page from a shared link. Below the phone breakpoint (design.md), or on a short phone held
-   sideways, the list and the picked mode stack and the page scrolls. A laptop or TV never matches this rule. */
-@media (max-width: 37.5rem), (max-height: 30rem) {
+/* A phone or tablet can open this page from a shared link. Below 56rem wide the list column leaves too little room
+   for the board and the controls (#624), and a short phone held sideways has no height to spare, so the list and the
+   picked mode stack and the page scrolls. A laptop host window (1024px and wider) or a TV never matches this rule. */
+@media (max-width: 56rem), (max-height: 30rem) {
   .mode-picker {
     height: auto;
     min-height: 100svh;
