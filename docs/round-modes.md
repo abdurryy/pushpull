@@ -72,34 +72,26 @@ The proposals keep the 400 ms tick, ordinary movement distance, steering agreeme
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 
-## Wall-crash respawn proposal ([#550](https://github.com/abdurryy/pushpull/issues/550))
+## Wall crashes and respawn ([#550](https://github.com/abdurryy/pushpull/issues/550))
 
-[Orchard Sprint](../src/model/orchardSprintRules.js) is the starting point. Today a crash resets the team's apples and returns its snake to its starting length of three. It tries the original start row first, then the nearest rows, checking the whole body and the cell ahead against the other snake, the apple and any crate. The snake waits three full ticks (1.2 seconds) after spawning. If every row is blocked, the current helper falls back to the original row.
+A wall crash clears the affected team's progress for the round without awarding a match point. The other team keeps playing. The round timer continues, and the mode's existing win conditions still apply. In modes where a snake collision ends the round, that result takes precedence on a tick that also includes a wall crash.
 
-### What resets on a wall crash
+| Mode | Wall-crash reset | Result at timeout |
+| --- | --- | --- |
+| Double Snake | Return to three cells and clear pending growth and any unused Lucky Box apple bonus. | Longer snake wins. |
+| In Sync | Apply the Double Snake reset and clear the last agreed direction. | Longer snake wins. |
+| Switcheroo | Apply the Double Snake reset. The current flip and schedule continue. | Longer snake wins. |
+| Closing Walls | Return to three cells inside the current safe area, including after a wall catches only the tail. The next contraction stays on schedule. | Longer snake wins. |
+| Orchard Sprint, including the crate pilot | Return to three cells and zero apples for that team. The crate and action charges continue normally. | More apples wins. |
+| Checkpoint Chase | Return to three cells and zero cleared checkpoints. The first marker is the next target on the same course. | More cleared checkpoints wins. |
+| Hot Apple | Return to three cells and zero the team's hold time. A carrier drops the apple near the crash. | Longer total hold wins. |
+| Wraparound | Crossing an edge wraps to the opposite side. | Longer snake wins. |
 
-| Mode | Proposed reset for the team that hit the wall |
-| --- | --- |
-| Double Snake | Return to a three-cell snake and clear pending growth and any unused Lucky Box apple bonus. Use length at timeout. |
-| In Sync | Apply the Double Snake reset. Both players still need matching sticks to move after respawn. Use length at timeout. |
-| Switcheroo | Apply the Double Snake reset and keep the current flip, selected seat and flip schedule. Use length at timeout. |
-| Closing Walls | Return to three cells and clear pending growth, including if a contraction catches only the tail. Place the new body inside the current safe area and keep the wall schedule. Use length at timeout. |
-| Orchard Sprint | Keep the current reset to three cells and zero apples for that team. The other team's apples stay counted. Use apple count at timeout. |
-| Orchard Sprint with crates (opt-in pilot) | Use the same reset as Orchard Sprint. Keep the existing crate state and spent action charges. Use apple count at timeout. |
-| Checkpoint Chase | Return to three cells and zero cleared checkpoints. The first marker becomes the next target on the same course. Use cleared checkpoints at timeout. |
-| Hot Apple | Return to three cells and zero the team's accumulated hold time on a wall crash, even if it is chasing. If it is carrying, drop the apple at the nearest free cell to the crash position and clear the idle-drop counter. Use total hold time at timeout. |
-| Wraparound | Crossing an edge wraps to the opposite side, so there is no wall reset. Use length at timeout. |
+The start search tries the original inward-facing row first. If it is occupied, it tries the nearest usable row on the team's side, with the upper row first on a tie. Closing Walls moves the starting columns just far enough inward for the body and first step to fit. The search keeps clear of snakes, apples, crates and checkpoints. If both teams hit walls, each successful placement is reserved before the other team is placed.
 
-A wall crash keeps the match score, round deadline, the other team's progress and both teams' action charges. Clear the crashed team's pending calls. Use each mode's existing result rules for snake collisions. In a mode where a snake collision ends the round, that result takes precedence on a tick that also includes a wall crash. Keep Orchard Sprint's five-apple win and Checkpoint Chase's completed-course win. The timer decides the result when no other win condition has been met.
+A team with no safe row waits off the board and retries each tick. It cannot steer onto the board or use an action while waiting. A wall crash clears pending calls and keeps spent charges spent. After placement the snake waits three full ticks (1.2 seconds) before moving. At timeout a waiting snake counts as three cells in length-based modes, and its mode-specific progress is already reset.
 
-### What happens if the start is occupied
-
-1. Try the normal inward-facing starting position. If the boundary in Closing Walls has moved past it, shift the starting position the minimum distance inward so the full body and the cell ahead fit inside the current safe area.
-2. If the position is blocked, try the nearest usable row on the team's side, checking the row above first if both rows are equally close. Check the full three-cell body and the cell ahead against the boundary, both snakes already on the board, the apple, the crate and any checkpoint markers.
-3. If all candidate rows are blocked, keep the snake off the board and retry on each tick while the round clock and the other team keep going. A snake cannot occupy space, collect anything, or call an action while waiting. If both teams crash into walls on the same tick, reset each team's progress once and reserve any chosen spawn before placing the other snake.
-4. After placement, wait three full ticks before the snake can move. If time runs out while a team is waiting for a position, count its reset progress, including the three-cell starting length in length-based modes.
-
-Group decisions before implementation: confirm the Hot Apple hold-time reset, the wait when every start row is blocked, and keeping the early goal wins. Later verification should cover a free start, a blocked start, no safe row, simultaneous wall crashes, a Closing Walls contraction and timeout while a snake is waiting.
+Orchard Sprint can still end when a team picks up its fifth apple, and Checkpoint Chase can still end when a team completes its course. Equal progress at timeout uses the existing tie rules.
 
 ## Double Snake
 
@@ -121,7 +113,7 @@ Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stic
 Orchard Sprint (`orchard-sprint`, #83) is a race to five apples. Rain changes where apples appear, while ordinary movement stays one cell per 400 ms tick. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
 
 - Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
-- A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.
+- A crash never scores and never ends the round. The crashed snake waits three ticks after spawning. A wall crash uses the nearest safe start row and can wait off the board when every start row is blocked. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.
 - **Sprint** (`orchard-sprint`): both sticks in the same lane take one extra step that tick. Both steps check for apples and crashes.
 - **Reel apple** (`orchard-reel`): both sticks aimed at an apple two to five cells ahead pull it to the cell in front of the head, so the snake eats it as it moves. On the TV the apple slides along the lane to the head. With reduced motion there is no slide: the apple disappears as the snake eats it, the score goes up and a new apple appears. Every cell between the head and the apple must be free: a blocked pull keeps waiting and spends nothing. When both teams reel the same apple on one tick, it stays put and both keep the charge.
 
@@ -147,7 +139,7 @@ Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` 
 
 ## Checkpoint Chase
 
-Each team has five checkpoints on a mirrored course. Each new round picks a fresh route within each team's half. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall and body collisions use the same rules as Double Snake.
+Each team has five checkpoints on a mirrored course. Each new round picks a fresh route within each team's half. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall crashes reset the team's checkpoint progress and let the round continue. Body collisions use the same rules as Double Snake.
 
 - **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
 - **Corner cut.** When the next marker is directly ahead, both teammates hold the same perpendicular exit direction and one calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
@@ -167,7 +159,7 @@ With the Firebase Auth and Database emulators running, use `npm run test:room --
 
 One apple starts in the middle. Steer onto its cell to pick it up, then keep it for as long as you can. Rounds last 90 seconds, and the team with the most total hold time wins when the clock runs out. Equal totals are a tie. The score bar shows both totals in seconds, and a badge on the board marks the snake that has the apple.
 
-Each tick with the apple adds one tick (0.4 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (2.4 seconds). The ring beside the carrier is full while it moves and empties while it stands still. A drop never takes away time a team has already earned. A crash also sends the snake back to its side. A head-on contest for the neutral apple leaves it free.
+Each tick with the apple adds one tick (0.4 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (2.4 seconds). The ring beside the carrier is full while it moves and empties while it stands still. An ordinary drop keeps accrued time. A wall crash sends the snake back and clears its team's accrued time. A head-on contest for the neutral apple leaves it free.
 
 Wind only moves loose apples, after both snakes have moved and any pickup or drop has resolved. A freshly dropped apple can start drifting on a later fifth tick. The shared tick and hold totals follow the same rules in calm and windy rounds.
 
@@ -181,7 +173,7 @@ Each action starts with one charge and a six-tick request window. An expired req
 **Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
 1. Pick up the apple, crash and let the other team recover it. Meet head-on at a neutral apple and check that neither team takes it.
-2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds 2.4 seconds and the crash drops the apple.
+2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds 2.4 seconds and a wall crash drops the apple and clears the team's hold time.
 3. Try a wide Rattle, then end safely beside the carrier as it moves. Check that the carrier's total goes down and that it keeps the apple.
 4. Hold the apple and stand still. Check that the ring empties and the apple drops after 2.4 seconds, with the total kept.
 5. Let the timer run out and check that the longer total wins.
@@ -203,14 +195,14 @@ For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7
 
 ## Closing Walls
 
-Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 16 × 9. Every 18 ticks the safe rectangle loses one cell from each edge, down to 12 × 5. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a crash. Both teams are checked together. An apple outside the new rectangle respawns inside it.
+Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 16 × 9. Every 18 ticks the safe rectangle loses one cell from each edge, down to 12 × 5. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a respawn and length reset. Both teams are checked together. An apple outside the new rectangle respawns inside it.
 
 - **Tuck tail** (`walls-tuck-tail`). During the warning, both sticks point the same way toward the centre. The action trims one segment before movement if the snake is longer than two cells.
 - **Hold wall** (`walls-hold-wall`). Both teammates tap near the end of the warning (the last three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
 
 **Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
 
-Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.mjs` for escape, ties and action timing. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks action states, both teams holding the same wall, and a fresh round with four clients. With both Firebase emulators running, `npm run test:room -- --mode closing-walls --seed 42` checks the TV warning, both phone actions, a wall defeat and replay with four browser controllers.
+Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.mjs` for escape, ties and action timing. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks action states, both teams holding the same wall, and a fresh round with four clients. With both Firebase emulators running, `npm run test:room -- --mode closing-walls --seed 42` checks the TV warning, both phone actions, a wall respawn and replay with four browser controllers.
 
 ## Switcheroo
 

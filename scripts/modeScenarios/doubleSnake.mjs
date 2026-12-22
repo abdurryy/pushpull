@@ -1,5 +1,7 @@
 // Browser regression: Double Snake uses each phone action and resets the controls at the next round.
 import assert from "node:assert/strict";
+import { ROWS, startingSnakes } from "../../src/model/boardGrid.js";
+import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { callAction, waitForActionState } from "./actionChecks.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -97,8 +99,42 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     const waiting = "Waiting for the next round";
     await waitForRoomSticks(host, neutral);
     const firstId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
+    const start = startingSnakes().a;
+    await host.evaluate(async function blockStartRowsACB({ rows, startX }) {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      runInAction(() => {
+        demoModel.round = {
+          ...demoModel.round,
+          a: { heading: "up", body: [0, 1, 2, 3].map(y => ({ x: 2, y })), growth: 2 },
+          b: { heading: "up", body: Array.from({ length: rows }, (_, y) => ({ x: startX, y })), growth: 1 },
+          apple: { x: 14, y: 8 },
+          box: { x: 12, y: 7 },
+        };
+      });
+    }, { rows: ROWS, startX: start.body[0].x });
     try {
       await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
+      const waitingForStart = host.getByText("Waiting for a clear start.", { exact: true });
+      await waitingForStart.waitFor();
+      await host.evaluate(async function openAlternateRowsACB({ x, y }) {
+        const { demoModel } = await import("/src/model/DemoModel.js");
+        const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+        if (demoModel.round.a.body.length) throw new Error("The waiting snake should be off the board.");
+        runInAction(() => {
+          demoModel.round.b = { ...demoModel.round.b, body: [x, x + 1, x + 2].map(column => ({ x: column, y })) };
+        });
+      }, start.body[0]);
+      await waitForWallRespawn(host, "a");
+      await waitingForStart.waitFor({ state: "hidden" });
+      const snakes = await host.evaluate(function respawnedSnakesACB() {
+        const { a, b } = window.wallRespawnGame.round;
+        return { body: a.body, growth: [a.growth ?? 0, b.growth] };
+      });
+      assert.deepEqual(snakes.body, start.body.map(cell => ({ ...cell, y: cell.y - 1 })));
+      assert.deepEqual(snakes.growth, [0, 1]);
+      await expectScore(host, 0, 0);
+      await finishLengthRound(host, "b");
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
       await first.getByRole("heading", { name: waiting }).waitFor();
       await second.mouse.up();

@@ -16,11 +16,15 @@ export function startRoundActions(id, mode) {
   return { id, modeId: mode.id, a: actions.map(newSlot), b: actions.map(newSlot), seen: {}, denied: {} };
 }
 
-export function clearPendingRoundActions(state) {
+export function clearPendingRoundActions(state, teams = TEAMS) {
+  if (!teams.length) return state;
   function clearSlotCB(slot) {
     return slot.pending.length ? { ...slot, pending: [], expiringMiss: null } : slot;
   }
-  return { ...state, a: state.a.map(clearSlotCB), b: state.b.map(clearSlotCB) };
+  return { ...state,
+    a: teams.includes("a") ? state.a.map(clearSlotCB) : state.a,
+    b: teams.includes("b") ? state.b.map(clearSlotCB) : state.b,
+  };
 }
 
 export function keyboardTeamSeats() {
@@ -44,6 +48,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
   const expiring = [];
   for (const team of TEAMS) {
     const teamInputs = team === "a" ? inputs.slice(0, 2) : inputs.slice(2, 4);
+    const waiting = round[team].waitingForSpawn;
     let usedSlot = false;
     next[team] = state[team].map(function resolveSlotCB(slot, index) {
       const { action } = slot;
@@ -64,7 +69,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
         const key = seatKey + ":" + press.id;
         if (Object.hasOwn(next.seen, key)) continue;
         next.seen[key] = true;
-        if (candidate || !slot.charges || slot.nextTick > tick || pending.some(other => other.seatKey === seatKey)) {
+        if (waiting || candidate || !slot.charges || slot.nextTick > tick || pending.some(other => other.seatKey === seatKey)) {
           denyPress(next, index, press);
           continue;
         }
@@ -72,7 +77,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       }
 
       const context = { team, round, inputs: teamInputs, roundInputs: inputs, seats: seats[team], presses: pending, tick };
-      const effect = !usedSlot && pending.length ? action.confirm?.(context) : null;
+      const effect = !waiting && !usedSlot && pending.length ? action.confirm?.(context) : null;
       if (!effect) {
         const bothConnected = connectedSeats[team].length === 2;
         if (candidate) {

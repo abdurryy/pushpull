@@ -19,6 +19,7 @@ const luckyMessages = {
 
 function luckyMessage(event, team, rival) {
   if (event.outcome === "refill") return { icon: "undo", text: team + " got " + event.label + " back" };
+  if (event.targetWaiting) return { icon: "question_mark", text: team + " opened a Lucky Box · " + rival + " is waiting" };
   if (event.amount === 0) return { icon: "question_mark", text: team + " opened a Lucky Box · no change" };
   const { icon, text } = luckyMessages[event.outcome];
   return { icon, text: text(team, rival, event.amount) };

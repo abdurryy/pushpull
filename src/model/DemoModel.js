@@ -277,11 +277,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get teamStopReasons() {
       const stopReason = this.mode?.stopReason;
-      if (!stopReason || !this.round) return null;
-      const { a, b } = this.teamInputs;
+      if (!this.round) return null;
+      const { a, b } = this.round;
+      if (!stopReason && !a.waitingForSpawn && !b.waitingForSpawn) return null;
+      const inputs = this.teamInputs;
       return {
-        a: this.round.a.frozenTicks ? null : stopReason(...a),
-        b: this.round.b.frozenTicks ? null : stopReason(...b),
+        a: a.waitingForSpawn ? "waiting-for-spawn" : a.frozenTicks ? null : stopReason?.(...inputs.a),
+        b: b.waitingForSpawn ? "waiting-for-spawn" : b.frozenTicks ? null : stopReason?.(...inputs.b),
       };
     },
 
@@ -645,11 +647,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         accepted = actions;
         missed = attempts;
         const { actionGrants, ...round } = this.mode.step(this.round, {
-          inputs, weather: this.weather, tick: this.ticks, actions,
+          inputs, weather: this.weather, tick: this.ticks, actions, wallRespawn: !this.testId,
         });
         this.round = round;
         this.appleCounts = countRoundApples(this.appleCounts, round.stepEvents);
-        this.roundActions = grantRoundActions(state, actionGrants);
+        const respawning = round.stepEvents.filter(event => event.kind === "crash" && event.cause === "wall");
+        this.roundActions = grantRoundActions(clearPendingRoundActions(state, respawning.map(event => event.team)), actionGrants);
         const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks, this.seconds);
         this.teamwork = teamwork.state;
         moments = teamwork.events;

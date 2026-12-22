@@ -71,10 +71,22 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     await Promise.all([progress("a", 0).waitFor(), progress("b", 0).waitFor()]);
   });
 
-  await step("Tag the first checkpoint without moving the snake", async function tagACB() {
+  await step("Tag the first checkpoint with both Team A sticks", async function tagACB() {
+    await host.evaluate(async function approachMarkerACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      const marker = demoModel.round.course.a[0];
+      runInAction(() => {
+        demoModel.round.a = {
+          heading: "right",
+          body: [1, 2, 3].map(distance => ({ x: marker.x - distance, y: marker.y })),
+        };
+      });
+    });
     try {
-      // Queue the call before moving. It confirms when the head reaches the cell before the marker.
+      // Register the call before either controller can move the snake onto the checkpoint.
       await tag.press("Enter");
+      await waitForSlot("a", 0, "pending");
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
       await Promise.all([waitForSlot("a", 0, "spent"), pill.getByText("Team A used Tag from here", { exact: true }).waitFor()]);
     } finally {

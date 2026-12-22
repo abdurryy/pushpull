@@ -55,7 +55,7 @@ export function advanceLuckyBox(round, columns, rows, random) {
   };
 }
 
-function thaw(snake) {
+export function thaw(snake) {
   if (!snake.frozenTicks) return snake;
   return { ...snake, frozenTicks: snake.frozenTicks - 1 };
 }
@@ -79,6 +79,10 @@ function applyOutcome(round, team, outcome, columns, rows, random) {
   const other = team === "a" ? "b" : "a";
   const own = round[team];
   const rival = round[other];
+  // A rival waiting off the board has no body to steal, trim, swap or freeze.
+  if (rival.waitingForSpawn && ["steal", "snip", "swap", "freeze"].includes(outcome)) {
+    return { amount: 0, targetWaiting: true };
+  }
   const available = Math.max(0, snakeLength(rival) - MIN_LENGTH);
 
   switch (outcome) {
@@ -120,7 +124,7 @@ function applyOutcome(round, team, outcome, columns, rows, random) {
 
 export function openLuckyBox(round, team, columns, rows, random) {
   const outcome = outcomes[Math.floor(random() * outcomes.length)];
-  const { amount, kind = "luckyGain", ...changes } = applyOutcome(round, team, outcome, columns, rows, random);
+  const { amount, targetWaiting, kind = "luckyGain", ...changes } = applyOutcome(round, team, outcome, columns, rows, random);
   return {
     ...round,
     ...changes,
@@ -132,6 +136,7 @@ export function openLuckyBox(round, team, columns, rows, random) {
       team,
       outcome,
       amount,
+      ...(targetWaiting ? { targetWaiting } : {}),
     }],
   };
 }

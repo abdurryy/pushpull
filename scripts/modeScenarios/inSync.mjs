@@ -1,5 +1,6 @@
 // Browser regression: In Sync's steering and actions, followed by a voted change of mode in the same room.
 import assert from "node:assert/strict";
+import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { DOUBLE_SNAKE } from "../../src/model/roundModes.js";
 import { ECHO_STEP, UNISON } from "../../src/model/inSyncRules.js";
 import { waitForActionState } from "./actionChecks.mjs";
@@ -104,6 +105,9 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
   await step("Carry the win and all four seats into Double Snake", async function handoffACB() {
     try {
       await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
+      await waitForWallRespawn(host, "b");
+      await expectScore(host, 0, 0);
+      await finishLengthRound(host, "a");
       await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
       await expectScore(host, 1, 0);
     } finally {

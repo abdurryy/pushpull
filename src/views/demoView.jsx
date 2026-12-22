@@ -46,6 +46,7 @@ function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId, wall
 // Why a team's snake stopped, in words the room can read: each teammate and the way they push.
 // A long name is shortened on its own, so the direction after it always shows.
 const stopCopy = {
+  "waiting-for-spawn": "Waiting for a clear start.",
   "one-idle": "One player is idle.",
   "different-directions": "Sticks point different ways.",
 };
@@ -329,7 +330,7 @@ export function DemoView(props) {
             {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
           </div>
         </div>
-        {!props.switcherooCue && (roomMode || teamStopReasons) && (
+        {(teamStopReasons || (roomMode && !props.switcherooCue)) && (
           <div className="demo-stops" role={teamStopReasons ? "status" : undefined}>
             {renderStopMarker("a", playing && (teamStopReasons ? teamStopReasons.a : props.teamACancelled),
               props.teams?.a ?? [], props.inputs.a, teamStopReasons?.a)}

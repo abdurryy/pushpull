@@ -41,7 +41,8 @@ function refillText(event, box) {
 
 export function LuckyBoxNotice({ event, box, playing, refill = false }) {
   const result = luckyResults[event?.outcome];
-  const detail = typeof result?.detail === "function" ? result.detail(event.amount) : result?.detail;
+  const detail = event?.targetWaiting ? "Other team is waiting to respawn" :
+    typeof result?.detail === "function" ? result.detail(event.amount) : result?.detail;
   let prompt = "A mystery pickup";
   if (box) prompt = "Steer into the crate";
   else if (playing) prompt = "A new crate will appear";

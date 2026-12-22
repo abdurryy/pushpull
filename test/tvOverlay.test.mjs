@@ -34,6 +34,8 @@ test("the event pill says who did what, with the actual growth", () => {
   assert.equal(text({ kind: "eat", team: "a", amount: 3 }), "Team A ate an apple · +3 tiles");
   assert.deepEqual(eventMessage({ kind: "luckyGain", outcome: "freeze", team: "b" }, actions),
     { icon: "ac_unit", text: "Team B froze Team A with a Lucky Box" });
+  assert.equal(text({ kind: "luckyGain", outcome: "steal", amount: 0, targetWaiting: true, team: "a" }),
+    "Team A opened a Lucky Box · Team B is waiting");
   assert.equal(text({ kind: "go" }), null);
   assert.equal(text({ kind: "sync", team: "a" }), null);
 });

@@ -45,7 +45,7 @@ export function switcherooSteering(round, inputs, tick, steadyTeams = round.stea
   return steering;
 }
 
-export function stepSwitcherooRound(round, { inputs, tick, random, actions = [] }) {
+export function stepSwitcherooRound(round, { inputs, tick, random, actions = [], wallRespawn = false }) {
   if (round.outcome) return round;
   const passedFlipAt = { ...round.passedFlipAt };
   const steadyTeams = [];
@@ -54,5 +54,5 @@ export function stepSwitcherooRound(round, { inputs, tick, random, actions = [] 
     if (action.kind === STEADY_STICK) steadyTeams.push(action.team);
   }
   const steering = switcherooSteering(round, inputs, tick, steadyTeams);
-  return stepRound({ ...round, passedFlipAt, steadyTeams }, steering, random);
+  return stepRound({ ...round, passedFlipAt, steadyTeams }, steering, random, { wallRespawn });
 }

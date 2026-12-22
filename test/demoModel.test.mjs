@@ -6,11 +6,10 @@ import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoMo
 import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode, listRoundModes } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
-function finishAtWall(game) {
-  // Put Team A at the upper edge to force one loss without relying on reverse input.
+function finishWithTeamBLead(game) {
   runInAction(() => {
-    game.remoteRoom.steering = ["up", "up", null, null];
-    game.round = { ...game.round, a: { heading: "up", body: [{ x: 4, y: 0 }, { x: 4, y: 1 }] } };
+    game.round.b.growth = 1;
+    game.deadline = 0;
   });
   game.tick();
 }
@@ -102,7 +101,7 @@ test("host loss discards the round and the lobby can start it again", function (
 
   try {
     demoModel.startRound("double-snake", null, room);
-    finishAtWall(demoModel);
+    finishWithTeamBLead(demoModel);
     assert.equal(demoModel.round.outcome, "b");
     assert.deepEqual(demoModel.round.score, { a: 0, b: 1 });
 
@@ -353,7 +352,7 @@ test("a hosted best-of-five stops at three wins and a deliberate replay starts a
   game.setMatchLength(5);
   game.startRound(DOUBLE_SNAKE, null, room);
   for (let win = 1; win <= 3; win += 1) {
-    finishAtWall(game);
+    finishWithTeamBLead(game);
     assert.deepEqual(game.round.score, { a: 0, b: win });
     if (win < 3) game.playNextRound();
   }
@@ -382,7 +381,7 @@ test("hosted results wait for Ready even when the room reports it can open a vot
     openRoundVote() { votes += 1; return true; },
   });
   game.startRound(DOUBLE_SNAKE, null, room);
-  finishAtWall(game);
+  finishWithTeamBLead(game);
   const beforeDeadline = game.resultsUntil - 1;
   game.tick(beforeDeadline);
   assert.equal(votes, 0, "The TV stays on the scoreboard while Kim is waiting");
@@ -406,7 +405,7 @@ test("the hosted rematch keeps the result visible until a fresh round resets the
   };
   game.setMatchLength(1);
   game.startRound(DOUBLE_SNAKE, null, room, null, "previous-round");
-  finishAtWall(game);
+  finishWithTeamBLead(game);
   assert.deepEqual(finishes, [["previous-round", true]]);
   assert.equal(game.rematch(), true);
   assert.deepEqual(rematches, [null]);
@@ -456,7 +455,7 @@ test("a finished room round shares its outcome, apples and cancels with the phon
   game.tick(game.deadline - 49000);
   runInAction(function aLeadsACB() { game.appleCounts = { a: 3, b: 1 }; });
   room.steering = ["left", null, null, null];
-  finishAtWall(game);
+  finishWithTeamBLead(game);
   assert.deepEqual(shared, [["shared-round", {
     outcome: "b",
     teams: { a: { apples: 3, cancellations: 1 }, b: { apples: 1, cancellations: 0 } },
@@ -471,7 +470,7 @@ test("the lobby's match settings follow the host's choice and lock once the matc
   assert.equal(game.matchSettingsFor(room.code).winsNeeded, 3);
 
   game.startRound(DOUBLE_SNAKE, null, room);
-  finishAtWall(game);
+  finishWithTeamBLead(game);
   game.leaveDemo();
   // Back in the lobby after one round, the saved series keeps Best of 5 locked. Another room starts fresh.
   assert.deepEqual(game.matchSettingsFor(room.code), { options: [1, 3, 5, 7], bestOf: 5, winsNeeded: 3, locked: true });
@@ -483,7 +482,7 @@ test("the saved room restores the series and replays the interrupted round with 
   const original = makeDemoModel();
   original.setMatchLength(7);
   original.startRound(DOUBLE_SNAKE, null, room);
-  finishAtWall(original);
+  finishWithTeamBLead(original);
   original.playNextRound();
   const saved = JSON.parse(JSON.stringify(original.roomProgress));
   const reloaded = makeDemoModel();
@@ -494,7 +493,7 @@ test("the saved room restores the series and replays the interrupted round with 
   assert.notEqual(reloaded.roundActions.id, saved.activeRoundId);
   assert.deepEqual(reloaded.matchSeries.results.map(({ outcome }) => outcome), ["b", "interrupted"]);
   assert.deepEqual(reloaded.round.score, { a: 0, b: 1 });
-  finishAtWall(reloaded);
+  finishWithTeamBLead(reloaded);
   assert.deepEqual(reloaded.round.score, { a: 0, b: 2 });
   assert.deepEqual(reloaded.matchSeries.results.map(({ index }) => index), [1, 2, 2]);
 });
@@ -519,7 +518,7 @@ test("a match over two modes with a draw ends in one summary, and a rematch star
   });
   game.tick();
   game.startRound(DOUBLE_SNAKE, null, room);
-  finishAtWall(game);
+  finishWithTeamBLead(game);
 
   assert.deepEqual(game.matchSummary, {
     winner: "b",

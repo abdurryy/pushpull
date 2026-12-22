@@ -53,9 +53,9 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
 
   await step("Land Edge hook and Slipstream from four phones", async function actionsACB() {
     // Set up both edges so the action windows can be tested without racing around the board first.
-    await host.evaluate(async function setUpEdgesACB(columns) {
+    await host.evaluate(async function setUpEdgesACB({ columns, actionIds }) {
       const { demoModel } = await import("/src/model/DemoModel.js");
-      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      const { reaction, runInAction } = await import("/node_modules/.vite/deps/mobx.js");
       runInAction(() => {
         demoModel.round = {
           ...demoModel.round,
@@ -64,7 +64,18 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
           apple: { x: columns - 1, y: 4 },
         };
       });
-    }, COLUMNS);
+      // Capture the landing on the action tick, before held sticks move the snake again.
+      const landings = {};
+      window.wraparoundLandings = landings;
+      const stop = reaction(() => demoModel.ticks, function noteLandingACB() {
+        for (const { kind, actionId, team } of demoModel.events) {
+          if (kind !== actionId || !actionIds.includes(actionId) || Object.hasOwn(landings, actionId)) continue;
+          const snake = demoModel.round[team];
+          landings[actionId] = { head: { ...snake.body[0] }, heading: snake.heading };
+        }
+        if (actionIds.every(id => Object.hasOwn(landings, id))) stop();
+      });
+    }, { columns: COLUMNS, actionIds: [EDGE_HOOK, SLIPSTREAM] });
 
     try {
       await Promise.all([hook.press("Enter"), slipstream.press("Enter")]);
@@ -84,14 +95,11 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
       return Object.values(window.roomModel.liveRoundActions.events ?? {}).filter(event => event?.kind && event.kind === event.actionId);
     });
     assert.deepEqual(events.map(event => event.actionId).sort(), [EDGE_HOOK, SLIPSTREAM].sort());
-    const heads = await host.evaluate(function headsACB() {
-      const { a, b } = window.wraparoundRound();
-      return { a: a.body[0], b: b.body[0], heading: a.heading };
-    });
-    assert.equal(heads.a.x, COLUMNS - 1, "Edge hook wraps horizontally before the turn");
-    assert.equal(heads.heading, "up");
-    assert.equal(heads.b.x, 8);
-    assert.ok(heads.b.y <= ROWS - 2 && heads.b.y >= ROWS - 4, "Slipstream crosses and takes its extra step");
+    const landings = await host.evaluate(() => window.wraparoundLandings);
+    assert.deepEqual(landings[EDGE_HOOK], { head: { x: COLUMNS - 1, y: 4 }, heading: "up" },
+      "Edge hook wraps horizontally before the turn");
+    assert.deepEqual(landings[SLIPSTREAM], { head: { x: 8, y: ROWS - 2 }, heading: "up" },
+      "Slipstream crosses and takes its extra step");
     await capture(host, "wraparound-action-pill");
   });
 

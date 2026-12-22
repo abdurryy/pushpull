@@ -108,6 +108,8 @@ test("Echo step uses the ordinary crash rule when both teammates hold toward a w
   const { accepted, state } = advance(round, inputs, [press(ECHO_STEP)]);
   assert.equal(state.a[0].charges, 0);
   const crash = step(round, inputs, accepted);
-  assert.equal(crash.endCause.teams.a, "wall");
-  assert.deepEqual(crash.score, { a: 2, b: 4 });
+  assert.equal(crash.outcome, null);
+  assert.equal(crash.stepEvents[0].cause, "wall");
+  assert.equal(crash.a.frozenTicks, 3);
+  assert.deepEqual(crash.score, round.score);
 });

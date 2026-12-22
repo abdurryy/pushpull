@@ -44,7 +44,7 @@ function closeWall(round) {
   };
 }
 
-export function stepClosingWallsRound(round, inputs, tick, random = Math.random, actions = []) {
+export function stepClosingWallsRound(round, inputs, tick, random = Math.random, actions = [], wallRespawn = false) {
   if (round.outcome) return round;
   let board = round;
   if (tick === round.nextShrinkAt) {
@@ -55,6 +55,6 @@ export function stepClosingWallsRound(round, inputs, tick, random = Math.random,
   // Apply the shared one-cell trim before either team moves.
   const trims = actions.filter(function tuckCB(action) { return action.kind === TUCK_TAIL; })
     .map(function trimCB(action) { return { team: action.team, kind: "shed" }; });
-  const next = stepRound(board, inputs, random, { crates: false, actions: trims });
+  const next = stepRound(board, inputs, random, { crates: false, actions: trims, wallRespawn });
   return { ...next, wallWarning: next.outcome ? null : wallWarningAt(next, tick) };
 }

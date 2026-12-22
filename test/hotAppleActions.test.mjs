@@ -48,7 +48,7 @@ test("a risky grip spends its charge but drops the apple before the extra time c
   assert.equal(crash.accepted.length, 1);
   assert.equal(crash.state.a[0].charges, 0);
   assert.equal(crash.round.carrier, null);
-  assert.deepEqual(crash.round.holds, { a: 15, b: 0 });
+  assert.deepEqual(crash.round.holds, { a: 0, b: 0 });
 });
 
 test("Rattle can intercept the carrier's new cell even when the old position was too far away", function () {
