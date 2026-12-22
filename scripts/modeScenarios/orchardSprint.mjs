@@ -18,7 +18,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     await openTestBallot(host, phones, null);
     assert.equal(await actions.getByRole("button").count(), 0);
     await voteForMode(phones, "Orchard Sprint");
-    await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();
+    await host.getByText(/^Orchard Sprint won the vote/).waitFor();
     for (const phone of phones) assert.equal(await phone.locator(".controller-action").count(), 0);
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     for (const phone of phones) {

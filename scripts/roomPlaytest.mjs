@@ -793,6 +793,18 @@ async function checkPauseAndResume(host, phones, baseUrl) {
   await waitForRoomSticks(host, neutral);
 }
 
+// The TV shows only the mode the tie-break drew, and says that the vote was a tie.
+async function checkTiedResult(host) {
+  await host.getByRole("heading", { name: "Double Snake", level: 1, exact: true }).waitFor();
+  await host.locator(".tv-result-badge", { hasText: "Tie vote" }).waitFor();
+  await host.getByText("2–2 · Chosen at random", { exact: true }).waitFor();
+  assert.equal(await host.locator(".vote-option, .vote-waiting").count(), 0);
+}
+
+async function secondsUntilStart(host) {
+  return parseInt(await host.locator(".tv-result-seconds").innerText(), 10);
+}
+
 async function checkTiedVote(host, phones, baseUrl) {
   await Promise.all(phones.map(rotateControllerWithSeatCB));
   await host.goto(new URL("/tv", baseUrl).href);
@@ -844,9 +856,14 @@ async function checkTiedVote(host, phones, baseUrl) {
     return phone.getByRole("region", { name: "Vote for a game mode" })
       .getByRole("button", { name: labels[index % 2], exact: true }).click();
   }));
-  await Promise.all(screens.map(function winnerVisibleCB(page) {
-    return page.getByText("Double Snake won the vote.", { exact: true }).and(page.locator(":visible")).waitFor();
+  await Promise.all(phones.map(function winnerVisibleCB(phone) {
+    return phone.getByText("Double Snake won the vote.", { exact: true }).and(phone.locator(":visible")).waitFor();
   }));
+  await checkTiedResult(host);
+  const seconds = await secondsUntilStart(host);
+  await delay(2_000);
+  const later = await secondsUntilStart(host);
+  assert.ok(later < seconds && later >= seconds - 4, "The TV counted from " + seconds + " s to " + later + " s in two seconds");
   assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.voteResult })),
     { modeId: winner, votesFirst: 2, votesSecond: 2 });
 
@@ -1057,7 +1074,7 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     await voteForMode(phones, "Double Snake");
     await Promise.all([host, ...phones].map(function winnerCB(page) {
-      return page.getByText("Double Snake won the vote.", { exact: true }).waitFor();
+      return page.getByText(/^Double Snake won the vote/).waitFor();
     }));
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.getByText("Double Snake starts in a moment…", { exact: true }).and(page.locator(":visible")).waitFor();
@@ -1130,7 +1147,7 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");
-    await host.getByText("Double Snake won the vote.", { exact: true }).waitFor();
+    await host.getByText(/^Double Snake won the vote/).waitFor();
     await host.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
     await roundLabel(host, 2).waitFor();
     // The Stockholm forecast arrived during Round 1, so Round 2 plays in its rain at night.
@@ -1321,7 +1338,7 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
     await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
     await voteForMode(phones, "Orchard Sprint");
-    await host.getByText("Orchard Sprint won the vote.", { exact: true }).waitFor();
+    await host.getByText(/^Orchard Sprint won the vote/).waitFor();
     await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
     await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
     await phones[0].getByText("Orchard Sprint", { exact: true }).and(phones[0].locator(":visible")).waitFor();
