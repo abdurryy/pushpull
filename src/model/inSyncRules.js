@@ -19,7 +19,7 @@ export function createInSyncRound(score, random) {
   return { ...createRound(score, random), lastAgreed: { a: null, b: null } };
 }
 
-export function stepInSyncRound(round, inputs, random = Math.random, actions = []) {
+export function stepInSyncRound(round, inputs, random = Math.random, actions = [], wallRespawn = false) {
   if (round.outcome) return round;
   const a = combineSticks(inputs[0], inputs[1]);
   const b = combineSticks(inputs[2], inputs[3]);
@@ -27,12 +27,12 @@ export function stepInSyncRound(round, inputs, random = Math.random, actions = [
   // Both actions use the shared extra step. They never supply a direction on their own.
   const extraSteps = actions.filter(action => action.kind === UNISON || action.kind === ECHO_STEP)
     .map(action => ({ team: action.team, kind: "dash" }));
-  const next = stepRound(round, inputs, random, { actions: extraSteps });
+  const next = stepRound(round, inputs, random, { actions: extraSteps, wallRespawn });
   return {
     ...next,
     lastAgreed: {
-      a: round.a.frozenTicks ? null : a,
-      b: round.b.frozenTicks ? null : b,
+      a: round.a.frozenTicks || !round.a.body.length || next.a.frozenTicks || !next.a.body.length ? null : a,
+      b: round.b.frozenTicks || !round.b.body.length || next.b.frozenTicks || !next.b.body.length ? null : b,
     },
   };
 }

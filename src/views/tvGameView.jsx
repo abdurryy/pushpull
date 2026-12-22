@@ -84,6 +84,7 @@ function renderChargeCB(slot) {
 
 // In Sync (#87): why a team's snake is standing still, in words the room can read.
 const stopCopy = {
+  "waiting-for-spawn": "Waiting for a clear start.",
   "one-idle": "One player is idle.",
   "different-directions": "Sticks point different ways.",
 };

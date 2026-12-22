@@ -26,6 +26,7 @@ import { playCheckpointChase } from "./modeScenarios/checkpointChase.mjs";
 import { playClosingWalls } from "./modeScenarios/closingWalls.mjs";
 import { CLOSING_WALLS } from "../src/model/closingWallsRules.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
+import { finishLengthRound, waitForWallRespawn } from "./modeScenarios/wallRespawnChecks.mjs";
 
 const modeScenarios = new Map([
   [WRAPAROUND, playWraparound],
@@ -1104,11 +1105,13 @@ async function playRoom(browser, baseUrl, options) {
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
   });
 
-  await step("Crash Team A and check that Team B wins 0–1", async function finishRoundACB() {
+  await step("Respawn Team A and check that Team B wins on length at timeout", async function finishRoundACB() {
     // Drive Team A into the top wall on an agreed turn.
     await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
 
+    await waitForWallRespawn(host, "a");
+    await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await expectScore(host, 0, 1);
     await phones[1].mouse.up();
@@ -1187,11 +1190,12 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForURL(/\/tv\/game/);
     await roundLabel(host, 2).waitFor();
     await expectScore(host, 0, 1);
-    await Promise.all([holdStick(phones[0], "up"), holdStick(phones[1], "up")]);
+    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
+    await host.getByRole("img", { name: /Team A has/ }).waitFor();
+    await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);
     assert.equal(await host.getByRole("timer").count(), 0);
-    await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     await waitForRoomSticks(host, [null, null, null, null]);
     const rematch = host.getByRole("button", { name: "Rematch", exact: true });
     assert.equal(await rematch.count(), 1);
@@ -1583,6 +1587,8 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
     await waitForRoomSticks(host, neutral);
 
     await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
+    await waitForWallRespawn(host, "a");
+    await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     await Promise.all([first.mouse.up(), second.mouse.up()]);
     // Leave the scoreboard so its automatic next vote doesn't run during the recovery checks.

@@ -3,8 +3,9 @@ import {
   COLUMNS, ROWS, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
 import { driftApple } from "./demoWeather.js";
-import { freeCells, pickCell, sameCell } from "./luckyBoxRules.js";
+import { freeCells, pickCell, sameCell, thaw } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
+import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 
 export const HOT_APPLE_SECONDS = 90;
 // A carrier that stands still this many ticks in a row (2.4 seconds) drops the apple.
@@ -59,16 +60,16 @@ function closestOpenCell(round, origin, random) {
   return pickCell(nearest, random);
 }
 
-function applyMovement(round, movement, dropOrigin) {
+function applyMovement(round, movement, dropOrigin, walls) {
   const { crashed } = movement;
-  const next = {
+  const next = queueWallRespawns({
     ...round,
     a: crashed.a ? round.a : movement.a.snake,
     b: crashed.b ? round.b : movement.b.snake,
     stepEvents: [],
-  };
+  }, round, walls);
   for (const team of TEAMS) {
-    if (!crashed[team]) continue;
+    if (!crashed[team] || walls.includes(team)) continue;
     const head = round[team].body[0];
     const blocked = [...next[otherTeam(team)].body, round.apple, dropOrigin].filter(Boolean);
     next[team] = { heading: team === "a" ? "right" : "left", body: safeSpawn(team, blocked) };
@@ -88,27 +89,38 @@ function nextHoldTotal(round, moved, actions) {
   return Math.max(0, total);
 }
 
-export function stepHotAppleRound(round, inputs, random = Math.random, actions = [], { wind, tick } = {}) {
+export function stepHotAppleRound(round, inputs, random = Math.random, actions = [], { wind, tick, wallRespawn = false } = {}) {
   if (round.outcome) return round;
   const movement = hotAppleMovement(round, inputs);
   const { carrier } = round;
   const idleTicks = carrier && !movement[carrier].moved ? round.idleTicks + 1 : 0;
   const drops = carrier && (movement.crashed[carrier] || idleTicks >= HOT_APPLE_IDLE_TICKS);
   const dropOrigin = drops ? round[carrier].body[0] : null;
-  const next = applyMovement(round, movement, dropOrigin);
-  // A dropped apple is neutral for this tick, even if the other team moved. Both teams keep their totals.
-  if (dropOrigin) return { ...next, apple: closestOpenCell(next, dropOrigin, random), carrier: null, idleTicks: 0 };
+  const walls = wallRespawn ? TEAMS.filter(team =>
+    movement.crashed[team] && crashCause(movement[team], movement[otherTeam(team)]) === "wall") : [];
+  const next = applyMovement(round, movement, dropOrigin, walls);
+  if (walls.length) {
+    next.holds = { ...round.holds };
+    for (const team of walls) next.holds[team] = 0;
+  }
+  next.a = thaw(next.a);
+  next.b = thaw(next.b);
+
+  // The drop stays neutral for this tick and only a wall crash clears a team's hold total.
+  if (dropOrigin) {
+    return placeWaitingSnakes({ ...next, apple: closestOpenCell(next, dropOrigin, random), carrier: null, idleTicks: 0 });
+  }
 
   if (!carrier) {
     const collector = TEAMS.find(function collectsCB(team) {
       return round.apple && movement[team].moved && !movement.crashed[team] && sameCell(next[team].body[0], round.apple);
     });
-    if (collector) return { ...next, apple: null, carrier: collector };
-    return driftApple(next, wind, tick);
+    if (collector) return placeWaitingSnakes({ ...next, apple: null, carrier: collector });
+    return placeWaitingSnakes(driftApple(next, wind, tick));
   }
 
   const total = nextHoldTotal(round, movement[carrier].moved, actions);
-  return { ...next, idleTicks, holds: { ...round.holds, [carrier]: total } };
+  return placeWaitingSnakes({ ...next, idleTicks, holds: { ...next.holds, [carrier]: total } });
 }
 
 // The longest total hold wins when the clock runs out. Equal totals are a tie.

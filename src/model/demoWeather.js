@@ -32,7 +32,7 @@ export function driftApple(round, wind, tick) {
   return { ...round, apple: destination };
 }
 
-export function weatherStep(round, inputs, weather, ticks, random = Math.random, actions = []) {
-  const next = stepRound(round, inputs, random, { actions });
+export function weatherStep(round, inputs, weather, ticks, random = Math.random, actions = [], wallRespawn = false) {
+  const next = stepRound(round, inputs, random, { actions, wallRespawn });
   return driftApple(next, weather?.wind, ticks);
 }

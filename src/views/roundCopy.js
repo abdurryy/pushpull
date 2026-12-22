@@ -22,6 +22,7 @@ export function boardLabel(snakes, box) {
   if (snakes.length === 0) return "Empty game board";
   const descriptions = snakes.map(function describeSnakeCB(snake) {
     const team = "Team " + snake.team.toUpperCase();
+    if (snake.waitingForSpawn) return team + " is waiting for a clear start";
     const length = snake.body.length + (snake.growth ?? 0);
     let state = " has " + length + " length";
     if (snake.crashed) state += " and crashed";

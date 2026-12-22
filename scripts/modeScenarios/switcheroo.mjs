@@ -1,5 +1,6 @@
 // Browser regression: the room TV and phones agree about when and whose steering flips.
 import assert from "node:assert/strict";
+import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { FLIP_INTERVAL_TICKS, FLIP_WARNING_TICKS } from "../../src/model/switcherooRules.js";
 import { action, callAction, replay, waitForActionState, waitForDenial } from "./actionChecks.mjs";
 
@@ -180,10 +181,13 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       teamB.getByText(/Bo flips in/).waitFor(),
     ]);
   });
-  await step("Score a wall win and restore both Switcheroo calls on replay", async function replayACB() {
+  await step("Respawn after a wall crash and restore both Switcheroo calls on replay", async function replayACB() {
     try {
       // Bo still has the flip after passing it, so his down input agrees with Kim's up.
       await Promise.all([holdStick(bo, "down"), holdStick(kim, "up")]);
+      await waitForWallRespawn(host, "b");
+      await expectScore(host, 0, 0);
+      await finishLengthRound(host, "a");
       await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
       await expectScore(host, 1, 0);
     } finally {
@@ -196,6 +200,9 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
   await step("Vote for Double Snake and check normal steering with the same match score", async function handoffACB() {
     try {
       await Promise.all([holdStick(ada, "up"), holdStick(max, "up")]);
+      await waitForWallRespawn(host, "a");
+      await expectScore(host, 1, 0);
+      await finishLengthRound(host, "b");
       await host.getByRole("heading", { name: "Team B wins round 2", exact: true }).waitFor();
     } finally {
       await Promise.all([ada.mouse.up(), max.mouse.up()]);
