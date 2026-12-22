@@ -138,6 +138,16 @@
   font-size: var(--tv-text);
 }
 
+/* The snakes use the TV title size, so they get the width a lobby column has: two across on a wide page.
+   They sit on the lobby's background, where the gap between the players and the white × buttons show. */
+.gallery-snakes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+  row-gap: var(--space-6);
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
 .gallery-tv .room-code {
   font-size: var(--tv-score);
 }
@@ -150,6 +160,15 @@
   padding-block-end: var(--space-6);
   overflow-x: auto;
 }
+
+/* A screen that fills the TV is shown at its real size, from one edge of the window to the other. */
+.gallery-full-screen {
+  width: 100vw;
+  margin-inline-start: calc(50% - 50vw);
+}
+
+/* 100vw also counts the scrollbar's width. Without this the page would scroll that much sideways. */
+body:has(.gallery-full-screen) { overflow-x: clip; }
 
 .gallery-board {
   position: relative;

@@ -1,9 +1,7 @@
-// View (TV): shows the match length, format and upcoming playlist mode.
+// View (TV): the host's match length, Best of 1, 3, 5 or 7. Every new match picks its modes with the mode vote.
 import "./matchSettingsView.css";
 
 export function MatchSettingsView(props) {
-  const { format, nextModeLabel, editableModes } = props.playlist;
-  const selectedModeCount = editableModes.filter(function selectedCB(mode) { return mode.selected; }).length;
   const controlsDisabled = props.starting || props.locked;
 
   function renderOptionCB(bestOf) {
@@ -19,61 +17,28 @@ export function MatchSettingsView(props) {
     );
   }
 
-  function chooseFormatACB(event) {
-    props.onChooseFormat(event.target.value);
-  }
-
-  function renderPlaylistModeCB(mode) {
-    function toggleModeACB() {
-      props.onTogglePlaylistMode(mode.id);
-    }
-    return (
-      <button key={mode.id} className="button button-secondary" type="button" aria-pressed={mode.selected}
-        disabled={controlsDisabled || (mode.selected && selectedModeCount === 1)} onClick={toggleModeACB}>
-        {mode.label}
-      </button>
-    );
-  }
-
   // Once a match has started its format stays the same, so the sentence says why the buttons are disabled.
   const summary = props.locked
     ? "First to " + props.winsNeeded + " wins. Locked until this match ends."
     : "First to " + props.winsNeeded + " wins.";
 
+  // The win target is read out when it changes but not shown: the buttons already show the length.
+  // The lock note is shown with the length in words, because the disabled buttons all look alike from the sofa.
+  // It is hidden from screen readers because the live sentence already says it.
   return (
     <section className="match-settings" aria-label="Match settings">
       <div className="match-settings-length">
-        <span id="match-settings-length-label">Best of</span>
+        <span id="match-settings-length-label" className="match-settings-label">Best of</span>
         <div className="match-settings-options" role="group" aria-labelledby="match-settings-length-label">
           {props.options.map(renderOptionCB)}
         </div>
-        <p className="match-settings-summary" aria-live="polite">{summary}</p>
       </div>
-      <div className="match-settings-format">
-        <label htmlFor="match-mode-format">Mode format</label>
-        <select id="match-mode-format" value={format} disabled={controlsDisabled} onChange={chooseFormatACB}>
-          <option value="vote">Mode vote</option>
-          <option value="mixed">Mixed playlist</option>
-          <option value="surprise">Surprise playlist</option>
-        </select>
-        {editableModes.length > 0 && !controlsDisabled && (
-          <>
-            <button type="button" className="button button-secondary" popoverTarget="match-playlist-modes">
-              Edit modes
-            </button>
-            <div className="match-settings-mode-picker" id="match-playlist-modes" popover="auto"
-              role="group" aria-labelledby="playlist-mode-label">
-              <strong id="playlist-mode-label">Choose modes for this match</strong>
-              <div className="match-settings-mode-grid">{editableModes.map(renderPlaylistModeCB)}</div>
-              <button type="button" className="button button-secondary" popoverTarget="match-playlist-modes"
-                popoverTargetAction="hide">Done</button>
-            </div>
-          </>
-        )}
-        <p className="match-settings-summary match-settings-next" aria-live="polite">
-          {nextModeLabel && <>Next mode <strong>{nextModeLabel}</strong></>}
+      <p className="visually-hidden" aria-live="polite">{summary}</p>
+      {props.locked && (
+        <p className="match-settings-locked" aria-hidden="true">
+          Locked at <strong className="numbers">{props.bestOf}</strong> until this match ends
         </p>
-      </div>
+      )}
     </section>
   );
 }

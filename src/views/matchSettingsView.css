@@ -1,19 +1,20 @@
-/* View styles: the host's match length and mode controls at the TV text size. */
+/* View styles: the host's match length at the TV text size: "Best of" and four buttons, with the lock note under them,
+   which names the length being played. */
 .match-settings {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 
-/* Keep the manual lengths grouped beside their current win target. */
 .match-settings-length {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-3);
+}
+
+.match-settings-label {
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 
 .match-settings-options {
@@ -21,75 +22,28 @@
   gap: var(--space-2);
 }
 
-/* Square choices, so 1, 3, 5 and 7 read as one set of equal buttons. */
+/* Equal choices, so 1, 3, 5 and 7 read as one set. */
 .match-settings-option.button {
-  min-width: var(--hit-min);
+  min-width: max(var(--hit-min), 2.5em);
   margin: 0;
   padding-inline: var(--space-3);
 }
 
-/* A locked choice keeps its ink fill, so the room can still see which format is being played. */
-.match-settings [aria-pressed="true"]:disabled {
-  background: var(--color-ink);
-  color: var(--color-surface);
+/* A short laptop window: the four buttons sit a little closer, like the rest of the lobby (lobbyView.css). */
+@media (max-height: 60rem) {
+  .match-settings-options {
+    gap: var(--space-1);
+  }
 }
 
-.match-settings-summary {
+.match-settings-locked {
   margin: 0;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* The length being played stands out from the muted note. */
+.match-settings-locked strong {
+  color: var(--color-ink);
   font-weight: var(--weight-bold);
-}
-
-
-.match-settings-format {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
-.match-settings-format select {
-  min-height: var(--hit-min);
-  padding-inline: var(--space-3);
-  border: none;
-  border-radius: var(--radius);
-  background: var(--color-sunken);
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.match-settings-format select:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
-.match-settings-next {
-  font-weight: var(--weight-regular);
-}
-
-/* Keep the next mode on the settings row only when a playlist has one. */
-.match-settings-next:empty {
-  display: none;
-}
-
-.match-settings-mode-picker {
-  padding: var(--space-5);
-  border: none;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-.match-settings-mode-picker:popover-open {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.match-settings-mode-picker::backdrop {
-  background: color-mix(in srgb, var(--color-ink) 25%, transparent);
-}
-
-.match-settings-mode-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
 }

@@ -16,7 +16,7 @@ The page is a design reference, not part of the app: `vite build` doesn't includ
 
 | Reference | States | Address |
 |---|---|---|
-| TV lobby | 3 of 4 players, everyone in | `#/lobby/waiting`, `#/lobby/ready` |
+| TV lobby | 3 of 4 players, everyone in (first draft, replaced by #632: see [TV lobby](#1-tv-lobby)) | `#/lobby/waiting`, `#/lobby/ready` |
 | TV mode intro | rules card, countdown | `#/intro/rules`, `#/intro/countdown` |
 | TV scoreboard between modes | match point, deciding round | `#/scoreboard/match-point`, `#/scoreboard/deciding` |
 | Phone join | room code, pick a side | `#/join/code`, `#/join/team` |
@@ -30,7 +30,7 @@ The page is a design reference, not part of the app: `vite build` doesn't includ
 5. **The next step always sits in the same place:** bottom right on the TV, at the end of the column on the phone. When it can't be pressed yet, the status line next to it says why ("Waiting for 1 more player on Team B…").
 6. **States are words, not only colour or motion.** "Match point: Team A needs one more win", "Team B won", "Up next". Team colours always come with the team name.
 7. **Flat Toy box surfaces, as design.md says.** The page is `--color-bg`, a stage card is `--color-surface`, team areas use the team's soft colour, and inputs and codes use `--color-sunken`. Never a card inside a card.
-8. **Remove before you add.** Three to five things per TV screen. The lobby lost its separate settings line: best-of and weather moved into the rail.
+8. **Remove before you add.** Three to five things per TV screen. The lobby lost Mode format, Edit modes, Browse modes and Practice steering (#632): weather sits in the top row and Best of in the bottom row.
 
 ## Type, spacing and artwork scale
 
@@ -57,7 +57,7 @@ The page is a design reference, not part of the app: `vite build` doesn't includ
 | During play | The board fills all the height under the score bar |
 | Lobby, scoreboard, phone | No art. These screens are about people and numbers. |
 
-The QR code in the lobby is at least `10em` of `--tv-text` (240px at 1080p), so a phone can scan it from the sofa. The reference uses a placeholder icon. #24 draws the real code with `react-qr-code`.
+The QR code in the lobby is `min(20vw, 35svh)` wide: 378px at 1080p and 165px in a 1366 × 635 laptop window, so a phone can scan it from the sofa. `JoinQrCode` draws it with `react-qrcode-logo` in the rounded "fluid" style, in `--color-ink` on `--color-surface`.
 
 ## Motion limits
 
@@ -68,7 +68,7 @@ The QR code in the lobby is at least `10em` of `--tv-text` (240px at 1080p), so 
 
 | Reference | With motion | With reduced motion |
 |---|---|---|
-| Lobby | A filled seat pops in once (TeamRoster) with the `join` sound. The status mark animates while waiting. | The seat simply appears, with the same words and sound. |
+| Lobby | A name pops into its half of the team snake once (`TeamSnake`) with the `join` sound. | The name simply appears, with the same words and sound. |
 | Mode intro | The board stays alive (gliding snakes, bobbing apples). Then the existing round intro clash plays and the countdown starts. | The board is still. Numbers change without the intro. |
 | Scoreboard | Only the score that changed pops once (`--pop-scale`). | No pop. The headline says what changed. |
 | Phone join | Presses show instantly (shared buttons). The status mark animates while waiting. | Same, with a still mark. |
@@ -77,16 +77,26 @@ The QR code in the lobby is at least `10em` of `--tv-text` (240px at 1080p), so 
 
 ### 1. TV lobby
 
-![TV lobby, waiting for one more player](images/lobby-waiting.png)
+#632 rebuilt the lobby around the QR code. The pictures are the real `/tv` screen at 1920 × 1080, not the reference page, which still shows the first draft.
 
-**Loudest:** the room code and QR code. **Primary action:** Start match, disabled until each team has two players.
+![TV lobby, waiting for one more player on Team B](images/lobby-waiting.png)
 
-1. **Rail:** the logo, the match settings in words ("Best of 3 · Light rain in Stockholm"), and the sound button. Every TV screen has the same rail.
-2. **Join strip:** heading, one sentence, the room code at `calc(var(--tv-score) * 1.5)` and the QR code. It is the only surface card, and it spans the full width so it reads first.
-3. **Rosters** at `--tv-title`, Team A left and Team B right, using `TeamRoster` unchanged (it sizes from its parent). The long name fits on one line and would end in "…" if it didn't.
-4. **Next step:** status in words, with the reason the button is disabled. When everyone's in, the status turns to success and Start match shows the focus ring:
+**Loudest:** the QR code and room code. **Primary action:** Start match, disabled until each team has two players.
 
-![TV lobby, everyone in, Start match focused](images/lobby-ready.png)
+1. **Top row:** the logo on the left. On the right, the weather button ("Märsta: dry night"), the sound button and Close room. The weather button opens a panel to choose a city.
+2. **Join card** in the middle: "Join on your phone", the QR code (`JoinQrCode`), the address in one line and the room code at `calc(var(--tv-score) * 1.5)`. It is the only surface card.
+3. **A snake for each team** (`TeamSnake`): Team A on the left, Team B on the right, mirrored so both heads face the card. The head is the first player and the tail the second. A taken half has the team colour, the name at `--tv-title` (two lines at most) and a round × to remove the player. An open half has the soft team colour and "Open seat".
+4. **Bottom row:** Best of on the left. In the middle, who is still picking a side and the status in words, with the reason Start match is disabled. Start match on the right. When everyone's in, the status turns to success:
+
+![TV lobby, everyone in](images/lobby-ready.png)
+
+Before there is a room, the join card is a setup card with three numbered steps: sign in, create a room, everyone joins on their phone. The snakes are already there, empty:
+
+![TV lobby, signed out](images/lobby-setup.png)
+
+The weather panel opens under the top row and dims the rest of the screen. Done or Escape closes it:
+
+![TV lobby, weather panel open](images/lobby-weather.png)
 
 ### 2. TV mode intro
 

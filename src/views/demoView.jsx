@@ -364,7 +364,6 @@ export function DemoView(props) {
   return (
     <>
       <SoundCues cues={props.events} />
-      {props.results && choosingPracticeMode && <div className="demo demo-practice-result">{practiceModePicker}</div>}
       {props.results || gameBoard}
     </>
   );

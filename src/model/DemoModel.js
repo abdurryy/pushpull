@@ -2,6 +2,7 @@
 import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { holdSeconds } from "./hotAppleRules.js";
+import { snakeLength } from "./luckyBoxRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, getRoundMode, listRoundModes } from "./roundModes.js";
@@ -156,6 +157,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get roundResult() {
       return this.testId ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
+    },
+
+    // Both snakes' lengths for the round winner picture (#635). endCause only has them when length decided the round.
+    get snakeLengths() {
+      if (!this.round) return null;
+      return { a: snakeLength(this.round.a), b: snakeLength(this.round.b) };
     },
 
     // The finished match for the summary screen, or null while the match is still running (#99).

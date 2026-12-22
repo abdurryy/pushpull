@@ -13,7 +13,7 @@ Read this first. It sums up the rules below without changing them. For the detai
 - **Icons:** Material Symbols Rounded only, with the meaning in text or `aria-label`. No photos. ([Icons and images](#icons-and-images))
 - **States:** every View that shows data has loading (`StatusMessage` with a sentence; the rest of the screen stays usable), empty and error (with a retry). ([Components](#components))
 - **Shared components first:** check `/components` and the table in [Shared components](#shared-components) before writing your own.
-- **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed, and only the contrast pairs in the Colour table.
+- **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed from a control, and only the contrast pairs in the Colour table.
 - **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`) except the board and what floats on it during a round, no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
 - **Controller:** landscape only. Act on `pointerdown`, an instant pressed state, a buzz where supported, confirmation from the TV, big zones, multi-touch by `pointerId`, `touch-action: none`. ([Controller](#controller-phone-landscape), rules 1–10)
 - **Motion:** short (`--duration-fast`, `--duration`), only when something changes, and nothing extra with reduced motion. ([Motion](#motion))
@@ -34,7 +34,7 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 **TV (`/tv`)**, designed for 1920×1080 (16:9):
 - Keep everything 5% in from each edge (TV safe area): `--tv-safe`.
 - **During a round the board is the whole screen** (`tvGameView.jsx`, #616). 16 × 9 square cells reach all four edges of a 16:9 screen (120px each at 1080p, 80px at 720p), so live play is the one exception to `--tv-safe`. A window with another shape shows the whole board with plain background around it. Three things float on the board:
-  - **Scoreboard** (`TvScoreboard`), one rounded bar over the first row: Team A's actions, name and score, the round over the timer, Team B's score, name and actions. A used action is dimmed and crossed out, one that is cooling down is only dimmed, and every action keeps its place. The middle turns `--color-error` in the last 10 seconds. What a mode counts or changes ("2 of 5 apples", "Held 12.6s", "Ada flips in 2s", "Walls close in 1.6s") hangs under that team's side.
+  - **Scoreboard** (`TvScoreboard`), one rounded bar over the first row: Team A's actions, name and score, the round over the timer, Team B's score, name and actions. A used action is crossed out and its icon fades, one that is cooling down only has a faded icon, and every action keeps its place. The middle turns `--color-error` in the last 10 seconds. What a mode counts or changes ("2 of 5 apples", "Held 12.6s", "Ada flips in 2s", "Walls close in 1.6s") hangs under that team's side.
   - **Event pill** (`EventPill`) under the clock: the newest event as one short sentence for 3.5 seconds. The next event replaces it at once. When a call and an apple land on the same tick, the call is named.
   - **Pause**, top right. The sound button joins it while the match is paused and between rounds.
 - **The controls get out of the way** (`overlayPlace.js`): when a snake's head is one cell away, or a body, pickup or checkpoint lies underneath, that control moves to the same place at the bottom edge. If that is taken too, it stays at the top and the board shows through it. The board never changes size. No room code, rosters, navigation or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
@@ -81,7 +81,7 @@ Load the fonts and icons once, in `index.html`:
 | `--color-line` | `#EBDCC8` | Dividers only (never the only way to see an edge) |
 | `--color-team-a` | `#FF5A1F` | Team A (orange) |
 | `--color-team-b` | `#2D5BFF` | Team B (blue) |
-| `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Team areas in the lobby |
+| `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Open seats: the empty half of a lobby team snake (`TeamSnake`) |
 | `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
 | `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
 
@@ -111,7 +111,7 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
-- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it.
+- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
 ## Motion
@@ -175,10 +175,13 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 | Beat | Phase | On the TV | Motion |
 |---|---|---|---|
 | 1. Finish | `playing` ends | "Team A wins the round!" (or "Round tied.") over the frozen board | Win or tie banner (Round won or tied above) |
-| 2. Score update | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
+| 2. Score update, in a match | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
+| 2. Round winner, in keyboard play | No room phase: `/demo` has a result | "Team A wins round 3" with the reason under it, both snakes side by side at the lengths they were compared by, the rounds won, and a ring with the seconds to the next round (`roundWinnerView.jsx`, #635). A room saved before best-of matches shows it too, and says what it waits for or why the vote didn't open | Only the winner's number pops once, and the ring empties. With reduced motion the number doesn't pop |
 | 3. Vote result | `modeIntro` after a vote | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview and one card per action (`tvBallotView.jsx`, #622) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
 | 3. Next-mode reveal | `modeIntro` without a vote (a rematch) | The next mode's empty board and rules card, with "Next mode" and its name in the middle | The arrows glide together in `--duration`, then the name rises in `--duration-effect` |
 | 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" take the middle of the board from the name. Rounds without a synced countdown (#93 owns which) keep the name until play starts | Each number enters once (Round starts above) |
+
+On the round winner screen, length means the number that decided the round: tiles, apples, checkpoints or seconds held. After a crash the words say who hit what, and the crashed snake's eyes are crossed out. Nobody has to press anything. The next round starts by itself after ten seconds, and a button shows only when something went wrong (**Try again**).
 
 The next mode's name shows twice before play: in the board's heading and in the reveal. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
 
@@ -355,13 +358,18 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `NotificationView` | None to pass: it is mounted once, in `reactRoot.jsx`. Call `model.showNotification(text)` | Confirming a one-off action, see Notifications above. Try **Show notification** on `/components` |
 | `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
-| `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Lobby (#24), join (#25) |
+| `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Join (#25), the keyboard demo. The TV lobby uses `TeamSnake` since #632 |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |
+| `TeamSnake` | `team`, `players` (`[{ id, name }]`, head first), `removingId`, `removeDisabled`, `onRemove(playerId)`. Its width follows the parent, its names are `--tv-title` and at most two lines | TV lobby (#632). See **TeamSnake** on `/components` |
+| `RemovePlayerButton` | `player` (`{ id, name }`), `removing`, `disabled`, `onRemove(playerId)`. A round × the size of `--hit-min` that asks before it removes | Lobby seats and the picking-a-side row |
+| `JoinQrCode` | `code`. Draws the join link in the rounded style, in `--color-ink` on `--color-surface`. Its width follows the parent | TV lobby (#632) |
 | `RoomCodeInput` | `value`, `onCodeChange(code)`, `disabled`, `invalid`, `label`. Put it inside a `<form>` so Enter submits | Join (#25) |
 | `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | The keyboard board on `/demo` (#28) |
 | `TvScoreboard` | `score` (`{ a, b }`), `slots` (`{ a, b }`, each a list of `{ id, label, icon, charges, state }`), `status` (one line per team or nothing), `title`, `seconds`, `warning` | The room game on the TV (#616) |
 | `EventPill` | `events`: the same event list as `GameBoard`, `actions`: the mode's actions, for their names and icons | The room game on the TV (#616) |
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
+| `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635). See **Round winner** on `/components` |
+| `WinnerLanes` | `winner` (`"a"`, `"b"` or `null` for a draw), `compared` and `beside`, both from `winnerCopy.js`. It only draws | The round winner screen (#635) |
 | `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | The next-mode reveal on the game board ([Between modes](#between-modes)). Try **Reveal next mode** on `/components` |
 | `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
 | `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |

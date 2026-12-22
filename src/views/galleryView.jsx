@@ -7,6 +7,7 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { ImageSkeleton } from "./imageSkeleton.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
+import { TeamSnake } from "./teamSnake.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
@@ -23,6 +24,7 @@ import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { modeArt } from "./modeArt.js";
+import { RoundWinnerView } from "./roundWinnerView.jsx";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -207,6 +209,8 @@ const TRACKS = ["lobby", "round", "trivia", "results"];
 const AYA = { id: "u1", name: "Aya" };
 const BO = { id: "u2", name: "Bo" };
 const LONG_NAME = { id: "u3", name: "Maximiliana Oxenstierna" };
+// An 80-character name: it wraps to two lines on its half of the TV lobby snake and ends in "…".
+const NAME_80 = { id: "u4", name: "Maximiliana Oxenstierna af Södermanland och Wisborg, grevinna på Rosersberg gård" };
 const IMAGE_PREVIEW_DELAY_MS = 350;
 
 // The between-rounds scorecard in the states a seated player must read at a glance (#126).
@@ -311,6 +315,41 @@ const MATCH_SAMPLES = {
 // The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
 const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
 
+// The round winner screen (#635) for each way a round can end. A crash doesn't record the lengths, so those samples
+// have snakeLengths, which the round model adds in a real round.
+const WINNER_SAMPLES = {
+  "Longest snake": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } } },
+  "Crashed into rival": {
+    modeId: "double-snake", winner: "b", endCause: { kind: "crash", teams: { a: "rival", b: null } }, snakeLengths: { a: 6, b: 5 },
+  },
+  "Crashed into itself": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "crash", teams: { a: null, b: "self" } }, snakeLengths: { a: 4, b: 8 },
+  },
+  "Long snakes": { modeId: "in-sync", winner: "b", endCause: { kind: "timeout", lengths: { a: 12, b: 21 } } },
+  "First to 5 apples": { modeId: "orchard-sprint", winner: "a", endCause: { kind: "orchardFive", pickups: { a: 5, b: 1 } } },
+  "Most apples": { modeId: "orchard-sprint", winner: "b", endCause: { kind: "orchardTimeout", pickups: { a: 0, b: 3 } } },
+  "Checkpoints": { modeId: "checkpoint-chase", winner: "b", endCause: { kind: "checkpointFinish", progress: { a: 4, b: 5 } } },
+  "Hold time": { modeId: "hot-apple", winner: "a", endCause: { kind: "hotAppleTimeout", holdSeconds: { a: 41.6, b: 28.4 } } },
+  "Trivia, same length": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 7, b: 7 } }, correctAnswer: "Mercury",
+  },
+  "Trivia, both crashed": {
+    modeId: "double-snake", winner: "b", endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 }, correctAnswer: "Mercury",
+  },
+  "Draw, same length": { modeId: "double-snake", winner: null, endCause: { kind: "timeout", lengths: { a: 7, b: 7 } } },
+  "Draw, both crashed": { modeId: "double-snake", winner: null, endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 } },
+  "One second left": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } }, seconds: 1 },
+  // Only a room saved before best-of matches can show these two. It links back to the lobby.
+  "Waiting for a player": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
+    room: { waitingForPlayers: "Waiting for 1 more player on Team B." },
+  },
+  "Vote error": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
+    room: { roomError: "Couldn't open the vote. Check your internet." },
+  },
+};
+
 export function GalleryView(props) {
   const lastEventId = useRef(0);
   const [retryKind, setRetryKind] = useState("error");
@@ -319,6 +358,7 @@ export function GalleryView(props) {
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [scoreboardName, setScoreboardName] = useState("Tied");
   const [scorecardName, setScorecardName] = useState("Match point");
+  const [winnerName, setWinnerName] = useState("Longest snake");
   const [buttonPending, setButtonPending] = useState(false);
   const [introModeId, setIntroModeId] = useState("orchard-sprint");
   const [introReveal, setIntroReveal] = useState(false);
@@ -501,6 +541,21 @@ export function GalleryView(props) {
     );
   }
 
+  function winnerClickACB(event) { setWinnerName(event.currentTarget.dataset.winner); }
+  function renderWinnerButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-winner={name} aria-pressed={winnerName === name} onClick={winnerClickACB}>{name}</button>;
+  }
+  function renderWinnerSample() {
+    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7, room } = WINNER_SAMPLES[winnerName];
+    // The winner has one round more, as after two rounds that went one each.
+    const score = { a: winner === "a" ? 2 : 1, b: winner === "b" ? 2 : 1 };
+    return (
+      <RoundWinnerView key={winnerName} result={{ winner, endCause, score }} snakeLengths={snakeLengths} modeId={modeId}
+        roundNumber={3} correctAnswer={correctAnswer} seconds={seconds} soundOn={!soundOff} onToggleSound={toggleSoundACB}
+        headingLevel={4} inRoom={Boolean(room)} {...room} onReplay={function noReplayACB() {}} />
+    );
+  }
+
   // A button that waits keeps waiting until Reset, so the pending state can be looked at without a timer.
   function pendingButtonACB() { setButtonPending(true); }
   function resetPendingButtonACB() { setButtonPending(false); }
@@ -613,6 +668,15 @@ export function GalleryView(props) {
         {renderResultSample()}
       </section>
 
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-winner">
+        <h3 id="gallery-winner">Round winner</h3>
+        <p className="gallery-note">After a round in keyboard play, for each way a round can end. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <div className="gallery-row" role="group" aria-label="Round winner state">
+          {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
+        </div>
+        <div className="gallery-full-screen">{renderWinnerSample()}</div>
+      </section>
+
       <section className="gallery-section" aria-labelledby="gallery-code">
         <h3 id="gallery-code">RoomCode</h3>
         <div className="gallery-tv">
@@ -620,6 +684,17 @@ export function GalleryView(props) {
         </div>
         <div className="gallery-row">
           <RoomCode code="" />
+        </div>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-team-snakes">
+        <h3 id="gallery-team-snakes">TeamSnake</h3>
+        <p className="gallery-note">The TV lobby draws each team as a snake: player 1 is the head, player 2 the tail. With <code>onRemove</code> each player gets a round × button. Bo is being removed, so his × waits.</p>
+        <div className="gallery-columns gallery-snakes">
+          <TeamSnake team="a" players={[]} />
+          <TeamSnake team="b" players={[AYA]} onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="a" players={[BO, LONG_NAME]} removingId={BO.id} removeDisabled onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="b" players={[NAME_80, AYA]} onRemove={function noRemoveACB() {}} />
         </div>
       </section>
     </>

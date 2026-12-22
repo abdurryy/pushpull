@@ -1,23 +1,44 @@
-/* View styles: the Remove control sits at the end of a roster row, smaller than the name so the names lead.
-   Two classes, so it wins over the shared .button and .button-text sizes and margins. */
-.button.remove-player-button {
+/* View styles: the host's round × button. It is a --hit-min circle on the surface colour, so it reads on a snake
+   and on the soft fills. The icon follows the TV text size. */
+.remove-player-button {
+  display: grid;
   flex: none;
-  margin-inline: auto 0;
-  font-size: 0.55em;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--tv-text);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
-/* Only the word is underlined, not the icon: a flex item would otherwise inherit the line. */
-.button.remove-player-button {
-  text-decoration: none;
+.remove-player-button .icon {
+  font-size: 1.25em;
 }
 
-.remove-player-label {
-  text-decoration: underline;
+.remove-player-button:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+  transition: none;
 }
 
-/* The dialog sits inside a roster row, so it would inherit the row's --tv-title size and bold names.
+.remove-player-button:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.remove-player-button:disabled[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* The dialog sits inside a seat, so it would inherit the seat's --tv-title size, bold names and centred text.
    Back to the lobby's text size, as in the Close room dialog, so a long name stays a few lines. */
 .remove-player-dialog {
   font-size: var(--tv-text);
   font-weight: var(--weight-regular);
+  text-align: start;
 }
