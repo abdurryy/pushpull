@@ -175,9 +175,9 @@ async function checkRoutes(page, baseUrl) {
 
   console.log("Checking /profile while signed out");
   await page.goto(new URL("/profile", baseUrl).href);
-  await page.getByRole("heading", { level: 1, name: "Your profile" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Sign in to see your profile" }).waitFor();
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
-  await page.getByRole("link", { name: "Back to home", exact: true }).click();
+  await page.getByRole("link", { name: "Push/Pull home", exact: true }).click();
   await page.waitForURL(baseUrl);
 
   console.log("Checking recovery routes");
