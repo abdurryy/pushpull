@@ -16,7 +16,6 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
   const hosting = roomModel.role === "host";
   // Best of 1, 3, 5 or 7 for this room, and whether a started match has locked it.
   const matchSettings = demoModel.matchSettingsFor(roomModel.code);
-  const playlist = demoModel.playlistSettingsFor(roomModel.code);
 
   function createRoomACB() {
     roomModel.createRoom();
@@ -32,14 +31,6 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
 
   function chooseBestOfACB(bestOf) {
     demoModel.setMatchLength(bestOf, roomModel.code);
-  }
-
-  function chooseFormatACB(format) {
-    demoModel.chooseMatchFormat(roomModel.code, format);
-  }
-
-  function togglePlaylistModeACB(id) {
-    demoModel.toggleMatchPlaylistMode(roomModel.code, id);
   }
 
   function startRoundACB() {
@@ -65,9 +56,6 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       roomError={roomModel.error}
       teams={roomModel.teams}
       startBlockedReason={roomModel.startBlockedReason}
-      canPractice={Boolean(props.practice.readyTeams.length)}
-      practicePending={roomModel.practicePending}
-      onPractice={props.practice.open}
       roundStarting={roomModel.roundStarting}
       voteStatus={roomModel.voteStatus}
       interrupted={hosting && demoModel.interruptedRoomRound?.code === roomModel.code}
@@ -85,8 +73,7 @@ export const LobbyPresenter = observer(function LobbyPresenter(props) {
       matchStarted={matchSettings.locked}
       matchSettings={<MatchSettingsView options={matchSettings.options} bestOf={matchSettings.bestOf}
         winsNeeded={matchSettings.winsNeeded} locked={matchSettings.locked}
-        starting={roomModel.roundStarting} onChooseBestOf={chooseBestOfACB}
-        playlist={playlist} onChooseFormat={chooseFormatACB} onTogglePlaylistMode={togglePlaylistModeACB} />}
+        starting={roomModel.roundStarting} onChooseBestOf={chooseBestOfACB} />}
       onCreateRoom={createRoomACB}
       onRetryRestore={roomModel.retryRestore}
       onCloseRoom={roomModel.departRoom}

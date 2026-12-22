@@ -22,7 +22,10 @@ export function CloseRoomButton({ disabled, onCloseRoom }) {
 
   return (
     <>
-      <button className="button button-text" type="button" disabled={disabled} onClick={openACB}>Close room</button>
+      <button className="button button-secondary" type="button" disabled={disabled} onClick={openACB}>
+        <span className="icon" translate="no" aria-hidden="true">logout</span>
+        Close room
+      </button>
       <dialog ref={dialog} className="close-room-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
         <div className="close-room-content">
           <h2 id={titleId}>Close this room?</h2>

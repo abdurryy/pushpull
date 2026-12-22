@@ -1,0 +1,107 @@
+/* View styles: the TV lobby's weather button and the weather panel it opens (a popover in the top-right corner). */
+
+/* The button: a secondary button with an icon, like Sound and Close room beside it.
+   Two classes, so its own gap and text style win over .button's. */
+.button.lobby-weather-button {
+  gap: 0;
+  min-width: 0;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* A long city name ends in "…", and the two weather words always show. */
+.lobby-weather-city {
+  min-width: 0;
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobby-weather-words {
+  flex: none;
+}
+
+.lobby-weather-button .icon {
+  margin-inline-end: var(--space-2);
+}
+
+/* The panel lines up with the right side padding, --space-3 under a --hit-min top row. The lobby sets
+   --lobby-edge, its top padding; anywhere else it falls back to the TV safe area. Its height leaves the same
+   edge free at the bottom, so Done stays on screen (the panel scrolls inside if it ever gets taller). */
+.lobby-weather-panel {
+  box-sizing: border-box;
+  inset: auto;
+  top: calc(var(--lobby-edge, var(--tv-safe)) + var(--hit-min) + var(--space-3));
+  right: var(--tv-safe);
+  width: min(44vw, 42em);
+  max-height: calc(100svh - var(--lobby-edge, var(--tv-safe)) * 2 - var(--hit-min) - var(--space-3));
+  margin: 0;
+  padding: var(--space-6);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--tv-text);
+}
+
+.lobby-weather-panel:popover-open {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The rest of the screen dims, as behind the Close room dialog. */
+.lobby-weather-panel::backdrop {
+  background: var(--color-ink);
+  opacity: 0.55;
+}
+
+.lobby-weather-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tv-title);
+  font-weight: var(--weight-display);
+  line-height: 1.15;
+}
+
+.lobby-weather-result,
+.lobby-weather-muted {
+  margin: 0;
+}
+
+.lobby-weather-muted {
+  color: var(--color-muted);
+}
+
+/* Label above, then the field and Check weather on one row. */
+.lobby-weather-form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.lobby-weather-label {
+  font-weight: var(--weight-bold);
+}
+
+.lobby-weather-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The panel is already white, so the field is marked by a muted line, as on the profile screen. */
+.lobby-weather-input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--hit-min);
+  padding: var(--space-2) var(--space-3);
+  border: var(--focus-offset) solid var(--color-muted);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.lobby-weather-done {
+  justify-self: end;
+}
