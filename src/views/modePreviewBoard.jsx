@@ -35,9 +35,10 @@ export function useSceneStep(still = 0, paused = false) {
   return step;
 }
 
-// mode is one entry of `previews` in homeScenes.js.
-export function ModePreviewBoard({ mode }) {
+// mode is one entry of `previews` in homeScenes.js. label is what a screen reader hears for the board: by default
+// the rule, but a screen that already shows the rule as text passes a description of the scene instead (#617).
+export function ModePreviewBoard({ mode, label }) {
   const step = useSceneStep(mode.still);
   const board = previewBoard(mode, Math.min(step % 16, 12));
-  return <GameBoard {...board} tickMs={PREVIEW_TICK_MS} label={mode.rule} />;
+  return <GameBoard {...board} tickMs={PREVIEW_TICK_MS} label={label || mode.rule} />;
 }
