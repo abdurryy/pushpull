@@ -539,3 +539,13 @@ test("a match over two modes with a draw ends in one summary, and a rematch star
   assert.equal(game.roundNumber, 1);
   game.leaveDemo();
 });
+
+test("a call that eats an apple on the same tick is the newest event, so the TV names the call", function () {
+  const game = makeDemoModel();
+  game.startRound(ORCHARD_SPRINT, null);
+  const { x, y } = game.round.a.body[0];
+  runInAction(function placeAppleACB() { game.round = { ...game.round, apple: { x: x + 2, y } }; });
+  for (const key of ["KeyD", "KeyH", "Digit1"]) game.changeKey(key, true);
+  game.tick();
+  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "orchard-sprint"]);
+});

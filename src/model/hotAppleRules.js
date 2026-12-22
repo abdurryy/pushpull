@@ -1,6 +1,6 @@
 // Game model: resolves possession, drops and each team's total hold time for Hot Apple.
 import {
-  COLUMNS, ROWS, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
+  COLUMNS, ROWS, START_ROW, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
 import { driftApple } from "./demoWeather.js";
 import { freeCells, pickCell, sameCell } from "./luckyBoxRules.js";
@@ -19,11 +19,10 @@ function otherTeam(team) {
 
 export function createHotAppleRound(score = { a: 0, b: 0 }, random = Math.random) {
   const centre = COLUMNS / 2;
-  const row = ROWS / 2;
   return {
     ...startingSnakes(),
     score,
-    apple: pickCell([{ x: centre - 1, y: row }, { x: centre, y: row }], random),
+    apple: pickCell([{ x: centre - 1, y: START_ROW }, { x: centre, y: START_ROW }], random),
     carrier: null,
     holds: { a: 0, b: 0 },
     idleTicks: 0,

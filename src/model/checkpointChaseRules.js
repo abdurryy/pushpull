@@ -1,6 +1,6 @@
 // Game model: runs the mirrored Checkpoint Chase course and decides its round result.
 import {
-  COLUMNS, TEAM_A_START_X, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
+  COLUMNS, START_ROW, TEAM_A_START_X, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
 import { sameCell } from "./luckyBoxRules.js";
 
@@ -8,14 +8,15 @@ const TEAMS = ["a", "b"];
 export const CHECKPOINT_COUNT = 5;
 
 function makeCourse(random, previousCourse) {
-  const entryX = TEAM_A_START_X + 3;
-  const upperY = 2 + Math.floor(random() * 3);
-  const farX = entryX + 2 + Math.floor(random() * 2);
-  const lowerY = 8 + Math.floor(random() * 3);
-  const finishX = entryX - 2 + Math.floor(random() * 2);
+  const entryX = TEAM_A_START_X + 2;
+  // Two rows above the entry, so one Corner cut can never collect both.
+  const upperY = START_ROW - 2;
+  const farX = entryX + 1 + Math.floor(random() * 2);
+  const lowerY = 6 + Math.floor(random() * 2);
+  const finishX = entryX - 3 + Math.floor(random() * 3);
   // A switchback stays inside each team's half, with room to turn after every leg.
   const a = [
-    { x: entryX, y: 6 },
+    { x: entryX, y: START_ROW },
     { x: entryX, y: upperY },
     { x: farX, y: upperY },
     { x: farX, y: lowerY },

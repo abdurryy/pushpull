@@ -1,12 +1,13 @@
 // Game model rules: each tick returns a new board from the same pair of team inputs.
 import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength } from "./luckyBoxRules.js";
 
-// 24 × 12 is about 2:1, the shape of the space under the TV's score bar (#369).
-export const COLUMNS = 24;
-export const ROWS = 12;
+// 16 × 9 square cells fill a 16:9 TV from edge to edge (#616).
+export const COLUMNS = 16;
+export const ROWS = 9;
 // The snakes start mirrored: each head is the same number of cells from its own side wall.
-export const TEAM_A_START_X = 4;
+export const TEAM_A_START_X = 3;
 export const TEAM_B_START_X = COLUMNS - 1 - TEAM_A_START_X;
+export const START_ROW = (ROWS - 1) / 2;
 // The shared tick gives both teammates time to agree on each turn (#369, #547).
 export const TICK_MS = 400;
 export const ROUND_SECONDS = 60;
@@ -29,8 +30,8 @@ function spawnApple(round, random) {
 }
 
 export function startingSnakes() {
-  const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: 6 }, { x: TEAM_A_START_X - 1, y: 6 }, { x: TEAM_A_START_X - 2, y: 6 }] };
-  const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: 6 }, { x: TEAM_B_START_X + 1, y: 6 }, { x: TEAM_B_START_X + 2, y: 6 }] };
+  const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: START_ROW }, { x: TEAM_A_START_X - 1, y: START_ROW }, { x: TEAM_A_START_X - 2, y: START_ROW }] };
+  const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: START_ROW }, { x: TEAM_B_START_X + 1, y: START_ROW }, { x: TEAM_B_START_X + 2, y: START_ROW }] };
   return { a, b };
 }
 
@@ -152,7 +153,9 @@ export function stepSnakeMovement(round, [moveA, moveB], random) {
   if (a.ate || b.ate) {
     const team = a.ate ? "a" : "b";
     next.apple = spawnApple(next, random);
-    next.stepEvents.push({ kind: "eat", team, ...next[team].body[0] });
+    // The amount is what the TV announces: one tile, or three after a triple bite.
+    const amount = snakeLength(next[team]) - snakeLength(round[team]);
+    next.stepEvents.push({ kind: "eat", team, ...next[team].body[0], amount });
   }
 
   if (next.box) {

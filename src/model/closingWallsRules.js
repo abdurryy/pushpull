@@ -6,7 +6,8 @@ export const TUCK_TAIL = "walls-tuck-tail";
 export const HOLD_WALL = "walls-hold-wall";
 export const SHRINK_INTERVAL = 18;
 export const WARNING_TICKS = 5;
-export const MAX_INSET = 3;
+// Two steps leave 12 × 5 cells, so both snakes can still turn round (#616).
+export const MAX_INSET = 2;
 
 function safeAreaAt(inset) {
   return { left: inset, top: inset, right: COLUMNS - 1 - inset, bottom: ROWS - 1 - inset };

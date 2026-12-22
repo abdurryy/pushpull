@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { runInAction } from "mobx";
 import { makeDemoModel } from "../src/model/DemoModel.js";
 import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
-import { COLUMNS, TEAM_A_START_X } from "../src/model/doubleSnakeRules.js";
+import { COLUMNS, START_ROW, TEAM_A_START_X } from "../src/model/doubleSnakeRules.js";
 import { ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 
 const mode = getRoundMode(ORCHARD_SPRINT);
@@ -54,9 +54,9 @@ test("Sprint waits for both sticks in one lane, takes two steps and spends once"
 });
 
 test("Sprint collects an apple on either substep", () => {
-  const first = tick(setup({ apple: { x: TEAM_A_START_X + 1, y: 6 } }), 1, right, [tap("orchard-sprint")]);
+  const first = tick(setup({ apple: { x: TEAM_A_START_X + 1, y: START_ROW } }), 1, right, [tap("orchard-sprint")]);
   assert.deepEqual(first.round.pickups, { a: 1, b: 0 });
-  const second = tick(setup({ apple: { x: TEAM_A_START_X + 2, y: 6 } }), 1, right, [tap("orchard-sprint")]);
+  const second = tick(setup({ apple: { x: TEAM_A_START_X + 2, y: START_ROW } }), 1, right, [tap("orchard-sprint")]);
   assert.deepEqual(second.round.pickups, { a: 1, b: 0 });
   assert.equal(second.round.a.body[0].x, TEAM_A_START_X + 2);
 });
@@ -65,15 +65,15 @@ test("an early Sprint can crash on its second step, which burns the charge and c
   const a = { heading: "right", body: row(COLUMNS - 2, 2, -1) };
   const result = tick(setup({ a }), 1, right, [tap("orchard-sprint")]);
   assert.deepEqual(result.round.stepEvents.map(({ kind, team }) => [kind, team]), [["crash", "a"]]);
-  assert.deepEqual(result.round.a.body[0], { x: TEAM_A_START_X, y: 6 });
+  assert.deepEqual(result.round.a.body[0], { x: TEAM_A_START_X, y: START_ROW });
   assert.equal(result.slots[SPRINT].state, "spent");
   assert.equal(result.round.outcome, null);
 });
 
 test("Reel apple pulls an apple five cells ahead to the head, and the snake eats it that tick", () => {
-  const result = tick(setup({ apple: { x: TEAM_A_START_X + 5, y: 6 } }), 1, right, [tap("orchard-reel")]);
+  const result = tick(setup({ apple: { x: TEAM_A_START_X + 5, y: START_ROW } }), 1, right, [tap("orchard-reel")]);
   assert.deepEqual(result.accepted.map(({ kind, apple, to }) => [kind, apple, to]),
-    [["orchard-reel", { x: TEAM_A_START_X + 5, y: 6 }, { x: TEAM_A_START_X + 1, y: 6 }]]);
+    [["orchard-reel", { x: TEAM_A_START_X + 5, y: START_ROW }, { x: TEAM_A_START_X + 1, y: START_ROW }]]);
   assert.equal(result.round.a.body[0].x, TEAM_A_START_X + 1);
   assert.deepEqual(result.round.pickups, { a: 1, b: 0 });
   assert.equal(result.slots[REEL].state, "spent");
@@ -81,18 +81,18 @@ test("Reel apple pulls an apple five cells ahead to the head, and the snake eats
 
 test("Reel apple reaches two to five cells ahead, and no further", () => {
   for (const distance of [2, 3, 4, 5]) {
-    const result = tick(setup({ apple: { x: TEAM_A_START_X + distance, y: 6 } }), 1, right, [tap("orchard-reel")]);
+    const result = tick(setup({ apple: { x: TEAM_A_START_X + distance, y: START_ROW } }), 1, right, [tap("orchard-reel")]);
     assert.deepEqual(result.round.pickups, { a: 1, b: 0 }, "apple " + distance + " cells ahead");
   }
-  const tooFar = tick(setup({ apple: { x: TEAM_A_START_X + 6, y: 6 } }), 1, right, [tap("orchard-reel")]);
+  const tooFar = tick(setup({ apple: { x: TEAM_A_START_X + 6, y: START_ROW } }), 1, right, [tap("orchard-reel")]);
   assert.deepEqual(tooFar.accepted, []);
   assert.equal(tooFar.slots[REEL].state, "pending");
 });
 
 test("a blocked pull leaves the apple and the charge where they were", () => {
-  const apple = { x: TEAM_A_START_X + 5, y: 6 };
+  const apple = { x: TEAM_A_START_X + 5, y: START_ROW };
   // Team B's head sits in the lane the apple would slide along.
-  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 3, y: 6 }, { x: TEAM_A_START_X + 3, y: 5 }, { x: TEAM_A_START_X + 3, y: 4 }] };
+  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 3, y: START_ROW }, { x: TEAM_A_START_X + 3, y: START_ROW - 1 }, { x: TEAM_A_START_X + 3, y: START_ROW - 2 }] };
   const result = tick(setup({ apple, b }), 1, right, [tap("orchard-reel")]);
   assert.deepEqual(result.accepted, []);
   assert.deepEqual(result.round.apple, apple);
@@ -101,8 +101,8 @@ test("a blocked pull leaves the apple and the charge where they were", () => {
 });
 
 test("Reel misses keep the charge and distinguish an empty lane from an obstacle", () => {
-  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 3, y: 6 }] };
-  const apple = { x: TEAM_A_START_X + 5, y: 6 };
+  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 3, y: START_ROW }] };
+  const apple = { x: TEAM_A_START_X + 5, y: START_ROW };
   const cases = [
     { game: setup(), reason: "out-of-reach", reach: 5 },
     { game: setup({ apple, b }), reason: "path-blocked", reach: 2 },
@@ -122,9 +122,9 @@ test("Reel misses keep the charge and distinguish an empty lane from an obstacle
 });
 
 test("both teams reeling the same apple leave it in place and both keep the charge", () => {
-  const a = { heading: "right", body: row(8, 6, -1) };
-  const b = { heading: "left", body: row(14, 6, 1) };
-  const apple = { x: 11, y: 6 };
+  const a = { heading: "right", body: row(8, START_ROW, -1) };
+  const b = { heading: "left", body: row(12, START_ROW, 1) };
+  const apple = { x: 10, y: START_ROW };
   const result = tick(setup({ a, b, apple }), 1, ["right", "right", "left", "left"],
     [tap("orchard-reel", "a1"), tap("orchard-reel", "b1")]);
   assert.deepEqual(result.accepted, []);

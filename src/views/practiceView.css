@@ -55,6 +55,6 @@
 
   .practice-board {
     inline-size: 100%;
-    max-inline-size: calc((100svh - min(var(--tv-safe), 5svh) * 2 - var(--hit-min) * 2 - var(--space-5) * 2) * 5 / 3);
+    max-inline-size: calc((100svh - min(var(--tv-safe), 5svh) * 2 - var(--hit-min) * 2 - var(--space-5) * 2) * 16 / 9);
   }
 }
