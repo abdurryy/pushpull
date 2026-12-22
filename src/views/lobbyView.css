@@ -1,7 +1,8 @@
 /* View styles: the TV lobby (design.md, Layout and navigation, and the approved design in issue 632). TV sizes only.
    Every value is a token or a share of the screen, so a 1080p TV and a small laptop window get the same layout. */
 
-/* The page: exactly one screen, three rows (top row, middle, bottom row), nothing scrolls.
+/* The page: one screen, three rows (top row, middle, bottom row). min-height, not height: on a window smaller than
+   the tested sizes, the page scrolls a little instead of letting the middle slide under the bottom row.
    --lobby-edge, the top and bottom padding, is shared with the weather panel, which lines up under the top row. */
 .lobby {
   --lobby-edge: min(var(--tv-safe), 5svh);
@@ -11,7 +12,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--space-5);
   box-sizing: border-box;
-  height: 100svh;
+  min-height: 100svh;
   padding: var(--lobby-edge) var(--tv-safe);
   /* The board's dots on the page, so the lobby feels like the game's floor. */
   background-color: var(--color-bg);
