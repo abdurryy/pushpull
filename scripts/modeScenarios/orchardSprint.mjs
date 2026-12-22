@@ -1,6 +1,7 @@
 // Browser regression: the voted handoff switches action panels and a crash gives no point in Orchard Sprint.
 import assert from "node:assert/strict";
 import { callAction, action, replay, waitForActionState, waitForDenial } from "./actionChecks.mjs";
+import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { DOUBLE_SNAKE, getRoundMode } from "../../src/model/roundModes.js";
 export async function playOrchardSprint({ host, phones, step, holdStick, expectScore, startRound, voteForMode, openTestBallot, waitForRoomSticks }) {
   await step("Start the race to five apples", async function openRaceACB() {
@@ -11,6 +12,9 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
       buttons.map(button => button.getAttribute("aria-label"))), ["Dash", "Shed", "Hold up"]);
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
+      await waitForWallRespawn(host, "a");
+      await expectScore(host, 0, 0);
+      await finishLengthRound(host, "b");
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
@@ -30,17 +34,11 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     }
     await host.getByText("0 of 5 apples", { exact: true }).first().waitFor();
     await expectScore(host, 0, 1);
-    await host.evaluate(async function watchCrashACB() {
-      const { demoModel } = await import("/src/model/DemoModel.js");
-      window.orchardCrashed = function sawCrashACB() {
-        return demoModel.events.some(event => event.kind === "crash" && event.team === "a");
-      };
-    });
   });
   await step("Crash Team A without ending the race or awarding a point", async function crashACB() {
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
-      await host.waitForFunction(() => window.orchardCrashed());
+      await waitForWallRespawn(host, "a");
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
