@@ -47,7 +47,7 @@ At round start the model filters the selected forecast through that mode's `weat
 
 | Mode | Weather during play |
 | --- | --- |
-| Double Snake | Rain adds a slide, wind can drift an apple and night dims the floor. |
+| Double Snake | Rain is visible on the floor, wind can drift an apple and night dims the floor. Weather does not change the snakes' speed. |
 | Checkpoint Chase and Closing Walls | Clear, so checkpoints and shrinking walls follow the mode's own rules. |
 | Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear. |
 | Orchard Sprint with crates (opt-in pilot) | Clear, as in the released apple race. |

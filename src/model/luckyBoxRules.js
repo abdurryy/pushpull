@@ -41,7 +41,7 @@ export function spawnBox(round, columns, rows, random) {
   return pickCell(middle.length ? middle : open, random);
 }
 
-// Age these once per game tick, even when rain makes that tick move two squares.
+// Age these once per game tick, including when a Dash moves twice.
 export function advanceLuckyBox(round, columns, rows, random) {
   if (round.outcome) return round;
   const boxCooldown = Math.max(0, (round.boxCooldown ?? 0) - 1);

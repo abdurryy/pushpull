@@ -340,7 +340,7 @@ export function DemoView(props) {
         {playing && weather && !roomMode && (
           <p className="demo-weather-summary">
             {weather.city} · {weather.night ? "Night" : "Daylight"}
-            {weather.wet ? " · Wet: snakes slide one extra square" : " · Dry"}
+            {weather.wet ? " · Rain" : " · Dry"}
             {weather.wind ? " · Wind: apples drift " + weather.wind : " · Calm"}
           </p>
         )}

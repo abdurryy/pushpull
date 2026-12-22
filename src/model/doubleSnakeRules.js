@@ -166,10 +166,9 @@ export function stepSnakeMovement(round, [moveA, moveB], random) {
   return next.apple || next.box ? next : { ...timeOutRound(next, "fullBoard"), stepEvents: next.stepEvents };
 }
 
-function movesThisTick(action, slide) {
+function movesThisTick(action) {
   if (action?.kind === "hold") return 0;
-  const normalSteps = slide ? 2 : 1;
-  return normalSteps + Number(action?.kind === "dash");
+  return action?.kind === "dash" ? 2 : 1;
 }
 
 function shedTail(snake, action) {
@@ -177,12 +176,12 @@ function shedTail(snake, action) {
   return { ...snake, body: snake.body.slice(0, -1) };
 }
 
-export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], crates = true } = {}) {
+export function stepRound(round, inputs, random = Math.random, { actions = [], crates = true } = {}) {
   if (round.outcome) return round;
   const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
-  const aMoves = movesThisTick(aAction, slide);
-  const bMoves = movesThisTick(bAction, slide);
+  const aMoves = movesThisTick(aAction);
+  const bMoves = movesThisTick(bAction);
   // Trim both tails before either team's movement or collisions are evaluated.
   let next = { ...round, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
   const events = [];
