@@ -167,7 +167,8 @@
   .mode-picker-detail { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Those pages scroll, so the clip doesn't need to fit the window's height. */
-@media (max-width: 37.5rem), (max-height: 30rem) {
+/* Phone pages scroll, so the clip doesn't need to fit the window's height. A short laptop or TV window is wider than
+   a sideways phone, so it keeps the cap. */
+@media (max-width: 37.5rem), (max-height: 30rem) and (max-width: 60rem) {
   .mode-picker-clip { max-width: none; }
 }
