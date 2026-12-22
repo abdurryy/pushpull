@@ -26,14 +26,15 @@
 }
 
 /* The panel lines up with the right side padding, --space-3 under a --hit-min top row. The lobby sets
-   --lobby-edge, its top padding; anywhere else it falls back to the TV safe area. */
+   --lobby-edge, its top padding; anywhere else it falls back to the TV safe area. Its height leaves the same
+   edge free at the bottom, so Done stays on screen (the panel scrolls inside if it ever gets taller). */
 .lobby-weather-panel {
   box-sizing: border-box;
   inset: auto;
   top: calc(var(--lobby-edge, var(--tv-safe)) + var(--hit-min) + var(--space-3));
   right: var(--tv-safe);
   width: min(44vw, 42em);
-  max-height: calc(100svh - var(--lobby-edge, var(--tv-safe)) * 2);
+  max-height: calc(100svh - var(--lobby-edge, var(--tv-safe)) * 2 - var(--hit-min) - var(--space-3));
   margin: 0;
   padding: var(--space-6);
   border: 0;
