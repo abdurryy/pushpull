@@ -785,7 +785,7 @@ async function checkWraparoundActions() {
 
 // #225: the host removes one guest. Guests can't remove each other, and the removed phone leaves cleanly.
 async function checkCompleteBallot() {
-  const host = client("deadline-tv", "deadline-tv", () => [DOUBLE_SNAKE, fixture.id]);
+  const host = client("deadline-tv", "deadline-tv", () => [DOUBLE_SNAKE, fixture.id, WRAPAROUND]);
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("deadline-" + uid));
   await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
   await host.model.createRoom();
@@ -801,11 +801,11 @@ async function checkCompleteBallot() {
 
   assert.equal(await host.model.openRoundVote(null), true);
   const id = host.model.liveMatch.activeRoundId;
-  const { choices, tieBreakChoice } = host.model.votedRound;
+  const { choices, tieBreakOrder } = host.model.votedRound;
   await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === id));
-  assert.equal(await phones[0].model.castVote(choices.first), true);
+  assert.equal(await phones[0].model.castVote(choices.third), true);
   assert.equal(await phones[1].model.castVote(choices.second), true);
-  assert.equal(await phones[2].model.castVote(choices.first), true);
+  assert.equal(await phones[2].model.castVote(choices.third), true);
   const roomPath = "rooms/" + host.model.code;
   const pendingId = phones[3].session.user.uid;
   await delay(8_200);
@@ -816,7 +816,10 @@ async function checkCompleteBallot() {
 
   assert.equal(await phones[3].model.castVote(choices.second), true);
   await eventually(() => host.model.liveMatch?.phase === "modeIntro");
-  assert.deepEqual({ ...host.model.votedRound.voteResult }, { modeId: choices[tieBreakChoice], votesFirst: 2, votesSecond: 2 });
+  assert.deepEqual({ ...host.model.votedRound.voteResult }, { modeId: choices[tieBreakOrder.split(",").find(slot => slot !== "first")], votesFirst: 0, votesSecond: 2, votesThird: 2 });
+  const resultPath = roomPath + "/match/rounds/" + id + "/voteResult";
+  await assert.rejects(set(ref(host.db, resultPath + "/votesThird"), 1), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, resultPath + "/modeId"), choices.first), /permission.denied/i);
   assert.deepEqual(host.model.voteDisplay.waiting, []);
   assert.ok(host.model.voteDisplay.choices[1].voters.some(player => player.id === pendingId));
   const votePath = roomPath + "/ballots/" + id + "/" + pendingId;
