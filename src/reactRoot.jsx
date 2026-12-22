@@ -55,13 +55,10 @@ function AppLayout({ model }) {
   );
 }
 
-function PhoneLoginRoute({ model }) {
-  const [searchParams] = useSearchParams();
-  return <LoginPresenter model={model} roomCode={searchParams.get("code")} />;
-}
-
+// Signing in happens on the join address: when Firebase reports the user, the join form takes over (#638).
 const JoinRoute = observer(function JoinRoute({ app, room }) {
   if (room.joined) return <Navigate to="/play/room-controller" replace />;
+  if (app.authChecked && !app.user) return <LoginPresenter model={app} roomCode={room.codeInput} />;
   return <JoinPresenter app={app} room={room} />;
 });
 
@@ -125,8 +122,9 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/tv", loader: loadLobbyACB, element: lobby, hydrateFallbackElement: lobby },
     // The TV mode picker: the host compares every mode's still and rule before the players vote (#136).
     { path: "/tv/modes", element: <ModePickerPresenter model={model} room={roomModel} /> },
-    // The phone flow starts with logging in: Log in -> Join a room -> Controller.
-    { path: "/play/login", element: <PhoneLoginRoute model={model} /> },
+    // The phone flow: Join a room (with sign-in first for a signed-out player) -> Controller.
+    { path: "/play/login", loader: ({ request }) => replace("/play/join" + new URL(request.url).search),
+      element: redirectScreen, hydrateFallbackElement: redirectScreen },
     { path: "/play/join", loader: loadJoinCodeACB, element: join, hydrateFallbackElement: join },
     { path: "/play/controller", element: <ControllerPresenter app={model} /> },
     { path: "/play/room-controller", loader: loadControllerACB, element: liveController, hydrateFallbackElement: liveController },

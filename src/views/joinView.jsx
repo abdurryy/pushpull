@@ -1,4 +1,4 @@
-// View: sign-in and room code entry.
+// View: room code entry for a signed-in player.
 import { Link } from "react-router-dom";
 import { PushMark } from "./pushMark.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
@@ -50,21 +50,6 @@ export function JoinView(props) {
 
   function renderContent() {
     if (!props.authChecked) return <StatusMessage>Checking sign-in…</StatusMessage>;
-    if (!props.user) {
-      return (
-        <>
-          <h1>Join a room</h1>
-          <p className="join-instructions">Sign in so your team can see your name.</p>
-          <Link
-            className="button"
-            to={{ pathname: "/play/login", search: props.codeInput ? "?" + new URLSearchParams({ code: props.codeInput }) : "" }}
-          >
-            <span className="icon" translate="no" aria-hidden="true">login</span>
-            Sign in with Google
-          </Link>
-        </>
-      );
-    }
     if (!props.available) {
       return (
         <RecoveryMessage as="h1" panel title="Rooms unavailable" reason="This copy of Push/Pull can't connect to rooms.">
