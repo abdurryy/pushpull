@@ -66,12 +66,17 @@
   font-weight: var(--weight-bold);
 }
 
-.tv-vote-waiting .tv-vote-voters { font-size: var(--tv-title); column-gap: var(--space-5); }
+.tv-vote-waiting .tv-vote-voters { font-size: var(--tv-title); column-gap: var(--space-5); line-height: 1.25; }
 .tv-vote-voters li { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .tv-vote-voters li > span:last-child { overflow-wrap: anywhere; }
 .tv-vote-waiting .tv-vote-voters li { gap: var(--space-3); }
 
 .tv-vote .tv-vote-voters .vote-avatar {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  font-size: var(--tv-text);
   inline-size: calc(var(--tv-title) * 1.25);
   block-size: calc(var(--tv-title) * 1.25);
   flex: 0 0 auto;
@@ -106,12 +111,17 @@
 .tv-vote-card-copy {
   display: grid;
   gap: var(--space-1);
-  line-height: 1.25;
 }
 
 .tv-vote-card h2 { font-size: var(--tv-title); line-height: 1.15; }
 .tv-vote-card-voters { margin-block-start: var(--space-2); min-block-size: calc(var(--tv-title) * 1.25); }
 .tv-vote-card-voters > p { font-weight: var(--weight-bold); color: var(--color-muted); }
+
+/* A full team and a long display name may need a second line inside one card. */
+.tv-vote-card-voters:has(li:nth-child(3)) .tv-vote-voters {
+  row-gap: var(--space-1);
+  line-height: 1.15;
+}
 
 @media (max-height: 48rem) {
   .tv-vote {
