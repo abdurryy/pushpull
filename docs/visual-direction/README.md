@@ -63,7 +63,7 @@ The QR code in the lobby is at least `10em` of `--tv-text` (240px at 1080p), so 
 
 - **Screens switch with a cut.** The one exception is the mode-to-mode transition in #124.
 - **One thing moves at a time on the TV,** and only when something changes. Use `--duration-fast` for presses, `--duration` for panels, and `--duration-effect` for pops and bursts. Round-level moments (intro, countdown, winner banner, the #124 transition) can take longer, but they never delay when phones can steer.
-- **Only `transform` and `opacity` animate.** Nothing loops except loading indicators and the board.
+- **Only `transform` and `opacity` animate.** Nothing loops except loading indicators, the board and the mode picker's gameplay clip (its still replaces it with reduced motion).
 - **Reduced motion:** every reference you see here is the reduced-motion frame. Durations become 0, the intro's clash is skipped, numbers swap without a pop, and the meaning is still in the words on screen.
 
 | Reference | With motion | With reduced motion |
