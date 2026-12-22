@@ -1,4 +1,5 @@
-/* View styles: the host's match length at the TV text size: "Best of" and four buttons, with the lock note under them. */
+/* View styles: the host's match length at the TV text size: "Best of" and four buttons, with the lock note under them,
+   which names the length being played. */
 .match-settings {
   display: grid;
   justify-items: start;
@@ -38,4 +39,11 @@
 .match-settings-locked {
   margin: 0;
   color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* The length being played stands out from the muted note. */
+.match-settings-locked strong {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
 }

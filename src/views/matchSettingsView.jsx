@@ -23,7 +23,8 @@ export function MatchSettingsView(props) {
     : "First to " + props.winsNeeded + " wins.";
 
   // The win target is read out when it changes but not shown: the buttons already show the length.
-  // The lock note is shown, and hidden from screen readers because the live sentence already says it.
+  // The lock note is shown with the length in words, because the disabled buttons all look alike from the sofa.
+  // It is hidden from screen readers because the live sentence already says it.
   return (
     <section className="match-settings" aria-label="Match settings">
       <div className="match-settings-length">
@@ -33,7 +34,11 @@ export function MatchSettingsView(props) {
         </div>
       </div>
       <p className="visually-hidden" aria-live="polite">{summary}</p>
-      {props.locked && <p className="match-settings-locked" aria-hidden="true">Locked until this match ends</p>}
+      {props.locked && (
+        <p className="match-settings-locked" aria-hidden="true">
+          Locked at <strong className="numbers">{props.bestOf}</strong> until this match ends
+        </p>
+      )}
     </section>
   );
 }
