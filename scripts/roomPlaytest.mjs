@@ -163,6 +163,28 @@ async function holdStick(phone, direction) {
   await phone.getByRole("group", { name: `Joystick: ${direction}` }).waitFor();
 }
 
+// Mechanics checks intentionally replay a mode. Only a playlist can schedule consecutive repeats.
+async function scheduleTestRounds(host, playlist) {
+  if (!playlist.includes(ORCHARD_SPRINT_CRATES) && new Set(playlist).size === playlist.length) {
+    // This seed puts In Sync before Double Snake in the mixed playlist.
+    const scheduled = await host.evaluate(async function planACB(modeIds) {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      demoModel.setMatchPlaylist(window.roomModel.code, { seed: 1000, modeIds });
+      return demoModel.matchPlaylistSetup?.playlist.slice();
+    }, playlist);
+    assert.deepEqual(scheduled, playlist);
+    return;
+  }
+  // The picker excludes pilots and duplicates. Only these fixtures need an explicit queue.
+  await host.evaluate(async function scheduleACB(modes) {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+    runInAction(function setFixtureACB() {
+      demoModel.matchPlaylistSetup = { code: window.roomModel.code, format: "mixed", seed: 0, playlist: modes };
+    });
+  }, playlist);
+}
+
 async function voteForMode(phones, mode) {
   const [first, ...others] = phones;
   const ballot = first.getByRole("region", { name: "Vote for a game mode" });
@@ -760,8 +782,8 @@ async function checkPauseAndResume(host, phones, baseUrl) {
 }
 
 // The TV shows only the mode the tie-break drew, and says that the vote was a tie.
-async function checkTiedResult(host) {
-  await host.getByRole("heading", { name: "Double Snake", level: 1, exact: true }).waitFor();
+async function checkTiedResult(host, label) {
+  await host.getByRole("heading", { name: label, level: 1, exact: true }).waitFor();
   await host.locator(".tv-result-badge", { hasText: "Tie vote" }).waitFor();
   await host.getByText("2–2 · Chosen at random", { exact: true }).waitFor();
   assert.equal(await host.locator(".vote-option, .vote-waiting").count(), 0);
@@ -784,15 +806,14 @@ async function checkTiedVote(host, phones, baseUrl) {
     const round = match.rounds[match.activeRoundId];
     return {
       choices: { ...round.choices },
-      winner: round.choices[round.tieBreakChoice],
+      winner: round.choices[round.tieBreakOrder.split(",").find(slot => slot !== "first")],
     };
   });
-  assert.deepEqual(Object.keys(choices).sort(), ["first", "second"]);
-  assert.notEqual(choices.first, choices.second);
-  assert.equal(winner, DOUBLE_SNAKE);
+  assert.deepEqual(Object.keys(choices).sort(), ["first", "second", "third"]);
+  assert.equal(new Set(Object.values(choices)).size, 3);
 
   const modes = listRoundModes();
-  const ballotModes = [choices.first, choices.second].map(id => modes.find(mode => mode.id === id));
+  const ballotModes = [choices.first, choices.second, choices.third].map(id => modes.find(mode => mode.id === id));
   const labels = ballotModes.map(mode => mode.label);
   const screens = [host, ...phones];
   await Promise.all(screens.map(async function checkBallotOptionsCB(page, index) {
@@ -808,30 +829,84 @@ async function checkTiedVote(host, phones, baseUrl) {
         .getByText(mode.rule, { exact: true }).waitFor();
     }
   }));
-  for (const [reducedMotion, extension] of [["no-preference", "gif"], ["reduce", "svg"]]) {
-    await host.emulateMedia({ reducedMotion });
-    await host.waitForFunction(function previewsLoadedACB(paths) {
-      const images = [...document.querySelectorAll(".tv-ballot .vote-mode-preview img")];
-      return images.length === paths.length && images.every(function matchesCB(image, index) {
-        return image.complete && image.naturalWidth > 0 && image.currentSrc.endsWith(paths[index]);
-      });
-    }, ballotModes.map(mode => "/modes/" + mode.id + "." + extension));
+  const voteCaptureDir = process.env.PUSHPULL_VOTE_CAPTURE_DIR;
+  if (voteCaptureDir) await mkdir(voteCaptureDir, { recursive: true });
+  for (const [width, height] of [[1920, 1080], [1280, 720], [1366, 635]]) {
+    await host.setViewportSize({ width, height });
+    await host.locator(".tv-vote-preview canvas").last().waitFor();
+    assert.equal(await host.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight
+      && document.scrollingElement.scrollWidth <= innerWidth), true, "The TV ballot fits at " + width + "×" + height);
+    if (voteCaptureDir) await host.screenshot({ path: join(voteCaptureDir, "vote-" + width + ".png") });
   }
+  const previews = host.locator(".tv-vote-preview canvas");
+  async function readPreviews() {
+    return previews.evaluateAll(boards => boards.map(board => board.toDataURL()));
+  }
+  const moving = await readPreviews();
+  assert.equal(moving.length, 3);
+  await delay(800);
+  const laterFrames = await readPreviews();
+  assert.ok(moving.every((frame, index) => frame !== laterFrames[index]), "All three previews move");
+  await host.emulateMedia({ reducedMotion: "reduce" });
+  await delay(500);
+  const still = await readPreviews();
+  await delay(700);
+  assert.deepEqual(await readPreviews(), still, "All three previews stop with reduced motion");
   await host.emulateMedia({ reducedMotion: "no-preference" });
-  await Promise.all(phones.map(function splitVoteCB(phone, index) {
-    return phone.getByRole("region", { name: "Vote for a game mode" })
-      .getByRole("button", { name: labels[index % 2], exact: true }).click();
-  }));
+
+  async function pick(phone, index) {
+    await phone.getByRole("region", { name: "Vote for a game mode" })
+      .getByRole("button", { name: labels[index % 2 + 1], exact: true }).click();
+  }
+  for (const [width, height] of [[844, 390], [390, 844]]) {
+    await phones[0].setViewportSize({ width, height });
+    const options = phones[0].locator(".controller-vote .vote-option");
+    assert.equal(await options.count(), 3);
+    const positions = await options.evaluateAll(nodes => nodes.map(node => {
+      const { x, y } = node.getBoundingClientRect();
+      return { x, y };
+    }));
+    assert.equal(new Set(positions.map(point => width > height ? point.y : point.x)).size, 1);
+    if (voteCaptureDir && width > height) await phones[0].screenshot({ path: join(voteCaptureDir, "vote-phone.png") });
+  }
+  await phones[0].setViewportSize({ width: 844, height: 390 });
+  await pick(phones[0], 0);
+  await phones[0].getByText("You voted for " + labels[1] + ".", { exact: true }).waitFor();
+  await host.reload();
+  await host.waitForFunction(() => document.querySelector(".tv-vote-number")?.textContent === "1/4");
+  assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.choices })), choices);
+  // A changed vote must move Max between cards without counting him twice.
+  await pick(phones[1], 0);
+  const oldCard = host.getByRole("region", { name: labels[1] + " votes" });
+  await oldCard.getByText("Max", { exact: true }).waitFor();
+  await pick(phones[1], 1);
+  await host.getByRole("region", { name: labels[2] + " votes" }).getByText("Max", { exact: true }).waitFor();
+  assert.equal(await oldCard.getByText("Max", { exact: true }).count(), 0);
+  await pick(phones[2], 2);
+  await host.waitForFunction(() => document.querySelector(".tv-vote-number")?.textContent === "3/4");
+  const waiting = phones[0].getByRole("region", { name: "Still voting" });
+  await waiting.getByText("Kim", { exact: true }).waitFor();
+  assert.ok(await waiting.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+  assert.ok(await phones[0].locator(".controller-room-identity").evaluate(node => node.getBoundingClientRect().top >= 0));
+  if (voteCaptureDir) {
+    for (const [width, height] of [[1920, 1080], [1280, 720], [1366, 635]]) {
+      await host.setViewportSize({ width, height });
+      await host.screenshot({ path: join(voteCaptureDir, "three-" + width + ".png") });
+    }
+    await phones[0].screenshot({ path: join(voteCaptureDir, "three-phone.png") });
+  }
+  await pick(phones[3], 3);
+  const winnerLabel = modes.find(mode => mode.id === winner).label;
   await Promise.all(phones.map(function winnerVisibleCB(phone) {
-    return phone.getByText("Double Snake won the vote.", { exact: true }).and(phone.locator(":visible")).waitFor();
+    return phone.getByText(winnerLabel + " won the vote.", { exact: true }).and(phone.locator(":visible")).waitFor();
   }));
-  await checkTiedResult(host);
+  await checkTiedResult(host, winnerLabel);
   const seconds = await secondsUntilStart(host);
   await delay(2_000);
   const later = await secondsUntilStart(host);
   assert.ok(later < seconds && later >= seconds - 4, "The TV counted from " + seconds + " s to " + later + " s in two seconds");
   assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.voteResult })),
-    { modeId: winner, votesFirst: 2, votesSecond: 2 });
+    { modeId: winner, votesFirst: 0, votesSecond: 2, votesThird: 2 });
 
   // Reproduce a stale TV clock estimate while the emulator still checks the real deadline.
   await host.evaluate(function skewVoteClockACB() {
@@ -842,13 +917,50 @@ async function checkTiedVote(host, phones, baseUrl) {
     return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
   }));
   await roundLabel(host, 1).waitFor();
-  await host.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
+  await host.getByRole("heading", { name: winnerLabel, exact: true }).waitFor();
   await Promise.all(phones.map(function steeringReadyCB(phone) {
     return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).waitFor();
   }));
   assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "playing");
   assert.equal(await host.evaluate(() => window.roomModel.error), null);
   await expectScore(host, 0, 0);
+
+  // With the fixed draw above Orchard wins the tie. Give each team one point to reach a third vote.
+  assert.equal(winner, ORCHARD_SPRINT);
+  await host.evaluate(async function endRaceACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    demoModel.round.pickups.a = 2;
+    demoModel.deadline = 0;
+    demoModel.tick();
+  });
+  const seen = new Set(Object.values(choices));
+  let previous = winner;
+  for (const number of [2, 3]) {
+    await openTestBallot(host, phones, null);
+    await host.locator(".tv-vote-card").last().waitFor();
+    const ids = await host.evaluate(() => {
+      const { first, second, third } = window.roomModel.votedRound.choices;
+      return [first, second, third];
+    });
+    assert.equal(new Set(ids).size, 3);
+    assert.ok(!ids.includes(previous));
+    const names = ids.map(id => modes.find(mode => mode.id === id).label);
+    console.log("Vote", number, names);
+    for (const id of ids) seen.add(id);
+    for (const screen of screens) {
+      const cards = screen.locator(".vote-option:visible");
+      await cards.nth(2).waitFor();
+      assert.deepEqual(await cards.locator(".vote-option-title, button").allTextContents(), names);
+    }
+    if (number === 3) break;
+    assert.ok(ids.includes(SWITCHEROO));
+    await voteForMode(phones, "Switcheroo");
+    await roundLabel(host, number).waitFor();
+    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
+    await finishLengthRound(host, "b");
+    previous = SWITCHEROO;
+  }
+  assert.deepEqual(seen, new Set(modes.map(mode => mode.id)));
 }
 
 async function playRoom(browser, baseUrl, options) {
@@ -1024,8 +1136,9 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("First to 3 wins.", { exact: true }).waitFor();
     await bestOf.getByRole("button", { name: "3" }).click();
     await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    await scheduleTestRounds(host, [DOUBLE_SNAKE]);
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start match" }));
-    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     await voteForMode(phones, "Double Snake");
     await Promise.all([host, ...phones].map(function winnerCB(page) {
       return page.getByText(/^Double Snake won the vote/).waitFor();
@@ -1100,7 +1213,7 @@ async function playRoom(browser, baseUrl, options) {
     await openTestBallot(host, [phones[3]], null);
     const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
     assert.ok(openedAt < deadline, "The fourth Ready opens the vote before the deadline");
-    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");
     await host.getByText(/^Double Snake won the vote/).waitFor();
@@ -1291,7 +1404,7 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
     await host.goto(new URL("/tv/game?mode=orchard-sprint", baseUrl).href);
     await host.getByRole("heading", { name: "Orchard Sprint", exact: true }).waitFor();
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
-    await host.getByText("Voting for a game mode…", { exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Pick the next mode", exact: true }).waitFor();
     await voteForMode(phones, "Orchard Sprint");
     await host.getByText(/^Orchard Sprint won the vote/).waitFor();
     await host.getByText("Orchard Sprint starts in a moment…", { exact: true }).waitFor();
@@ -1692,6 +1805,12 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
       await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
       await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
       const start = host.getByRole("button", { name: "Start round", exact: true });
+      const sequences = {
+        [ORCHARD_SPRINT]: [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT],
+        [SWITCHEROO]: [SWITCHEROO, SWITCHEROO, DOUBLE_SNAKE],
+        [IN_SYNC]: [IN_SYNC, DOUBLE_SNAKE],
+      };
+      await scheduleTestRounds(host, sequences[mode.id] ?? [initial.id]);
       if (initial.id === ORCHARD_SPRINT_CRATES) await openTestBallot(host, phones, start);
       else await start.click();
       await phones[0].getByRole("heading", { name: "Vote for a game mode" }).waitFor();

@@ -4,7 +4,8 @@ import { modeArt } from "./modeArt.js";
 import { modeResultCopy } from "./modeCopy.js";
 import { ModePreviewBoard } from "./modePreviewBoard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
-import { VoteOptions } from "./voteOptions.jsx";
+import { TvVoteView } from "./tvVoteView.jsx";
+import { VoteProgressRing } from "./voteProgressRing.jsx";
 import "./tvBallotView.css";
 
 // The badge names the outcome and the text beside it says how the vote went.
@@ -27,14 +28,9 @@ function StartTimer({ timeLeft }) {
   return (
     <div className="tv-result-timer" role="timer" aria-label={"Game starts in " + seconds + " seconds"}>
       <strong>Game starts in</strong>
-      <span className="tv-result-clock" style={{ "--share": share, "--share-by-second": seconds / totalSeconds }}>
-        <svg viewBox="0 0 64 64" fill="none" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
-          <circle className="tv-result-track" cx="32" cy="32" r="28" />
-          {/* Turned so the arc starts at 12 o'clock. A path length of 1 lets the dash be the share itself. */}
-          <circle className="tv-result-arc" cx="32" cy="32" r="28" pathLength="1" transform="rotate(-90 32 32)" />
-        </svg>
+      <VoteProgressRing share={share} stillShare={seconds / totalSeconds}>
         <span className="tv-result-seconds numbers">{seconds}<small>s</small></span>
-      </span>
+      </VoteProgressRing>
     </div>
   );
 }
@@ -79,17 +75,16 @@ function resultAnnouncement(winner, { votes, total, tied }) {
 }
 
 export function TvBallotView({ ballot, error, children }) {
-  const { winner, winnerMode, outcome, timeLeft, counting } = ballot;
+  const { winner, winnerMode, outcome, timeLeft } = ballot;
   return (
-    <main className="tv-ballot" aria-labelledby="tv-ballot-title">
+    <main className="tv-ballot" data-voting={!winnerMode} aria-labelledby="tv-ballot-title">
       {children}
       {/* Always on the page, so screen readers hear the result once when it fills in. The timer stays out of it. */}
       <p className="visually-hidden" aria-live="polite">{winnerMode && resultAnnouncement(winner, outcome)}</p>
-      {!winnerMode && <h1 id="tv-ballot-title" aria-live="polite">{counting ? "Counting votes…" : "Voting for a game mode…"}</h1>}
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
       {winnerMode
-        ? <VoteResult mode={winnerMode} outcome={outcome} timeLeft={timeLeft} />
-        : <VoteOptions {...ballot} showModePreviews={!counting} />}
+        ? <>{error && <StatusMessage kind="error">{error}</StatusMessage>}
+          <VoteResult mode={winnerMode} outcome={outcome} timeLeft={timeLeft} /></>
+        : <TvVoteView ballot={ballot} error={error} />}
     </main>
   );
 }

@@ -1,5 +1,5 @@
 // Model: makes each hosted round pass through a fresh vote before play.
-import { ballotClosed, ballotResult, tallyBallot } from "./ballot.js";
+import { BALLOT_SLOTS, ballotClosed, ballotResult, leadingBallotChoices, shuffleBallot, tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 
 export const SINGLE_CHOICE_VOTE_MS = 1_500;
@@ -20,11 +20,11 @@ export function activeVote(match) {
 
 // How the players' votes decided the mode. A tie was settled by the slot drawn when the vote opened.
 export function voteOutcome(round) {
-  const { modeId, votesFirst, votesSecond } = round.voteResult;
+  const leaders = leadingBallotChoices(round);
   return {
-    votes: modeId === round.choices.first ? votesFirst : votesSecond,
+    votes: leaders.find(choice => choice.modeId === round.voteResult.modeId)?.votes ?? 0,
     total: Object.keys(round.eligible).length,
-    tied: Boolean(round.choices.second) && votesFirst === votesSecond,
+    tied: leaders.length > 1,
   };
 }
 
@@ -37,12 +37,12 @@ export function introTimeLeft(remainingMs, introMs) {
   return { seconds, totalSeconds: Math.ceil(totalMs / 1000), share: Math.min(1, Math.max(0, remainingMs / totalMs)) };
 }
 
-export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice, rematchOf, bestOf }) {
+export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice, tieBreakOrder, rematchOf, bestOf }) {
   if (match?.hostInputEpoch === epoch && !["lobby", "results"].includes(match.phase)) return;
   const previous = activeVote(match);
   if (rematchOf && (match?.phase !== "results" || match.hostInputEpoch !== epoch || match.activeRoundId !== rematchOf
     || !previous?.matchComplete || !previous.voteResult?.modeId)) return;
-  const [first, second] = rematchOf ? [previous.voteResult.modeId] : modeIds;
+  const [first, second, third] = rematchOf ? [previous.voteResult.modeId] : modeIds;
   if (!first || match?.rounds?.[id]) return;
   // A map choice can wait for every player as long as there is time to start the round.
   // A same-mode rematch already has a mode and still starts after its short confirmation window.
@@ -52,10 +52,11 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   const round = {
     // A cancelled vote keeps its number. A rematch starts a new series in the same room.
     number: rematchOf ? 1 : previous && match.phase === "lobby" ? previous.number : (previous?.number ?? 0) + 1,
-    choices: second ? { first, second } : { first },
+    choices: third ? { first, second, third } : second ? { first, second } : { first },
     eligible,
     voteClosesAt,
-    tieBreakChoice: second ? tieBreakChoice : "first",
+    ...(third ? { tieBreakOrder: tieBreakOrder ?? shuffleBallot(BALLOT_SLOTS).join(",") }
+      : { tieBreakChoice: second ? tieBreakChoice : "first" }),
   };
   const matchLength = rematchOf ? previous.bestOf : bestOf;
   if (MATCH_LENGTHS.includes(matchLength)) round.bestOf = matchLength;

@@ -12,10 +12,10 @@ const ballot = {
   voteClosesAt: 8000,
 };
 
-test("the ballot offers up to two distinct available modes without a reserved choice", function () {
+test("the ballot offers up to three distinct available modes without a reserved choice", function () {
   const modes = ["double-snake", "orchard-sprint", "wraparound", "double-snake"];
-  assert.deepEqual(chooseBallotModes(modes, () => 0), ["double-snake", "orchard-sprint"]);
-  assert.deepEqual(chooseBallotModes(modes, () => 0.99), ["wraparound", "orchard-sprint"]);
+  assert.deepEqual(chooseBallotModes(modes, () => 0), ["double-snake", "orchard-sprint", "wraparound"]);
+  assert.deepEqual(chooseBallotModes(modes, () => 0.99), ["double-snake", "orchard-sprint", "wraparound"]);
   assert.deepEqual(chooseBallotModes(["orchard-sprint"]), ["orchard-sprint"]);
   assert.deepEqual(chooseBallotModes([]), []);
 });
@@ -48,3 +48,38 @@ test("the larger count wins and a tie or no votes use the same pre-drawn choice"
   const single = { ...drawSecond, choices: { first: "orchard-sprint" } };
   assert.equal(ballotResult(single, {}).modeId, "orchard-sprint");
 });
+
+test("three choices use the saved priority among leaders, and two votes can win outright", function () {
+  const round = { ...ballot, choices: { ...ballot.choices, third: "wraparound" }, tieBreakOrder: "third,first,second" };
+  const expectedWinners = [
+    [["first", "first", "second", "second"], "double-snake"],
+    [["first", "first", "third", "third"], "wraparound"],
+    [["second", "second", "third", "third"], "wraparound"],
+    [["first", "second", "second", "third"], "orchard-sprint"],
+    [["third", "third", "third", "first"], "wraparound"],
+    [["second", "second", "second", "second"], "orchard-sprint"],
+  ];
+  for (const [choices, winner] of expectedWinners) {
+    const votes = Object.fromEntries(choices.map((choice, index) => [Object.values(round.eligible)[index].uid, { choice }]));
+    assert.equal(tallyBallot(round, votes).allVoted, true);
+    assert.equal(ballotResult(round, votes).modeId, winner);
+  }
+});
+
+for (const size of [7, 8]) {
+  test("three ballots cover " + size + " modes without repeating the previous winner", function () {
+    const pool = ["a", "b", "c", "d", "e", "f", "g", "h"].slice(0, size);
+    for (const draw of [0, 0.4, 0.99]) {
+      const offered = {};
+      let lastPlayed;
+      for (let vote = 0; vote < 3; vote += 1) {
+        const choices = chooseBallotModes(pool, () => draw, { offered, lastPlayed });
+        assert.equal(new Set(choices).size, 3);
+        assert.ok(!choices.includes(lastPlayed));
+        for (const mode of choices) offered[mode] = (offered[mode] ?? 0) + 1;
+        lastPlayed = choices[vote];
+      }
+      assert.equal(Object.keys(offered).length, size);
+    }
+  });
+}
