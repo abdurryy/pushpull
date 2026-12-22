@@ -17,7 +17,7 @@
   font-size: var(--tv-text);
 }
 
-/* Rail: the logo on the left, the weather search on the right (docs/visual-direction puts weather in the rail). */
+/* Rail: the logo on the left, the weather button on the right. */
 .lobby-rail {
   display: flex;
   flex-wrap: wrap;
@@ -174,102 +174,6 @@
   font-size: 0.85em;
 }
 
-/* Weather: label, field and button on one row, the result next to it. */
-.lobby-weather {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: end;
-  gap: var(--space-3) var(--space-5);
-}
-
-.lobby-weather-form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.lobby-weather-label {
-  font-weight: var(--weight-bold);
-}
-
-.lobby-weather-input {
-  box-sizing: border-box;
-  width: 12em;
-  min-height: var(--hit-min);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.lobby-weather-status {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--hit-min);
-}
-
-/* The weather has its own slot in the rail: an error keeps Try again on the same line, so the rail never grows
-   and the room code and teams below stay where they are while the host retries. */
-.lobby-weather-status .status-message {
-  grid-auto-flow: column;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.lobby-weather-result {
-  margin: 0;
-  font-weight: var(--weight-bold);
-}
-
-/* The rail is always one row. If it wrapped, it would grow and push the join strip and teams down into the
-   next step, which overlapped them on laptop screens. The logo, form and status lines keep their size.
-   The city list narrows, and the forecast sentence ends in "…" with the whole sentence in its title.
-   Status and error lines are never cut: they tell the host what to do, so they are kept short enough to fit. */
-.lobby-rail,
-.lobby-weather,
-.lobby-weather-status .weather-place-results,
-.lobby-weather-status .weather-place-choice {
-  flex-wrap: nowrap;
-}
-
-.lobby-weather {
-  min-width: 0;
-}
-
-.lobby-brand,
-.lobby-weather-form,
-.lobby-weather-status .status-message {
-  flex-shrink: 0;
-}
-
-/* A status or error line, and the city list's label, stay whole on one row. */
-.lobby-weather-status .status-message-text,
-.lobby-weather-status .weather-place-choice label {
-  white-space: nowrap;
-}
-
-/* When the rail is full, the city list narrows before a status line would wrap. The closed list cuts its own
-   text, and opening it still shows every city in full. */
-.lobby-weather-status .weather-place-choice {
-  min-width: 0;
-}
-
-.lobby-weather-result {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.lobby-weather-status .weather-place-choice select {
-  min-width: 0;
-  max-inline-size: 23ch;
-}
-
 /* The next step: status in words on the left, the one primary button on the right.
    Players read why Start is still disabled from the sofa, so this row is --tv-title (docs/visual-direction, rule 4). */
 .lobby-next {
@@ -363,7 +267,6 @@
     gap: var(--space-2);
     padding-block: min(var(--tv-safe), 3svh);
   }
-  .lobby-weather:has(.weather-place-choice) .lobby-weather-input { width: 9em; }
   .lobby-stage { gap: var(--space-2); }
   .lobby-join {
     gap: var(--space-5);

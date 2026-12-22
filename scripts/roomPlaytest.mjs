@@ -980,6 +980,8 @@ async function playRoom(browser, baseUrl, options) {
     await host.goto(new URL("/tv", baseUrl).href);
     const start = host.getByRole("button", { name: "Start match" });
     await start.and(host.locator(":enabled")).waitFor();
+    // The city search lives in the weather panel, which the weather button in the top row opens (#632).
+    await host.getByRole("button", { name: /^Weather: / }).click();
     for (const [city, message] of [
       ["Missing", /No city found/],
       ["Stockholm", /Couldn't search for cities/],

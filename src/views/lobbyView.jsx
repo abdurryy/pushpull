@@ -4,6 +4,7 @@
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { JoinQrCode } from "./joinQrCode.jsx";
+import { LobbyWeather } from "./lobbyWeather.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
@@ -14,25 +15,7 @@ import { SoundToggle } from "./soundToggle.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
-import { formatWeatherPlace, WeatherPlaceResults } from "./weatherPlaceResults.jsx";
 import "./lobbyView.css";
-
-// One short line about the weather, e.g. "Stockholm, Sweden: 4 m/s wind, rain or snow, night".
-// "near you" marks the weather found from the host's location, so it reads as a guess the host can change.
-// Without the place, e.g. "4 m/s wind, rain or snow, night", for when the list of matching cities already names it.
-function describeWeather(result, nearYou, withPlace = true) {
-  const weather = result.weather;
-  const wet = weather.precipitation > 0 ? "rain or snow" : "dry";
-  const light = weather.isDay ? "daytime" : "night";
-  const conditions = weather.windSpeed + " m/s wind, " + wet + ", " + light;
-  if (!withPlace) return conditions;
-  return formatWeatherPlace(result.city) + (nearYou ? " (near you)" : "") + ": " + conditions;
-}
-
-// The weather line stays on one row of the rail, so a long one ends in "…" and the title shows all of it on hover.
-function weatherLine(text) {
-  return <p className="lobby-weather-result" role="status" title={text}>{text}</p>;
-}
 
 export function LobbyView(props) {
   if (props.ballot && props.connected) {
@@ -53,19 +36,6 @@ export function LobbyView(props) {
 
   function retryRestoreACB() {
     props.onRetryRestore();
-  }
-
-  function cityInputACB(event) {
-    props.onCityChange(event.target.value);
-  }
-
-  function weatherSubmitACB(event) {
-    event.preventDefault();
-    props.onSearchWeather();
-  }
-
-  function retryLocalWeatherACB() {
-    props.onRetryLocalWeather();
   }
 
   function renderJoinStrip() {
@@ -109,56 +79,6 @@ export function LobbyView(props) {
       <section className="lobby-undecided" aria-labelledby="lobby-undecided-title">
         <h2 id="lobby-undecided-title" className="lobby-muted lobby-undecided-title">Still picking a side</h2>
         <ul className="lobby-undecided-list">{undecided.map(renderUndecidedCB)}</ul>
-      </section>
-    );
-  }
-
-  // Nobody has typed a city: the weather where the host is, found when the lobby opened.
-  function renderLocalWeatherStatus() {
-    if (props.weatherStatus === "loading") {
-      return <StatusMessage kind="searching">Finding the weather where you are… You can start in clear conditions.</StatusMessage>;
-    }
-    if (props.weatherStatus === "error") {
-      return (
-        <StatusMessage kind="error" onRetry={retryLocalWeatherACB}>
-          No weather near you. Type a city, or start in clear conditions.
-        </StatusMessage>
-      );
-    }
-    if (props.weatherStatus === "done") {
-      return weatherLine(describeWeather(props.weatherResult, true));
-    }
-    return <p className="lobby-muted">No weather yet. Type a city, or start in clear conditions.</p>;
-  }
-
-  function renderWeatherStatus() {
-    if (props.weatherSource === "local") return renderLocalWeatherStatus();
-    // The city picker beside the forecast already names the chosen place.
-    const withPlace = props.weatherPlaces.length <= 1 && !props.weatherPlaceRequiresSelection;
-    return (
-      <WeatherPlaceResults searchStatus={props.weatherPlaceStatus} places={props.weatherPlaces}
-        requiresSelection={props.weatherPlaceRequiresSelection} selectedId={props.selectedWeatherPlaceId} forecastStatus={props.weatherStatus}
-        onSearch={props.onSearchWeather} onChoosePlace={props.onChoosePlace}>
-        {props.weatherResult && weatherLine(describeWeather(props.weatherResult, false, withPlace))}
-      </WeatherPlaceResults>
-    );
-  }
-
-  // The weather search works in every state, so the host can pick a city while players join.
-  function renderWeather() {
-    const searching = props.weatherPlaceStatus === "loading";
-    return (
-      <section className="lobby-weather" aria-label="Weather">
-        <form className="lobby-weather-form" onSubmit={weatherSubmitACB}>
-          <label className="lobby-weather-label" htmlFor="lobby-city">City</label>
-          <input id="lobby-city" className="lobby-weather-input" value={props.city} onChange={cityInputACB}
-            placeholder="Stockholm" autoComplete="address-level2" />
-          <button className="button button-secondary" type="submit"
-            disabled={props.city.trim() === "" || searching} aria-busy={searching}>
-            Check weather
-          </button>
-        </form>
-        <div className="lobby-weather-status">{renderWeatherStatus()}</div>
       </section>
     );
   }
@@ -244,7 +164,11 @@ export function LobbyView(props) {
       <SoundCues cues={props.lobbyEvents} />
       <header className="lobby-rail">
         <Link className="lobby-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
-        {renderWeather()}
+        <LobbyWeather city={props.city} weatherSource={props.weatherSource} weatherStatus={props.weatherStatus}
+          weatherResult={props.weatherResult} weatherPlaceStatus={props.weatherPlaceStatus} weatherPlaces={props.weatherPlaces}
+          weatherPlaceRequiresSelection={props.weatherPlaceRequiresSelection} selectedWeatherPlaceId={props.selectedWeatherPlaceId}
+          onCityChange={props.onCityChange} onSearchWeather={props.onSearchWeather} onChoosePlace={props.onChoosePlace}
+          onRetryLocalWeather={props.onRetryLocalWeather} />
       </header>
       <div className="lobby-stage">
         {renderJoinStrip()}
