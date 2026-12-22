@@ -1,7 +1,8 @@
 // Game model rules for Orchard Sprint (#83): the first team to eat five apples wins, and a crash sends a snake back to its start.
-import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X, combineSticks, directions, nextSnakeMove } from "./doubleSnakeRules.js";
+import { COLUMNS, ROWS, combineSticks, nextSnakeMove, startingSnakes } from "./doubleSnakeRules.js";
 import { freeCells, hasCell, pickCell, sameCell, spawnBox } from "./luckyBoxRules.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
+import { findSafeSpawn } from "./safeSpawn.js";
 
 export const WINNING_PICKUPS = 5;
 // A respawned snake waits three ticks (about a second) before it moves again: that wait is what a crash costs.
@@ -10,57 +11,24 @@ export const RESPAWN_TICKS = 3;
 export const CRATE_TICK = 40;
 // The refill event's kind is also the name of its sound cue (#271).
 export const CRATE_REFILL = "orchard-crate-refill";
-const START_ROW = 6;
-const START_LENGTH = 3;
 const TEAMS = ["a", "b"];
 
 function otherTeam(team) {
   return team === "a" ? "b" : "a";
 }
 
-// A starting body: the head at headX and the tail toward the team's own wall, like Double Snake.
-function bodyAt(team, headX, row) {
-  const back = team === "a" ? -1 : 1;
-  const body = [];
-  for (let index = 0; index < START_LENGTH; index += 1) body.push({ x: headX + back * index, y: row });
-  return body;
-}
-
-function startHeading(team) {
-  return team === "a" ? "right" : "left";
-}
-
 function onBoard({ x, y }) {
   return x >= 0 && x < COLUMNS && y >= 0 && y < ROWS;
 }
 
-// Rows to try for a respawn: the start row first, then the rows above and below it, nearest first.
-function rowsByDistance() {
-  const rows = [START_ROW];
-  for (let distance = 1; distance < ROWS; distance += 1) {
-    if (START_ROW - distance >= 0) rows.push(START_ROW - distance);
-    if (START_ROW + distance < ROWS) rows.push(START_ROW + distance);
-  }
-  return rows;
-}
-
-// The team's starting cells, or the nearest row where none of them is taken, so a respawn never lands on the
-// other snake or on the apple. The cell in front of the head must be free too, so the snake doesn't crash at once.
+// Keep the current fallback while the modes still require a body on every tick.
 export function safeSpawn(team, blocked) {
-  const headX = team === "a" ? TEAM_A_START_X : TEAM_B_START_X;
-  const step = directions[startHeading(team)];
-  for (const row of rowsByDistance()) {
-    const body = bodyAt(team, headX, row);
-    const ahead = { x: headX + step.x, y: row };
-    const cells = [...body, ahead];
-    if (!cells.some(function takenCB(cell) { return hasCell(blocked, cell); })) return body;
-  }
-  return bodyAt(team, headX, START_ROW);
+  return findSafeSpawn(team, blocked) ?? startingSnakes()[team].body;
 }
 
 // The crash tick itself uses one count, leaving RESPAWN_TICKS complete ticks of waiting.
 function respawn(team, blocked) {
-  return { heading: startHeading(team), body: safeSpawn(team, blocked), frozenTicks: RESPAWN_TICKS + 1 };
+  return { heading: team === "a" ? "right" : "left", body: safeSpawn(team, blocked), frozenTicks: RESPAWN_TICKS + 1 };
 }
 
 function spawnApple(round, random, wet) {
@@ -73,8 +41,7 @@ function spawnApple(round, random, wet) {
 }
 
 export function createOrchardRound(score = { a: 0, b: 0 }, random = Math.random, { weather } = {}) {
-  const a = { heading: "right", body: bodyAt("a", TEAM_A_START_X, START_ROW) };
-  const b = { heading: "left", body: bodyAt("b", TEAM_B_START_X, START_ROW) };
+  const { a, b } = startingSnakes();
   return {
     a, b, score,
     apple: spawnApple({ a, b }, random, weather?.wet),
