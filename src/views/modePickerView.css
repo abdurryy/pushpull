@@ -232,7 +232,7 @@
 }
 
 /* A phone or tablet can open this page from a shared link. Below 56rem wide the list column leaves too little room
-   for the board and the controls (#624). Below 37.5rem (600px) high, at any width, the rail and the eight mode rows
+   for the board and the controls (#624). Below 37.5rem (600px) high, at any width, the rail and the seven mode rows
    (each at least --hit-min tall) don't fit in the card, so a phone held sideways or a short laptop window stacks too
    (#626). In both cases the list and the picked mode stack and the page scrolls. A laptop window of 600px or more
    high, or a TV, keeps two columns. */

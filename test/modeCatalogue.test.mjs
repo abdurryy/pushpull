@@ -1,16 +1,19 @@
 // Model regression (#136): the TV mode picker lists every approved mode once, and only modes with rules are playable.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allRoundModes, CHECKPOINT_CHASE, getRoundMode, modeCatalogue, ORCHARD_SPRINT_CRATES, roundVoteChoices } from "../src/model/roundModes.js";
+import { allRoundModes, CHECKPOINT_CHASE, getRoundMode, listRoundModes, modeCatalogue, ORCHARD_SPRINT_CRATES, roundVoteChoices } from "../src/model/roundModes.js";
 import { model } from "../src/model/PushPullModel.js";
+import { modeCopy, modeName } from "../src/views/modeCopy.js";
+import { modeArt } from "../src/views/modeArt.js";
+import { previews } from "../src/views/homeScenes.js";
 
-test("the catalogue has the eight approved modes, each with a name and a one-line rule", function () {
+test("the catalogue has the seven approved modes, each with a name and a one-line rule", function () {
   const catalogue = modeCatalogue();
   const ids = catalogue.map(function modeIdCB(mode) { return mode.id; });
   assert.deepEqual(ids.slice().sort(), [
-    "checkpoint-chase", "closing-walls", "double-snake", "hot-apple", "in-sync", "orchard-sprint", "switcheroo", "wraparound",
+    "checkpoint-chase", "closing-walls", "double-snake", "hot-apple", "orchard-sprint", "switcheroo", "wraparound",
   ]);
-  assert.equal(new Set(ids).size, 8, "no mode is listed twice");
+  assert.equal(new Set(ids).size, 7, "no mode is listed twice");
   assert.ok(!ids.includes(ORCHARD_SPRINT_CRATES), "the Lucky Box pilot stays out");
   for (const mode of catalogue) {
     assert.ok(mode.label.trim(), mode.id + " has a name");
@@ -31,6 +34,18 @@ test("the first vote includes the host's mode in a shuffled three-mode ballot", 
   assert.ok(choices.includes(CHECKPOINT_CHASE));
   assert.ok(!choices.includes(ORCHARD_SPRINT_CRATES));
   assert.ok(roundVoteChoices(ORCHARD_SPRINT_CRATES).includes(ORCHARD_SPRINT_CRATES));
+});
+
+test("the home guide, the names and the pictures cover exactly the released modes", function () {
+  const released = listRoundModes().map(function modeIdCB(mode) { return mode.id; }).sort();
+  assert.deepEqual(previews.map(function previewIdCB(preview) { return preview.id; }).sort(), released);
+  assert.deepEqual(Object.keys(modeArt).sort(), released);
+  assert.deepEqual(Object.keys(modeCopy).sort(), [...released, ORCHARD_SPRINT_CRATES].sort());
+});
+
+test("a saved round from a removed mode is never named after another mode", function () {
+  assert.equal(modeName("removed-mode"), "Unavailable mode");
+  assert.equal(modeName(CHECKPOINT_CHASE), "Checkpoint Chase");
 });
 
 test("picking a mode in the picker remembers it", function () {

@@ -1139,6 +1139,7 @@ test("an unavailable winner keeps its recorded result and opens a fresh ballot",
   assert.equal(model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
 
   available = false;
+  assert.deepEqual(model.voteDisplay.choices.map(({ label }) => label), ["Double Snake", "Unavailable mode"]);
   await model.advanceRoundVote();
   assert.equal(model.liveMatch.phase, "voting");
   const freshId = model.liveMatch.activeRoundId;

@@ -6,7 +6,6 @@ export const modeCopy = {
   "hot-apple": { name: "Hot Apple" },
   "orchard-sprint": { name: "Orchard Sprint" },
   "orchard-sprint-crates": { name: "Orchard Sprint" },
-  "in-sync": { name: "In Sync" },
   "wraparound": { name: "Wraparound" },
   "closing-walls": { name: "Closing Walls" },
 };
@@ -35,6 +34,7 @@ export function modeResultCopy(mode) {
   };
 }
 
+// A saved round can come from a mode the game no longer has. Naming another mode would give it the wrong result.
 export function modeName(modeId) {
-  return modeCopy[modeId]?.name ?? modeCopy["double-snake"].name;
+  return modeCopy[modeId]?.name ?? "Unavailable mode";
 }

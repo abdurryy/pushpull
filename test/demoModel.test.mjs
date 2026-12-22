@@ -518,6 +518,22 @@ test("the saved room restores the series and replays the interrupted round with 
   assert.deepEqual(reloaded.matchSeries.results.map(({ index }) => index), [1, 2, 2]);
 });
 
+test("a saved playlist with a removed mode continues with the modes that are left", function () {
+  const progress = {
+    code: "S4VE", roundNumber: 1, score: { a: 1, b: 0 },
+    series: { bestOf: 5, playlistFormat: "mixed", playlist: [DOUBLE_SNAKE, "removed-mode", HOT_APPLE],
+      results: [{ id: "first-round", outcome: "a", modeId: "removed-mode" }] },
+  };
+  const game = makeDemoModel();
+  game.restoreRoomProgress(progress);
+  assert.deepEqual(game.playlistSettingsFor("S4VE").nextModeLabel, "Hot Apple");
+
+  // With no mode left to play, the players vote as usual.
+  const onlyRemoved = makeDemoModel();
+  onlyRemoved.restoreRoomProgress({ ...progress, series: { ...progress.series, playlist: ["removed-mode"] } });
+  assert.equal(onlyRemoved.playlistSettingsFor("S4VE").format, "vote");
+});
+
 test("a match over two modes with a draw ends in one summary, and a rematch starts at 0-0 in the same room", async function () {
   // Trivia is unavailable, so the host can keep the draw.
   const game = makeDemoModel(getRoundMode, function noTriviaACB() { return Promise.reject(new Error("offline")); });

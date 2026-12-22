@@ -16,8 +16,6 @@ import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRI
 import { pressReady } from "./modeScenarios/actionChecks.mjs";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
-import { playInSync } from "./modeScenarios/inSync.mjs";
-import { IN_SYNC } from "../src/model/inSyncRules.js";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
 import { playOrchardCrates, playOrchardSprint } from "./modeScenarios/orchardSprint.mjs";
 import { playSwitcheroo } from "./modeScenarios/switcheroo.mjs";
@@ -32,7 +30,6 @@ const modeScenarios = new Map([
   [WRAPAROUND, playWraparound],
   [DOUBLE_SNAKE, playDoubleSnake],
   [HOT_APPLE, playHotApple],
-  [IN_SYNC, playInSync],
   [ORCHARD_SPRINT, playOrchardSprint],
   [ORCHARD_SPRINT_CRATES, playOrchardCrates],
   [SWITCHEROO, playSwitcheroo],
@@ -1253,36 +1250,6 @@ async function playRoom(browser, baseUrl, options) {
     await host.goto(new URL("/tv", host.url()).href);
   });
 
-  await step("Play In Sync from the same room and compare a lone stick to agreement", async function playInSyncACB() {
-    await host.goto(new URL("/tv/game?mode=in-sync", baseUrl).href);
-    await host.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
-    await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }), 0.99);
-    await voteForMode(phones, "In Sync");
-    await host.getByText("In Sync starts in a moment…", { exact: true }).waitFor();
-    await host.getByRole("img", { name: /Team A has/ }).waitFor();
-    await phones[0].getByText("In Sync", { exact: true }).and(phones[0].locator(":visible")).waitFor();
-    await host.evaluate(async function observeInSyncACB() {
-      const { demoModel } = await import("/src/model/DemoModel.js");
-      window.inSyncBoard = function boardACB() {
-        return { tick: demoModel.ticks, head: demoModel.round.a.body[0] };
-      };
-    });
-
-    await holdStick(phones[0], "right");
-    try {
-      await host.getByText("One player is idle.", { exact: true }).waitFor();
-      const before = await host.evaluate(function readBoardACB() { return window.inSyncBoard(); });
-      await host.waitForFunction(function waitedACB(tick) { return window.inSyncBoard().tick > tick; }, before.tick);
-      assert.deepEqual(await host.evaluate(function readHeadACB() { return window.inSyncBoard().head; }), before.head);
-      await holdStick(phones[1], "right");
-      await host.waitForFunction(function wentRightACB(x) { return window.inSyncBoard().head.x > x; }, before.head.x);
-    } finally {
-      await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
-    }
-    // The TV board has no "Back to lobby" link during play (#137), so the host goes there by address.
-    await host.goto(new URL("/tv", host.url()).href);
-  });
-
   await checkOrchardRound(host, phones, baseUrl);
   await step("Play a Wraparound crossing with two phones in the same room", async function wraparoundACB() {
     await host.goto(new URL("/tv/game?mode=wraparound", baseUrl).href);
@@ -1298,9 +1265,18 @@ async function playRoom(browser, baseUrl, options) {
         const [head, neck] = demoModel.round.a.body;
         return head.y === demoModel.mode.rows - 1 && neck.y === 0;
       };
+      window.readHead = function headACB() {
+        return { tick: demoModel.ticks, head: { ...demoModel.round.a.body[0] } };
+      };
     });
-    await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
     try {
+      // One stick alone never moves the snake. It starts once the teammate pushes the same way.
+      await holdStick(phones[0], "up");
+      await host.waitForFunction(() => window.roomModel.steering[0] === "up");
+      const before = await host.evaluate(() => window.readHead());
+      await host.waitForFunction(tick => window.readHead().tick > tick, before.tick);
+      assert.deepEqual(await host.evaluate(() => window.readHead().head), before.head);
+      await holdStick(phones[1], "up");
       await host.waitForFunction(function wrappedACB() { return window.wraparoundCrossed(); });
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));

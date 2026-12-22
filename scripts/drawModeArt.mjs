@@ -203,19 +203,6 @@ function wraparound() {
     + snake("b", { x: 9, y: 7 }, "RRRRRDDDDDDD");
 }
 
-// In Sync: Team A's two sticks agree (two chevrons the same way), so its snake moves on.
-// Team B's sticks disagree, so its snake waits one cell from an apple, with a pause badge.
-function inSync() {
-  const pause = `<path d="M-1.4 -2.4V2.4M1.4 -2.4V2.4" stroke="${C.ink}" stroke-width="1.5" stroke-linecap="round"/>`;
-  return apple(15, 7)
-    + snake("a", { x: 2, y: 8 }, "RRRUUUURRRR")
-    + `<g opacity=".9">${chevron(10, 3, "R", C.team.a)}${chevron(10, 5, "R", C.team.a)}</g>`
-    + chevron(11, 4, "R", C.ink, 1.4)
-    + snake("b", { x: 21, y: 10 }, "UUULLLLL")
-    + chevron(16, 6, "U", C.team.b) + chevron(16, 8, "D", C.team.b)
-    + badge(17, 5, pause);
-}
-
 // A checkpoint ring with one to three dots inside for its place in the order.
 function checkpoint(x, y, order) {
   const point = centre({ x, y });
@@ -297,7 +284,6 @@ const STILLS = {
   "double-snake": doubleSnake,
   "orchard-sprint": orchardSprint,
   wraparound,
-  "in-sync": inSync,
   "checkpoint-chase": checkpointChase,
   "hot-apple": hotApple,
   "closing-walls": closingWalls,

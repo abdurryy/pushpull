@@ -2,7 +2,7 @@
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
 import { resolvePromise } from "./resolvePromise.js";
-import { getRoundMode } from "./roundModes.js";
+import { getRoundMode, roundModeLabel } from "./roundModes.js";
 import { getLocalWeather, getWeatherForPlace, searchPlaces } from "../api/weatherSource.js";
 
 // How many of the latest games the profile lists.
@@ -168,7 +168,7 @@ export const model = {
       const lostOrWon = match.outcome === match.team ? "win" : "loss";
       return {
         ...match,
-        modeLabel: getRoundMode(match.modeId)?.label ?? match.modeId,
+        modeLabel: roundModeLabel(getRoundMode(match.modeId)),
         result: match.outcome === "tie" ? "tie" : lostOrWon,
       };
     }

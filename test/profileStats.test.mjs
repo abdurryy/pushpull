@@ -42,7 +42,7 @@ test("recent games come newest first, with the mode's name and the player's own 
   const recent = profileModel.recentMatches;
   assert.deepEqual(recent.map(game => game.id), ["drawn", "lost", "round-6", "round-5", "round-4"]);
   assert.deepEqual(recent.map(game => game.result), ["tie", "loss", "win", "win", "win"]);
-  assert.deepEqual(recent.slice(0, 3).map(game => game.modeLabel), ["retired-mode", "Hot Apple", "Double Snake"]);
+  assert.deepEqual(recent.slice(0, 3).map(game => game.modeLabel), ["Unavailable mode", "Hot Apple", "Double Snake"]);
   assert.equal(profileModel.matchStats.wins, 6);
 });
 
@@ -73,7 +73,7 @@ const ROOM = {
     rounds: {
       finished: {
         eligible: { s1: { uid: "max", team: "a" }, s3: { uid: "ada", team: "b" } },
-        voteResult: { modeId: "in-sync" },
+        voteResult: { modeId: "hot-apple" },
       },
       interrupted: { eligible: { s3: { uid: "ada", team: "b" } }, voteResult: { modeId: "wraparound" } },
     },
@@ -89,7 +89,7 @@ const ROOM = {
 test("a room gives each player a row for the team they played on, and none for an interrupted round", function () {
   // Ada has switched to Team A since, but played this round on Team B.
   assert.deepEqual(finishedRoundsFor(ROOM, "ada"), [{
-    id: "finished", modeId: "in-sync", team: "b", outcome: "b", finishedAt: 5000, teamApples: 4, teamCancellations: 2,
+    id: "finished", modeId: "hot-apple", team: "b", outcome: "b", finishedAt: 5000, teamApples: 4, teamCancellations: 2,
   }]);
   assert.deepEqual(finishedRoundsFor(ROOM, "someone-else"), []);
   assert.deepEqual(finishedRoundsFor(null, "ada"), []);

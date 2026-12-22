@@ -102,32 +102,32 @@ async function checkHome(page, baseUrl) {
   await page.setViewportSize({ width: 360, height: 640 });
   assert.equal(await page.evaluate(function pageWidthACB() { return document.documentElement.scrollWidth; }), 360);
 
-  await page.getByRole("button", { name: "Explore 8 game modes" }).click();
+  await page.getByRole("button", { name: "Explore 7 game modes" }).click();
   const preview = page.getByRole("dialog");
   const next = preview.getByRole("button", { name: /Next/ });
   await preview.getByRole("button", { name: /Previous/ }).click();
-  await preview.getByText("Mode 8 of 8").waitFor();
+  await preview.getByText("Mode 7 of 7").waitFor();
   await next.press("Enter");
   await preview.getByRole("heading", { name: "Double Snake" }).waitFor();
   await preview.getByRole("img", { name: /Eat apples to grow/ }).waitFor();
   assert.equal(await preview.locator(".score-bar, video, img").count(), 0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const modes = new Set();
-  for (let index = 0; index < 8; index++) {
-    await preview.getByText("Mode " + (index + 1) + " of 8").waitFor();
+  for (let index = 0; index < 7; index++) {
+    await preview.getByText("Mode " + (index + 1) + " of 7").waitFor();
     modes.add(await preview.getByRole("heading").innerText());
     await next.click();
   }
-  assert.equal(modes.size, 8);
+  assert.equal(modes.size, 7);
   await preview.getByRole("combobox").selectOption("hot-apple");
   await preview.getByRole("heading", { name: "Hot Apple" }).waitFor();
   await page.setViewportSize({ width: 1280, height: 720 });
   const menu = preview.getByRole("navigation", { name: "Game modes" });
-  assert.equal(await menu.getByRole("button").count(), 8);
+  assert.equal(await menu.getByRole("button").count(), 7);
   await menu.getByRole("button", { name: "Wraparound" }).click();
   await menu.getByRole("button", { name: "Wraparound", pressed: true }).waitFor();
   await page.keyboard.press("ArrowRight");
-  await preview.getByRole("heading", { name: "In Sync" }).waitFor();
+  await preview.getByRole("heading", { name: "Checkpoint Chase" }).waitFor();
   await page.keyboard.press("ArrowLeft");
   await preview.getByRole("heading", { name: "Wraparound" }).waitFor();
   await page.keyboard.press("Escape");
@@ -194,40 +194,39 @@ async function checkRoutes(page, baseUrl) {
   console.log("Public routes and recovery links passed, and the demo round started.");
 }
 
-async function checkInSyncKeyboard(page, baseUrl) {
-  console.log("Choosing In Sync from keyboard practice and checking agreement and replay");
+async function checkPracticeModePicker(page, baseUrl) {
+  console.log("Choosing Switcheroo from keyboard practice and checking agreement and replay");
   await page.goto(new URL("/demo", baseUrl).href);
   const modePicker = page.getByRole("combobox", { name: "Game mode" });
   assert.equal(await modePicker.inputValue(), "double-snake");
-  await modePicker.selectOption("in-sync");
-  await page.waitForURL(new URL("/demo?mode=in-sync", baseUrl).href);
+  await modePicker.selectOption("switcheroo");
+  await page.waitForURL(new URL("/demo?mode=switcheroo", baseUrl).href);
   await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).press("Enter");
   await page.getByText("Round 1", { exact: true }).waitFor();
-  await page.evaluate(async function observeInSyncACB() {
+  await page.evaluate(async function observeBoardACB() {
     const { demoModel } = await import("/src/model/DemoModel.js");
-    window.inSyncBoard = function boardACB() {
+    window.readBoard = function boardACB() {
       return { tick: demoModel.ticks, head: demoModel.round.a.body[0] };
     };
   });
 
   async function checkStill() {
-    const before = await page.evaluate(function readBoardACB() { return window.inSyncBoard(); });
-    await page.waitForFunction(function waitedACB(tick) { return window.inSyncBoard().tick > tick; }, before.tick);
-    const head = await page.evaluate(function readHeadACB() { return window.inSyncBoard().head; });
+    const before = await page.evaluate(function readBoardACB() { return window.readBoard(); });
+    await page.waitForFunction(function waitedACB(tick) { return window.readBoard().tick > tick; }, before.tick);
+    const head = await page.evaluate(function readHeadACB() { return window.readBoard().head; });
     assert.deepEqual(head, before.head);
     return head.x;
   }
 
+  // The first flip comes after 24 ticks, so all of this happens with normal steering.
   await page.keyboard.down("d");
-  await page.getByText("One player is idle.", { exact: true }).waitFor();
   await checkStill();
   await page.keyboard.down("t");
-  await page.getByText("Sticks point different ways.", { exact: true }).waitFor();
   const x = await checkStill();
   await page.keyboard.up("t");
   await page.keyboard.down("h");
-  await page.waitForFunction(function wentRightACB(start) { return window.inSyncBoard().head.x > start; }, x);
+  await page.waitForFunction(function wentRightACB(start) { return window.readBoard().head.x > start; }, x);
   await page.keyboard.up("d");
   await page.keyboard.up("h");
 
@@ -239,9 +238,16 @@ async function checkInSyncKeyboard(page, baseUrl) {
   await page.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
   await page.keyboard.up("w");
   await page.keyboard.up("t");
-  await page.getByText("In Sync", { exact: true }).waitFor();
+  await page.getByText("Switcheroo", { exact: true }).waitFor();
   assert.equal(await modePicker.count(), 0);
   await waitForNextRound(page);
+}
+
+// An old link to a mode that no longer exists opens keyboard practice with Double Snake.
+async function checkRemovedPracticeMode(page, baseUrl) {
+  await page.goto(new URL("/demo?mode=removed", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Keyboard practice" }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "double-snake");
 }
 
 // Ignore local .env files and inherited settings that could enable Firebase.
@@ -267,7 +273,8 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     await checkRoutes(page, baseUrl);
-    await checkInSyncKeyboard(page, baseUrl);
+    await checkPracticeModePicker(page, baseUrl);
+    await checkRemovedPracticeMode(page, baseUrl);
   } finally {
     await browser.close();
   }

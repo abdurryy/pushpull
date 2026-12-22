@@ -4,11 +4,11 @@ One still per round mode, so players can tell the modes apart before they read a
 
 It builds on the artwork scale in [README.md](README.md) and the board rules in [design.md](../design.md). It changes no tokens.
 
-![The eight mode stills on /components, with their names as live text](images/mode-art.png)
+![The seven mode stills on /components, with their names as live text](images/mode-art.png)
 
 ## The frame
 
-- **Every still is the board itself:** 24 × 12 cells, the same shape as the game board (`COLUMNS` and `ROWS` in `src/model/doubleSnakeRules.js`). No border, no background outside the board and no crop: every still shows the whole board, so the eight tiles line up in a picker.
+- **Every still is the board itself:** 24 × 12 cells, the same shape as the game board (`COLUMNS` and `ROWS` in `src/model/doubleSnakeRules.js`). No border, no background outside the board and no crop: every still shows the whole board, so the tiles line up in a picker.
 - **10 units per cell.** The SVG's `viewBox` is `0 0 240 120`, so a cell's top-left corner is at `x * 10, y * 10`.
 - **Safe area:** keep the mechanic inside the middle 22 × 10 cells, unless the edge is the mechanic (Wraparound's gates, Closing Walls' walls). The picker rounds the corners with `--radius`, so nothing important sits in the corner cells.
 - **The View owns the shape:** the image fills its slot with `aspect-ratio: 2 / 1` and `border-radius: var(--radius)`. The SVG has square corners.
@@ -36,10 +36,10 @@ The stills reuse a small set of marks, so a player learns them once.
 |---|---|---|
 | Snake: a thick rounded line with a snout and two eyes | A team's snake, the head shows where it goes | All |
 | Apple | Something to eat or carry. Like the model, a board has one apple at a time. | Every mode but Checkpoint Chase |
-| Small chevron next to a head | One player's stick | In Sync, Switcheroo |
+| Small chevron next to a head | One player's stick | Switcheroo |
 | Dashed line | Something that will happen: a route, the next wall | Checkpoint Chase, Closing Walls |
 | Striped cells | A wall you can't enter | Closing Walls |
-| White badge with an ink symbol | A state that changes the controls (paused, swapped) | In Sync, Switcheroo |
+| White badge with an ink symbol | A state that changes the controls (swapped) | Switcheroo |
 
 ## What each still shows
 
@@ -50,7 +50,6 @@ Each still shows the one thing that only that mode has. It never shows a rule th
 | Double Snake | Two snakes head to head, racing to the same apple. |
 | Orchard Sprint | Each team's start area and a five-apple tally per team, with both snakes racing for the apple. |
 | Wraparound | Both snakes cut in two by the edges: one leaves on the right and comes back on the left, the other leaves at the bottom and comes back at the top. |
-| In Sync | Team A's two sticks agree and its snake moves. Team B's sticks disagree, so its snake waits next to an apple. |
 | Checkpoint Chase | Ringed checkpoints with dots for their order, a dashed route and a chequered finish. |
 | Hot Apple | Team A carries the apple with a hold timer around it, and Team B chases right behind. |
 | Closing Walls | Striped walls around the edge, and a dashed line where the wall closes in next. |

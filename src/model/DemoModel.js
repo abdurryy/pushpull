@@ -4,7 +4,6 @@ import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { holdSeconds } from "./hotAppleRules.js";
 import { snakeLength } from "./luckyBoxRules.js";
 import { roundWeather } from "./demoWeather.js";
-import { IN_SYNC } from "./inSyncRules.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, getRoundMode, listRoundModes } from "./roundModes.js";
 import { countRoundApples, sharedRoundResult, summarizeRound } from "./roundResults.js";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, getMatchPreset, nextPlaylistMode, recordMatchRound, summarizeMatch } from "./matchRules.js";
@@ -275,22 +274,19 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get triviaCancelled() {
       const { a, b } = this.teamInputs;
-      const requireAgreement = this.modeId === IN_SYNC;
       return {
-        a: Boolean(a[0] && a[1] && triviaAim(a, requireAgreement) === -1),
-        b: Boolean(b[0] && b[1] && triviaAim(b, requireAgreement) === -1),
+        a: Boolean(a[0] && a[1] && triviaAim(a) === -1),
+        b: Boolean(b[0] && b[1] && triviaAim(b) === -1),
       };
     },
 
     get teamStopReasons() {
-      const stopReason = this.mode?.stopReason;
       if (!this.round) return null;
       const { a, b } = this.round;
-      if (!stopReason && !a.waitingForSpawn && !b.waitingForSpawn) return null;
-      const inputs = this.teamInputs;
+      if (!a.waitingForSpawn && !b.waitingForSpawn) return null;
       return {
-        a: a.waitingForSpawn ? "waiting-for-spawn" : a.frozenTicks ? null : stopReason?.(...inputs.a),
-        b: b.waitingForSpawn ? "waiting-for-spawn" : b.frozenTicks ? null : stopReason?.(...inputs.b),
+        a: a.waitingForSpawn ? "waiting-for-spawn" : null,
+        b: b.waitingForSpawn ? "waiting-for-spawn" : null,
       };
     },
 
@@ -590,7 +586,9 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         || typeof progress.score?.b !== "number") return;
       const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
       if (Array.isArray(progress.series?.results) && MATCH_LENGTHS.includes(progress.series.bestOf)) {
-        const playlist = Array.isArray(progress.series.playlist) ? progress.series.playlist : undefined;
+        // A playlist saved before a mode was removed continues with the modes that are left.
+        const playlist = Array.isArray(progress.series.playlist)
+          ? progress.series.playlist.filter(function availableModeCB(id) { return findMode(id); }) : undefined;
         let series = createMatchSeries(progress.series.bestOf, playlist, progress.series.playlistFormat);
         if (getMatchPreset(progress.series.presetId)) series.presetId = progress.series.presetId;
         for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome, result?.modeId);
@@ -756,7 +754,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       if (this.triviaQueued && this.triviaRetrySeconds === 0) this.requestTrivia(now);
       const question = this.triviaPromiseState.data;
       if (!question) return;
-      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, this.modeId === IN_SYNC, question);
+      const { cursors, correct } = checkTriviaTick(this.triviaCursors, this.teamInputs, question);
       this.triviaCursors = cursors;
       if (correct.length === 2) this.startTieBreak(now, true);
       if (correct.length === 1) this.finishTieBreak(correct[0], now);

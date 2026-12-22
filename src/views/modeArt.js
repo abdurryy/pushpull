@@ -22,12 +22,6 @@ export const modeArt = {
     clip: "/modes/wraparound.gif",
     clipAlt: "Team A's orange snake leaves through the top edge and comes back at the bottom. Team B's blue snake leaves through the bottom and comes back at the top.",
   },
-  "in-sync": {
-    src: "/modes/in-sync.svg",
-    alt: "Team A's orange snake moves on because both its arrows point the same way. Team B's blue snake has arrows pointing opposite ways, so it waits, paused, next to the apple.",
-    clip: "/modes/in-sync.gif",
-    clipAlt: "Team B's blue snake waits while its two players push different ways, and moves once both push left. Team A's orange snake agrees all along and eats the apple.",
-  },
   "checkpoint-chase": {
     src: "/modes/checkpoint-chase.svg",
     alt: "A dashed route links checkpoints one, two and three to a chequered finish. Team A's orange snake and Team B's blue snake both follow it.",

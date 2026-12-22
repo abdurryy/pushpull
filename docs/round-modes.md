@@ -2,7 +2,7 @@
 
 The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s direction flip before checking agreement.
 
-All eight released modes and the Orchard Sprint crate pilot use a shared 400 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
+All seven released modes and the Orchard Sprint crate pilot use a shared 400 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
 
 ## Best-of matches
 
@@ -52,7 +52,7 @@ At round start the model filters the host's local or selected city forecast thro
 | Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 400 ms tick in all conditions. |
 | Orchard Sprint | Rain places the first and later apples in a free cell in the two centre columns whenever possible. A full centre falls back to any free cell, like clear weather. |
 | Hot Apple | Wind can move a loose apple one cell downwind every fifth tick when the destination is free. Pickups and drops resolve first. |
-| Checkpoint Chase, Closing Walls, In Sync, Switcheroo and Wraparound | Clear in every forecast. |
+| Checkpoint Chase, Closing Walls, Switcheroo and Wraparound | Clear in every forecast. |
 | Orchard Sprint with crates (opt-in pilot) | Clear in every forecast. |
 
 ### Proposals for group review ([#548](https://github.com/abdurryy/pushpull/issues/548))
@@ -61,7 +61,6 @@ At round start the model filters the host's local or selected city forecast thro
 | --- | --- | --- |
 | Wraparound | Rain | Show a puddle outline on the opposite-edge tile where a normal outward move would land. Show it only while a head is at the edge and the team aims outward. Actual landings, collisions and action effects follow the existing rules. |
 | Closing Walls | Rain | Use a puddle pattern on the outer ring of cells that will become unsafe during the current wall warning. Keep the existing warning length, countdown and boundary line. |
-| In Sync | Rain | Show a small ripple around a snake's head when both teammates hold the same valid direction. This reinforces the agreement cue with the same movement rule. |
 | Switcheroo | Night | Light the ground around a team's snake head during its pre-flip warning so players can pick out the upcoming flip cue. Keep the existing warning duration, seat order and direction changes. |
 | Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
 | Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
@@ -77,7 +76,6 @@ A wall crash clears the affected team's progress for the round without awarding 
 | Mode | Wall-crash reset | Result at timeout |
 | --- | --- | --- |
 | Double Snake | Return to three cells and clear pending growth and any unused Lucky Box apple bonus. | Longer snake wins. |
-| In Sync | Apply the Double Snake reset and clear the last agreed direction. | Longer snake wins. |
 | Switcheroo | Apply the Double Snake reset. The current flip and schedule continue. | Longer snake wins. |
 | Closing Walls | Return to three cells inside the current safe area, including after a wall catches only the tail. The next contraction stays on schedule. | Longer snake wins. |
 | Orchard Sprint, including the crate pilot | Return to three cells and zero apples for that team. The crate and action charges continue normally. | More apples wins. |
@@ -94,17 +92,6 @@ Orchard Sprint can still end when a team picks up its fifth apple, and Checkpoin
 ## Double Snake
 
 The keyboard demo and hosted room both offer three team actions. **Dash** moves an extra step when both teammates aim the same way. **Shed** trims the tail before an agreed turn. **Hold up** brakes for one tick when the caller steers and their teammate lets go.
-
-## In Sync
-
-In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
-
-- **Echo step** (`sync-echo-step`). After an agreed move, call the action while both sticks keep holding the same direction. The snake takes one extra straight step.
-- **Unison** (`sync-unison`). Both teammates tap within the same six-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
-
-**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
-
-Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room -- --mode in-sync --seed 42` checks solo and conflicting inputs, both actions, and a voted handoff to Double Snake with four browser controllers. The handoff keeps the teams and score and loads fresh Double Snake controls.
 
 ## Orchard Sprint
 

@@ -84,7 +84,6 @@ const MODE_ACTIONS = [
   { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
   { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
   { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
-  { mode: "In Sync", actions: [{ id: "sync-echo-step", label: "Echo step" }, { id: "sync-unison", label: "Unison" }] },
   { mode: "Checkpoint Chase", actions: [{ id: "checkpoint-tag", label: "Tag from here" }, { id: "checkpoint-corner-cut", label: "Corner cut" }] },
   { mode: "Hot Apple", actions: [{ id: "hot-apple-steady-grip", label: "Steady grip" }, { id: "hot-apple-rattle", label: "Rattle" }] },
   { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
@@ -114,7 +113,6 @@ const MODE_STILLS = [
   { id: "double-snake", name: "Double Snake" },
   { id: "orchard-sprint", name: "Orchard Sprint" },
   { id: "wraparound", name: "Wraparound" },
-  { id: "in-sync", name: "In Sync" },
   { id: "checkpoint-chase", name: "Checkpoint Chase" },
   { id: "hot-apple", name: "Hot Apple" },
   { id: "closing-walls", name: "Closing Walls" },
@@ -298,7 +296,7 @@ const MATCH_SAMPLES = {
       winner: "a", score: { a: 3, b: 1 }, bestOf: 5,
       rounds: [
         sampleMatchRound(1, "a", "double-snake"), sampleMatchRound(2, "b", "orchard-sprint"), sampleMatchRound(3, null, "hot-apple"),
-        sampleMatchRound(4, "a", "checkpoint-chase"), sampleMatchRound(5, "a", "in-sync"),
+        sampleMatchRound(4, "a", "checkpoint-chase"), sampleMatchRound(5, "a", "wraparound"),
       ],
     },
   },
@@ -325,7 +323,7 @@ const WINNER_SAMPLES = {
   "Crashed into itself": {
     modeId: "double-snake", winner: "a", endCause: { kind: "crash", teams: { a: null, b: "self" } }, snakeLengths: { a: 4, b: 8 },
   },
-  "Long snakes": { modeId: "in-sync", winner: "b", endCause: { kind: "timeout", lengths: { a: 12, b: 21 } } },
+  "Long snakes": { modeId: "wraparound", winner: "b", endCause: { kind: "timeout", lengths: { a: 12, b: 21 } } },
   "First to 5 apples": { modeId: "orchard-sprint", winner: "a", endCause: { kind: "orchardFive", pickups: { a: 5, b: 1 } } },
   "Most apples": { modeId: "orchard-sprint", winner: "b", endCause: { kind: "orchardTimeout", pickups: { a: 0, b: 3 } } },
   "Checkpoints": { modeId: "checkpoint-chase", winner: "b", endCause: { kind: "checkpointFinish", progress: { a: 4, b: 5 } } },
