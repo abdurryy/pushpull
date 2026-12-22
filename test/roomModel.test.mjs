@@ -976,6 +976,17 @@ test("a rematch that can't start waits for Try again", async function (t) {
   assert.equal(model.liveMatch.phase, "voting");
 });
 
+test("Try again during the vote only clears the error", async function (t) {
+  const { model, writes } = await hostWithVote(t);
+  setVotes(model, { ada: "shuffle" });
+  model.setError(new Error("offline"));
+  assert.equal(makeDemoModel().startVotedChoice(model), false);
+  await settle();
+  assert.equal(model.error, null);
+  assert.equal(writes.length, 0);
+  assert.equal(model.liveMatch.phase, "results");
+});
+
 test("Back to lobby ends the vote, so no rematch starts by itself", async function (t) {
   const { model, writes } = await hostWithVote(t);
   setVotes(model, { ada: "rematch" });

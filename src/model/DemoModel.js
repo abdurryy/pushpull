@@ -722,6 +722,11 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     // Does what the phones voted for after a match (#640). "Try again" calls it again after an error.
     startVotedChoice(room) {
+      if (!room.rematchDecision) {
+        // The phones are still voting, so only the error goes away and the vote goes on.
+        room.clearError();
+        return false;
+      }
       return room.rematchDecision === "shuffle" ? room.endMatch() : this.rematch(room);
     },
 

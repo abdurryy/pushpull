@@ -929,6 +929,15 @@ async function checkHostedRematch() {
   await assert.rejects(set(ref(host.db, matchPath), withRound({ rematchOf: crypto.randomUUID() })), /permission.denied/i);
   await assert.rejects(set(ref(phones[0].db, matchPath), forged), /permission.denied/i);
 
+  // A TV outage or reload on the match end screen keeps the finished match for the TV and the phones (#640).
+  const epochAtResults = host.model.actionHostEpoch;
+  goOffline(host.db);
+  await eventually(() => !host.model.connected);
+  goOnline(host.db);
+  await eventually(() => host.model.actionHostEpoch && host.model.actionHostEpoch !== epochAtResults && host.model.canRematch
+    && phones.every(phone => phone.model.rematchResult && phone.model.canChooseRematch));
+  assert.equal(host.model.liveMatch.activeRoundId, completedId);
+
   const first = game.rematch();
   assert.equal(game.rematch(), false);
   assert.equal(await first, true);

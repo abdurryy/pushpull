@@ -1185,6 +1185,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
     },
 
+    clearError() { this.error = null; },
+
     setError(error) {
       this.error = !error.code && error.message ? error.message : "Room sync failed. Try again.";
       this.loading = false;

@@ -276,7 +276,9 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
         // Votes are tied to the round and its seats. Reattach an open ballot to the new input epoch
         // without carrying over the old steering or opening a new ballot.
         const match = (await get(roomRef(code, "/match"))).val();
-        if (match && ["voting", "resolving"].includes(match.phase)) {
+        // A finished match stays on screen the same way, so its phones can still choose what happens next (#640).
+        const finished = match?.phase === "results" && match.rounds?.[match.activeRoundId]?.matchComplete;
+        if (match && (finished || ["voting", "resolving"].includes(match.phase))) {
           await runTransaction(roomRef(code, "/match/hostInputEpoch"), function resumeVoteACB(previous) {
             if (previous === match.hostInputEpoch) return epoch;
           }, { applyLocally: false });
