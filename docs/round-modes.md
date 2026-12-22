@@ -2,6 +2,8 @@
 
 The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s direction flip before checking agreement.
 
+All eight released modes and the Orchard Sprint crate pilot use a shared 450 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
+
 ## Best-of matches
 
 The room host currently starts a best-of-three. The model accepts best-of 1, 3, 5 and 7, with targets of 1, 2, 3 and 4 wins respectively. The host settings in #121 can choose the format through `setMatchLength(bestOf)` before starting a fresh match.
@@ -31,7 +33,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
-| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, about two seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
+| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.7 seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
@@ -157,7 +159,7 @@ For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7
 Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 24 × 12. Every 18 ticks the safe rectangle loses one cell from each edge, down to 18 × 6. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a crash. Both teams are checked together. An apple outside the new rectangle respawns inside it.
 
 - **Tuck tail** (`walls-tuck-tail`). During the warning, both sticks point the same way toward the centre. The action trims one segment before movement if the snake is longer than two cells.
-- **Hold wall** (`walls-hold-wall`). Both teammates tap in the last second of the warning (three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
+- **Hold wall** (`walls-hold-wall`). Both teammates tap near the end of the warning (the last three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
 
 **Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
 

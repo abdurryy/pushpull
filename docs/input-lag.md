@@ -13,11 +13,11 @@ Two runs with 12 single presses and 5 matching turns each. Presses were spread o
 | Press to the first board frame | 209–258 ms | 379 ms |
 | First of two matching presses (80 ms apart) to the turn | 318–366 ms | 515 ms |
 
-Most of the delay is the wait for the next tick. A Double Snake tick is 350 ms, so teammates have time to agree on a turn.
+Most of the delay is the wait for the next tick. The tests used a 350 ms Double Snake tick. The shared tick is now 450 ms (#547).
 
 ## Presses at nearly the same time
 
-A tick fell between the two presses in 4 of the 10 matching turns. The snake then waited one tick and turned on the next. It never moved on a tick where the teammates' directions differed, including the opposite presses. That follows the rule that both players must agree, so the rule and the tick length are unchanged.
+A tick fell between the two presses in 4 of the 10 matching turns. The snake then waited one tick and turned on the next. It never moved on a tick where the teammates' directions differed, including the opposite presses. The two matching directions first moved the snake on the next tick.
 
 ## A phone that goes silent
 
