@@ -45,14 +45,30 @@ An action's `confirm({ team, round, inputs, roundInputs, seats, presses, tick })
 
 ## Weather compatibility
 
-At round start the model filters the selected forecast through that mode's `weather` list. An empty list gives the mode a clear board and its usual movement rules, including after a Double Snake round that used weather.
+At round start the model filters the host's local or selected city forecast through the mode's `weather` list. The keyboard demo can also use a city forecast. An empty list gives the mode a clear board, including after a Double Snake round that used weather.
+
+### Current behavior
 
 | Mode | Weather during play |
 | --- | --- |
-| Double Snake | Rain is visible on the floor, wind can drift an apple and night dims the floor. Weather does not change the snakes' speed. |
-| Checkpoint Chase and Closing Walls | Clear, so checkpoints and shrinking walls follow the mode's own rules. |
-| Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear. |
-| Orchard Sprint with crates (opt-in pilot) | Clear, as in the released apple race. |
+| Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 450 ms tick in all conditions. |
+| Checkpoint Chase, Closing Walls, Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear in every forecast. |
+| Orchard Sprint with crates (opt-in pilot) | Clear in every forecast. |
+
+### Proposals for group review ([#548](https://github.com/abdurryy/pushpull/issues/548))
+
+| Mode | Condition | Proposed effect |
+| --- | --- | --- |
+| Wraparound | Rain | Show a puddle outline on the opposite-edge tile where a normal outward move would land. Show it only while a head is at the edge and the team aims outward. Actual landings, collisions and action effects follow the existing rules. |
+| Closing Walls | Rain | Use a puddle pattern on the outer ring of cells that will become unsafe during the current wall warning. Keep the existing warning length, countdown and boundary line. |
+| In Sync | Rain | Show a small ripple around a snake's head when both teammates hold the same valid direction. This reinforces the agreement cue with the same movement rule. |
+| Switcheroo | Night | Light the ground around a team's snake head during its pre-flip warning so players can pick out the upcoming flip cue. Keep the existing warning duration, seat order and direction changes. |
+| Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
+| Orchard Sprint | Rain | When placing a new apple, prefer free cells in the two centre columns. If both columns have no free cells, use the usual free-cell selection. This changes where teams race to, while the five-apple goal, crate rules and respawn rules stay the same. |
+| Hot Apple | Wind | Every fifth tick, a loose apple can drift one cell downwind into a free cell. Resolve pickups and drops first, and let a newly dropped apple settle until a later tick. The carrier and both hold totals follow the usual rules. |
+| Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
+
+The proposals keep the 450 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Use the same rule for both teams and keep information readable in reduced motion with a static version of each cue. The group should agree on these effects before implementation.
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 
