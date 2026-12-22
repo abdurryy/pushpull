@@ -1,5 +1,6 @@
 // Browser regression: clear the Checkpoint Chase course, exercise its calls and replay in the same room.
 import assert from "node:assert/strict";
+import { releaseSnake, stopSnakeAt } from "./wallRespawnChecks.mjs";
 import { pressReady } from "./actionChecks.mjs";
 import { CHECKPOINT_COUNT } from "../../src/model/checkpointChaseRules.js";
 import { START_ROW } from "../../src/model/doubleSnakeRules.js";
@@ -31,14 +32,12 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     try {
       await Promise.all(pair.map(phone => holdStick(phone, direction)));
       await waitForRoomSticks(host, sticks);
-      await host.waitForFunction(function reachedACB(target) {
-        const head = window.readCheckpointChase().heads[target.team];
-        return head.x === target.x && head.y === target.y;
-      }, { team, x, y });
+      await stopSnakeAt(host, team, { x, y });
     } finally {
       await Promise.all(pair.map(phone => phone.mouse.up()));
     }
     await waitForRoomSticks(host, neutral);
+    await releaseSnake(host, team);
   }
 
   await step("Reject a Tag call before reaching the first checkpoint", async function deniedTagACB() {
@@ -60,6 +59,8 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
             || Object.hasOwn(window.checkpointActionLandings, actionId)) continue;
           const state = window.readCheckpointChase();
           window.checkpointActionLandings[actionId] = { head: state.heads[team], checkpoints: state.progress[team] };
+          // The next marker is one step ahead after a Corner cut, so stop before the held sticks collect it too.
+          if (actionId === "checkpoint-corner-cut") demoModel.round[team].frozenTicks = 100;
         }
       });
     });
@@ -101,7 +102,9 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   await step("Corner cut into the first marker, then clear the remaining checkpoints in order", async function finishCourseACB() {
     await steerTo("b", "left", 11, START_ROW);
     try {
+      // Register the call before the sticks can turn the snake away from the checkpoint.
       await corner.press("Enter");
+      await waitForSlot("b", 1, "pending");
       await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
       await Promise.all([
         host.waitForFunction(() => Boolean(window.checkpointActionLandings["checkpoint-corner-cut"])),
@@ -111,6 +114,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
+    await releaseSnake(host, "b");
     await waitForSlot("b", 1, "spent");
     await progress("b", 1).waitFor();
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),

@@ -144,7 +144,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
 │   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
 │   │   ├── demoView.jsx/.css     # keyboard board (/demo): Double Snake board, keyboard controls and round results
-│   │   ├── tvGameView.jsx/.css   # room board on the TV: a one-row rail with scores, charges and events, then the board
+│   │   ├── tvGameView.jsx/.css   # room board on the TV: the fullscreen board with the floating scoreboard, event pill and controls
 │   │   ├── roundCopy.js          # shared words about a running round (outcome, board label, weather, walls)
 │   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
 │   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results

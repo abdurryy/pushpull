@@ -79,6 +79,7 @@
   --row: .5;
   inset-inline: 0;
   justify-self: center;
+  width: max-content;
 }
 
 /* At the bottom edge the teams' status lines stand on the bar instead of hanging off the screen. */

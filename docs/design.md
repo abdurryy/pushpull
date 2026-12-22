@@ -14,7 +14,7 @@ Read this first. It sums up the rules below without changing them. For the detai
 - **States:** every View that shows data has loading (`StatusMessage` with a sentence; the rest of the screen stays usable), empty and error (with a retry). ([Components](#components))
 - **Shared components first:** check `/components` and the table in [Shared components](#shared-components) before writing your own.
 - **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed, and only the contrast pairs in the Colour table.
-- **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`) except the board during a round, no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
+- **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`) except the board and what floats on it during a round, no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
 - **Controller:** landscape only. Act on `pointerdown`, an instant pressed state, a buzz where supported, confirmation from the TV, big zones, multi-touch by `pointerId`, `touch-action: none`. ([Controller](#controller-phone-landscape), rules 1–10)
 - **Motion:** short (`--duration-fast`, `--duration`), only when something changes, and nothing extra with reduced motion. ([Motion](#motion))
 - **Game events** answer on three channels: picture, TV sound and phone buzz. Effects are short, never cover a head or apple for more than a tick, and never flash more than three times a second. ([Game feel](#game-feel), [Sound](#sound))
@@ -147,7 +147,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Teammates push the same way for four ticks (in sync) | Two team-coloured chevrons, one per teammate, slide together into one bigger chevron beyond the input chevrons, ahead of the head | `sync`: two notes in unison, then the fifth above, a fourth higher for Team B | None |
 | Score changes | The score number pops once | `point`: three rising notes | None |
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
-| Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
+| Last 10 seconds | The timer turns `--color-error` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | `nextMode` (#151): a soft swoosh as the arrows glide, then marimba D5 and A5 as the name rises. The open fifth sounds unfinished, and `go` answers it with a C major chord when the round starts. Once per round, keyed like the reveal, and only on the TV | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
