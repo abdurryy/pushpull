@@ -45,8 +45,8 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       window.stopInSyncWatch = reaction(() => demoModel.ticks, function recordMoveACB() {
         if (!demoModel.playing) return;
         const current = window.readInSync();
-        for (const { actionId, team } of demoModel.events) {
-          if (!actionIds.includes(actionId) || Object.hasOwn(window.inSyncMoves, actionId)) continue;
+        for (const { kind, actionId, team } of demoModel.events) {
+          if (kind !== actionId || !actionIds.includes(actionId) || Object.hasOwn(window.inSyncMoves, actionId)) continue;
           window.inSyncMoves[actionId] = { team, cells: Math.abs(current[team].x - previous[team].x)
             + Math.abs(current[team].y - previous[team].y) };
         }
