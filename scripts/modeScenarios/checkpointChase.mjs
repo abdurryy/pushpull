@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { pressReady } from "./actionChecks.mjs";
 import { CHECKPOINT_COUNT } from "../../src/model/checkpointChaseRules.js";
+import { START_ROW } from "../../src/model/doubleSnakeRules.js";
 import { CHECKPOINT_CHASE } from "../../src/model/roundModes.js";
 
 const neutral = [null, null, null, null];
@@ -10,7 +11,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   const [first, second, third, fourth] = phones;
   const tag = first.getByRole("button", { name: "Tag from here", exact: true });
   const corner = third.getByRole("button", { name: "Corner cut", exact: true });
-  const feed = host.getByRole("list", { name: "Latest events" });
+  const pill = host.getByRole("status", { name: "Latest event" });
   let firstRoundId;
   let firstCourse;
 
@@ -21,7 +22,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
   }
 
   function progress(team, count) {
-    return host.locator(".tv-game-team-" + team).getByText(count + " of " + CHECKPOINT_COUNT + " checkpoints", { exact: true });
+    return host.locator(".tv-scoreboard-" + team).getByText(count + " of " + CHECKPOINT_COUNT + " checkpoints", { exact: true });
   }
 
   async function steerTo(team, direction, x, y) {
@@ -75,38 +76,39 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
       // Queue the call before moving. It confirms when the head reaches the cell before the marker.
       await tag.press("Enter");
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
-      await waitForSlot("a", 0, "spent");
+      await Promise.all([waitForSlot("a", 0, "spent"), pill.getByText("Team A used Tag from here", { exact: true }).waitFor()]);
     } finally {
       await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
-    await feed.getByText("A · Tag from here", { exact: true }).waitFor();
     await progress("a", 1).waitFor();
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-tag"]),
-      { head: { x: 6, y: 6 }, checkpoints: 1 });
+      { head: { x: 4, y: START_ROW }, checkpoints: 1 });
   });
 
   await step("Corner cut into the first marker, then clear the remaining checkpoints in order", async function finishCourseACB() {
-    await steerTo("b", "left", 17, 6);
+    await steerTo("b", "left", 11, START_ROW);
     try {
       await corner.press("Enter");
       await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
-      await host.waitForFunction(() => Boolean(window.checkpointActionLandings["checkpoint-corner-cut"]));
+      await Promise.all([
+        host.waitForFunction(() => Boolean(window.checkpointActionLandings["checkpoint-corner-cut"])),
+        pill.getByText("Team B used Corner cut", { exact: true }).waitFor(),
+      ]);
     } finally {
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
     await waitForSlot("b", 1, "spent");
-    await feed.getByText("B · Corner cut", { exact: true }).waitFor();
     await progress("b", 1).waitFor();
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),
-      { head: { x: 16, y: 5 }, checkpoints: 1 });
+      { head: { x: 10, y: START_ROW - 1 }, checkpoints: 1 });
 
     firstCourse = await host.evaluate(async function readCourseACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
       return demoModel.round.course.b.map(cell => ({ ...cell }));
     });
-    let head = { x: 16, y: 5 };
+    let head = { x: 10, y: START_ROW - 1 };
     for (const target of firstCourse.slice(1)) {
       const direction = target.x === head.x ? (target.y < head.y ? "up" : "down") : (target.x < head.x ? "left" : "right");
       await steerTo("b", direction, target.x, target.y);

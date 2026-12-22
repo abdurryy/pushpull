@@ -214,8 +214,8 @@ async function checkDoubleSnakeFeedback(host, phones) {
       const hintFits = await button.locator(".controller-action-state").evaluate(hint => hint.scrollWidth <= hint.clientWidth);
       assert.equal(hintFits, true);
     }));
-    const feed = host.getByRole("list", { name: "Latest events" });
-    await feed.getByText("A · Dash missed", { exact: true }).waitFor();
+    const pill = host.getByRole("status", { name: "Latest event" });
+    await pill.getByText("Team A missed Dash", { exact: true }).waitFor();
     await caller.waitForFunction(function missedBuzzACB() {
       return window.actionVibrations.some(Number.isFinite);
     });
@@ -255,7 +255,7 @@ async function checkOrchardFeedback(host, phones) {
     await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
     await button.getByText("Missed. Aim together.", { exact: true }).waitFor();
   }));
-  await host.getByRole("list", { name: "Latest events" }).getByText("A · Reel apple missed", { exact: true }).waitFor();
+  await host.getByRole("status", { name: "Latest event" }).getByText("Team A missed Reel apple", { exact: true }).waitFor();
   await reel.and(caller.locator('[data-action-state="ready"]')).waitFor();
 
   const session = await caller.context().newCDPSession(caller);
@@ -1098,8 +1098,8 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForFunction(function weatherReadyACB() {
       return window.myModel.weatherPromiseState.data?.city?.name === "Stockholm";
     });
-    // Round 1 keeps its clear weather. Clear weather changes nothing, so the rail names no weather (#137).
-    assert.equal(await host.locator(".tv-game-condition").count(), 0);
+    // Round 1 keeps its clear weather. Clear weather changes nothing, so the board names no weather (#137).
+    assert.equal(await host.getByRole("img", { name: /Rain|Night/ }).count(), 0);
     // The board shows each teammate's push by the snake's head. The room model has the same four sticks.
     await waitForRoomSticks(host, ["left", "right", "up", "down"]);
   });
@@ -1134,9 +1134,7 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("Double Snake starts in a moment…", { exact: true }).waitFor();
     await roundLabel(host, 2).waitFor();
     // The Stockholm forecast arrived during Round 1, so Round 2 plays in its rain at night.
-    const weather = host.locator(".tv-game-condition");
-    await weather.filter({ hasText: "Rain" }).waitFor();
-    await weather.filter({ hasText: "Night" }).waitFor();
+    await host.getByRole("img", { name: /Rain.*Night/ }).waitFor();
     await expectScore(host, 0, 1);
     // Hold opposite directions for the reload check. The first direction follows the snake's heading.
     await holdStick(phones[1], "right");

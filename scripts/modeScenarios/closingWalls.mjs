@@ -10,7 +10,7 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
   const tuck = first.getByRole("button", { name: "Tuck tail", exact: true });
   const thirdHold = third.getByRole("button", { name: "Hold wall", exact: true });
   const fourthHold = fourth.getByRole("button", { name: "Hold wall", exact: true });
-  const feed = host.getByRole("list", { name: "Latest events" });
+  const pill = host.getByRole("status", { name: "Latest event" });
   let firstRoundId;
 
   function waitForSlot(team, index, state) {
@@ -46,18 +46,17 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
   });
 
   await step("Show the warning and trim Team A's tail with matching inward sticks", async function tuckTailACB() {
-    await host.getByText(/^Walls close in/).waitFor();
+    await host.getByText(/^Walls close in/).first().waitFor();
     const lengthBefore = await host.evaluate(() => window.readClosingWalls().round.a.body.length);
     try {
       await tuck.press("Enter");
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
       await waitForRoomSticks(host, ["right", "right", null, null]);
-      await waitForSlot("a", 0, "spent");
+      await Promise.all([waitForSlot("a", 0, "spent"), pill.getByText("Team A used Tuck tail", { exact: true }).waitFor()]);
     } finally {
       await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
-    await feed.getByText("A · Tuck tail", { exact: true }).waitFor();
     assert.equal(await host.evaluate(() => window.readClosingWalls().round.a.body.length), lengthBefore - 1);
   });
 

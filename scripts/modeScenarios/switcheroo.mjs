@@ -31,12 +31,9 @@ function waitForStep(host, tick) {
 function checkLayout(host) {
   return host.evaluate(function layoutACB() {
     const board = document.querySelector(".tv-game-arena").getBoundingClientRect();
-    const cues = Array.from(document.querySelectorAll(".tv-game-flip"));
-    return cues.length === 2 && cues.every(function fitsCB(cue) {
-      const area = cue.getBoundingClientRect();
-      return area.left >= 0 && area.right <= innerWidth && area.bottom <= board.top
-        && cue.scrollWidth <= cue.clientWidth;
-    }) && board.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight;
+    const [left, right] = Array.from(document.querySelectorAll(".tv-scoreboard-status"), cue => cue.getBoundingClientRect());
+    return left.left >= 0 && left.right <= right.left && right.right <= innerWidth && Math.max(left.bottom, right.bottom) <= innerHeight
+      && board.top >= 0 && board.bottom <= innerHeight + 1 && document.documentElement.scrollHeight <= innerHeight;
   });
 }
 
@@ -66,12 +63,12 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       waitForBoardCue("↔↕ Bo in 2s"),
       ...[...next, ...partnerNext].map(status => status.waitFor()),
     ]);
-    assert.ok(await checkLayout(host), "Both cues fit above the board at 1920×1080");
+    assert.ok(await checkLayout(host), "Both cues and the whole board fit at 1920×1080");
     await capture(host, "first-warning-tv");
     await teamA.getByText(/Ada flips in 1s/).waitFor();
     await Promise.all([
-      teamA.getByText("Ada · all directions reversed", { exact: true }).waitFor(),
-      teamB.getByText("Bo · all directions reversed", { exact: true }).waitFor(),
+      teamA.getByText("Ada · reversed", { exact: true }).waitFor(),
+      teamB.getByText("Bo · reversed", { exact: true }).waitFor(),
       phoneStatus(ada).filter({ hasText: "All your directions are reversed." }).waitFor(),
       phoneStatus(bo).filter({ hasText: "All your directions are reversed." }).waitFor(),
       ...[max, kim].map(phone => phoneStatus(phone).filter({ hasText: "All your teammate’s directions are reversed." }).waitFor()),
@@ -152,18 +149,16 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
       phoneStatus(kim).filter({ hasText: /Your (directions|teammate’s directions) reverse next./ }).waitFor(),
       host.waitForFunction(() => [...window.drawnFlipCues].some(text => /^↔↕ Max in [12]s$/.test(text))),
     ]);
-    assert.ok(await teamA.getByText("Ada · all directions reversed", { exact: true }).isVisible());
-    assert.ok(await teamB.getByText("Bo · all directions reversed", { exact: true }).isVisible());
-    assert.ok(await checkLayout(host), "The current and upcoming players fit above the board at 1366×635");
+    assert.ok(await checkLayout(host), "Both cues and the whole board fit at 1366×635");
     await waitForActionState(bo, pass, "spent");
-    const passEvent = host.getByRole("list", { name: "Latest events" }).getByText("B · Pass the flip", { exact: true });
+    const passEvent = host.getByRole("status", { name: "Latest event" }).getByText("Team B used Pass the flip", { exact: true });
     await passEvent.waitFor();
     assert.equal(await passEvent.count(), 1);
-    await teamB.getByText(/Bo flips in/).waitFor();
+    await teamB.getByText(/Flip passed · Bo in/).waitFor();
     await capture(host, "second-warning-laptop");
     await Promise.all([
-      teamA.getByText("Max · all directions reversed", { exact: true }).waitFor(),
-      teamB.getByText("Bo · all directions reversed", { exact: true }).waitFor(),
+      teamA.getByText("Max · reversed", { exact: true }).waitFor(),
+      teamB.getByText("Bo · reversed", { exact: true }).waitFor(),
       phoneStatus(max).filter({ hasText: "All your directions are reversed." }).waitFor(),
       phoneStatus(bo).filter({ hasText: "All your directions are reversed." }).waitFor(),
     ]);

@@ -10,7 +10,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
   const [first, second, third, fourth] = phones;
   const hook = first.getByRole("button", { name: "Edge hook", exact: true });
   const slipstream = third.getByRole("button", { name: "Slipstream", exact: true });
-  const feed = host.getByRole("list", { name: "Latest events" });
+  const pill = host.getByRole("status", { name: "Latest event" });
   const release = () => Promise.all(phones.map(phone => phone.mouse.up()));
   let roundId;
 
@@ -45,9 +45,8 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
   await step("Expire Edge hook when the team leaves both sticks idle", async function deniedACB() {
     await hook.press("Enter");
     await waitForSlot("a", 0, "pending");
-    await waitForSlot("a", 0, "cooldown");
-    await hook.locator('[data-feedback="denied"]').waitFor();
-    await feed.getByText("A · Edge hook missed", { exact: true }).waitFor();
+    await Promise.all([waitForSlot("a", 0, "cooldown"), hook.locator('[data-feedback="denied"]').waitFor(),
+      pill.getByText("Team A missed Edge hook", { exact: true }).waitFor()]);
     await waitForSlot("a", 0, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
   });
@@ -61,7 +60,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
         demoModel.round = {
           ...demoModel.round,
           a: { heading: "left", body: [0, 1, 2, 3].map(x => ({ x, y: 5 })) },
-          b: { heading: "up", body: [0, 1, 2].map(y => ({ x: 12, y })) },
+          b: { heading: "up", body: [0, 1, 2].map(y => ({ x: 8, y })) },
           apple: { x: columns - 1, y: 4 },
         };
       });
@@ -74,13 +73,13 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
         holdStick(third, "up"), holdStick(fourth, "up"),
       ]);
       await waitForRoomSticks(host, ["up", "up", "up", "up"]);
-      await Promise.all([waitForSlot("a", 0, "spent"), waitForSlot("b", 1, "spent")]);
+      // One event at a time: the newest of the two calls is in the pill.
+      await Promise.all([waitForSlot("a", 0, "spent"), waitForSlot("b", 1, "spent"),
+        pill.getByText(/^Team (A used Edge hook|B used Slipstream)$/).waitFor()]);
     } finally {
       await release();
     }
     await waitForRoomSticks(host, neutral);
-    await feed.getByText("A · Edge hook", { exact: true }).waitFor();
-    await feed.getByText("B · Slipstream", { exact: true }).waitFor();
     const events = await host.evaluate(function roomEventsACB() {
       return Object.values(window.roomModel.liveRoundActions.events ?? {}).filter(event => event?.kind && event.kind === event.actionId);
     });
@@ -91,9 +90,9 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
     });
     assert.equal(heads.a.x, COLUMNS - 1, "Edge hook wraps horizontally before the turn");
     assert.equal(heads.heading, "up");
-    assert.equal(heads.b.x, 12);
+    assert.equal(heads.b.x, 8);
     assert.ok(heads.b.y <= ROWS - 2 && heads.b.y >= ROWS - 4, "Slipstream crosses and takes its extra step");
-    await capture(host, "wraparound-action-feed");
+    await capture(host, "wraparound-action-pill");
   });
 
   await step("Award the timeout win and reset the charges on replay", async function replayACB() {

@@ -10,7 +10,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
   const [first, second, third, fourth] = phones;
   const echo = first.getByRole("button", { name: "Echo step", exact: true });
   const unison = phone => phone.getByRole("button", { name: "Unison", exact: true });
-  const feed = host.getByRole("list", { name: "Latest events" });
+  const pill = host.getByRole("status", { name: "Latest event" });
   let firstRoundId;
   let roster;
 
@@ -66,7 +66,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
 
       await holdStick(second, "up");
       await waitForRoomSticks(host, ["right", "up", null, null]);
-      await host.getByText("Sticks point different ways.", { exact: true }).waitFor();
+      await host.getByText("Different directions.", { exact: true }).waitFor();
       await checkStopped();
 
       await second.mouse.up();
@@ -75,8 +75,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       const startX = await host.evaluate(() => window.readInSync().a.x);
       await host.waitForFunction(x => window.readInSync().a.x > x, startX);
       await echo.press("Enter");
-      await waitForSlot("a", 0, "spent");
-      await feed.getByText("A · Echo step", { exact: true }).waitFor();
+      await Promise.all([waitForSlot("a", 0, "spent"), pill.getByText("Team A used Echo step", { exact: true }).waitFor()]);
     } finally {
       await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
@@ -89,8 +88,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       await Promise.all([holdStick(third, "left"), holdStick(fourth, "left")]);
       await waitForRoomSticks(host, [null, null, "left", "left"]);
       await Promise.all([unison(third).press("Enter"), unison(fourth).press("Enter")]);
-      await waitForSlot("b", 1, "spent");
-      await feed.getByText("B · Unison", { exact: true }).waitFor();
+      await Promise.all([waitForSlot("b", 1, "spent"), pill.getByText("Team B used Unison", { exact: true }).waitFor()]);
     } finally {
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }

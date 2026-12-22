@@ -80,7 +80,7 @@ async function reelAnApple(room) {
     return count;
   });
   await callAction(room, { label: "Reel apple", sticks: ["right", "right", null, null], pressFirst: true });
-  await room.host.locator(".tv-game-team-a").getByText(goal + " of 5 apples", { exact: true }).waitFor();
+  await room.host.locator(".tv-scoreboard-a").getByText(goal + " of 5 apples", { exact: true }).waitFor();
 }
 
 async function finishRace(host, roundNumber) {
@@ -117,7 +117,7 @@ export async function playOrchardCrates({ host, phones, step, holdStick, waitFor
         demoModel.round = {
           ...demoModel.round,
           a: { heading, body: [1, 2, 3].map(distance => ({ x: x + back * distance, y })) },
-          b: { heading: "left", body: [19, 20, 21].map(x => ({ x, y: otherRow })) },
+          b: { heading: "left", body: [13, 14, 15].map(x => ({ x, y: otherRow })) },
         };
       });
       return heading;
@@ -130,7 +130,7 @@ export async function playOrchardCrates({ host, phones, step, holdStick, waitFor
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     assert.equal(await host.evaluate(() => window.readOrchardCrate()), null);
-    await host.getByRole("list", { name: "Latest events" }).getByText("A · Crate: Sprint", { exact: true }).waitFor();
+    await host.getByRole("status", { name: "Latest event" }).getByText("Team A got Sprint back", { exact: true }).waitFor();
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
   });
   await step("Finish the crate race and reset the next round", async function replayPilotACB() {

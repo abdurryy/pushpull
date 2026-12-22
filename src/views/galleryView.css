@@ -142,6 +142,15 @@
   font-size: var(--tv-score);
 }
 
+/* The bar is made for a TV, so on a narrow window it scrolls sideways inside its own box. */
+.gallery-tv-scoreboards {
+  display: grid;
+  justify-content: start;
+  gap: var(--space-7);
+  padding-block-end: var(--space-6);
+  overflow-x: auto;
+}
+
 .gallery-board {
   position: relative;
 }

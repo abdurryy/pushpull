@@ -23,7 +23,7 @@ export async function callAction({ host, phones, holdStick, waitForRoomSticks },
     await waitForRoomSticks(host, sticks);
     if (!pressFirst) await press();
     await Promise.all([
-      host.getByRole("list", { name: "Latest events" }).getByText(team.toUpperCase() + " · " + label, { exact: true }).waitFor(),
+      host.getByRole("status", { name: "Latest event" }).getByText("Team " + team.toUpperCase() + " used " + label, { exact: true }).waitFor(),
       ...callers.map(index => waitForActionState(phones[index], label, state)),
     ]);
   } finally {
