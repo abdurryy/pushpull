@@ -41,7 +41,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
       const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
       runInAction(() => { demoModel.round.pickups.a = 2; });
     });
-    const apples = host.locator(".tv-game-team-a");
+    const apples = host.locator(".tv-scoreboard-a");
     await apples.getByText("2 of 5 apples", { exact: true }).waitFor();
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
@@ -86,7 +86,7 @@ async function reelAnApple(room) {
     return count;
   });
   await callAction(room, { label: "Reel apple", sticks: ["right", "right", null, null], pressFirst: true });
-  await room.host.locator(".tv-game-team-a").getByText(goal + " of 5 apples", { exact: true }).waitFor();
+  await room.host.locator(".tv-scoreboard-a").getByText(goal + " of 5 apples", { exact: true }).waitFor();
 }
 
 async function finishRace(host, roundNumber) {
@@ -123,7 +123,7 @@ export async function playOrchardCrates({ host, phones, step, holdStick, waitFor
         demoModel.round = {
           ...demoModel.round,
           a: { heading, body: [1, 2, 3].map(distance => ({ x: x + back * distance, y })) },
-          b: { heading: "left", body: [19, 20, 21].map(x => ({ x, y: otherRow })) },
+          b: { heading: "left", body: [13, 14, 15].map(x => ({ x, y: otherRow })) },
         };
       });
       return heading;
@@ -136,7 +136,7 @@ export async function playOrchardCrates({ host, phones, step, holdStick, waitFor
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     assert.equal(await host.evaluate(() => window.readOrchardCrate()), null);
-    await host.getByRole("list", { name: "Latest events" }).getByText("A · Crate: Sprint", { exact: true }).waitFor();
+    await host.getByRole("status", { name: "Latest event" }).getByText("Team A got Sprint back", { exact: true }).waitFor();
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
   });
   await step("Finish the crate race and reset the next round", async function replayPilotACB() {

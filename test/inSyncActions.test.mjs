@@ -1,6 +1,7 @@
 // Model tests: In Sync actions keep the shared timing and charge rules.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { START_ROW } from "../src/model/doubleSnakeRules.js";
 import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
 import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode } from "../src/model/roundModes.js";
@@ -11,7 +12,7 @@ const together = ["right", "right", null, null];
 
 function board() {
   const round = mode.setup({ a: 2, b: 3 }, () => 0);
-  return { ...round, apple: { x: 8, y: 8 }, box: null, boxCooldown: 10 };
+  return { ...round, apple: { x: 7, y: 6 }, box: null, boxCooldown: 10 };
 }
 
 function press(actionId, seat = "a1", id = seat) {
@@ -33,7 +34,7 @@ test("Echo step gives one extra step while both teammates keep their agreed dire
   assert.deepEqual(accepted.map(event => event.actionId), [ECHO_STEP]);
   assert.equal(roundActionSnapshot(state, 1, []).a[0].state, "spent");
   const after = step(before, together, accepted);
-  assert.deepEqual(after.a.body[0], { x: x + 2, y: 6 });
+  assert.deepEqual(after.a.body[0], { x: x + 2, y: START_ROW });
   const oneStick = ["right", null, null, null];
   const repeated = advance(after, oneStick, [press(ECHO_STEP, "a1", "second-tap")], 2, state);
   assert.deepEqual(repeated.accepted, []);
@@ -70,7 +71,7 @@ test("Unison needs two distinct seats on time and matching directions", function
   const timely = advance(round, together, [other], 2, start.state);
   assert.deepEqual(timely.accepted.map(event => event.actionId), [UNISON]);
   assert.equal(timely.state.a[1].charges, 0);
-  assert.deepEqual(step(round, together, timely.accepted).a.body[0], { x: round.a.body[0].x + 2, y: 6 });
+  assert.deepEqual(step(round, together, timely.accepted).a.body[0], { x: round.a.body[0].x + 2, y: START_ROW });
 
   const sameSeat = advance(round, together, [first, press(UNISON, "a1", "second-tap")], 2, start.state);
   const missed = advance(round, together, [other], 1 + CALL_WINDOW_TICKS, sameSeat.state);
@@ -84,9 +85,9 @@ test("Unison needs two distinct seats on time and matching directions", function
 
 test("both teams' Unison extra steps check collisions together and preserve an earlier apple", function () {
   const round = board();
-  round.a.body = [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }];
-  round.b.body = [{ x: 8, y: 6 }, { x: 9, y: 6 }, { x: 10, y: 6 }];
-  round.apple = { x: 5, y: 6 };
+  round.a.body = [{ x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }];
+  round.b.body = [{ x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 }];
+  round.apple = { x: 4, y: 4 };
   const racing = ["right", "right", "left", "left"];
   const calls = ["a1", "a2", "b1", "b2"].map(seat => press(UNISON, seat));
   const { accepted, state } = advance(round, racing, calls);
@@ -101,7 +102,7 @@ test("both teams' Unison extra steps check collisions together and preserve an e
 
 test("Echo step uses the ordinary crash rule when both teammates hold toward a wall", function () {
   const round = board();
-  round.a.body = [{ x: 0, y: 6 }, { x: 1, y: 6 }, { x: 2, y: 6 }];
+  round.a.body = [{ x: 0, y: 4 }, { x: 1, y: 4 }, { x: 2, y: 4 }];
   round.lastAgreed.a = "left";
   const inputs = ["left", "left", null, null];
   const { accepted, state } = advance(round, inputs, [press(ECHO_STEP)]);

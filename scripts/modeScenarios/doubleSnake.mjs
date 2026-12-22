@@ -59,17 +59,19 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await Promise.all([holdStick(first, "right"), holdStick(second, "right"), holdStick(third, "left"), holdStick(fourth, "left")]);
       await waitForRoomSticks(host, ["right", "right", "left", "left"]);
       await Promise.all([dash.press("Enter"), blueDash.press("Enter")]);
-      await host.waitForFunction(() => Object.keys(window.dashTicks).length === 2);
+      // The TV names the action and the team in words, so a muted TV with reduced motion still says what happened.
+      // The pill shows one event at a time: the newest of the two calls.
+      const pill = host.getByRole("status", { name: "Latest event" });
+      await Promise.all([
+        host.waitForFunction(() => Object.keys(window.dashTicks).length === 2),
+        pill.getByText(/^Team [AB] used Dash$/).waitFor(),
+      ]);
       await Promise.all([first, second, third, fourth].map(phone => phone.mouse.up()));
       await slot("spent");
       assert.equal(await eventCount(), 2);
       const ticks = await host.evaluate(() => window.dashTicks);
       assert.ok(Math.abs(ticks.a - ticks.b) <= 1, "Both Dashes land within one tick of each other");
       console.log(ticks.a === ticks.b ? "    Both Dashes landed on tick " + ticks.a : "    Dashes landed on ticks " + ticks.a + " and " + ticks.b);
-      // The TV names the action and the team in words, so a muted TV with reduced motion still says what happened.
-      const feed = host.getByRole("list", { name: "Latest events" });
-      await feed.getByText("A · Dash", { exact: true }).waitFor();
-      await feed.getByText("B · Dash", { exact: true }).waitFor();
       await capture(host, "both-teams-dash");
       await host.emulateMedia({ reducedMotion: "reduce" });
       await capture(host, "both-teams-dash-reduced-motion");
@@ -106,8 +108,8 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
           ...demoModel.round,
           a: { heading: "up", body: [0, 1, 2, 3].map(y => ({ x: 2, y })), growth: 2 },
           b: { heading: "up", body: Array.from({ length: rows }, (_, y) => ({ x: startX, y })), growth: 1 },
-          apple: { x: 22, y: 11 },
-          box: { x: 20, y: 10 },
+          apple: { x: 14, y: 8 },
+          box: { x: 12, y: 7 },
         };
       });
     }, { rows: ROWS, startX: start.body[0].x });

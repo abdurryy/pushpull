@@ -143,7 +143,7 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
   if (eater) {
     // Count from next.pickups, which already has the crashed team's apples reset.
     next.pickups[eater] += 1;
-    next.stepEvents.push({ kind: "eat", team: eater, ...next[eater].body[0] });
+    next.stepEvents.push({ kind: "eat", team: eater, ...next[eater].body[0], amount: 1 });
     if (next.pickups[eater] >= WINNING_PICKUPS) {
       return finishRound(next, eater, { kind: "orchardFive", pickups: next.pickups });
     }

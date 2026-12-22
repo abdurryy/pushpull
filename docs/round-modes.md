@@ -193,7 +193,7 @@ For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7
 
 ## Closing Walls
 
-Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 24 × 12. Every 18 ticks the safe rectangle loses one cell from each edge, down to 18 × 6. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a respawn and length reset. Both teams are checked together. An apple outside the new rectangle respawns inside it.
+Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 16 × 9. Every 18 ticks the safe rectangle loses one cell from each edge, down to 12 × 5. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a respawn and length reset. Both teams are checked together. An apple outside the new rectangle respawns inside it.
 
 - **Tuck tail** (`walls-tuck-tail`). During the warning, both sticks point the same way toward the centre. The action trims one segment before movement if the snake is longer than two cells.
 - **Hold wall** (`walls-hold-wall`). Both teammates tap near the end of the warning (the last three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.

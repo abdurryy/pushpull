@@ -11,6 +11,8 @@ import { TeamSnake } from "./teamSnake.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
+import { TvScoreboard } from "./tvScoreboard.jsx";
+import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
@@ -32,7 +34,7 @@ const SAMPLE_SNAKES = [
   { team: "a", heading: "right", looking: "down", body: [{ x: 7, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 5 }, { x: 5, y: 6 }, { x: 5, y: 7 }] },
   { team: "b", heading: "left", torn: true, body: [{ x: 13, y: 6 }, { x: 14, y: 6 }, { x: 15, y: 6 }, { x: 15, y: 5 }] },
 ];
-const SAMPLE_APPLES = [{ x: 10, y: 5 }, { x: 11, y: 9 }];
+const SAMPLE_APPLES = [{ x: 10, y: 5 }, { x: 11, y: 8 }];
 const SAMPLE_BOX = { x: 9, y: 7 };
 const LUCKY_SAMPLES = {
   growth: { amount: 3 },
@@ -56,11 +58,11 @@ const STEPS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 // Moves a sample snake one cell forward, wrapping at the edges, so the gallery can show the glide between ticks.
 // A crashed snake stays where it hit, as it does at the end of a real round.
-function stepSnakeCB(snake) {
+function stepSnake(snake, columns, rows) {
   if (snake.crashed) return snake;
   const [dx, dy] = STEPS[snake.heading];
   const head = snake.body[0];
-  const next = { x: (head.x + dx + 20) % 20, y: (head.y + dy + 12) % 12 };
+  const next = { x: (head.x + dx + columns) % columns, y: (head.y + dy + rows) % rows };
   return { ...snake, body: [next, ...snake.body.slice(0, -1)] };
 }
 
@@ -134,8 +136,8 @@ function renderModeStillCB(mode) {
 // One still board per mode objective (#148), with the display data the model passes in a round.
 // Each symbol has its own shape, so cover the colours and every one should still be clear.
 const START_SNAKES = [
-  { team: "a", heading: "right", body: [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }] },
-  { team: "b", heading: "left", body: [{ x: 19, y: 6 }, { x: 20, y: 6 }, { x: 21, y: 6 }] },
+  { team: "a", heading: "right", body: [{ x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }] },
+  { team: "b", heading: "left", body: [{ x: 12, y: 4 }, { x: 13, y: 4 }, { x: 14, y: 4 }] },
 ];
 const OBJECTIVE_STILLS = [
   {
@@ -144,15 +146,15 @@ const OBJECTIVE_STILLS = [
     symbol: "Next checkpoint: filled ring in aim brackets. Later ones: small dashed rings.",
     board: {
       snakes: [
-        { team: "a", heading: "up", body: [{ x: 7, y: 5 }, { x: 7, y: 6 }, { x: 6, y: 6 }, { x: 5, y: 6 }] },
+        { team: "a", heading: "up", body: [{ x: 5, y: 4 }, { x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }] },
         START_SNAKES[1],
       ],
       checkpoints: [
-        { team: "a", number: 2, label: "A2", active: true, x: 7, y: 3 },
-        { team: "a", number: 3, label: "A3", active: false, x: 10, y: 3 },
-        { team: "b", number: 1, label: "B1", active: true, x: 16, y: 6 },
-        { team: "b", number: 2, label: "B2", active: false, x: 16, y: 3 },
-        { team: "b", number: 3, label: "B3", active: false, x: 13, y: 3 },
+        { team: "a", number: 2, label: "A2", active: true, x: 5, y: 2 },
+        { team: "a", number: 3, label: "A3", active: false, x: 7, y: 2 },
+        { team: "b", number: 1, label: "B1", active: true, x: 10, y: 4 },
+        { team: "b", number: 2, label: "B2", active: false, x: 10, y: 2 },
+        { team: "b", number: 3, label: "B3", active: false, x: 8, y: 2 },
       ],
     },
   },
@@ -162,19 +164,19 @@ const OBJECTIVE_STILLS = [
     symbol: "Closed cells: dense hatching. Closing next: light hatching inside the dashed line.",
     board: {
       snakes: [
-        { team: "a", heading: "right", body: [{ x: 6, y: 5 }, { x: 5, y: 5 }, { x: 4, y: 5 }] },
-        { team: "b", heading: "left", body: [{ x: 17, y: 7 }, { x: 18, y: 7 }, { x: 19, y: 7 }] },
+        { team: "a", heading: "right", body: [{ x: 5, y: 3 }, { x: 4, y: 3 }, { x: 3, y: 3 }] },
+        { team: "b", heading: "left", body: [{ x: 10, y: 5 }, { x: 11, y: 5 }, { x: 12, y: 5 }] },
       ],
-      apples: [{ x: 12, y: 4 }],
-      safeArea: { left: 1, top: 1, right: 22, bottom: 10 },
-      nextSafeArea: { left: 2, top: 2, right: 21, bottom: 9 },
+      apples: [{ x: 8, y: 3 }],
+      safeArea: { left: 1, top: 1, right: 14, bottom: 7 },
+      nextSafeArea: { left: 2, top: 2, right: 13, bottom: 6 },
     },
   },
   {
     id: "hot-loose",
     name: "Hot Apple, loose",
     symbol: "The apple to grab has a wavy heat line on each side.",
-    board: { snakes: START_SNAKES, apples: [{ x: 11, y: 6, kind: "hot" }] },
+    board: { snakes: START_SNAKES, apples: [{ x: 7, y: 4, kind: "hot" }] },
   },
   {
     id: "hot-carried",
@@ -182,7 +184,7 @@ const OBJECTIVE_STILLS = [
     symbol: "A white badge by the carrier's head has a ring that empties while the carrier stands still.",
     board: {
       snakes: [
-        { team: "a", heading: "right", body: [{ x: 9, y: 6 }, { x: 8, y: 6 }, { x: 7, y: 6 }, { x: 6, y: 6 }] },
+        { team: "a", heading: "right", body: [{ x: 6, y: 4 }, { x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
         START_SNAKES[1],
       ],
       appleHold: { team: "a", ticksLeft: 4, limit: 6 },
@@ -192,7 +194,7 @@ const OBJECTIVE_STILLS = [
     id: "crate",
     name: "Orchard Sprint crate",
     symbol: "The action crate shows a return arrow, the Lucky Box a question mark.",
-    board: { snakes: START_SNAKES, apples: [{ x: 14, y: 4 }], box: { x: 11, y: 8, kind: "refill" } },
+    board: { snakes: START_SNAKES, apples: [{ x: 9, y: 2 }], box: { x: 7, y: 6, kind: "refill" } },
   },
 ];
 
@@ -219,7 +221,29 @@ const SCORECARD_TEAMS = {
   b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
 };
 
-// The round scoreboard on the TV in each state it reads differently (#144): a lead, a tie, the warning clock,
+// The room game's floating scoreboard (#616): each action state, a mode's line per team, and the red last seconds.
+const TV_SLOTS = {
+  a: [
+    { id: "dash", label: "Dash", icon: "bolt", charges: 0, state: "spent" },
+    { id: "shed", label: "Shed", icon: "content_cut", charges: 1, state: "cooldown" },
+    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+  ],
+  b: [
+    { id: "dash", label: "Dash", icon: "bolt", charges: 1, state: "ready" },
+    { id: "shed", label: "Shed", icon: "content_cut", charges: 0, state: "spent" },
+    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+  ],
+};
+const TV_SCOREBOARDS = [
+  { id: "playing", seconds: 42, warning: false, status: {} },
+  { id: "race", seconds: 7, warning: true, status: { a: "2 of 5 apples", b: "4 of 5 apples" } },
+];
+
+function renderTvScoreboardCB({ id, ...sample }) {
+  return <TvScoreboard key={id} score={{ a: 2, b: 1 }} slots={TV_SLOTS} title="Round 4 of 5" {...sample} />;
+}
+
+// The keyboard board's score bar in each state it reads differently (#144): a lead, a tie, the warning clock,
 // the race modes' counts, a hold, and a round that stopped without a clock.
 const SCOREBOARD_SAMPLES = {
   Leading: { scoreA: 3, scoreB: 1, title: "Double Snake · Round 2", secondsLeft: 42 },
@@ -394,8 +418,8 @@ export function GalleryView(props) {
   function retryACB() { setRetryKind("loading"); }
   function showSavedACB() { props.onShowNotification("Profile saved."); }
   function showLongNotificationACB() { props.onShowNotification("Test stopped. The TV room is still open."); }
-  function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5 }); }
-  function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 9 }); }
+  function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5, amount: 1 }); }
+  function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 8, amount: 1 }); }
   // The effect goes where Team B's head is now, which moves after Step snakes.
   function crashACB() {
     const head = snakes.find(isTeamBCB).body[0];
@@ -469,6 +493,7 @@ export function GalleryView(props) {
   }
 
   function toggleSoundACB() { setSoundOff(!soundOff); }
+  function stepSnakeCB(snake) { return stepSnake(snake, props.columns, props.rows); }
   function stepSnakesACB() { setSnakes(snakes.map(stepSnakeCB)); }
   function weatherClickACB(event) { setWeatherName(event.currentTarget.dataset.weather); }
 
@@ -555,7 +580,7 @@ export function GalleryView(props) {
   // draws it (#272). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
   function playAction(action, team) {
     const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
-    addEvent(props.actionEvent(action, team, body));
+    addEvent({ ...props.actionEvent(action, team, body), actionId: action });
   }
   function actionClickACB(event) {
     const { action, label } = event.currentTarget.dataset;
@@ -567,7 +592,7 @@ export function GalleryView(props) {
     const teams = boardTeam === "both" ? ["a", "b"] : [boardTeam];
     teams.forEach(function playForTeamCB(team) { playAction(action, team); });
     setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
-    // Written out too, as on the TV's event feed, so the preview says what happened with sound off and reduced motion.
+    // Written out too, so the preview says what happened with sound off and reduced motion.
     // The count changes on every press, so a screen reader announces a repeated action too.
     const text = BOARD_TEAMS[boardTeam] + " used " + label + ".";
     setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
@@ -625,7 +650,9 @@ export function GalleryView(props) {
     <>
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scoreboard">
         <h3 id="gallery-scoreboard">Scoreboard</h3>
-        <p className="gallery-note">The score bar above the board. A tie says "Tied" in words, and the clock turns to a warning in the last 10 seconds.</p>
+        <p className="gallery-note">The room game's bar floats on the board. A used action is crossed out, one that is cooling down is dimmed. The event pill under it appears when you press an effect or action button further down.</p>
+        <div className="gallery-tv-scoreboards">{TV_SCOREBOARDS.map(renderTvScoreboardCB)}</div>
+        <p className="gallery-note">The score bar above the keyboard board. A tie says "Tied" in words, and the clock turns to a warning in the last 10 seconds.</p>
         <div className="gallery-row" role="group" aria-label="Scoreboard state">
           {Object.keys(SCOREBOARD_SAMPLES).map(renderScoreboardButtonCB)}
         </div>
@@ -816,11 +843,12 @@ export function GalleryView(props) {
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
         <h4>Mode actions on the board</h4>
-        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the line below the buttons names the action, like the TV's event feed.</p>
+        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the event pill below the buttons still names the action, as on the TV.</p>
         <div className="gallery-row" role="group" aria-label="Acting team">
           {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
         <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
+        <EventPill events={events} actions={props.modes.flatMap(function actionsCB(mode) { return mode.actions; })} />
         <p className="gallery-note" role="status">
           {lastBoardAction.count > 0 && lastBoardAction.text + " Preview " + lastBoardAction.count + "."}
         </p>

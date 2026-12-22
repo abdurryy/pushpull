@@ -43,7 +43,7 @@ test("Dash waits for matching sticks, works on the last tick of its window and s
   assert.equal(waiting.slots[0].charges, 1);
   const dashed = tick(waiting, 2, ["right", "right", "left", "left"], [press]);
   assert.deepEqual(dashed.accepted.map(({ kind, team }) => [kind, team]), [["dash", "a"]]);
-  assert.equal(dashed.round.a.body[0].x, 6);
+  assert.equal(dashed.round.a.body[0].x, 5);
   assert.equal(dashed.round.b.body[0].x, TEAM_B_START_X - 1);
   assert.equal(dashed.slots[0].charges, 0);
   assert.deepEqual(tick(dashed, 3, right, [press]).accepted, []);
@@ -54,7 +54,7 @@ test("an expired request and a repeated press preserve the charge", () => {
   const waiting = tick(setup(), 1, idle, [press]);
   const stillWaiting = tick(waiting, 2, idle, [press]);
   const expired = tick(stillWaiting, 1 + CALL_WINDOW_TICKS, right, [press]);
-  assert.equal(expired.round.a.body[0].x, 5);
+  assert.equal(expired.round.a.body[0].x, 4);
   assert.equal(expired.slots[0].state, "cooldown");
   assert.equal(expired.slots[0].charges, 1);
   assert.deepEqual(expired.accepted, []);
@@ -62,18 +62,18 @@ test("an expired request and a repeated press preserve the charge", () => {
 
 test("a rainy Dash checks both steps for pickups while the other snake moves once", () => {
   const game = setup();
-  game.round.box = { x: 5, y: 6 };
-  game.round.apple = { x: 6, y: 6 };
+  game.round.box = { x: 4, y: 4 };
+  game.round.apple = { x: 5, y: 4 };
   const { round } = tick(game, 1, ["right", "right", "left", "left"], [tap("dash")], { wet: true });
-  assert.equal(round.a.body[0].x, 6);
+  assert.equal(round.a.body[0].x, 5);
   assert.equal(round.b.body[0].x, TEAM_B_START_X - 1);
-  assert.deepEqual(round.stepEvents.map(({ kind, x }) => [kind, x]), [["luckyGain", 5], ["eat", 6]]);
+  assert.deepEqual(round.stepEvents.map(({ kind, x }) => [kind, x]), [["luckyGain", 4], ["eat", 5]]);
   assert.equal(round.stepEvents[0].outcome, "growth");
 });
 
 test("both teams can Dash together and tie on the second cell in rain", () => {
   const game = setup();
-  game.round.b.body = [{ x: 8, y: 6 }, { x: 9, y: 6 }, { x: 10, y: 6 }];
+  game.round.b.body = [{ x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 }];
   const { round, accepted } = tick(game, 1, ["right", "right", "left", "left"],
     [tap("dash"), tap("dash", "b2")], { wet: true });
   assert.deepEqual(accepted.map(({ team }) => team), ["a", "b"]);
@@ -84,7 +84,7 @@ test("both teams can Dash together and tie on the second cell in rain", () => {
 
 test("an agreed Dash still crashes into a rival who has finished moving", () => {
   const game = setup();
-  game.round.b.body = [{ x: 6, y: 5 }, { x: 7, y: 5 }, { x: 8, y: 5 }];
+  game.round.b.body = [{ x: 5, y: 3 }, { x: 6, y: 3 }, { x: 7, y: 3 }];
   const { round, slots } = tick(game, 1, ["right", "right", "down", "down"], [tap("dash")]);
   assert.equal(round.outcome, "b");
   assert.equal(round.score.b, 1);
@@ -105,7 +105,7 @@ test("Shed needs a tight turn and leaves the two-cell minimum intact", () => {
   const straight = tick(setup(), 1, right, [tap("shed")]);
   assert.equal(straight.slots[1].charges, 1);
   const turn = tick(straight, 2, up);
-  assert.deepEqual(turn.accepted[0], { kind: "shed", actionId: "shed", team: "a", x: 3, y: 6, direction: "right" });
+  assert.deepEqual(turn.accepted[0], { kind: "shed", actionId: "shed", team: "a", x: 2, y: 4, direction: "right" });
   assert.equal(turn.round.a.body.length, 2);
   assert.equal(turn.slots[1].charges, 0);
   assert.equal(mode.timeout(turn.round).outcome, "b");
@@ -113,14 +113,14 @@ test("Shed needs a tight turn and leaves the two-cell minimum intact", () => {
 
 test("Shed clears a cell before checking the other team's movement", () => {
   const game = setup();
-  game.round.a.body = [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }, { x: 1, y: 6 }];
+  game.round.a.body = [{ x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }, { x: 0, y: 4 }];
   game.round.a.growth = 1;
-  game.round.b.body = [{ x: 1, y: 5 }, { x: 1, y: 4 }, { x: 1, y: 3 }];
+  game.round.b.body = [{ x: 0, y: 3 }, { x: 0, y: 2 }, { x: 0, y: 1 }];
   const inputs = ["up", "up", "down", "down"];
   assert.equal(tick(game, 1, inputs).round.outcome, "a");
   const shed = tick(game, 1, inputs, [tap("shed")]);
   assert.equal(shed.round.outcome, null);
-  assert.deepEqual(shed.round.b.body[0], { x: 1, y: 6 });
+  assert.deepEqual(shed.round.b.body[0], { x: 0, y: 4 });
 });
 
 test("Hold up brakes for one whole wet tick, while the other snake and wind keep going", () => {
@@ -138,7 +138,7 @@ test("Hold up brakes for one whole wet tick, while the other snake and wind keep
   assert.deepEqual(stopped.round.apple, { x: 2, y: 1 });
   assert.equal(stopped.slots[2].charges, 0);
   const resumed = tick(stopped, 6, ["right", "right", "left", "left"], [press], weather);
-  assert.equal(resumed.round.a.body[0].x, 5);
+  assert.equal(resumed.round.a.body[0].x, 4);
   assert.deepEqual(resumed.accepted, []);
 });
 

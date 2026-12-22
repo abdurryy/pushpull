@@ -14,7 +14,7 @@ Read this first. It sums up the rules below without changing them. For the detai
 - **States:** every View that shows data has loading (`StatusMessage` with a sentence; the rest of the screen stays usable), empty and error (with a retry). ([Components](#components))
 - **Shared components first:** check `/components` and the table in [Shared components](#shared-components) before writing your own.
 - **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed from a control, and only the contrast pairs in the Colour table.
-- **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`), no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
+- **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`) except the board and what floats on it during a round, no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
 - **Controller:** landscape only. Act on `pointerdown`, an instant pressed state, a buzz where supported, confirmation from the TV, big zones, multi-touch by `pointerId`, `touch-action: none`. ([Controller](#controller-phone-landscape), rules 1–10)
 - **Motion:** short (`--duration-fast`, `--duration`), only when something changes, and nothing extra with reduced motion. ([Motion](#motion))
 - **Game events** answer on three channels: picture, TV sound and phone buzz. Effects are short, never cover a head or apple for more than a tick, and never flash more than three times a second. ([Game feel](#game-feel), [Sound](#sound))
@@ -33,7 +33,11 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 
 **TV (`/tv`)**, designed for 1920×1080 (16:9):
 - Keep everything 5% in from each edge (TV safe area): `--tv-safe`.
-- **During a round the TV shows only two things** (`tvGameView.jsx`, #137): a one-row rail on top and the board under it. The rail holds Team A's chip, action charges and score, a feed of the last few events as team chips (newest first, older ones fade), the round ("Round 2 of 5") and timer, weather only when it changes play, Team B's score, charges and chip, and the sound button. The board fills everything under the rail and keeps its shape, with plain background around it. The rail's cells are at most two tight lines, with the score's state ("Match point") beside the team chip, so at 16:9 the board reaches the full width inside `--tv-safe` in most modes (#541). No room code, rosters, navigation buttons or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
+- **During a round the board is the whole screen** (`tvGameView.jsx`, #616). 16 × 9 square cells reach all four edges of a 16:9 screen (120px each at 1080p, 80px at 720p), so live play is the one exception to `--tv-safe`. A window with another shape shows the whole board with plain background around it. Three things float on the board:
+  - **Scoreboard** (`TvScoreboard`), one rounded bar over the first row: Team A's actions, name and score, the round over the timer, Team B's score, name and actions. A used action is crossed out and its icon fades, one that is cooling down only has a faded icon, and every action keeps its place. The middle turns `--color-error` in the last 10 seconds. What a mode counts or changes ("2 of 5 apples", "Held 12.6s", "Ada flips in 2s", "Walls close in 1.6s") hangs under that team's side.
+  - **Event pill** (`EventPill`) under the clock: the newest event as one short sentence for 3.5 seconds. The next event replaces it at once. When a call and an apple land on the same tick, the call is named.
+  - **Pause**, top right. The sound button joins it while the match is paused and between rounds.
+- **The controls get out of the way** (`overlayPlace.js`): when a snake's head is one cell away, or a body, pickup or checkpoint lies underneath, that control moves to the same place at the bottom edge. If that is taken too, it stays at the top and the board shows through it. The board never changes size. No room code, rosters, navigation or long sentences during play. The keyboard demo (`/demo`) keeps its own page with the score bar.
 - Flow: Lobby → Game board → Round results → next round.
 - **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV. The lobby uses `max-height: 60rem`, because its spaces and buttons don't shrink and a 1536×864 window overlapped at full spacing.
 
@@ -89,10 +93,11 @@ Load the fonts and icons once, in `index.html`:
 | Muted on bg / surface / sunken | 5.3 / 5.7 / 4.7 |
 | Ink on Team A orange | 4.9 |
 | White on Team B blue | 5.2 |
-| Ink on Team A soft / Team B soft (older event chips on the TV) | 12.6 / 12.4 |
+| Ink on Team A soft / Team B soft | 12.6 / 12.4 |
 | Team B blue as text on bg | 4.8 |
 | Orange snake on the board (graphic, needs 3:1) | 3.05 |
 | Success / warning / error on bg | 5.7 / 5.7 / 5.3 |
+| White on error (the last 10 seconds on the TV scoreboard) | 5.6 |
 | White on success (ready seats on the TV scoreboard) | 6.1 |
 
 Rules:
@@ -142,12 +147,12 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Teammates push the same way for four ticks (in sync) | Two team-coloured chevrons, one per teammate, slide together into one bigger chevron beyond the input chevrons, ahead of the head | `sync`: two notes in unison, then the fifth above, a fourth higher for Team B | None |
 | Score changes | The score number pops once | `point`: three rising notes | None |
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
-| Last 10 seconds | The timer turns `--color-warning` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
+| Last 10 seconds | The timer turns `--color-error` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | `nextMode` (#151): a soft swoosh as the arrows glide, then marimba D5 and A5 as the name rises. The open fifth sounds unfinished, and `go` answers it with a C major chord when the round starts. Once per round, keyed like the reveal, and only on the TV | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
-| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event feed names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
-| A valid mode action runs out of time | A short team-coloured effect at the snake or intended target. The feed names the attempt and team. See [Mode action misses](#mode-action-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
+| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event pill names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| A valid mode action runs out of time | A short team-coloured effect at the snake or intended target. The event pill names the attempt and team. See [Mode action misses](#mode-action-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
 | A press is refused or cannot be sent | No board effect | None | Keep the local feedback from Controller rule 5 |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
@@ -182,7 +187,7 @@ The next mode's name shows twice before play: in the board's heading and in the 
 
 ### Mode action effects
 
-Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event feed beside the board names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers still show.
+Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event pill names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers still show.
 
 | Mode | Action | On the TV board |
 |---|---|---|
@@ -198,7 +203,7 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | In Sync | Unison | Two chevrons slide in from both sides and meet ahead of the head |
 | Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
 | Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
-| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total in the score rail jumps |
+| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total under the scoreboard jumps |
 | Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
 | Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
 | Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
@@ -207,11 +212,11 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 
 Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
 
-An action whose result lasts past its tick also gets an icon and a word or two under the team chip on the TV rail, beside the charges. "Flip passed" stays until the flip it moved lands.
+An action whose result lasts past its tick also gets a word or two in the line under that team's side of the TV scoreboard. "Flip passed" stays until the flip it moved lands.
 
 ### Mode action misses
 
-Keep the attempt visible for at most `--duration-effect`. Draw under the apples and snakes. The TV feed and phone text show the result with reduced motion. A valid attempt that uses its full confirmation window keeps its charge and starts a short cooldown on that team's action slot. If both teams try to pull the same apple, show a clash and keep both charges.
+Keep the attempt visible for at most `--duration-effect`. Draw under the apples and snakes. The TV's event pill and phone text show the result with reduced motion. A valid attempt that uses its full confirmation window keeps its charge and starts a short cooldown on that team's action slot. If both teams try to pull the same apple, show a clash and keep both charges.
 
 | Mode | Miss effect |
 | --- | --- |
@@ -308,13 +313,13 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 **Game board.** The board is where the fun is, so it is the one place that is always a little alive. `GameBoard` draws it on a canvas (`src/views/boardPainter.js`), with colours and timings read from the tokens:
 
 - **Floor:** `--color-board` with faint seams and a dot in each cell, both using `--color-board-dot`.
-- **Snakes** have continuous, rounded bodies in their team colours, 84% of a cell thick (`--tile-inset` on each side). Short, staggered rows of scales use each team's ink colour, dark on Team A and white on Team B, like the team chips. This light and dark difference tells the two snakes apart without colour, even after they cross (#444, #583). The bodies carry no letters. The score rail names the teams. The rows follow a rounded curve through turns and narrow at tight bends to keep the marks spaced apart. The smooth snout continues from the neck at the same width. Pupils look where the team steers, even before the body turns. When teammates pull apart the snake goes cross-eyed. A crashed snake has ink crosses on white eyes so they stay visible during the crash flash. During the crash flash the scales are hidden.
+- **Snakes** have continuous, rounded bodies in their team colours, 84% of a cell thick (`--tile-inset` on each side). Short, staggered rows of scales use each team's ink colour, dark on Team A and white on Team B, like the team chips. This light and dark difference tells the two snakes apart without colour, even after they cross (#444, #583). The bodies carry no letters. The scoreboard names the teams. The rows follow a rounded curve through turns and narrow at tight bends to keep the marks spaced apart. The smooth snout continues from the neck at the same width. Pupils look where the team steers, even before the body turns. When teammates pull apart the snake goes cross-eyed. A crashed snake has ink crosses on white eyes so they stay visible during the crash flash. During the crash flash the scales are hidden.
 - **Movement:** snakes glide from cell to cell over one tick. The gallery's wrapping snakes cross the rim smoothly and stay connected on both sides.
 - **Apples** have a red, two-lobed body, dark outline, green leaf and a white shine. They pop in when they appear and bob gently.
-- **Lucky Boxes** have a cream top, dark wood side and a question mark on the front. A box appears on a free square, including under its own pool of light at night. The notice under the scores shows which team opened it and what changed.
+- **Lucky Boxes** have a cream top, dark wood side and a question mark on the front. A box appears on a free square, including under its own pool of light at night. The event pill (on `/demo`, the notice under the scores) says which team opened it and what changed.
 - **Both teammates' sticks** show beside the head on the TV. Each active stick has a team-coloured initials badge and one outward chevron. Matching sticks stay side by side in seat order, and marks move aside to keep objectives and edges clear. Boards without player names use plain chevrons. [1080p example](visual-direction/images/steering-initials-1920.png) · [720p example](visual-direction/images/steering-initials-1280.png)
 - **Weather from Open-Meteo** is painted behind the snakes, pickups and gameplay markers. Rain and wind move across the floor. At night the floor dims and stays lighter around the heads and the crate. Keep targets and playable boundaries above this layer.
-- **Reduced motion:** snakes jump cell to cell. Rain uses still strokes, wind uses still arrows, and night keeps the dim floor. The canvas label lists the active weather in both settings.
+- **Reduced motion:** snakes jump cell to cell. Rain uses still strokes, wind uses still arrows, and night keeps the dim floor. The canvas label lists the active weather in both settings. On the TV the painted weather is the only visible sign of it.
 - **Weather support belongs to the mode.** The model enables only its declared effects at round start. Double Snake supports rain, wind and night. Modes with no weather support use the clear board and ordinary movement.
 
 - **Mode objectives** (#148) each have their own shape, so none relies on colour alone, and they look the same with reduced motion. The model passes their labels and state (`checkpoints[].label` and `.active`, `apples[].kind`, `box.kind`). The painter never works them out itself. See them all under **Mode objectives on the board** on `/components`.
@@ -329,7 +334,7 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 | Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring is full while the carrier moves and empties while it stands still. Empty means the apple drops |
 | Orchard Sprint (crates) | Action crate | The crate with a return arrow on its front instead of the Lucky Box question mark |
 
-**Score bar (TV).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
+**Score bar (`/demo`).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
 
 **Status messages** use plain text for loading, waiting, searching, empty, success and error states. Write what is happening or what the player can do. Keep the rest of the screen usable while a request is pending.
 
@@ -359,7 +364,9 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `RemovePlayerButton` | `player` (`{ id, name }`), `removing`, `disabled`, `onRemove(playerId)`. A round × the size of `--hit-min` that asks before it removes | Lobby seats and the picking-a-side row |
 | `JoinQrCode` | `code`. Draws the join link in the rounded style, in `--color-ink` on `--color-surface`. Its width follows the parent | TV lobby (#632) |
 | `RoomCodeInput` | `value`, `onCodeChange(code)`, `disabled`, `invalid`, `label`. Put it inside a `<form>` so Enter submits | Join (#25) |
-| `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | Game board (#28) |
+| `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | The keyboard board on `/demo` (#28) |
+| `TvScoreboard` | `score` (`{ a, b }`), `slots` (`{ a, b }`, each a list of `{ id, label, icon, charges, state }`), `status` (one line per team or nothing), `title`, `seconds`, `warning` | The room game on the TV (#616) |
+| `EventPill` | `events`: the same event list as `GameBoard`, `actions`: the mode's actions, for their names and icons | The room game on the TV (#616) |
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
 | `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635). See **Round winner** on `/components` |
 | `WinnerLanes` | `winner` (`"a"`, `"b"` or `null` for a draw), `compared` and `beside`, both from `winnerCopy.js`. It only draws | The round winner screen (#635) |
