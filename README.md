@@ -145,6 +145,9 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
 │   │   ├── demoView.jsx/.css     # keyboard board (/demo): Double Snake board, keyboard controls and round results
 │   │   ├── tvGameView.jsx/.css   # room board on the TV: a one-row rail with scores, charges and events, then the board
+│   │   ├── roundWinnerView.jsx/.css  # keyboard play: who won the round and why, with a countdown to the next
+│   │   ├── winnerLanes.jsx       # both snakes side by side on the winner screen
+│   │   ├── winnerCopy.js         # words and numbers for the winner screen
 │   │   ├── roundCopy.js          # shared words about a running round (outcome, board label, weather, walls)
 │   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
 │   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
@@ -168,6 +171,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
 │   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
 │   │   ├── countdown.jsx/.css    # shared countdown for the TV board and phone controller
+│   │   ├── countdownRing.jsx/.css  # seconds left inside a ring that empties
 │   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
 │   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
 │   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
@@ -268,7 +272,7 @@ _Required in the mid-project review._
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
 - The TV lobby can use weather near the host. A manual search in the lobby's weather panel or the keyboard demo lets players choose between cities with the same name by region or country.
 - Player initials show whose stick is aiming where on the TV board and in the trivia tie-break
-- Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
+- In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's actions and a circular countdown to the start

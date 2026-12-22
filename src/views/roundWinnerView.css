@@ -1,0 +1,148 @@
+/* TV View styles: the round winner screen (#635). Tokens only. */
+
+/* Exactly one screen tall, so nothing scrolls: the board takes the height the other three rows leave. */
+.winner {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  height: 100svh;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  background: var(--color-bg);
+  font-size: var(--tv-text);
+}
+
+.winner .winner-title,
+.winner p { margin: 0; }
+
+.winner-tools {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: var(--hit-min);
+}
+
+.winner-tools a {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--hit-min);
+  color: var(--color-ink);
+}
+
+.winner-mode { font-weight: var(--weight-bold); }
+
+.winner-tools .sound-toggle {
+  justify-self: end;
+  padding: 0;
+  background: none;
+}
+
+.winner-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.winner-words {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Two classes, so the title looks the same as an h1 on the TV and as an h4 in the gallery. */
+.winner .winner-title {
+  font-family: var(--font-display);
+  font-size: calc(var(--tv-title) * 2);
+  font-weight: var(--weight-display);
+  line-height: 1.05;
+}
+
+/* The heading only gets focus so a screen reader starts here. Nobody can press it, so the ring would mislead. */
+.winner-title:focus-visible { outline: none; }
+
+.winner-reason,
+.winner-label {
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+}
+
+.winner-countdown {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.winner-message {
+  max-width: 22ch;
+  font-weight: var(--weight-bold);
+}
+
+.winner-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.winner-error .winner-message {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--color-error);
+}
+
+/* The board clips its grid, which is drawn larger than any window needs. */
+.winner-board {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-board);
+}
+
+.winner-board svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The .icon class sets the same icon font for HTML. In SVG it would also reset the text's position. */
+.winner-trophy {
+  font-family: var(--font-icons);
+  font-feature-settings: "liga";
+}
+
+.winner-score {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.winner-team {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.winner-team-b { justify-content: flex-end; }
+
+/* These numbers never count while they show, so each digit keeps its natural width and lines up with the edge. */
+.winner-score .score-cell-number {
+  font-size: calc(var(--tv-score) * 1.25);
+  font-variant-numeric: normal;
+}
+
+/* A laptop window is short, so the rows sit closer and the board keeps its size. */
+@media (max-height: 48rem) {
+  .winner { gap: var(--space-4); }
+  .winner-words { gap: var(--space-2); }
+}
+
+/* The screen is made for a TV or laptop. In a phone-wide window the countdown moves below the words. */
+@media (max-width: 37.5rem) {
+  .winner-tools, .winner-score, .winner-team { gap: var(--space-2); }
+  .winner-heading { flex-wrap: wrap; }
+}

@@ -152,6 +152,15 @@
   font-size: var(--tv-score);
 }
 
+/* A screen that fills the TV is shown at its real size, from one edge of the window to the other. */
+.gallery-full-screen {
+  width: 100vw;
+  margin-inline-start: calc(50% - 50vw);
+}
+
+/* 100vw also counts the scrollbar's width. Without this the page would scroll that much sideways. */
+body:has(.gallery-full-screen) { overflow-x: clip; }
+
 .gallery-board {
   position: relative;
 }

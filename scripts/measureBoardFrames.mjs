@@ -141,18 +141,18 @@ async function chooseWeather(page) {
 }
 
 // Holds random directions (mostly the same for both teammates, so snakes really move) and taps action keys.
-// When a round ends it plays the next one at once, so the whole window stays busy with crashes, scores and handoffs.
+// The next round starts by itself ten seconds after one ends, so the window also has the quiet winner screen in it.
 async function playBusy(page, limitMs) {
   const arena = page.locator(".demo-arena");
-  const replay = page.getByRole("button", { name: /Play another round|Start a new match/ });
+  const winnerScreen = page.locator(".winner");
   const deadline = Date.now() + limitMs;
   const held = [];
   let rounds = 1;
   await arena.focus();
   while (Date.now() < deadline) {
     for (const key of held.splice(0)) await page.keyboard.up(key);
-    if (await replay.isVisible()) {
-      await replay.click();
+    if (await winnerScreen.isVisible()) {
+      await winnerScreen.waitFor({ state: "hidden", timeout: 15_000 });
       rounds += 1;
       await arena.focus();
     }

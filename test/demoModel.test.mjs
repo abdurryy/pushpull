@@ -91,6 +91,26 @@ test("the scripted room verifies shared steering and finishes with a wall collis
   assert.deepEqual(game.round.score, { a: 0, b: 1 });
 });
 
+test("a crash keeps both snakes' lengths, with growth that hasn't shown on the board yet", function () {
+  const game = makeDemoModel();
+  assert.equal(game.snakeLengths, null);
+  game.startRound(DOUBLE_SNAKE, null);
+  assert.deepEqual(game.snakeLengths, { a: 3, b: 3 });
+  // Team A is curled up, so one step to the left runs into its own body.
+  const curled = [{ x: 5, y: 5 }, { x: 5, y: 6 }, { x: 4, y: 6 }, { x: 4, y: 5 }, { x: 4, y: 4 }, { x: 5, y: 4 }];
+  runInAction(function curlTeamAACB() {
+    game.round = {
+      ...game.round, apple: { x: 0, y: 0 }, box: null,
+      a: { ...game.round.a, heading: "up", body: curled }, b: { ...game.round.b, growth: 2 },
+    };
+  });
+  game.changeKey("KeyA", true);
+  game.changeKey("KeyF", true);
+  game.tick();
+  assert.deepEqual(game.roundResult.endCause, { kind: "crash", teams: { a: "self", b: null } });
+  assert.deepEqual(game.snakeLengths, { a: 6, b: 5 });
+});
+
 test("host loss discards the round and the lobby can start it again", function () {
   const room = makeAutoObservable({
     code: "K7M4",
