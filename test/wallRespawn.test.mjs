@@ -1,7 +1,8 @@
 // Model regressions: apply wall recovery through the modes used by the demo and hosted rooms.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ROWS, startingSnakes } from "../src/model/boardGrid.js";
+import { COLUMNS, ROWS, startingSnakes } from "../src/model/boardGrid.js";
+import { openLuckyBox } from "../src/model/luckyBoxRules.js";
 import { advanceRoundActions, keyboardTeamSeats, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode, listRoundModes } from "../src/model/roundModes.js";
 
@@ -19,7 +20,7 @@ test("wall crashes reset only the affected team's progress in every mode with wa
     if (counter) round[counter] = { a: 2, b: 1 };
     const next = mode.step(round, { inputs: up, random, tick: 1, actions: [] });
     assert.equal(next.outcome, null, mode.id);
-    assert.deepEqual(next.score, round.score, mode.id);
+    assert.deepEqual(next.score, { a: 2, b: 1 }, mode.id);
     assert.deepEqual(next.a, { ...start.a, frozenTicks: 3 }, mode.id);
     assert.equal(next.stepEvents[0].cause, "wall", mode.id);
     if (counter) assert.deepEqual(next[counter], { a: 0, b: 1 }, mode.id);
@@ -34,7 +35,7 @@ test("both wall crashes on one tick respawn and leave the match score alone", fu
   const b = { heading: "up", body: [{ x: 19, y: 0 }, { x: 19, y: 1 }] };
   const next = mode.step({ ...round, a, b }, { inputs: ["up", "up", "up", "up"], random, tick: 1 });
   assert.equal(next.outcome, null);
-  assert.deepEqual(next.score, round.score);
+  assert.deepEqual(next.score, { a: 0, b: 0 });
   assert.deepEqual(next.stepEvents.map(({ team, cause }) => [team, cause]), [["a", "wall"], ["b", "wall"]]);
   assert.deepEqual([next.a.body, next.b.body], [start.a.body, start.b.body]);
 });
@@ -101,4 +102,16 @@ test("a playable Double Snake round still ends on a body collision", function ()
   const next = mode.step({ ...round, a, b }, { inputs: up, random, tick: 1 });
   assert.equal(next.outcome, "b");
   assert.deepEqual(next.endCause.teams, { a: "rival", b: null });
+});
+
+test("a Lucky Box reports no effect when its target is waiting off the board", function () {
+  const round = getRoundMode("double-snake").setup(undefined, random);
+  const waiting = { heading: "left", body: [], waitingForSpawn: true };
+  for (const [outcome, roll] of [["steal", 0.3], ["snip", 0.4], ["swap", 0.55], ["freeze", 0.8]]) {
+    const next = openLuckyBox({ ...round, b: waiting }, "a", COLUMNS, ROWS, () => roll);
+    assert.deepEqual(next.a, round.a);
+    assert.deepEqual(next.b, waiting);
+    const { amount, outcome: result, targetWaiting } = next.stepEvents[0];
+    assert.deepEqual({ amount, result, targetWaiting }, { amount: 0, result: outcome, targetWaiting: true });
+  }
 });

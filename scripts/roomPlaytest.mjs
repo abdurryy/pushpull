@@ -1190,6 +1190,8 @@ async function playRoom(browser, baseUrl, options) {
     await host.waitForURL(/\/tv\/game/);
     await roundLabel(host, 2).waitFor();
     await expectScore(host, 0, 1);
+    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
+    await host.getByRole("img", { name: /Team A has/ }).waitFor();
     await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins the match", exact: true }).waitFor();
     await expectScore(host, 0, 2);

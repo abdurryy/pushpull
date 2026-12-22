@@ -330,7 +330,7 @@ export function DemoView(props) {
             {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
           </div>
         </div>
-        {!props.switcherooCue && (roomMode || teamStopReasons) && (
+        {(teamStopReasons || (roomMode && !props.switcherooCue)) && (
           <div className="demo-stops" role={teamStopReasons ? "status" : undefined}>
             {renderStopMarker("a", playing && (teamStopReasons ? teamStopReasons.a : props.teamACancelled),
               props.teams?.a ?? [], props.inputs.a, teamStopReasons?.a)}

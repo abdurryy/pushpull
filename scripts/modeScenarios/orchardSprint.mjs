@@ -36,12 +36,20 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     await expectScore(host, 0, 1);
   });
   await step("Crash Team A without ending the race or awarding a point", async function crashACB() {
+    await host.evaluate(async function seedPickupsACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      runInAction(() => { demoModel.round.pickups.a = 2; });
+    });
+    const apples = host.locator(".tv-game-team-a");
+    await apples.getByText("2 of 5 apples", { exact: true }).waitFor();
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
       await waitForWallRespawn(host, "a");
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
+    await apples.getByText("0 of 5 apples", { exact: true }).waitFor();
     await expectScore(host, 0, 1);
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
   });

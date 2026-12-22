@@ -89,8 +89,8 @@ const inSync = {
   combineSticks: combineInSyncSticks,
   stopReason: inSyncStopReason,
   setup: createInSyncRound,
-  step(round, { inputs, random, actions }) {
-    return stepInSyncRound(round, inputs, random, actions, true);
+  step(round, { inputs, random, actions, wallRespawn = true }) {
+    return stepInSyncRound(round, inputs, random, actions, wallRespawn);
   },
   timeout: timeOutRound,
   actions: inSyncActions,
@@ -110,8 +110,8 @@ const orchardSprint = {
   weather: ["wet"],
   combineSticks,
   setup: createOrchardRound,
-  step(round, { inputs, random, actions, weather }) {
-    return stepOrchardRound(round, inputs, random, actions, { weather, wallRespawn: true });
+  step(round, { inputs, random, actions, weather, wallRespawn = true }) {
+    return stepOrchardRound(round, inputs, random, actions, { weather, wallRespawn });
   },
   timeout: timeOutOrchardRound,
   actions: orchardSprintActions,
@@ -130,8 +130,8 @@ const orchardSprintCrates = {
   },
   crate: "refill",
   rule: "Race for the apples. One crate per round gives a used action back.",
-  step(round, { inputs, random, actions, tick }) {
-    return stepOrchardRound(round, inputs, random, actions, { crates: true, tick, wallRespawn: true });
+  step(round, { inputs, random, actions, tick, wallRespawn = true }) {
+    return stepOrchardRound(round, inputs, random, actions, { crates: true, tick, wallRespawn });
   },
 };
 
@@ -147,8 +147,8 @@ const switcheroo = {
   weather: [],
   combineSticks,
   setup: createSwitcherooRound,
-  step(round, context) {
-    return stepSwitcherooRound(round, { ...context, wallRespawn: true });
+  step(round, { wallRespawn = true, ...context }) {
+    return stepSwitcherooRound(round, { ...context, wallRespawn });
   },
   timeout: timeOutRound,
   actions: switcherooActions,
@@ -169,8 +169,8 @@ const checkpointChase = {
   weather: [],
   combineSticks,
   setup: createCheckpointRound,
-  step(round, { inputs, actions }) {
-    return stepCheckpointRound(round, inputs, actions, true);
+  step(round, { inputs, actions, wallRespawn = true }) {
+    return stepCheckpointRound(round, inputs, actions, wallRespawn);
   },
   timeout: timeOutCheckpointRound,
   actions: checkpointChaseActions,
@@ -192,8 +192,8 @@ const hotApple = {
   weather: ["wind"],
   combineSticks,
   setup: createHotAppleRound,
-  step(round, { inputs, random, actions, weather, tick }) {
-    return stepHotAppleRound(round, inputs, random, actions, { wind: weather?.wind, tick, wallRespawn: true });
+  step(round, { inputs, random, actions, weather, tick, wallRespawn = true }) {
+    return stepHotAppleRound(round, inputs, random, actions, { wind: weather?.wind, tick, wallRespawn });
   },
   timeout: timeOutHotAppleRound,
   actions: hotAppleActions,

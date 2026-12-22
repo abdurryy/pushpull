@@ -75,7 +75,9 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
     await expectScore(host, 0, 0);
     const { round, events } = await host.evaluate(() => window.readClosingWalls());
     assert.equal(round.safeArea.left, 1, "The boundary contracts right after the delay");
-    assert.ok(round.b.body.every(cell => cell.x >= round.safeArea.left && cell.y >= round.safeArea.top));
+    const { left, right, top, bottom } = round.safeArea;
+    assert.ok(round.b.body.every(cell => cell.x >= left && cell.x <= right && cell.y >= top && cell.y <= bottom));
+    assert.deepEqual(round.b.body.map(cell => cell.y), [6, 6, 6], "Team B returns to its open start row");
     assert.equal(round.outcome, null);
     const earlyHold = events.find(event => event.kind === "action-miss" && event.actionId === HOLD_WALL);
     assert.equal(earlyHold?.reason, "too-early");
