@@ -77,6 +77,23 @@
   white-space: nowrap;
 }
 
+.winner-message {
+  max-width: 22ch;
+  font-weight: var(--weight-bold);
+}
+
+.winner-error {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+
+.winner-error .winner-message {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--color-error);
+}
+
 /* The board clips its grid, which is drawn larger than any window needs. */
 .winner-board {
   overflow: hidden;

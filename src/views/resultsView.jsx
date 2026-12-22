@@ -227,8 +227,9 @@ export function ResultsView(props) {
         <MusicTrack name="results" muted={!props.soundOn} />
         <RoundWinnerView result={props.result} snakeLengths={props.snakeLengths} modeId={props.modeId} roundNumber={props.roundNumber}
           correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
-          seconds={props.seconds} inRoom={Boolean(props.roomCode)} soundOn={props.soundOn} onToggleSound={props.onToggleSound}
-          headingRef={heading} />
+          seconds={props.seconds} waitingForPlayers={props.waitingForPlayers} roomError={props.roomError}
+          replayDisabled={props.replayDisabled} onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
+          soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
       </main>
     );
   }

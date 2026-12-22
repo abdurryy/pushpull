@@ -22,6 +22,22 @@ function NextRound({ seconds }) {
   );
 }
 
+// What happens next: the countdown, or in a room what it waits for, or why the vote didn't open and a way to try again.
+function NextStep({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+  if (roomError) {
+    return (
+      <div className="winner-error">
+        <p className="winner-message" role="alert">
+          <span className="icon" translate="no" aria-hidden="true">error</span>{roomError}
+        </p>
+        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled}>Try again</button>
+      </div>
+    );
+  }
+  if (waitingForPlayers) return <p className="winner-message" role="status">{waitingForPlayers}</p>;
+  return <NextRound seconds={seconds} />;
+}
+
 // Only the winner's number pops. The other score did not change.
 function RoundsWon({ score, winner }) {
   return (
@@ -40,8 +56,8 @@ function RoundsWon({ score, winner }) {
 }
 
 // headingLevel lets a page that embeds the screen (the /components gallery) keep its heading order.
-export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, correctAnswer, seconds, inRoom, soundOn, onToggleSound,
-  headingRef, headingLevel = 1 }) {
+export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, correctAnswer, seconds, waitingForPlayers, roomError,
+  replayDisabled, onReplay, inRoom, soundOn, onToggleSound, headingRef, headingLevel = 1 }) {
   const { winner, endCause, score } = result;
   const Heading = "h" + headingLevel;
   const reason = winnerReason(endCause, winner);
@@ -64,7 +80,7 @@ export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, cor
           {reason && <p id="winner-reason" className="winner-reason">{reason}</p>}
           {correctAnswer && <p id="winner-answer">{teamName(winner)} answered correctly. The answer was {correctAnswer}.</p>}
         </div>
-        <NextRound seconds={seconds} />
+        <NextStep seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled} onReplay={onReplay} />
       </div>
       <WinnerLanes winner={winner} compared={compared} beside={beside} />
       <RoundsWon score={score} winner={winner} />

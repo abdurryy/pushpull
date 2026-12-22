@@ -312,6 +312,15 @@ const WINNER_SAMPLES = {
   "Draw, same length": { modeId: "double-snake", winner: null, endCause: { kind: "timeout", lengths: { a: 7, b: 7 } } },
   "Draw, both crashed": { modeId: "double-snake", winner: null, endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 } },
   "One second left": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } }, seconds: 1 },
+  // Only a room saved before best-of matches can show these two. It links back to the lobby.
+  "Waiting for a player": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
+    room: { waitingForPlayers: "Waiting for 1 more player on Team B." },
+  },
+  "Vote error": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
+    room: { roomError: "Couldn't open the vote. Check your internet." },
+  },
 };
 
 export function GalleryView(props) {
@@ -509,13 +518,13 @@ export function GalleryView(props) {
     return <button className="button button-secondary" key={name} type="button" data-winner={name} aria-pressed={winnerName === name} onClick={winnerClickACB}>{name}</button>;
   }
   function renderWinnerSample() {
-    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7 } = WINNER_SAMPLES[winnerName];
+    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7, room } = WINNER_SAMPLES[winnerName];
     // The winner has one round more, as after two rounds that went one each.
     const score = { a: winner === "a" ? 2 : 1, b: winner === "b" ? 2 : 1 };
     return (
       <RoundWinnerView key={winnerName} result={{ winner, endCause, score }} snakeLengths={snakeLengths} modeId={modeId}
         roundNumber={3} correctAnswer={correctAnswer} seconds={seconds} soundOn={!soundOff} onToggleSound={toggleSoundACB}
-        headingLevel={4} />
+        headingLevel={4} inRoom={Boolean(room)} {...room} onReplay={function noReplayACB() {}} />
     );
   }
 
