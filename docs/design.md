@@ -176,7 +176,8 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 |---|---|---|---|
 | 1. Finish | `playing` ends | "Team A wins the round!" (or "Round tied.") over the frozen board | Win or tie banner (Round won or tied above) |
 | 2. Score update | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
-| 3. Next-mode reveal | `modeIntro` | The next mode's empty board and rules card, with "Next mode" and its name in the middle | The arrows glide together in `--duration`, then the name rises in `--duration-effect` |
+| 3. Vote result | `modeIntro` after a vote | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview and one card per action (`tvBallotView.jsx`, #622) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
+| 3. Next-mode reveal | `modeIntro` without a vote (a rematch) | The next mode's empty board and rules card, with "Next mode" and its name in the middle | The arrows glide together in `--duration`, then the name rises in `--duration-effect` |
 | 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" take the middle of the board from the name. Rounds without a synced countdown (#93 owns which) keep the name until play starts | Each number enters once (Round starts above) |
 
 The next mode's name shows twice before play: in the board's heading and in the reveal. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.

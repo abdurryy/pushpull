@@ -6,7 +6,8 @@ import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 import {
-  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, READY_WINDOW_MS, startVotedCountdown, startVotedPlay, updateVote,
+  acceptVote, activeVote, cancelRematch, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, READY_WINDOW_MS, startVotedCountdown, startVotedPlay, updateVote,
+  voteOutcome,
 } from "./roomVoting.js";
 
 const SIDES = ["a", "b", "center"];
@@ -341,6 +342,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         winner: winnerMode?.label ?? null,
         winnerId: winnerMode?.id,
         winnerMode,
+        outcome: winnerMode ? voteOutcome(round) : null,
+        timeLeft: winnerMode ? introTimeLeft(round.countdownEndsAt - this.countdownTime - this.voteClockOffset, introMs) : null,
         counting: phase === "resolving",
       };
     },
@@ -1488,7 +1491,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   let countdownTimer;
   const stopCountdownClock = reaction(
     function countdownVisibleACB() {
-      return !model.reconnectingHost && (model.nextRoundReadyDeadline !== null || model.countdownInputPaused
+      // Only the TV shows the time left during the mode intro, so phones don't run a clock for it.
+      const introOnTv = model.role === "host" && model.liveMatch?.phase === "modeIntro";
+      return !model.reconnectingHost && (introOnTv || model.nextRoundReadyDeadline !== null || model.countdownInputPaused
         || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime) || model.roundResumed);
     },
     function updateCountdownClockACB(visible) {
