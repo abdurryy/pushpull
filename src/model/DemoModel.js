@@ -774,7 +774,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
         this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-        if (this.resultSeconds && !this.remoteRoom?.nextRoundReadyDeadline) return;
+        const waitingForNextRound = this.remoteRoom?.nextRoundReadyDeadline ? this.remoteRoom.readyWait : this.resultSeconds;
+        if (waitingForNextRound) return;
         if (this.remoteRoom?.openRoundVote) {
           if (!this.remoteRoom.canOpenVote || this.autoVoteRequested) return;
           this.autoVoteRequested = true;

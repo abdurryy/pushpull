@@ -108,6 +108,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await second.getByRole("heading", { name: "Ready", exact: true }).waitFor();
       const secondUid = await second.evaluate(() => window.roomModel.user.uid);
       await host.waitForFunction(uid => window.roomModel.readyPlayerIds.includes(uid), secondUid);
+      assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
 
       // Chromium cannot change its emulated window bounds while fullscreen is active.
       await portrait.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
