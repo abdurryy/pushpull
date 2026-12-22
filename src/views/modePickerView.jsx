@@ -12,10 +12,21 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
 import "./modePickerView.css";
 
+// Where a mode sits in the home guide (previews in homeScenes.js). A mode without a scene goes last.
+function guidePosition(mode) {
+  const position = previews.findIndex(function isSceneCB(scene) { return scene.id === mode.id; });
+  return position === -1 ? previews.length : position;
+}
+
+function byGuideOrderCB(first, second) {
+  return guidePosition(first) - guidePosition(second);
+}
+
 export function ModePickerView(props) {
   if (props.ballot) return <TvBallotView ballot={props.ballot} />;
 
-  const modes = props.modes;
+  // The home guide's order, so "Mode n of 8" and Previous / Next agree on both pages (#624).
+  const modes = [...props.modes].sort(byGuideOrderCB);
   // The model always has a picked mode. If its id is unknown, show the first mode rather than an empty page.
   const pickedIndex = Math.max(0, modes.findIndex(function isPickedCB(mode) { return mode.id === props.pickedId; }));
   const picked = modes[pickedIndex];
