@@ -207,6 +207,22 @@ test("switching from Double Snake to a calm mode drops rain, wind and night", fu
   }
 });
 
+test("clear weather, rain, wind and night give Double Snake the same movement", function () {
+  const mode = getRoundMode(DOUBLE_SNAKE);
+  const random = () => 0.99;
+  const round = mode.setup(undefined, random);
+  const inputs = ["right", "right", "left", "left"];
+  const dry = mode.step(round, { inputs, tick: 5, random });
+  assert.equal(dry.a.body[0].x, round.a.body[0].x + 1);
+  assert.equal(dry.b.body[0].x, round.b.body[0].x - 1);
+  for (const weather of [{ wet: true }, { wind: "left" }, { night: true }]) {
+    const next = mode.step(round, { inputs, weather, tick: 5, random });
+    assert.deepEqual(next.a, dry.a);
+    assert.deepEqual(next.b, dry.b);
+    if (weather.wind) assert.equal(next.apple.x, dry.apple.x - 1);
+  }
+});
+
 test("replaying the same board, input and random values produces the same result", function () {
   const mode = getRoundMode(DOUBLE_SNAKE);
   function run() {

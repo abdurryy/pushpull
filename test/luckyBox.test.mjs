@@ -79,7 +79,7 @@ test("triple bite applies to one apple and preserves its eat event", () => {
   assert.deepEqual(fed.stepEvents, [{ kind: "eat", team: "a", x: 6, y: 6 }]);
 });
 
-test("a freeze blocks the wet slide and then five complete ticks", () => {
+test("a freeze blocks movement for five complete ticks in the rain", () => {
   const inputs = ["right", "right", "up", "up"];
   let round = weatherStep(setup(), inputs, { wet: true }, 1, roll(6));
   assert.equal(round.stepEvents[0].outcome, "freeze");
@@ -90,7 +90,7 @@ test("a freeze blocks the wet slide and then five complete ticks", () => {
     assert.equal(round.b.body[0].y, 5);
   }
   round = weatherStep(round, [null, null, "up", "up"], { wet: true }, 7, roll(0));
-  assert.equal(round.b.body[0].y, 3);
+  assert.equal(round.b.body[0].y, 4);
 });
 
 test("regular round steps also expire a freeze", () => {
@@ -115,10 +115,10 @@ test("a delivery moves the apple to a closer free square", () => {
   assert.deepEqual(stepRound(round, RIGHT, roll(7)).apple, round.apple);
 });
 
-test("one wet tick preserves a crate opening and an apple pickup in order", () => {
+test("a Dash in rain preserves a crate opening and an apple pickup in order", () => {
   const round = setup();
   round.apple = { x: 6, y: 6 };
-  const next = weatherStep(round, RIGHT, { wet: true }, 1, roll(0));
+  const next = weatherStep(round, RIGHT, { wet: true }, 1, roll(0), [{ kind: "dash", team: "a" }]);
   assert.deepEqual(next.stepEvents.map(event => event.kind), ["luckyGain", "eat"]);
   assert.equal(next.box, null);
   assert.equal(next.boxCooldown, 50);

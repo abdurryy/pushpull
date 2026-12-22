@@ -61,7 +61,7 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
   });
 
   await step("Hold the wall for one tick, then lose the outer row", async function holdWallACB() {
-    await host.waitForFunction(function lastWarningSecondACB(expected) {
+    await host.waitForFunction(function holdWindowACB(expected) {
       return window.readClosingWalls().ticks >= expected;
     }, SHRINK_INTERVAL - 3);
     await Promise.all([thirdHold.press("Enter"), fourthHold.press("Enter")]);
@@ -74,7 +74,10 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
     const { round, events } = await host.evaluate(() => window.readClosingWalls());
     assert.equal(round.safeArea.left, 1, "The boundary contracts right after the delay");
     assert.equal(round.endCause.teams.b, "wall");
-    assert.deepEqual(events.filter(event => event.actionId).map(event => event.actionId), [TUCK_TAIL, HOLD_WALL]);
+    const earlyHold = events.find(event => event.kind === "action-miss" && event.actionId === HOLD_WALL);
+    assert.equal(earlyHold?.reason, "too-early");
+    const confirmedCalls = events.filter(event => event.actionId && event.kind !== "action-miss");
+    assert.deepEqual(confirmedCalls.map(event => event.actionId), [TUCK_TAIL, HOLD_WALL]);
     await capture(host, "closing-walls-result");
   });
 

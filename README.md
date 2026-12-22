@@ -28,7 +28,7 @@ Push/Pull turns a large screen into a game board and phones into controllers. Fo
 The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain adds a movement step, and night darkens the board.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain is shown on the board, and night darkens the board.
 - **Saved per user:** display name, avatar, steering style, handedness, vibration settings and match history in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
@@ -115,7 +115,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
 │   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
-│   │   ├── demoWeather.js        # game rules: applies the city's wind, rain and night to a tick
+│   │   ├── demoWeather.js        # game rules: filters round weather and drifts apples
 │   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
 │   ├── api/
 │   │   ├── weatherSource.js      # Open-Meteo: find a city, get its wind, rain and day/night

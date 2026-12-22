@@ -7,8 +7,8 @@ export const ROWS = 12;
 // The snakes start mirrored: each head is the same number of cells from its own side wall.
 export const TEAM_A_START_X = 4;
 export const TEAM_B_START_X = COLUMNS - 1 - TEAM_A_START_X;
-// One step every 350 ms: both teammates must agree on each turn, so a team needs time to react (#369).
-export const TICK_MS = 350;
+// The shared tick gives both teammates time to agree on each turn (#369, #547).
+export const TICK_MS = 450;
 export const ROUND_SECONDS = 60;
 
 export const directions = {
@@ -166,10 +166,9 @@ export function stepSnakeMovement(round, [moveA, moveB], random) {
   return next.apple || next.box ? next : { ...timeOutRound(next, "fullBoard"), stepEvents: next.stepEvents };
 }
 
-function movesThisTick(action, slide) {
+function movesThisTick(action) {
   if (action?.kind === "hold") return 0;
-  const normalSteps = slide ? 2 : 1;
-  return normalSteps + Number(action?.kind === "dash");
+  return action?.kind === "dash" ? 2 : 1;
 }
 
 function shedTail(snake, action) {
@@ -177,12 +176,12 @@ function shedTail(snake, action) {
   return { ...snake, body: snake.body.slice(0, -1) };
 }
 
-export function stepRound(round, inputs, random = Math.random, { slide = false, actions = [], crates = true } = {}) {
+export function stepRound(round, inputs, random = Math.random, { actions = [], crates = true } = {}) {
   if (round.outcome) return round;
   const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
-  const aMoves = movesThisTick(aAction, slide);
-  const bMoves = movesThisTick(bAction, slide);
+  const aMoves = movesThisTick(aAction);
+  const bMoves = movesThisTick(bAction);
   // Trim both tails before either team's movement or collisions are evaluated.
   let next = { ...round, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
   const events = [];

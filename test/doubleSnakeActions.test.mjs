@@ -60,20 +60,20 @@ test("an expired request and a repeated press preserve the charge", () => {
   assert.deepEqual(expired.accepted, []);
 });
 
-test("a rainy Dash checks its normal move, slide and extra step for pickups", () => {
+test("a rainy Dash checks both steps for pickups while the other snake moves once", () => {
   const game = setup();
-  game.round.box = { x: 6, y: 6 };
-  game.round.apple = { x: 7, y: 6 };
+  game.round.box = { x: 5, y: 6 };
+  game.round.apple = { x: 6, y: 6 };
   const { round } = tick(game, 1, ["right", "right", "left", "left"], [tap("dash")], { wet: true });
-  assert.equal(round.a.body[0].x, 7);
-  assert.equal(round.b.body[0].x, TEAM_B_START_X - 2);
-  assert.deepEqual(round.stepEvents.map(({ kind, x }) => [kind, x]), [["luckyGain", 6], ["eat", 7]]);
+  assert.equal(round.a.body[0].x, 6);
+  assert.equal(round.b.body[0].x, TEAM_B_START_X - 1);
+  assert.deepEqual(round.stepEvents.map(({ kind, x }) => [kind, x]), [["luckyGain", 5], ["eat", 6]]);
   assert.equal(round.stepEvents[0].outcome, "growth");
 });
 
-test("both teams can Dash together and tie on the third rainy cell", () => {
+test("both teams can Dash together and tie on the second cell in rain", () => {
   const game = setup();
-  game.round.b.body = [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 12, y: 6 }];
+  game.round.b.body = [{ x: 8, y: 6 }, { x: 9, y: 6 }, { x: 10, y: 6 }];
   const { round, accepted } = tick(game, 1, ["right", "right", "left", "left"],
     [tap("dash"), tap("dash", "b2")], { wet: true });
   assert.deepEqual(accepted.map(({ team }) => team), ["a", "b"]);
@@ -134,11 +134,11 @@ test("Hold up brakes for one whole wet tick, while the other snake and wind keep
   const weather = { wet: true, wind: "right" };
   const stopped = tick(waiting, 5, inputs, [], weather);
   assert.deepEqual(stopped.round.a.body, waiting.round.a.body);
-  assert.equal(stopped.round.b.body[0].x, TEAM_B_START_X - 2);
+  assert.equal(stopped.round.b.body[0].x, TEAM_B_START_X - 1);
   assert.deepEqual(stopped.round.apple, { x: 2, y: 1 });
   assert.equal(stopped.slots[2].charges, 0);
   const resumed = tick(stopped, 6, ["right", "right", "left", "left"], [press], weather);
-  assert.equal(resumed.round.a.body[0].x, 6);
+  assert.equal(resumed.round.a.body[0].x, 5);
   assert.deepEqual(resumed.accepted, []);
 });
 
