@@ -1,6 +1,5 @@
 // View: shows the shared practice board, current steering lesson and next action.
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import { GameBoard } from "./gameBoard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
@@ -57,7 +56,6 @@ export function PracticeView(props) {
   return (
     <main className="practice">
       <header className="practice-rail">
-        {props.direct && !props.active && <Link className="button button-text" to="/tv">Back to TV lobby</Link>}
         {team && <TeamChip team={team} />}
       </header>
       <div className="practice-stage">
@@ -79,12 +77,7 @@ export function PracticeView(props) {
               {!props.reconnecting && !props.error && props.teams.length === 0 && (
                 <StatusMessage kind="empty">Two players on the same team can practice.</StatusMessage>
               )}
-              {props.active ? <div className="practice-team-actions">{props.teams.map(chooseTeamCB)}</div>
-                : props.teams.length > 0 && (
-                  <button className="button" type="button" disabled={props.pending} onClick={props.onOpen}>
-                    {props.pending ? "Starting practice…" : "Practice steering"}
-                  </button>
-                )}
+              <div className="practice-team-actions">{props.teams.map(chooseTeamCB)}</div>
             </>
           )}
         </section>

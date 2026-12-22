@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInAction } from "mobx";
 import { makeDemoModel } from "../src/model/DemoModel.js";
-import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
+import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { COLUMNS, TEAM_A_START_X } from "../src/model/doubleSnakeRules.js";
 import { ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 
@@ -28,10 +28,10 @@ function tap(actionId, seat = "a1", id = actionId + seat) {
 }
 
 function tick(game, tick, inputs, presses = []) {
-  const { state, accepted } = advanceRoundActions(game.state, { round: game.round, tick, inputs, seats, presses });
+  const { state, accepted, missed } = advanceRoundActions(game.state, { round: game.round, tick, inputs, seats, presses });
   const round = mode.step(game.round, { inputs, tick, random, actions: accepted });
   const snapshot = roundActionSnapshot(state, tick, []);
-  return { round, state, accepted, slots: snapshot.a, slotsB: snapshot.b };
+  return { round, state, accepted, missed, slots: snapshot.a, slotsB: snapshot.b };
 }
 
 test("both actions have distinct labels and start ready with one charge", () => {
@@ -100,6 +100,27 @@ test("a blocked pull leaves the apple and the charge where they were", () => {
   assert.equal(result.slots[REEL].state, "pending");
 });
 
+test("Reel misses keep the charge and distinguish an empty lane from an obstacle", () => {
+  const b = { heading: "down", body: [{ x: TEAM_A_START_X + 3, y: 6 }] };
+  const apple = { x: TEAM_A_START_X + 5, y: 6 };
+  const cases = [
+    { game: setup(), reason: "out-of-reach", reach: 5 },
+    { game: setup({ apple, b }), reason: "path-blocked", reach: 2 },
+  ];
+  for (const { game, reason, reach } of cases) {
+    const press = tap("orchard-reel");
+    const start = tick(game, 1, right, [press]);
+    const expired = tick({ ...start, round: game.round }, 1 + CALL_WINDOW_TICKS, right, [press]);
+    assert.deepEqual(expired.accepted, []);
+    assert.deepEqual(expired.missed.map(event => [event.kind, event.reason, event.reach]), [["action-miss", reason, reach]]);
+    assert.equal(expired.slots[REEL].missReason, reason);
+    assert.equal(expired.slots[REEL].charges, 1);
+    assert.equal(expired.slots[REEL].state, "cooldown");
+    assert.equal(expired.slots[SPRINT].state, "ready");
+    assert.equal(expired.slotsB[REEL].state, "ready");
+  }
+});
+
 test("both teams reeling the same apple leave it in place and both keep the charge", () => {
   const a = { heading: "right", body: row(8, 6, -1) };
   const b = { heading: "left", body: row(14, 6, 1) };
@@ -108,6 +129,7 @@ test("both teams reeling the same apple leave it in place and both keep the char
     [tap("orchard-reel", "a1"), tap("orchard-reel", "b1")]);
   assert.deepEqual(result.accepted, []);
   assert.deepEqual(result.round.apple, apple);
+  assert.deepEqual(result.missed.map(event => [event.kind, event.team]), [["action-clash", "a"], ["action-clash", "b"]]);
   assert.equal(result.slots[REEL].charges, 1);
   assert.equal(result.slotsB[REEL].charges, 1);
   assert.equal(result.slots[REEL].state, "ready");

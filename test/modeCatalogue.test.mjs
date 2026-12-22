@@ -41,6 +41,12 @@ test("picking a mode in the picker remembers it", function () {
 });
 
 
+test("all released modes and the crate pilot use a 450 ms tick", function () {
+  for (const mode of allRoundModes()) {
+    assert.equal(mode.tickMs, 450, mode.id);
+  }
+});
+
 test("both teammates must agree in every mode, and either team can stop independently", function () {
   const random = () => 0;
   for (const mode of allRoundModes()) {

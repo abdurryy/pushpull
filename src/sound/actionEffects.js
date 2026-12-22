@@ -23,13 +23,6 @@ export const actionEffects = {
     noise(output, time, { filter: "bandpass", frequency: 900 * tuned, sweepTo: 6000 * tuned, volume: 4.5, decay: 0.15 });
   },
 
-  // Ping: a bright bloop and a higher one answering, like a call across the board.
-  ping(output, time, pitch, team) {
-    const tuned = pitchFor(team, pitch);
-    instruments.blip(output, time, teamNote("A5", tuned), 0.85);
-    instruments.blip(output, time + 0.12, teamNote("E6", tuned), 0.45);
-  },
-
   // Shed: two dry snips, like scissors closing twice. Noise only, so the team moves the snip's brightness.
   shed(output, time, pitch, team) {
     const tuned = pitchFor(team, pitch);

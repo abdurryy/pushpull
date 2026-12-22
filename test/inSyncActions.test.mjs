@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ECHO_STEP, IN_SYNC, UNISON } from "../src/model/inSyncRules.js";
-import { advanceRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
+import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode } from "../src/model/roundModes.js";
 
 const mode = getRoundMode(IN_SYNC);
@@ -73,7 +73,7 @@ test("Unison needs two distinct seats on time and matching directions", function
   assert.deepEqual(step(round, together, timely.accepted).a.body[0], { x: round.a.body[0].x + 2, y: 6 });
 
   const sameSeat = advance(round, together, [first, press(UNISON, "a1", "second-tap")], 2, start.state);
-  const missed = advance(round, together, [other], 3, sameSeat.state);
+  const missed = advance(round, together, [other], 1 + CALL_WINDOW_TICKS, sameSeat.state);
   assert.deepEqual(missed.accepted, []);
   assert.equal(missed.state.a[1].charges, 1);
   const different = advance(round, ["right", "up", null, null], [first, other]);

@@ -11,7 +11,7 @@ import {
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
-const BUTTONS = ["dash", "ping", "shed", "hold"];
+const BUTTONS = ["dash", "shed", "hold"];
 // A phone confirms a held direction every second. After three silent seconds the TV lets go of it.
 const HOLD_SIGNAL_MS = 1000;
 const HOLD_TIMEOUT_MS = 3000;
@@ -55,6 +55,11 @@ function lostRoomMessage(code, status) {
   if (status === "expired") return "Your last room, " + code + ", has expired. Create a new room to play again.";
   if (status === "otherHost") return "Room " + code + " belongs to another account. Create a new room, or sign in with that account.";
   return "Your last room, " + code + ", has closed. Create a new room to play again.";
+}
+
+// Why this slot can't take a new call right now, or null when it can.
+function blockedReason(slot) {
+  return slot?.state === "spent" || slot?.state === "cooldown" ? slot.state : null;
 }
 
 // introMs is the mode intro's length. Only the emulator tests pass a shorter one, to keep their runs quick.
@@ -328,9 +333,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
-        choices: Object.values(round.choices).map(id => ({
-          id, label: findMode(id)?.label ?? id, voters: voters.filter(player => player.mode === id),
-        })),
+        choices: Object.values(round.choices).map(function modeOptionCB(id) {
+          const mode = findMode(id);
+          return { id, label: mode?.label ?? id, detail: mode?.rule, voters: voters.filter(player => player.mode === id) };
+        }),
         waiting: voters.filter(player => !player.mode),
         winner: winnerMode?.label ?? null,
         winnerId: winnerMode?.id,
@@ -341,16 +347,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get playerBallot() {
       const phase = this.liveMatch?.phase;
-      if (!this.joined || !this.votedRound || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
+      if (!this.joined) return null;
       const display = this.voteDisplay;
-      const choices = display?.choices ?? Object.values(this.votedRound.choices).map(function modeOptionCB(id) {
-        return { id, label: getRoundMode(id)?.label ?? id };
-      });
+      if (!display) return null;
       return {
         ...display,
-        choices,
         bestOf: this.votedRound.bestOf,
-        savedMode: choices.find(option => option.id === this.playerVote)?.label,
+        savedMode: display.choices.find(option => option.id === this.playerVote)?.label,
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
         counting: phase === "resolving",
         pending: this.ballotPending,
@@ -405,15 +408,21 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     },
 
     get voteStatus() {
-      if (this.liveMatch?.phase === "voting") {
+      const phase = this.liveMatch?.phase;
+      const rematch = this.votedRound?.rematchOf;
+      if (rematch && (phase === "voting" || phase === "resolving")) return "Starting rematch…";
+      if (phase === "voting") {
         return this.voteForecast?.id === this.liveMatch.activeRoundId && this.voteForecast.notice
           ? this.voteForecast.notice : "Voting for a game mode…";
       }
-      if (this.liveMatch?.phase === "resolving") return "Counting votes…";
+      if (phase === "resolving") return "Counting votes…";
       if (this.voteRequest) return "Opening the vote…";
       const label = this.winningModeLabel;
-      if (this.liveMatch?.phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
-      if (this.liveMatch?.phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
+      if (label && rematch && (phase === "modeIntro" || phase === "countdown")) {
+        return "Round 1 · " + label + ". Steer at Go.";
+      }
+      if (phase === "modeIntro") return label ? label + " won the vote." : "Vote complete.";
+      if (phase === "countdown") return label ? label + " starts in a moment…" : "Round starts in a moment…";
       return null;
     },
 
@@ -697,6 +706,17 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         a: this.teams.a.map(function seatCB(player) { return player.seat + ":" + player.id; }),
         b: this.teams.b.map(function seatCB(player) { return player.seat + ":" + player.id; }),
+      };
+    },
+
+    get roundActionConnectedSeats() {
+      const { inputs = {}, hostInputEpoch } = this.room ?? {};
+      function connectedKeyCB({ id, seat }) {
+        return inputs[id]?.hostInputEpoch === hostInputEpoch && inputs[id] ? seat + ":" + id : null;
+      }
+      return {
+        a: this.teams.a.map(connectedKeyCB).filter(Boolean),
+        b: this.teams.b.map(connectedKeyCB).filter(Boolean),
       };
     },
 
@@ -1037,11 +1057,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const events = Object.values(next.events ?? {}).filter(function newEventCB(event) {
         return !Object.hasOwn(previous.events ?? {}, event.id) && event.team === player?.side;
       });
-      if (events.length) this.actionFeedback = events;
+      const successes = events.filter(event => !event.reason);
+      const attempt = events.findLast(event => event.reason);
+      if (successes.length) this.actionFeedback = successes;
+      if (attempt) this.actionDenial = { id: attempt.id, actionId: attempt.actionId, reason: "missed", hint: attempt.reason };
       for (const [actionId, request] of Object.entries(this.actionRequests)) {
         const denied = next.denied?.[player?.seat]?.[request.slot] === request.id;
-        if (denied) this.denyAction(actionId);
         const slot = next[player?.side]?.[request.slot];
+        if (denied && !attempt) this.denyAction(actionId, blockedReason(slot) ?? "missed");
         if (denied || !next.active || slot?.id !== actionId || slot.state === "spent" || slot.state === "cooldown"
           || events.some(function executedCB(event) { return event.actionId === actionId; })) {
           delete this.actionRequests[actionId];
@@ -1055,8 +1078,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.actionDenial = null;
     },
 
-    denyAction(actionId) {
-      this.actionDenial = { id: crypto.randomUUID(), actionId };
+    // The reason is one of "spent", "cooldown", "waiting", "missed" or "unsent". The controller View puts it in words.
+    denyAction(actionId, reason) {
+      this.actionDenial = { id: crypto.randomUUID(), actionId, reason };
       return false;
     },
 
@@ -1132,14 +1156,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (!this.inputReady || this.reconnectingHost || this.roundStarting || this.roundInputPaused) return false;
       const round = this.liveRoundActions;
       if (!round) {
-        if (this.liveMatch?.phase === "playing" || !BUTTONS.includes(button)) return this.denyAction(button);
+        if (this.liveMatch?.phase === "playing" || !BUTTONS.includes(button)) return this.denyAction(button, "unsent");
         sync.sendButton(this.code, this.user.uid, button, this.stick).catch(reportRoomError());
         return true;
       }
-      if (!round.active || (this.liveMatch && round.id !== this.liveMatch.activeRoundId)) return this.denyAction(button);
+      if (!round.active || (this.liveMatch && round.id !== this.liveMatch.activeRoundId)) return this.denyAction(button, "unsent");
       const slots = Object.values(round[this.side] ?? {});
       const slot = slots.find(function matchesCB(candidate) { return candidate.id === button; });
-      if (!slot || slot.state === "spent" || slot.state === "cooldown" || this.actionRequests[button]) return this.denyAction(button);
+      if (!slot) return this.denyAction(button, "unsent");
+      const reason = blockedReason(slot) ?? (this.actionRequests[button] ? "waiting" : null);
+      if (reason) return this.denyAction(button, reason);
       const request = {
         id: crypto.randomUUID(), actionId: slot.id, slot: String(slot.slot),
         roundId: round.id, modeId: round.modeId, hostInputEpoch: round.hostInputEpoch,
@@ -1153,7 +1179,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         runInAction(function denyCurrentRequestACB() {
           if (model.actionRequests[button]?.id !== request.id) return;
           delete model.actionRequests[button];
-          model.denyAction(button);
+          model.denyAction(button, "unsent");
         });
       }
     },
@@ -1263,7 +1289,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     const user = model.user;
     const request = model.beginRequest();
     try {
-      const selected = role === "host" ? await sync.createRoom(user.uid) : await sync.joinRoom(code, user);
+      const selected = role === "host"
+        ? await sync.createRoom(user.uid)
+        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || user.name });
       if (model.requestId === request && model.user?.uid === user.uid) model.openRoom(selected, role);
     } catch (error) {
       if (model.requestId === request) model.setError(error);
@@ -1428,11 +1456,21 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       clearTimeout(voteTimer);
       const schedule = ++voteSchedule;
       if (!transition) return;
-      const [, , deadline, offset] = transition;
+      const [, phase, deadline, offset] = transition;
       // Allow for small estimation errors at server deadlines. An all-voted ballot can close immediately.
       const delay = deadline ? Math.max(0, deadline - Date.now() - offset + 150) : 0;
       let retries = 0;
       async function advanceACB() {
+        if (deadline && (phase === "modeIntro" || phase === "countdown")) {
+          // Firebase checks the deadline against server time. Refresh the estimate before writing a timed phase.
+          const latestOffset = await sync.serverOffset().catch(function keepOffsetACB() { return offset; });
+          if (schedule !== voteSchedule) return;
+          if (latestOffset !== offset) {
+            // Updating the offset reschedules this phase without changing the saved vote result.
+            model.setVoteClockOffset(latestOffset);
+            return;
+          }
+        }
         const committed = await model.advanceRoundVote();
         if (!committed && schedule === voteSchedule && retries < 3) {
           retries += 1;

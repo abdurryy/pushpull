@@ -178,7 +178,7 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
   assert.notEqual(model.actionSnapshot.id, firstRound);
   assert.equal(model.mode.id, DOUBLE_SNAKE);
-  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "ping", "shed", "hold"]);
+  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "shed", "hold"]);
   assert.deepEqual(model.actionSnapshot.events, {});
   model.leaveDemo();
 });
@@ -204,6 +204,22 @@ test("switching from Double Snake to a calm mode drops rain, wind and night", fu
     } finally {
       model.leaveDemo();
     }
+  }
+});
+
+test("clear weather, rain, wind and night give Double Snake the same movement", function () {
+  const mode = getRoundMode(DOUBLE_SNAKE);
+  const random = () => 0.99;
+  const round = mode.setup(undefined, random);
+  const inputs = ["right", "right", "left", "left"];
+  const dry = mode.step(round, { inputs, tick: 5, random });
+  assert.equal(dry.a.body[0].x, round.a.body[0].x + 1);
+  assert.equal(dry.b.body[0].x, round.b.body[0].x - 1);
+  for (const weather of [{ wet: true }, { wind: "left" }, { night: true }]) {
+    const next = mode.step(round, { inputs, weather, tick: 5, random });
+    assert.deepEqual(next.a, dry.a);
+    assert.deepEqual(next.b, dry.b);
+    if (weather.wind) assert.equal(next.apple.x, dry.apple.x - 1);
   }
 });
 
@@ -346,6 +362,24 @@ test("the hosted rematch keeps the result visible until a fresh round resets the
   assert.deepEqual(game.round.score, { a: 0, b: 0 });
   assert.equal(game.roundActions.id, "rematch-round");
   assert.deepEqual(game.inputs, [null, null, null, null]);
+});
+
+test("a rematch ignores a score recovered from legacy room progress", function () {
+  const game = makeDemoModel();
+  const room = {
+    code: "RPLY",
+    canStart: true,
+    votedRound: { rematchOf: "completed-round", bestOf: 5 },
+    claimVotedRound(id, modeId) { return id === "rematch-round" && modeId === DOUBLE_SNAKE; },
+  };
+  game.restoreRoomProgress({ code: room.code, score: { a: 2, b: 3 }, roundNumber: 5 });
+
+  assert.equal(game.startRound(DOUBLE_SNAKE, null, room, null, "rematch-round"), true);
+  assert.equal(game.roundNumber, 1);
+  assert.deepEqual(game.round.score, { a: 0, b: 0 });
+  assert.equal(game.matchSeries.bestOf, 5);
+  assert.deepEqual(game.matchSeries.results, []);
+  assert.equal(game.matchSeries.playlist, undefined);
 });
 
 test("a finished room round shares its outcome, apples and cancels with the phones once", function () {

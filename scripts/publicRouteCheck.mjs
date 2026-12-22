@@ -15,7 +15,7 @@ async function fixBoard(page) {
 async function checkClosingWalls(page, baseUrl) {
   console.log("Checking Closing Walls warning, contraction and keyboard replay");
   await page.goto(new URL("/demo?mode=closing-walls", baseUrl).href);
-  await page.getByRole("heading", { name: "Closing Walls", exact: true }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "closing-walls");
   await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText(/^Walls close in/).waitFor();
@@ -47,7 +47,7 @@ async function openFromHome(page, baseUrl, path, linkName) {
 async function checkKeyboardWraparound(page, baseUrl) {
   console.log("Checking /demo?mode=wraparound and replay");
   await page.goto(new URL("/demo?mode=wraparound", baseUrl).href);
-  await page.getByRole("heading", { name: "Wraparound", exact: true }).waitFor();
+  assert.equal(await page.getByRole("combobox", { name: "Game mode" }).inputValue(), "wraparound");
   await fixBoard(page);
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByText("Round 1", { exact: true }).waitFor();
@@ -86,23 +86,76 @@ async function checkKeyboardWraparound(page, baseUrl) {
   await page.getByText("Round 2", { exact: true }).waitFor();
 }
 
-async function checkRoutes(page, baseUrl) {
-  console.log("Checking /");
+async function checkHome(page, baseUrl) {
+  console.log("Checking device choices and game previews");
   await page.goto(baseUrl);
-  await page.getByRole("heading", { level: 1, name: /Two friends.*One snake/ }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "PUSH/PULL" }).waitFor();
+  assert.equal(await page.locator('a[href="/room"], a[href="/demo"], a[href="/components"]').count(), 0);
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.equal(await page.evaluate(function pageWidthACB() { return document.documentElement.scrollWidth; }), 360);
 
-  await openFromHome(page, baseUrl, "/demo", /^Keyboard demo$/);
+  await page.getByRole("button", { name: "Explore 8 game modes" }).click();
+  const preview = page.getByRole("dialog");
+  const next = preview.getByRole("button", { name: /Next/ });
+  await preview.getByRole("button", { name: /Previous/ }).click();
+  await preview.getByText("Mode 8 of 8").waitFor();
+  await next.press("Enter");
+  await preview.getByRole("heading", { name: "Double Snake" }).waitFor();
+  await preview.getByRole("img", { name: /Eat apples to grow/ }).waitFor();
+  assert.equal(await preview.locator(".score-bar, video, img").count(), 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const modes = new Set();
+  for (let index = 0; index < 8; index++) {
+    await preview.getByText("Mode " + (index + 1) + " of 8").waitFor();
+    modes.add(await preview.getByRole("heading").innerText());
+    await next.click();
+  }
+  assert.equal(modes.size, 8);
+  await preview.getByRole("combobox").selectOption("hot-apple");
+  await preview.getByRole("heading", { name: "Hot Apple" }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const menu = preview.getByRole("navigation", { name: "Game modes" });
+  assert.equal(await menu.getByRole("button").count(), 8);
+  await menu.getByRole("button", { name: "Wraparound" }).click();
+  await menu.getByRole("button", { name: "Wraparound", pressed: true }).waitFor();
+  await page.keyboard.press("ArrowRight");
+  await preview.getByRole("heading", { name: "In Sync" }).waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await preview.getByRole("heading", { name: "Wraparound" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "How to play" }).click();
+  await preview.getByRole("heading", { name: "How to play" }).waitFor();
+  await preview.getByRole("button", { name: /Explore the modes/ }).click();
+  await page.keyboard.press("ArrowLeft");
+  await preview.getByRole("heading", { name: "Switcheroo" }).waitFor();
+  await preview.getByRole("button", { name: /Close/ }).click();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  await openFromHome(page, baseUrl, "/tv", /^Host on TV$/);
+  await page.getByText("Sign in to host a room on this screen.").waitFor();
+  await openFromHome(page, baseUrl, "/play/login", /^Join on phone$/);
+  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+}
+
+async function checkRoutes(page, baseUrl) {
+  await checkHome(page, baseUrl);
+
+  console.log("Checking direct /demo access");
+  await page.goto(new URL("/demo", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Keyboard practice" }).waitFor();
   await page.getByRole("img", { name: "Empty game board" }).waitFor();
   await page.getByRole("button", { name: "Start round", exact: true }).click();
   await page.getByRole("status").getByText("Round 1", { exact: true }).waitFor();
 
   await checkKeyboardWraparound(page, baseUrl);
 
-  await openFromHome(page, baseUrl, "/components", /^Component gallery$/);
+  await page.goto(new URL("/components", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();
 
-  await openFromHome(page, baseUrl, "/play/login", /^Use phone\b/);
-  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
+  for (const [oldPath, nextPath] of [["/room", "/tv"], ["/room/practice", "/tv"], ["/room/login", "/tv/login"]]) {
+    await page.goto(new URL(oldPath, baseUrl).href);
+    await page.waitForURL(new URL(nextPath, baseUrl).href);
+  }
 
   console.log("Checking /profile while signed out");
   await page.goto(new URL("/profile", baseUrl).href);
@@ -121,21 +174,25 @@ async function checkRoutes(page, baseUrl) {
   await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
 
   await page.goto(new URL("/room/game?mode=removed", baseUrl).href);
+  await page.waitForURL(new URL("/tv/game?mode=removed", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
   await page.getByRole("link", { name: "Open lobby" }).click();
-  await page.waitForURL(new URL("/room", baseUrl).href);
-  await page.getByRole("heading", { level: 1, name: "Host a room" }).waitFor();
+  await page.waitForURL(new URL("/tv", baseUrl).href);
+  await page.getByRole("heading", { level: 1, name: "Join on your phone" }).waitFor();
 
   await checkClosingWalls(page, baseUrl);
   console.log("Public routes and recovery links passed, and the demo round started.");
 }
 
 async function checkInSyncKeyboard(page, baseUrl) {
-  console.log("Checking In Sync keyboard agreement and replay");
-  await page.goto(new URL("/demo?mode=in-sync", baseUrl).href);
-  await page.getByRole("heading", { name: "In Sync", exact: true }).waitFor();
+  console.log("Choosing In Sync from keyboard practice and checking agreement and replay");
+  await page.goto(new URL("/demo", baseUrl).href);
+  const modePicker = page.getByRole("combobox", { name: "Game mode" });
+  assert.equal(await modePicker.inputValue(), "double-snake");
+  await modePicker.selectOption("in-sync");
+  await page.waitForURL(new URL("/demo?mode=in-sync", baseUrl).href);
   await fixBoard(page);
-  await page.getByRole("button", { name: "Start round", exact: true }).click();
+  await page.getByRole("button", { name: "Start round", exact: true }).press("Enter");
   await page.getByText("Round 1", { exact: true }).waitFor();
   await page.evaluate(async function observeInSyncACB() {
     const { demoModel } = await import("/src/model/DemoModel.js");
@@ -170,6 +227,7 @@ async function checkInSyncKeyboard(page, baseUrl) {
   await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
   await page.keyboard.up("w");
   await page.keyboard.up("t");
+  assert.equal(await modePicker.inputValue(), "in-sync");
   await page.getByRole("button", { name: "Play another round", exact: true }).click();
   await page.getByText("Round 2", { exact: true }).waitFor();
 }

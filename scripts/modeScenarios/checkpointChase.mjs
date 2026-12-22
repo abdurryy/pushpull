@@ -54,8 +54,8 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
       // Keep the landing of the action tick even if a phone is released after the next tick.
       window.checkpointActionLandings = {};
       window.stopCheckpointWatch = reaction(() => demoModel.ticks, function noteLandingACB() {
-        for (const { actionId, team } of demoModel.events) {
-          if (!["checkpoint-tag", "checkpoint-corner-cut"].includes(actionId)
+        for (const { kind, actionId, team } of demoModel.events) {
+          if (kind !== actionId || !["checkpoint-tag", "checkpoint-corner-cut"].includes(actionId)
             || Object.hasOwn(window.checkpointActionLandings, actionId)) continue;
           const state = window.readCheckpointChase();
           window.checkpointActionLandings[actionId] = { head: state.heads[team], checkpoints: state.progress[team] };
@@ -65,13 +65,14 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
 
     await tag.press("Enter");
     await tag.locator('[data-feedback="denied"]').waitFor();
+    await waitForSlot("a", 0, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
     await Promise.all([progress("a", 0).waitFor(), progress("b", 0).waitFor()]);
   });
 
   await step("Tag the first checkpoint without moving the snake", async function tagACB() {
-    await steerTo("a", "right", 6, 6);
     try {
+      // Queue the call before moving. It confirms when the head reaches the cell before the marker.
       await tag.press("Enter");
       await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
       await waitForSlot("a", 0, "spent");
@@ -90,11 +91,12 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     try {
       await corner.press("Enter");
       await Promise.all([holdStick(third, "up"), holdStick(fourth, "up")]);
-      await waitForSlot("b", 1, "spent");
+      await host.waitForFunction(() => Boolean(window.checkpointActionLandings["checkpoint-corner-cut"]));
     } finally {
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
+    await waitForSlot("b", 1, "spent");
     await feed.getByText("B · Corner cut", { exact: true }).waitFor();
     await progress("b", 1).waitFor();
     assert.deepEqual(await host.evaluate(() => window.checkpointActionLandings["checkpoint-corner-cut"]),

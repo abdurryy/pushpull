@@ -27,7 +27,7 @@ test("both teams get a warning before alternating seats, with a neutral start on
   }
 });
 
-test("only the selected seats' horizontal directions are flipped before the sticks combine", () => {
+test("only the selected seats' directions are flipped before the sticks combine", () => {
   const round = createSwitcherooRound(undefined, random);
   const raw = ["left", "right", "right", "left"];
   const firstFlip = stepSwitcherooRound(round, { inputs: raw, tick: FLIP_INTERVAL_TICKS, random });
@@ -39,9 +39,18 @@ test("only the selected seats' horizontal directions are flipped before the stic
   assert.deepEqual(secondFlip.a.body[0], firstFlip.a.body[0]);
   assert.deepEqual(secondFlip.b.body[0], firstFlip.b.body[0]);
 
-  const vertical = stepSwitcherooRound(round, { inputs: ["up", "up", "down", "down"], tick: FLIP_INTERVAL_TICKS, random });
-  assert.equal(vertical.a.body[0].y, round.a.body[0].y - 1);
-  assert.equal(vertical.b.body[0].y, round.b.body[0].y + 1);
+  const vertical = ["up", "down", "down", "up"];
+  const firstVertical = stepSwitcherooRound(round, { inputs: vertical, tick: FLIP_INTERVAL_TICKS, random });
+  assert.equal(firstVertical.a.body[0].y, round.a.body[0].y + 1);
+  assert.equal(firstVertical.b.body[0].y, round.b.body[0].y - 1);
+  const secondVertical = stepSwitcherooRound(round, { inputs: vertical, tick: 2 * FLIP_INTERVAL_TICKS, random });
+  assert.equal(secondVertical.a.body[0].y, round.a.body[0].y - 1);
+  assert.equal(secondVertical.b.body[0].y, round.b.body[0].y + 1);
+  assert.deepEqual(vertical, ["up", "down", "down", "up"]);
+
+  const sameVertical = stepSwitcherooRound(round, { inputs: ["up", "up", "down", "down"], tick: FLIP_INTERVAL_TICKS, random });
+  assert.deepEqual(sameVertical.a.body, round.a.body);
+  assert.deepEqual(sameVertical.b.body, round.b.body);
 });
 
 test("matching raw sticks can cancel and Double Snake still treats them as agreement", () => {

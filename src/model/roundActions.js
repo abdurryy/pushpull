@@ -1,5 +1,10 @@
 // Model: the host records each press once and lets the active mode confirm team actions.
+import { TICK_MS } from "./doubleSnakeRules.js";
+import { missedAction } from "./missedAction.js";
+
 const TEAMS = ["a", "b"];
+// About two seconds: time to press, tell your teammate and line up both sticks before the call runs out.
+export const CALL_WINDOW_TICKS = 6;
 const KEYBOARD_SEATS = [["a1", "a2"], ["b1", "b2"]];
 
 function newSlot(action) {
@@ -13,7 +18,7 @@ export function startRoundActions(id, mode) {
 
 export function clearPendingRoundActions(state) {
   function clearSlotCB(slot) {
-    return slot.pending.length ? { ...slot, pending: [] } : slot;
+    return slot.pending.length ? { ...slot, pending: [], expiringMiss: null } : slot;
   }
   return { ...state, a: state.a.map(clearSlotCB), b: state.b.map(clearSlotCB) };
 }
@@ -31,47 +36,79 @@ function denyPress(state, slot, press) {
   state.denied[press.seat] = { ...state.denied[press.seat], [slot]: press.id };
 }
 
-export function advanceRoundActions(state, { presses, seats, inputs, round, tick }) {
+export function advanceRoundActions(state, { presses, seats, inputs, round, tick, tickMs = TICK_MS, livePresses = false, connectedSeats = seats }) {
   const next = { ...state, seen: { ...state.seen }, denied: { ...state.denied } };
   const accepted = [];
+  const missed = [];
   const usedSlots = {};
+  const expiring = [];
   for (const team of TEAMS) {
     const teamInputs = team === "a" ? inputs.slice(0, 2) : inputs.slice(2, 4);
     let usedSlot = false;
     next[team] = state[team].map(function resolveSlotCB(slot, index) {
       const { action } = slot;
-      const pending = slot.pending.filter(function stillOpenCB(press) {
-        const open = press.until >= tick && seats[team].includes(press.seatKey);
-        if (!open) denyPress(next, index, press);
-        return open;
+      const present = slot.pending.filter(function stillPresentCB(press) {
+        return seats[team].includes(press.seatKey) && (!livePresses || presses.some(function stillSentCB(current) {
+          return current.actionId === action.id && matchesRound(state, current, seats)
+            && (current.seatKey ?? current.seat) === press.seatKey;
+        }));
       });
+      const pending = present.filter(press => press.until >= tick);
+      const expired = present.filter(press => press.until < tick);
+      for (const press of expired) denyPress(next, index, press);
+      // A late second tap keeps its own window. A tap after both windows close cannot extend the attempt.
+      const candidate = !pending.length && expired.some(press => !press.contended);
       for (const press of presses) {
         if (press.team !== team || press.actionId !== action.id || !matchesRound(state, press, seats)) continue;
         const seatKey = press.seatKey ?? press.seat;
         const key = seatKey + ":" + press.id;
         if (Object.hasOwn(next.seen, key)) continue;
         next.seen[key] = true;
-        // A second tap from the same seat can't replace or extend its original request.
-        if (!slot.charges || slot.nextTick > tick || pending.some(function sameSeatCB(other) { return other.seatKey === seatKey; })) {
+        if (candidate || !slot.charges || slot.nextTick > tick || pending.some(other => other.seatKey === seatKey)) {
           denyPress(next, index, press);
           continue;
         }
-        pending.push({ id: press.id, seat: press.seat, seatKey, until: tick + (action.windowTicks ?? 2) - 1 });
+        pending.push({ id: press.id, seat: press.seat, seatKey, until: tick + (action.windowTicks ?? CALL_WINDOW_TICKS) - 1 });
       }
 
-      const effect = !usedSlot && pending.length
-        ? action.confirm?.({ team, round, inputs: teamInputs, roundInputs: inputs, seats: seats[team], presses: pending, tick })
-        : null;
-      if (!effect) return { ...slot, pending };
-
+      const context = { team, round, inputs: teamInputs, roundInputs: inputs, seats: seats[team], presses: pending, tick };
+      const effect = !usedSlot && pending.length ? action.confirm?.(context) : null;
+      if (!effect) {
+        const bothConnected = connectedSeats[team].length === 2;
+        if (candidate) {
+          const event = slot.expiringMiss ?? missedAction(action, { ...context, presses: expired });
+          expiring.push({ team, index, event });
+        }
+        // Capture the board and inputs before movement, on the last tick the ability could have landed.
+        const expiringMiss = bothConnected && pending.length && pending.every(press => press.until === tick)
+          ? missedAction(action, context) : null;
+        return { ...slot, expiringMiss, pending: bothConnected ? pending : pending.map(press => ({ ...press, contended: true })) };
+      }
       usedSlot = true;
       usedSlots[team] = { index, pending };
       accepted.push({ ...effect, kind: action.id, actionId: action.id, team });
-      return { ...slot, charges: slot.charges - 1, nextTick: tick + (action.cooldown ?? 0), pending: [] };
+      return { ...slot, charges: slot.charges - 1, nextTick: tick + (action.cooldown ?? 0),
+        cooldownTicks: action.cooldown, missReason: null, expiringMiss: null, pending: [] };
     });
+    if (usedSlot) {
+      // A call that lost the team's last eligible tick to another slot cannot be penalised.
+      next[team] = next[team].map(slot => ({ ...slot, pending: slot.pending.map(press =>
+        press.until === tick ? { ...press, contended: true } : press) }));
+    }
   }
-  if (contested(state, usedSlots, accepted)) return { state: cancelContest(state, next, usedSlots), accepted: [] };
-  return { state: next, accepted };
+
+  for (const { team, index, event } of expiring) {
+    if (!event || usedSlots[team] || connectedSeats[team].length !== 2) continue;
+    const cooldownTicks = Math.ceil(1000 / tickMs);
+    next[team][index] = { ...next[team][index], nextTick: tick + cooldownTicks, cooldownTicks, missReason: event.reason };
+    missed.push(event);
+  }
+
+  if (contested(state, usedSlots, accepted)) {
+    const clashes = accepted.map(effect => ({ ...effect, kind: "action-clash", reason: "clash" }));
+    return { state: cancelContest(state, next, usedSlots), accepted: [], missed: [...missed, ...clashes] };
+  }
+  return { state: next, accepted, missed };
 }
 
 // True when both teams used the same action this tick and the action says the two calls clash,
@@ -89,7 +126,7 @@ function cancelContest(state, next, usedSlots) {
     const { index, pending } = usedSlots[team];
     const slots = next[team].slice();
     for (const press of pending) denyPress(cancelled, index, press);
-    slots[index] = { ...state[team][index], pending: [] };
+    slots[index] = { ...state[team][index], pending: [], expiringMiss: null };
     cancelled[team] = slots;
   }
   return cancelled;
@@ -108,13 +145,14 @@ export function grantRoundActions(state, grants = []) {
 }
 
 function publicSlot(slot, tick, index) {
-  const { id, label, icon, call, cooldown } = slot.action;
+  const { id, label, icon, call } = slot.action;
   const cooling = Boolean(slot.charges && slot.nextTick > tick);
   return {
     id, slot: index, label, icon, call,
     charges: slot.charges,
     state: !slot.charges ? "spent" : cooling ? "cooldown" : slot.pending.length ? "pending" : "ready",
-    ...(cooling && { cooldownProgress: 1 - (slot.nextTick - tick) / cooldown }),
+    ...(cooling && { cooldownProgress: 1 - (slot.nextTick - tick) / slot.cooldownTicks }),
+    ...(cooling && slot.missReason && { missReason: slot.missReason }),
   };
 }
 

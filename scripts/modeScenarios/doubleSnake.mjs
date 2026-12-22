@@ -6,21 +6,37 @@ import { setTimeout as delay } from "node:timers/promises";
 export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture }) {
   const [first, second] = phones;
   const dash = first.getByRole("button", { name: "Dash", exact: true });
+  const labels = ["Dash", "Shed", "Hold up"];
+
+  async function checkControls() {
+    await Promise.all(phones.map(async function phoneActionsCB(phone) {
+      await Promise.all(labels.map(label => waitForActionState(phone, label, "ready")));
+      const controls = phone.getByRole("group", { name: "Actions", exact: true });
+      const names = await controls.getByRole("button").evaluateAll(buttons =>
+        buttons.map(button => button.getAttribute("aria-label")));
+      assert.deepEqual(names, labels);
+    }));
+  }
   const slot = state => host.waitForFunction(function dashStateACB(expected) {
     return window.roomModel.liveRoundActions?.a[0]?.state === expected;
   }, state);
   const eventCount = () => host.evaluate(function dashEventsACB() {
     // Firebase stores the numbered events as an array with gaps, so some entries are empty.
-    return Object.values(window.roomModel.liveRoundActions?.events ?? {}).filter(event => event?.actionId === "dash").length;
+    return Object.values(window.roomModel.liveRoundActions?.events ?? {}).filter(event => event?.kind === "dash").length;
   });
 
   await step("Expire a Dash with both sticks idle", async function missedDashACB() {
     await startRound();
     await expectScore(host, 0, 0);
+    await checkControls();
+    await Promise.all(phones.map((phone, index) => capture(phone, "three-actions-phone-" + (index + 1))));
     await dash.tap();
     await slot("pending");
+    await slot("cooldown");
+    await Promise.all([first, second].map(phone => waitForActionState(phone, "Dash", "cooldown")));
+    await dash.getByText("Missed. Aim together.", { exact: true }).waitFor();
+    await capture(first, "dash-miss-phone");
     await slot("ready");
-    await dash.locator('[data-feedback="denied"]').waitFor();
     assert.equal(await eventCount(), 0);
   });
 
@@ -33,7 +49,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       window.dashTicks = {};
       window.dashWatch = setInterval(function noteDashTicksACB() {
         for (const event of demoModel.events) {
-          if (event.actionId === "dash" && !Object.hasOwn(window.dashTicks, event.team)) window.dashTicks[event.team] = demoModel.ticks;
+          if (event.kind === "dash" && !Object.hasOwn(window.dashTicks, event.team)) window.dashTicks[event.team] = demoModel.ticks;
         }
       }, 5);
     });
@@ -42,7 +58,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await waitForRoomSticks(host, ["right", "right", "left", "left"]);
       await Promise.all([dash.press("Enter"), blueDash.press("Enter")]);
       await host.waitForFunction(() => Object.keys(window.dashTicks).length === 2);
-      await capture(host, "both-teams-dash");
+      await Promise.all([first, second, third, fourth].map(phone => phone.mouse.up()));
       await slot("spent");
       assert.equal(await eventCount(), 2);
       const ticks = await host.evaluate(() => window.dashTicks);
@@ -52,6 +68,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       const feed = host.getByRole("list", { name: "Latest events" });
       await feed.getByText("A · Dash", { exact: true }).waitFor();
       await feed.getByText("B · Dash", { exact: true }).waitFor();
+      await capture(host, "both-teams-dash");
       await host.emulateMedia({ reducedMotion: "reduce" });
       await capture(host, "both-teams-dash-reduced-motion");
       await host.emulateMedia({ reducedMotion: "no-preference" });
@@ -65,9 +82,8 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     assert.equal(await eventCount(), 2);
   });
 
-  await step("Use Ping, Shed and Hold up through the phones", async function otherCallsACB() {
+  await step("Use Shed and Hold up through the phones", async function otherCallsACB() {
     const room = { host, phones, holdStick, waitForRoomSticks };
-    await callAction(room, { label: "Ping", sticks: ["right", "right", null, null], state: "cooldown" });
     await callAction(room, { label: "Shed", sticks: ["up", "up", null, null], pressFirst: true });
     await callAction(room, { label: "Hold up", sticks: [null, null, "left", null], team: "b", callers: [2] });
   });
@@ -158,6 +174,10 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
         await screen.getByText("Double Snake won the vote.", { exact: true }).waitFor();
         await screen.getByRole("region", { name: "Double Snake votes" }).getByText("Ada", { exact: true }).waitFor();
       }
+      const intro = host.locator(".mode-intro-actions");
+      await intro.waitFor();
+      const names = (await intro.locator("strong").allTextContents()).map(name => name.replace(/:$/, ""));
+      assert.deepEqual(names, labels);
       await capture(host, "tv-vote-reveal");
       await portrait.getByText("Turn your phone sideways", { exact: true }).waitFor();
       await portrait.getByText("Double Snake", { exact: true }).waitFor();
@@ -179,7 +199,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await portraitStick.waitFor();
       await expectScore(host, 0, 1);
       await slot("ready");
-      await Promise.all(phones.flatMap(phone => ["Ping", "Shed", "Hold up"].map(label => waitForActionState(phone, label, "ready"))));
+      await checkControls();
       assert.notEqual(await host.evaluate(() => window.roomModel.liveMatch.activeRoundId), firstId);
       assert.equal(await eventCount(), 0);
     } finally {

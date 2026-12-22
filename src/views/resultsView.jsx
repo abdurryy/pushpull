@@ -250,7 +250,9 @@ export function ResultsView(props) {
       onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
       <MusicTrack name={props.pendingTie ? "trivia" : "results"} muted={!props.soundOn} />
       <div className="results-tools">
-        <Link to={props.roomCode ? "/room" : "/"}>{props.roomCode ? "Back to room" : "Back to home"}</Link>
+        {(!props.roomCode || !props.summary) && (
+          <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
+        )}
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
@@ -260,7 +262,7 @@ export function ResultsView(props) {
         </p>
       )}
       {props.summary ? (
-        <MatchSummaryView summary={props.summary} rosters={props.teams} rematchChoices={props.rematchChoices} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
+        <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
       ) : !props.pendingTie && props.series && !props.matchWinner ? (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}

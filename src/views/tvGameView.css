@@ -4,7 +4,7 @@
   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--space-5);
+  gap: var(--space-3);
   height: 100svh;
   padding: min(var(--tv-safe), 5svh) var(--tv-safe);
   font-size: var(--tv-text);
@@ -22,13 +22,15 @@
 }
 
 /* The rail: Team A, the event feed, round and timer, what changes play, Team B and the sound button.
-   The feed gets two thirds of the free width. Fixed shares keep the clock in the same place all round. */
+   The feed gets two thirds of the free width. Fixed shares keep the clock in the same place all round.
+   Every pixel of rail height is taken from the board, so its cells are two tight lines at most (#541). */
 .tv-game-rail {
   display: grid;
   grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-3) var(--space-5);
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-5);
+  line-height: 1.2;
   border-radius: var(--radius);
   background: var(--color-surface);
 }
@@ -47,7 +49,8 @@
 }
 
 /* Team B mirrors Team A, so both scores sit next to the clock side of their team. */
-.tv-game-team-b {
+.tv-game-team-b,
+.tv-game-team-b .tv-game-team-title {
   flex-direction: row-reverse;
 }
 
@@ -59,6 +62,15 @@
 
 .tv-game-team-b .tv-game-team-name {
   justify-items: end;
+}
+
+/* The chip with the score's state ("Match point") beside it, so the state adds no line under the score. */
+.tv-game-team-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
 }
 
 .tv-game-team-detail {
@@ -196,7 +208,6 @@
 .tv-game-clock {
   display: grid;
   justify-items: center;
-  gap: var(--space-1);
 }
 
 .tv-game-round {
@@ -234,6 +245,11 @@
   white-space: nowrap;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* The wall countdown is a longer sentence, so it wraps to a second line instead of running into the clock. */
+.tv-game-walls {
+  white-space: normal;
 }
 
 /* The board takes the largest size of its shape that fits the space under the rail, with plain background
@@ -276,12 +292,12 @@
 
 /* A laptop window is short: tighter spacing leaves more height for the board. */
 @media (max-height: 48rem) {
-  .tv-game,
-  .tv-game-rail {
-    gap: var(--space-4);
+  .tv-game {
+    gap: var(--space-2);
   }
 
   .tv-game-rail {
-    padding-block: var(--space-2);
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-1);
   }
 }

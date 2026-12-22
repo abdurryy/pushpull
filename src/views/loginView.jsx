@@ -26,7 +26,7 @@ export function LoginView(props) {
         </div>
         {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
         {props.host ? (
-          <Link className="button" to="/room">Continue to host a room</Link>
+          <Link className="button" to="/tv">Continue to host a room</Link>
         ) : (
           <Link className="button" to={joinTo}>
             {props.joinSearch ? "Continue to your room" : "Continue to join a room"}

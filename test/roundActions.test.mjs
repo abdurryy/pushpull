@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advanceRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
+  advanceRoundActions, CALL_WINDOW_TICKS, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "../src/model/roundActions.js";
 import { allRoundModes } from "../src/model/roundModes.js";
 import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
@@ -26,11 +26,55 @@ test("two distinct seats are required and a duplicate cannot extend the window",
   assert.deepEqual(next.accepted, []);
   assert.equal(roundActionSnapshot(next.state, 2, []).denied.a1[0], "same-seat");
 
-  next = step(next.state, 3, [firstTap, press("two", "a2")]);
+  const expiry = 1 + CALL_WINDOW_TICKS;
+  next = step(next.state, expiry, [firstTap, press("two", "a2")]);
   assert.deepEqual(next.accepted, []);
-  assert.equal(roundActionSnapshot(next.state, 3, []).denied.a1[0], "one");
-  next = step(next.state, 4, [press("fresh", "a1")]);
+  const snapshot = roundActionSnapshot(next.state, expiry, []);
+  assert.equal(snapshot.denied.a1[0], "one");
+  assert.deepEqual(next.missed.map(({ kind, team, actionId }) => [kind, team, actionId]),
+    [["action-miss", "a", fixtureDuo.id]]);
+  assert.equal(snapshot.a[0].charges, 1);
+  assert.equal(snapshot.a[0].state, "cooldown");
+  assert.equal(snapshot.a[0].cooldownProgress, 0);
+  assert.equal(snapshot.a[1].state, "ready");
+  assert.equal(snapshot.b[0].state, "ready");
+
+  const earlyRetry = press("too-early", "a1");
+  next = step(next.state, expiry + 1, [earlyRetry]);
+  assert.deepEqual(next.missed, []);
+  assert.equal(roundActionSnapshot(next.state, expiry + 1, []).a[0].cooldownProgress, 1 - 2 / 3);
+  next = step(next.state, expiry + 3, [earlyRetry, press("fresh", "a1"), press("fresh", "a2")]);
   assert.deepEqual(next.accepted.map(function teamCB(event) { return event.team; }), ["a"]);
+});
+
+test("a teammate can still confirm on the last eligible tick", function () {
+  const first = press("one", "a1");
+  const started = step(startRoundActions("round", fixture), 1, [first]);
+  const next = step(started.state, CALL_WINDOW_TICKS, [first, press("two", "a2")]);
+  assert.equal(next.accepted.length, 1);
+  assert.deepEqual(next.missed, []);
+});
+
+test("a disconnect or cleared input cannot turn into a miss", function () {
+  const first = press("one", "a1");
+  const started = step(startRoundActions("round", fixture), 1, [first]);
+  const tick = 1 + CALL_WINDOW_TICKS;
+  for (const [presses, connectedSeats] of [[[], seats], [[first], { ...seats, a: ["a1"] }]]) {
+    const next = advanceRoundActions(started.state, { tick, presses, seats, round, inputs: [], livePresses: true, connectedSeats });
+    assert.deepEqual(next.missed, []);
+    assert.equal(roundActionSnapshot(next.state, tick, []).a[0].state, "ready");
+  }
+});
+
+test("a replacement request from the same phone cannot extend the window", function () {
+  const started = step(startRoundActions("round", fixture), 1, [press("old", "a1")]);
+  const duplicate = press("replacement", "a1");
+  const pending = advanceRoundActions(started.state, { tick: 2, presses: [duplicate], seats, round, inputs: [], livePresses: true });
+  assert.equal(pending.state.denied.a1[0], duplicate.id);
+  const tick = 1 + CALL_WINDOW_TICKS;
+  const expired = advanceRoundActions(pending.state, { tick, presses: [duplicate], seats, round, inputs: [], livePresses: true });
+  assert.deepEqual(expired.accepted, []);
+  assert.equal(expired.missed.length, 1);
 });
 
 test("wrong round, wrong mode and wrong seat cannot spend a charge", function () {

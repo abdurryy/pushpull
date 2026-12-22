@@ -31,8 +31,8 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   const voteClosesAt = rematchOf ? now + SINGLE_CHOICE_VOTE_MS : latestVote;
   if (voteClosesAt <= now || voteClosesAt > latestVote) return;
   const round = {
-    // A vote that returned to the lobby never started its round.
-    number: previous && match.phase === "lobby" ? previous.number : (previous?.number ?? 0) + 1,
+    // A cancelled vote keeps its number. A rematch starts a new series in the same room.
+    number: rematchOf ? 1 : previous && match.phase === "lobby" ? previous.number : (previous?.number ?? 0) + 1,
     choices: second ? { first, second } : { first },
     eligible,
     voteClosesAt,

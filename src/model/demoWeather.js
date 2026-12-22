@@ -1,4 +1,4 @@
-// Game model: applies the selected city's weather to a keyboard demo tick.
+// Model: filters the forecast for a round and drifts apples on windy ticks.
 import { COLUMNS, directions, ROWS, stepRound } from "./doubleSnakeRules.js";
 import { hasCell, sameCell } from "./luckyBoxRules.js";
 
@@ -33,7 +33,7 @@ function driftApple(round, wind) {
 }
 
 export function weatherStep(round, inputs, weather, ticks, random = Math.random, actions = []) {
-  const next = stepRound(round, inputs, random, { slide: weather?.wet, actions, tick: ticks });
+  const next = stepRound(round, inputs, random, { actions });
   if (!next.outcome && ticks % DRIFT_EVERY_TICKS === 0) return driftApple(next, weather?.wind);
   return next;
 }

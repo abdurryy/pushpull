@@ -1,6 +1,8 @@
 # Round modes
 
-The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s left/right flip before checking agreement.
+The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s direction flip before checking agreement.
+
+All eight released modes and the Orchard Sprint crate pilot use a shared 450 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
 
 ## Best-of matches
 
@@ -31,7 +33,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
-| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a two-tick request window. Where applicable, set `charges`, `cooldown` or `windowTicks`. |
+| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.7 seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
@@ -43,23 +45,72 @@ An action's `confirm({ team, round, inputs, roundInputs, seats, presses, tick })
 
 ## Weather compatibility
 
-At round start the model filters the selected forecast through that mode's `weather` list. An empty list gives the mode a clear board and its usual movement rules, including after a Double Snake round that used weather.
+At round start the model filters the host's local or selected city forecast through the mode's `weather` list. The keyboard demo can also use a city forecast. An empty list gives the mode a clear board, including after a Double Snake round that used weather.
+
+### Current behavior
 
 | Mode | Weather during play |
 | --- | --- |
-| Double Snake | Rain adds a slide, wind can drift an apple and night dims the floor. |
-| Checkpoint Chase and Closing Walls | Clear, so checkpoints and shrinking walls follow the mode's own rules. |
-| Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear. |
-| Orchard Sprint with crates (opt-in pilot) | Clear, as in the released apple race. |
+| Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 450 ms tick in all conditions. |
+| Checkpoint Chase, Closing Walls, Hot Apple, In Sync, Orchard Sprint, Switcheroo and Wraparound | Clear in every forecast. |
+| Orchard Sprint with crates (opt-in pilot) | Clear in every forecast. |
+
+### Proposals for group review ([#548](https://github.com/abdurryy/pushpull/issues/548))
+
+| Mode | Condition | Proposed effect |
+| --- | --- | --- |
+| Wraparound | Rain | Show a puddle outline on the opposite-edge tile where a normal outward move would land. Show it only while a head is at the edge and the team aims outward. Actual landings, collisions and action effects follow the existing rules. |
+| Closing Walls | Rain | Use a puddle pattern on the outer ring of cells that will become unsafe during the current wall warning. Keep the existing warning length, countdown and boundary line. |
+| In Sync | Rain | Show a small ripple around a snake's head when both teammates hold the same valid direction. This reinforces the agreement cue with the same movement rule. |
+| Switcheroo | Night | Light the ground around a team's snake head during its pre-flip warning so players can pick out the upcoming flip cue. Keep the existing warning duration, seat order and direction changes. |
+| Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
+| Orchard Sprint | Rain | When placing a new apple, prefer free cells in the two centre columns. If both columns have no free cells, use the usual free-cell selection. This changes where teams race to, while the five-apple goal, crate rules and respawn rules stay the same. |
+| Hot Apple | Wind | Every fifth tick, a loose apple can drift one cell downwind into a free cell. Resolve pickups and drops first, and let a newly dropped apple settle until a later tick. The carrier and both hold totals follow the usual rules. |
+| Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
+
+The proposals keep the 450 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Use the same rule for both teams and keep information readable in reduced motion with a static version of each cue. The group should agree on these effects before implementation.
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
+
+## Wall-crash respawn proposal ([#550](https://github.com/abdurryy/pushpull/issues/550))
+
+[Orchard Sprint](../src/model/orchardSprintRules.js) is the starting point. Today a crash resets the team's apples and returns its snake to its starting length of three. It tries the original start row first, then the nearest rows, checking the whole body and the cell ahead against the other snake, the apple and any crate. The snake waits three full ticks (1.35 seconds) after spawning. If every row is blocked, the current helper falls back to the original row.
+
+### What resets on a wall crash
+
+| Mode | Proposed reset for the team that hit the wall |
+| --- | --- |
+| Double Snake | Return to a three-cell snake and clear pending growth and any unused Lucky Box apple bonus. Use length at timeout. |
+| In Sync | Apply the Double Snake reset. Both players still need matching sticks to move after respawn. Use length at timeout. |
+| Switcheroo | Apply the Double Snake reset and keep the current flip, selected seat and flip schedule. Use length at timeout. |
+| Closing Walls | Return to three cells and clear pending growth, including if a contraction catches only the tail. Place the new body inside the current safe area and keep the wall schedule. Use length at timeout. |
+| Orchard Sprint | Keep the current reset to three cells and zero apples for that team. The other team's apples stay counted. Use apple count at timeout. |
+| Orchard Sprint with crates (opt-in pilot) | Use the same reset as Orchard Sprint. Keep the existing crate state and spent action charges. Use apple count at timeout. |
+| Checkpoint Chase | Return to three cells and zero cleared checkpoints. The first marker becomes the next target on the same course. Use cleared checkpoints at timeout. |
+| Hot Apple | Return to three cells and zero the team's accumulated hold time on a wall crash, even if it is chasing. If it is carrying, drop the apple at the nearest free cell to the crash position and clear the idle-drop counter. Use total hold time at timeout. |
+| Wraparound | Crossing an edge wraps to the opposite side, so there is no wall reset. Use length at timeout. |
+
+A wall crash keeps the match score, round deadline, the other team's progress and both teams' action charges. Clear the crashed team's pending calls. Use each mode's existing result rules for snake collisions. In a mode where a snake collision ends the round, that result takes precedence on a tick that also includes a wall crash. Keep Orchard Sprint's five-apple win and Checkpoint Chase's completed-course win. The timer decides the result when no other win condition has been met.
+
+### What happens if the start is occupied
+
+1. Try the normal inward-facing starting position. If the boundary in Closing Walls has moved past it, shift the starting position the minimum distance inward so the full body and the cell ahead fit inside the current safe area.
+2. If the position is blocked, try the nearest usable row on the team's side, checking the row above first if both rows are equally close. Check the full three-cell body and the cell ahead against the boundary, both snakes already on the board, the apple, the crate and any checkpoint markers.
+3. If all candidate rows are blocked, keep the snake off the board and retry on each tick while the round clock and the other team keep going. A snake cannot occupy space, collect anything, or call an action while waiting. If both teams crash into walls on the same tick, reset each team's progress once and reserve any chosen spawn before placing the other snake.
+4. After placement, wait three full ticks before the snake can move. If time runs out while a team is waiting for a position, count its reset progress, including the three-cell starting length in length-based modes.
+
+Group decisions before implementation: confirm the Hot Apple hold-time reset, the wait when every start row is blocked, and keeping the early goal wins. Later verification should cover a free start, a blocked start, no safe row, simultaneous wall crashes, a Closing Walls contraction and timeout while a snake is waiting.
+
+## Double Snake
+
+The keyboard demo and hosted room both offer three team actions. **Dash** moves an extra step when both teammates aim the same way. **Shed** trims the tail before an agreed turn. **Hold up** brakes for one tick when the caller steers and their teammate lets go.
 
 ## In Sync
 
 In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
 
 - **Echo step** (`sync-echo-step`). After an agreed move, call the action while both sticks keep holding the same direction. The snake takes one extra straight step.
-- **Unison** (`sync-unison`). Both teammates tap within the same two-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
+- **Unison** (`sync-unison`). Both teammates tap within the same six-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
 
 **Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
 
@@ -70,7 +121,7 @@ Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stic
 Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
 
 - Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
-- A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The apple and both counts stay.
+- A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.
 - **Sprint** (`orchard-sprint`): both sticks in the same lane take one extra step that tick. Both steps check for apples and crashes.
 - **Reel apple** (`orchard-reel`): both sticks aimed at an apple two to five cells ahead pull it to the cell in front of the head, so the snake eats it as it moves. On the TV the apple slides along the lane to the head. With reduced motion there is no slide: the apple disappears as the snake eats it, the score goes up and a new apple appears. Every cell between the head and the apple must be free: a blocked pull keeps waiting and spends nothing. When both teams reel the same apple on one tick, it stays put and both keep the charge.
 
@@ -101,12 +152,12 @@ Each team has five checkpoints on a mirrored course. Each new round picks a fres
 - **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
 - **Corner cut.** When the next marker is directly ahead, both teammates hold the same perpendicular exit direction and one calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
 
-Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
+Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
 
 **Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. On the keyboard, Tag uses `1 2 3 4` and Corner cut uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same action names. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointChaseActions.test.mjs`, then try these cases:
 
 1. Cross a future marker first, then clear the course in order. Opposite directions near the finish stop the snake.
-2. Tag the current marker, try the same action facing a future marker, and check Ready, Pending and Spent on the phones. Confirm that replay restores both charges.
+2. Tag the current marker, try the same action facing a future marker, and check the call, Waiting… and No charges left on the phones. Confirm that replay restores both charges.
 3. Try Corner cut with a clear exit and again into a snake. Try again with only one stick on the exit direction and check that the action stays pending.
 4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
 
@@ -123,7 +174,7 @@ The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_
 - **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (about 2 seconds). A crash drops the apple before the extra time counts.
 - **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. The carrier keeps the apple. If both teams call on the same tick, the two cancel out.
 
-Each action starts with one charge and a two-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
+Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
 
 **Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
@@ -140,7 +191,7 @@ The phone writes a press to its own input record. A press carries an action ID, 
 
 The Firebase rules allow only the host to publish the round state. They check a new press against the player's seat, team, active round, epoch and action slot. The existing Double Snake button fields are kept for older room checks.
 
-The phone shows Ready, Pending, Spent or Cooling down from the latest TV snapshot. The cooldown ring advances with the TV's ticks. Both teammates see Counted when the TV executes the action. An expired request produces Unavailable on the phone that sent it. A refill or replacement keeps the same touch zone, and reconnecting restores the current slots without replaying old confirmations.
+Under each action the phone shows its call when it can be used, “Waiting…” with the call while a request is open, “No charges left” or “Cooling down”. The cooldown ring advances with the TV's ticks. Both teammates see Counted when the TV executes the action. An expired request shows “Missed” with the call on the phone that sent it, and the call stays until the next press. A refill or replacement keeps the same touch zone, and reconnecting restores the current slots without replaying old confirmations.
 
 With the Firebase emulators running, use `npm run test:room -- --action-feedback` for the Double Snake and Orchard Sprint controller checks.
 
@@ -153,7 +204,7 @@ For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7
 Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 24 × 12. Every 18 ticks the safe rectangle loses one cell from each edge, down to 18 × 6. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a crash. Both teams are checked together. An apple outside the new rectangle respawns inside it.
 
 - **Tuck tail** (`walls-tuck-tail`). During the warning, both sticks point the same way toward the centre. The action trims one segment before movement if the snake is longer than two cells.
-- **Hold wall** (`walls-hold-wall`). Both teammates tap within the last displayed tick. The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
+- **Hold wall** (`walls-hold-wall`). Both teammates tap near the end of the warning (the last three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
 
 **Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
 
@@ -161,9 +212,9 @@ Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.m
 
 ## Switcheroo
 
-Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. Left and right swap for one teammate every 24 ticks and the warning appears four ticks beforehand. The room TV names the current and upcoming players above the board. A second cue by each snake shows the next player's name and countdown, then the active player's name after the flip. The board cue appears only when there is space clear of both snakes, their arrows and pickups. Each phone says whose stick flips next. The result uses the usual Double Snake collision and timeout rules.
+Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. All directions reverse for one teammate every 24 ticks, with a warning four ticks beforehand. Up swaps with down and left swaps with right. The room TV names the current and upcoming players above the board. A second cue by each snake shows the next player's name and countdown, then the active player's name after the flip. The board cue appears only when there is space clear of both snakes, their arrows and pickups. Each phone says whose directions are reversed and whose turn is next. The result uses the usual Double Snake collision and timeout rules.
 
-- **Steady stick** restores normal steering for one tick when the teammates push the same horizontal direction while one stick is flipped.
+- **Steady stick** restores normal steering for one tick when the teammates push the same direction while one stick is flipped.
 - **Pass the flip** hands the next flip to the other teammate for one phase if both tap within the warning. A new round resets the order and both charges.
 
 Run `node --test test/switcherooRules.test.mjs test/switcherooActions.test.mjs` to check the timing, ties and action windows. With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode switcheroo --seed 42` to check two flips and the team input mapping with four browser controllers. For a device check, reload a controller during a warning and check that the affected seat is still shown.

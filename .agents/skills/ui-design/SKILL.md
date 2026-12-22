@@ -174,7 +174,7 @@ Things that belong together sit closer than things that don't. Use this ladder:
 - Every press shows a change **at once**: the pressed state has no transition (see the controller rules in design.md).
 - While waiting, **say what is happening in words**. Use `StatusMessage` for a sentence like "Joining room 4KQ7…" or update the pending button's label. Save `PushMark` for the app wordmark and round start. Disable only the button that is waiting so the rest of the screen stays usable.
 - For asynchronously loaded images, reuse `ImageSkeleton` from `src/views/imageSkeleton.jsx`. Reserve space with `width` and `height` or a layout class, supply `alt` and give it a suitable fallback. Keep decorative avatars quiet when the name is already visible. After decoding, the warm placeholder fades away in `--duration-fast` (120ms) to reveal the image. Check intermediate frames during the gallery replay with normal motion. Also verify slow, failed and reduced-motion states.
-- After success, show the result **where the player is already looking**. No pop-up toasts.
+- After success, show the result **where the player is already looking**. When nothing on the screen shows that a one-off action worked, such as a saved setting, confirm it with the shared notification pill: `model.showNotification("Profile saved.")` (design.md, Notifications). Never build another toast, and never put errors, pending states or lasting information in the pill.
 - An error says what went wrong in the player's words, what to do next, and has a "Try again" button. Keep whatever they typed.
 - Never a blank screen, a silent failure, `alert()`, or a raw error code.
 
@@ -230,7 +230,7 @@ These make a screen look machine-made. Never use them here.
 | "Welcome!", "Submit", "Click here", lorem ipsum | Real, specific words |
 | A spinner with no words | A sentence saying what is loading |
 | Things that bounce, float or fade in for fun | Motion only when something changes |
-| A modal or `alert()` for a simple message | Inline text where the player is looking |
+| A modal or `alert()` for a simple message | Inline text where the player is looking, or the shared notification pill for a one-off confirmation |
 | The whole screen disabled while loading | Disable only the button that is waiting |
 | Text that breaks on long names | Test with "Maximiliana Oxenstierna" and handle it (`overflow-wrap: anywhere` or one line with an ellipsis) |
 

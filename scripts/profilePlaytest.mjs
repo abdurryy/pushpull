@@ -70,11 +70,14 @@ async function checkController(phone, leftHanded, vibration) {
 
 async function checkRoomController(browser, phone, url) {
   const host = await browser.newPage();
-  await host.goto(url + "room/login");
+  await host.goto(url + "tv/login");
   await signIn(host, "host-" + playerEmail, "Host");
   await host.getByRole("link", { name: "Continue to host a room" }).click();
   await host.getByRole("button", { name: "Create room" }).click();
-  const invite = await host.getByRole("link", { name: "Open phone invite" }).getAttribute("href");
+  const qrTitle = host.locator(".lobby-qr svg title");
+  await qrTitle.waitFor({ state: "attached" });
+  const code = (await qrTitle.textContent()).split(" ").at(-1);
+  const invite = "/play/join?code=" + code;
   await phone.setViewportSize(portrait);
   await phone.goto(new URL(invite, url).href);
   await phone.getByRole("button", { name: "Join room" }).tap();
@@ -90,6 +93,9 @@ async function checkRoomController(browser, phone, url) {
   await partner.getByText("You're on Team A.", { exact: true }).waitFor();
 
   await host.goto(url + "tv");
+  const team = host.getByRole("region", { name: "Team A" });
+  await team.getByText(savedName, { exact: true }).waitFor();
+  await team.getByText("Partner", { exact: true }).waitFor();
   await phone.setViewportSize(landscape);
   await host.getByRole("button", { name: "Practice steering", exact: true }).click();
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
@@ -127,7 +133,7 @@ async function checkProfiles(browser, url, captures) {
   await first.getByRole("button", { name: "Save name" }).tap();
   await first.getByRole("checkbox", { name: "Left-handed layout" }).check();
   await first.getByRole("checkbox", { name: "Controller vibration" }).uncheck();
-  await first.getByText("Profile saved.", { exact: true }).waitFor();
+  await first.waitForFunction(() => window.myModel.profileSaveStatus === "saved");
   await first.reload();
   await checkProfile(first);
   await first.screenshot({ path: join(captures, "profile-portrait.png") });
@@ -197,6 +203,48 @@ async function checkAccountSwitch(browser, url) {
   assert.equal(await leftHanded.isChecked(), true);
 }
 
+// #522: a save is confirmed by one pill that leaves again, and the settings never move while it happens.
+async function checkSaveNotification(browser, url, captures) {
+  const phone = await openPhone(browser);
+  const pill = phone.locator(".notification");
+  const saved = phone.getByText("Profile saved.", { exact: true });
+  const hint = phone.getByText("These save as you change them.", { exact: true });
+  const leftHanded = phone.getByRole("checkbox", { name: "Left-handed layout" });
+  const vibration = phone.getByRole("checkbox", { name: "Controller vibration" });
+  await phone.goto(url + "profile");
+  await signIn(phone, "pill-" + randomUUID() + "@example.test", "Ada");
+  await leftHanded.waitFor();
+  await phone.getByText("No games yet. Join a room to play your first one.").waitFor();
+  assert.equal(await pill.count(), 0);
+  const before = await hint.boundingBox();
+
+  await phone.evaluate(function countPillsACB() {
+    window.pillsAdded = 0;
+    new MutationObserver(function addedACB(changes) {
+      for (const change of changes) window.pillsAdded += change.addedNodes.length;
+    }).observe(document.querySelector(".notification-region"), { childList: true });
+  });
+  for (let press = 0; press < 3; press += 1) {
+    await leftHanded.click();
+    await vibration.click();
+  }
+  await phone.getByRole("checkbox", { name: "Use direction buttons" }).click();
+  await saved.waitFor();
+  assert.deepEqual(await hint.boundingBox(), before, "The settings moved during a save");
+  await phone.waitForTimeout(300);
+  await phone.screenshot({ path: join(captures, "profile-notification.png") });
+  assert.equal(await phone.evaluate(function pillsAddedACB() { return window.pillsAdded; }), 1);
+  await pill.waitFor({ state: "detached", timeout: 5000 });
+
+  // Changing screen removes the pill at once.
+  await leftHanded.click();
+  await saved.waitFor();
+  await phone.getByRole("link", { name: "Back to home" }).click();
+  await phone.getByRole("link", { name: "Back to home" }).waitFor({ state: "detached" });
+  assert.equal(await pill.count(), 0);
+  await phone.close();
+}
+
 async function checkLeaderboard(browser, url, captures) {
   const first = await openPhone(browser);
   const second = await openPhone(browser);
@@ -235,8 +283,9 @@ try {
   const captures = await mkdtemp(join(tmpdir(), "pushpull-profile-"));
   await checkProfiles(browser, server.resolvedUrls.local[0], captures);
   await checkAccountSwitch(browser, server.resolvedUrls.local[0]);
+  await checkSaveNotification(browser, server.resolvedUrls.local[0], captures);
   await checkLeaderboard(browser, server.resolvedUrls.local[0], captures);
-  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry, account switch and leaderboard passed.");
+  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry, account switch, save notification and leaderboard passed.");
   console.log("Screenshots saved to " + captures);
 } finally {
   await browser?.close();

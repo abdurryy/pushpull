@@ -45,8 +45,10 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
   await step("Expire Edge hook when the team leaves both sticks idle", async function deniedACB() {
     await hook.press("Enter");
     await waitForSlot("a", 0, "pending");
-    await waitForSlot("a", 0, "ready");
+    await waitForSlot("a", 0, "cooldown");
     await hook.locator('[data-feedback="denied"]').waitFor();
+    await feed.getByText("A · Edge hook missed", { exact: true }).waitFor();
+    await waitForSlot("a", 0, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
   });
 
@@ -80,7 +82,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
     await feed.getByText("A · Edge hook", { exact: true }).waitFor();
     await feed.getByText("B · Slipstream", { exact: true }).waitFor();
     const events = await host.evaluate(function roomEventsACB() {
-      return Object.values(window.roomModel.liveRoundActions.events ?? {}).filter(event => event?.actionId);
+      return Object.values(window.roomModel.liveRoundActions.events ?? {}).filter(event => event?.kind && event.kind === event.actionId);
     });
     assert.deepEqual(events.map(event => event.actionId).sort(), [EDGE_HOOK, SLIPSTREAM].sort());
     const heads = await host.evaluate(function headsACB() {

@@ -8,6 +8,8 @@ Add one file per test session: `YYYY-MM-DD-<what>.md`, e.g. `2026-11-28-paper-mo
 
 - User test 2, formative evaluation (2026-12-21): [write-up](2026-12-21-formative-evaluation.md)
 
+- Playtest follow-up for #108: [findings, changes and retest](2026-12-21-playtest-follow-up.md)
+
 - Pending release rehearsal for #132: [three-mode match plan](three-mode-rehearsal-plan.md)
 
 How much testing each grade needs ([grading criteria](../course/project/grading-criteria.md), usability):

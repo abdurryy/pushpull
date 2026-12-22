@@ -5,7 +5,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 ## Try the deployed app
 
 - [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
-- [Keyboard demo](https://pushpull.live/demo) for four players sharing one keyboard
+- [Keyboard practice](https://pushpull.live/demo) for four players sharing one keyboard. Choose a mode, select **Start round**, and use the key guide to steer.
 - [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
 - [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
 
@@ -17,6 +17,10 @@ A party game for four friends, two teams and one shared screen. Group project fo
 
 If the lookup is unavailable, the demo shows a status message and you can still start a round.
 
+## Course submission
+
+See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md) and the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the eight released modes and their controls.
+
 ## About
 
 Push/Pull turns a large screen into a game board and phones into controllers. Four players split into two teams. **Both players in a team steer the same snake with their own joystick.** Pushing the same way moves the snake, opposite directions cancel, and an idle stick lets the partner steer.
@@ -24,7 +28,7 @@ Push/Pull turns a large screen into a game board and phones into controllers. Fo
 The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain adds a movement step, and night darkens the board.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain is shown on the board, and night darkens the board.
 - **Saved per user:** display name, avatar, steering style, handedness, vibration settings and match history in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
@@ -50,12 +54,12 @@ Copy `.env.example` to `.env.local` and fill in the Firebase web config (Firebas
 Without Firebase config, the home screen and the TV weather search still work and sign-in shows a setup message. Rooms also need `VITE_FIREBASE_DATABASE_URL`. Sign in from the home page and choose **View profile** to see your account at `/profile`.
 
 ```sh
-npm install
+npm ci
 npm run dev      # http://localhost:8080
 npm run build    # production build in dist/ (not minified, a course rule)
 ```
 
-Open http://localhost:8080 and pick **Play on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
+Open http://localhost:8080 and pick **Host on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
 
 Tip: in the browser console, `myModel` shows the current application state.
 
@@ -63,7 +67,7 @@ Building a screen? Open http://localhost:8080/components first: it shows every s
 
 ### Room playtest
 
-On the host screen, choose **Host a room playtest**, sign in with Google, and create a room. On four phones, choose **Use phone**, sign in with four separate accounts, and enter the host's code. You can also share **Open phone invite** from the host lobby to prefill the code on a phone. Put two players on each team and open their controllers. On the host, open the game board and start the round. Hold opposite directions on one team to stop its snake.
+Open [the TV lobby](https://pushpull.live/tv), sign in with Google and create a room. Join on four phones with separate Google accounts, using the QR code or the room code. Put two players on each team. Select **Start match** on the TV and have everyone vote for a mode. Hold opposite directions on one team to stop its snake. When the round ends, open **View profile** to check the player's history.
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
@@ -73,7 +77,7 @@ When a phone drops offline, its last direction becomes idle once Firebase detect
 
 If the TV loses its connection during a round, phones clear their controls and show a recovery message. When that TV reconnects, it returns to the lobby with the score from completed rounds. Players can also go back to room setup and leave if the TV stays offline.
 
-Publish the matching Realtime Database rules with `npx firebase-tools deploy --only database --project pushpull-1df2e` before releasing a Hosting build that needs new room fields. The TV requires these rules to confirm its connection. The Hosting workflow publishes the web build.
+The [production workflow](.github/workflows/firebase-hosting.yml) publishes the Realtime Database rules before the Hosting build. Use the [deployment runbook](docs/deployment-recovery.md) to identify the release being served.
 
 A deploy reaches everyone on their next page load. The `headers` in `firebase.json` set this: the page and the manifest are `no-cache`, so the browser asks for them every time and Hosting sends them, about 400 bytes compressed for the page. The files in `/assets/` are cached for a year instead, because Vite puts the content's hash in their names, and they answer `304 Not Modified` when a browser checks. Without these headers, Hosting's default of one hour meant a fix could take an hour to reach a phone or a teammate who had opened the site already.
 
@@ -99,6 +103,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   ├── reactRoot.jsx             # navigation: maps each route (/, /tv) to its presenter
 │   ├── model/
 │   │   ├── PushPullModel.js      # application state and one action per user action
+│   │   ├── notificationTimer.js  # hides the notification pill after three seconds
 │   │   ├── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
 │   │   ├── RoomModel.js          # the active room: create, join, teams, Start round, synced through persistence
 │   │   ├── ControllerModel.js    # phone input feedback, forwarded to the room when there is one
@@ -106,11 +111,11 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
-│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Ping, Shed and Hold up
+│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Shed and Hold up
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
 │   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
-│   │   ├── demoWeather.js        # game rules: applies the city's wind, rain and night to a tick
+│   │   ├── demoWeather.js        # game rules: filters round weather and drifts apples
 │   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
 │   ├── api/
 │   │   ├── weatherSource.js      # Open-Meteo: find a city, get its wind, rain and day/night
@@ -127,6 +132,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── demoPresenter.jsx     # Double Snake board for the keyboard demo and room rounds
 │   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
 │   │   ├── testSuitePresenter.jsx  # /test-suite: start and follow a four-player room test
+│   │   ├── notificationPresenter.jsx  # the notification pill on top of every screen except a round
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
@@ -154,6 +160,8 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
 │   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
 │   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
+│   │   ├── notificationView.jsx/.css  # pill that confirms a one-off action, such as a saved profile
+│   │   ├── slowSaveStatus.jsx    # says "Saving…" when a profile save takes long
 │   │   ├── teamChip.jsx/.css     # a team's colour with its name, so colour is never the only cue
 │   │   ├── teamRoster.jsx/.css   # one team's seats, with player names or "Open seat"
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
@@ -229,18 +237,19 @@ _Required in the mid-project review._
 - Design system: [docs/design.md](docs/design.md) and the CSS tokens
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
-- Homepage: explains Double Snake, links to the shared screen and phone setup, and offers Google sign-in
+- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The eight mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
 - Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
-- Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it from the homepage.
-- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Ping, Shed and Hold up
+- Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
+- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in on the phone (`/play/login`)
 - Global leaderboard on the profile: the ten highest win totals, with the signed-in player marked when ranked.
 - Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
-- Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats
+- Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - TV mode picker (`/tv/modes`, linked from the lobby): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
+- The TV mode vote previews both choices with gameplay clips, or still pictures with reduced motion. The TV and phones show each mode's short rule.
 - The host starts and ends steering practice on the TV. Seated phones switch automatically between the controller and team seats.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
@@ -264,13 +273,13 @@ _Required in the mid-project review._
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV scoreboard shows each team's race to the match win and names the players who still need to press Ready. The next vote opens after all four Ready presses or after ten seconds.
 - A rematch keeps the room and teams and replays the last mode. The TV and phones show which team is short a player if a seat opens.
-- After a match, "Play again?" leads the TV podium. Each player picks Rematch, Shuffle teams or Leave on their phone, the TV shows each choice as the player's avatar on its row, and the players still deciding are listed below. The phone shows the chosen option in the player's team colour with a "You" avatar.
+- The TV match summary fits on one screen with the winner, both teams, the recent rounds and the host actions Rematch and Back to lobby. Players can still pick Rematch, Shuffle teams or Leave on their phones.
 - Orchard Sprint, Switcheroo, In Sync, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
 
-**Planned**
-- Run the [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) with scoring, a mode change and a rematch.
-- Finish Wraparound and Closing Walls. [Verify all seven added modes](https://github.com/abdurryy/pushpull/issues/105), including Checkpoint Chase and Hot Apple.
-- Run the [formative user test](https://github.com/abdurryy/pushpull/issues/107) on the deployed app and [retest the fixes](https://github.com/abdurryy/pushpull/issues/108).
+**Release checks**
+- The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for all eight modes.
+- The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. [#108](https://github.com/abdurryy/pushpull/issues/108) tracks follow-up checks.
+- The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 
 ## Third-party components
 

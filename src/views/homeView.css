@@ -1,318 +1,607 @@
-/* View styles: lay out the device choices and shared game board on the landing page. */
-
+/* View styles: the whole start screen is a board, with a clear lane for the device choices. */
 .home {
-  display: grid;
-  grid-template-rows: auto 1fr;
-  gap: var(--space-4);
+  isolation: isolate;
+  position: relative;
   box-sizing: border-box;
   min-height: 100svh;
-  max-width: var(--phone-max-width);
-  margin-inline: auto;
-  padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
-    max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  justify-items: center;
+  padding: max(var(--space-5), env(safe-area-inset-top)) max(var(--tv-safe), env(safe-area-inset-right))
+    max(var(--space-5), env(safe-area-inset-bottom)) max(var(--tv-safe), env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse at 50% 50%, var(--color-board) 12%, transparent 65%),
+    radial-gradient(ellipse at top left, color-mix(in srgb, var(--color-team-a) 16%, transparent), transparent 60%),
+    radial-gradient(ellipse at bottom right, color-mix(in srgb, var(--color-team-b) 19%, transparent), transparent 60%),
+    var(--color-bg);
+  font-size: max(var(--text-body), var(--tv-text));
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .home {
+    cursor: var(--home-cursor), auto;
+  }
+
+  .home .button:not(:disabled) {
+    cursor: var(--home-push), pointer;
+  }
+
+  .home .button-secondary:not(:disabled) {
+    cursor: var(--home-pull), pointer;
+  }
+}
+
+.home-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+  --color-board: transparent;
+  --color-board-dot: color-mix(in srgb, var(--color-ink) 9%, transparent);
+}
+
+.home-track {
+  position: relative;
+}
+
+.home-fruit {
+  display: block;
+  width: 100%;
+}
+
+.home-track canvas {
+  position: absolute;
+  --color-board-dot: transparent;
+}
+
+/* Keep the moving board on its own layer above the full-screen gradients. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-track canvas {
+    will-change: transform;
+  }
+}
+
+.home-apple,
+.home-bite {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.home-apple {
+  animation: home-appear var(--duration) var(--ease-out);
+}
+
+.home-apple:has(+ .home-bite) {
+  animation: home-eat var(--duration) ease-in forwards;
+}
+
+.home-bite {
+  stroke: var(--color-team-a);
+  animation: home-crunch var(--duration-effect) ease-out forwards;
+}
+
+.home-fruit > g:last-child .home-bite {
+  stroke: var(--color-team-b);
+}
+
+@keyframes home-appear {
+  from { transform: scale(0); }
+  70% { transform: scale(1.08); }
+}
+
+@keyframes home-eat {
+  20% { transform: scale(1); }
+  to { transform: scale(0); }
+}
+
+@keyframes home-crunch {
+  0%, 15% { transform: scale(0.65); opacity: 0; }
+  30% { opacity: 1; }
+  80%, 100% { transform: scale(1.6); opacity: 0; }
 }
 
 .home-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
-.home-logo {
+  align-self: start;
   display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: var(--space-2) var(--space-5);
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit-min);
-  font: var(--weight-display) var(--text-body) / 1.25 var(--font-display);
-  white-space: nowrap;
 }
 
-.home-account {
-  display: contents;
+.home-header .push-mark {
+  margin-inline-end: auto;
+  font-size: max(var(--text-title), var(--tv-text));
 }
 
-.home-account > * {
-  justify-self: end;
+.home-header .status-message-error {
+  flex-basis: 100%;
+  justify-items: end;
 }
 
-.home-account > .button {
-  padding-inline: var(--space-3);
+.home-header .button,
+.home .home-explore {
+  padding-inline: var(--space-2);
   background: transparent;
 }
 
-@media (hover: hover) {
-  .home-account > .button:hover:not(:disabled) {
-    background: var(--color-sunken);
-    text-decoration: none;
+.home-header .icon {
+  display: none;
+}
+
+/* Keep the sign-in message legible when it wraps over the top of the board. */
+@media (max-width: 70rem), (max-height: 45rem) {
+  .home:has(.status-message-error) .home-stage {
+    visibility: hidden;
   }
 }
 
-.home-account > .status-message-error {
-  grid-column: 1 / -1;
-  max-width: 42ch;
-}
-
-.home-hero,
-.home-intro,
-.home-choices {
+.home-start {
   display: grid;
+  justify-items: center;
+  gap: var(--space-5);
+  text-align: center;
 }
 
-.home-hero {
-  align-content: center;
+.home-start h1 {
+  margin: 0;
+  font: var(--weight-display) min(8.25vw, var(--tv-score) * 2.2) / 1 var(--font-display);
+  letter-spacing: -0.055em;
+  padding-inline-end: 0.055em;
+}
+
+.home-hook {
+  font-size: max(var(--text-large), calc(var(--tv-text) * 1.25));
+  margin: 0;
+  text-wrap: balance;
+}
+
+.home-choices,
+.home-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-4);
 }
 
-.home-intro {
-  align-content: center;
-  gap: var(--space-3);
-}
-
-.home-title {
-  display: grid;
-  margin: 0;
-  font: var(--weight-display) var(--text-hero) / 1.12 var(--font-display);
-}
-
-.home-title-snake {
-  letter-spacing: var(--space-1);
-}
-
-.home-lead {
-  max-width: 42ch;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-muted);
-}
-
-.home-choices {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  max-width: var(--phone-max-width);
-}
-
 .home-choices .button {
-  padding: var(--space-2);
+  font-size: max(var(--text-large), var(--tv-text));
+  padding: var(--space-4) var(--space-5);
+  gap: var(--space-5);
 }
 
-/* Each choice names the device, then what that device becomes during a game. */
-.home-choice-label {
-  display: grid;
-  min-width: 0;
-}
-
-.home-choice-role {
-  font-size: var(--text-small);
-  font-weight: var(--weight-regular);
-}
-
-/* A choice card has two lines. On hover, underline only its name, not the role under it. */
-@media (hover: hover) {
-  .home-choices .home-choice:hover:not(:focus-visible) {
-    text-decoration: none;
-  }
-
-  .home-choices .home-choice:hover:not(:focus-visible) .home-choice-name {
-    text-decoration: underline;
-    text-decoration-thickness: var(--focus-offset);
-  }
-}
-
-.home-extras a:active {
-  text-decoration-thickness: var(--focus-offset);
-}
-
-.home-choice > .icon {
-  flex: none;
-  font-size: var(--text-large);
-}
-
-.home-extras {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, max-content));
-  column-gap: var(--space-4);
-}
-
-.home-extras a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--hit-min);
-  color: var(--color-ink);
-  overflow-wrap: anywhere;
-}
-
-.home-preview {
-  display: grid;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--radius);
+.home-choices .button-secondary {
   background: var(--color-surface);
 }
 
-.home-preview-header {
-  display: flex;
-  flex-wrap: wrap;
+.home-choices span,
+.home-explore span {
+  font-size: var(--text-title);
+  font-weight: var(--weight-regular);
+  line-height: 1;
+}
+
+.home-explore {
+  align-self: end;
+}
+
+.home-guide {
+  box-sizing: border-box;
+  width: min(94vw, 146svh, var(--tv-text) * 67);
+  max-width: 96vw;
+  max-height: 94svh;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--tv-text);
+  overscroll-behavior: contain;
+}
+
+.home-guide[open] {
+  animation: home-open var(--duration) var(--ease-out);
+}
+
+@keyframes home-open {
+  from { opacity: 0; transform: translateY(var(--space-3)); }
+}
+
+.home-guide::backdrop {
+  background: color-mix(in srgb, var(--color-ink) 58%, transparent);
+  backdrop-filter: blur(var(--space-1));
+}
+
+.home-dismiss {
+  grid-area: close;
+  justify-self: end;
+}
+
+.home-dismiss .button {
+  background: var(--color-bg);
+  width: max(var(--hit-min), 2em);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: var(--radius-round);
+}
+
+.home-dismiss svg {
+  width: 1.15em;
+}
+
+.home-guide h2 {
+  margin: 0;
+  font: var(--weight-display) var(--tv-title) / 1.15 var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+.home-guide:has(.home-steps) {
+  width: min(54ch, 92vw);
+}
+
+.home-steps {
+  padding: var(--space-5);
+}
+
+.home-steps .home-dismiss {
+  float: right;
+}
+
+.home-steps ol {
+  clear: both;
+  margin-block: var(--space-5);
+  padding-inline-start: var(--space-5);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.home-modes {
+  --gutter: max(var(--space-5), 1.5em);
+  display: grid;
+  grid-template-areas:
+    "list picker close"
+    "list caption caption"
+    "list board board"
+    "list controls controls";
+  grid-template-columns: 18.5em minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-4) 0;
+  padding: var(--gutter) var(--gutter) var(--gutter) 0;
 }
 
-.home-preview-header > span {
-  font: var(--weight-display) var(--text-body) / 1.25 var(--font-display);
+.home-mode-list {
+  grid-area: list;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: auto repeat(8, 1fr);
+  row-gap: var(--space-1);
+  margin: calc(-1 * var(--gutter)) var(--gutter) calc(-1 * var(--gutter)) 0;
+  padding: var(--gutter) var(--space-3);
+  background: var(--color-bg);
 }
 
-.home-teams {
+.home-mode-list strong {
   display: flex;
-  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  padding-inline: var(--space-3);
+  min-height: var(--hit-min);
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+.home-mode-art {
+  flex: none;
+  width: 3em;
+}
+
+.home .home-mode-list .button[aria-pressed] {
+  --mode-paper: var(--color-bg);
+  background: var(--mode-paper);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  justify-content: start;
+  text-align: left;
+  text-decoration: none;
+}
+
+.home-mode-list .button[aria-pressed="false"]:hover {
+  --mode-paper: var(--color-sunken);
+}
+
+.home .home-mode-list .button[aria-pressed="true"] {
+  --mode-paper: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.home-mode-list .button span {
+  margin-left: auto;
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.home-picker {
+  grid-area: picker;
+  position: relative;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  font-weight: var(--weight-bold);
+  color: var(--color-muted);
+}
+
+.home-picker select,
+.home-picker svg {
+  display: none;
+}
+
+.home-caption {
+  grid-area: caption;
+  display: grid;
   gap: var(--space-2);
 }
 
-.home-teams .team-chip {
-  padding-inline: var(--space-2);
-}
-
-.home-preview-copy {
+.home-caption p {
   margin: 0;
   color: var(--color-muted);
-  text-wrap: pretty;
+  font-size: max(var(--text-body), 1.125em);
 }
 
-@media (34rem <= width < 60rem) and (orientation: landscape) {
-  .home {
-    max-width: calc(var(--phone-max-width) * 2);
-    padding-inline: max(var(--space-5), env(safe-area-inset-left)) max(var(--space-5), env(safe-area-inset-right));
-  }
-
-  .home-hero {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: var(--space-5);
-  }
+.home-modes .game-board {
+  grid-area: board;
 }
 
-@media (min-width: 60rem) {
-  .home {
-    --home-max-width: calc(var(--phone-max-width) * 4);
-    gap: var(--space-6);
-    max-width: var(--home-max-width);
-    padding: var(--space-6) min(var(--tv-safe), calc(var(--home-max-width) * 0.05));
-  }
-
-  .home-hero {
-    align-self: center;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    align-items: center;
-    gap: var(--space-7);
-  }
-
-  .home-title {
-    font-size: max(var(--text-hero), var(--tv-title));
-  }
-
-  .home-preview {
-    justify-self: end;
-    width: min(100%, calc(100svh * 1.05));
-    padding: var(--space-5);
-  }
+.home-controls {
+  grid-area: controls;
+  align-items: center;
+  justify-content: space-between;
 }
 
-@media (min-width: 60rem) and (max-height: 42rem) {
+.home-controls .button {
+  min-width: 8em;
+  padding: var(--space-3) var(--space-4);
+}
+
+.home-controls .button-secondary {
+  background: var(--color-bg);
+}
+
+.home-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.home-progress span {
+  width: var(--space-2);
+  height: var(--space-2);
+  background: var(--color-line);
+  border-radius: var(--radius-small);
+}
+
+.home-progress [data-current="true"] {
+  width: var(--space-5);
+  background: var(--color-ink);
+}
+
+@media (min-width: 80rem) and (min-height: 50rem) and (orientation: landscape) {
   .home {
-    gap: var(--space-4);
-    padding-block: var(--space-4);
+    padding-block: 5svh;
   }
 }
 
-/* In short viewports the board scales down before the controls or copy do. */
-@media (max-height: 42rem) and (orientation: portrait), (max-height: 29rem) and (orientation: landscape) {
+@media (orientation: portrait) {
+  .home-start h1 {
+    font-size: min(13vw, calc(var(--text-hero) * 4));
+  }
+
+  .home-choices .button:first-child {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  .home-choices .button:last-child {
+    background: var(--color-ink);
+    color: var(--color-surface);
+  }
+}
+
+@media (max-width: 50rem), (max-height: 34rem) {
   .home {
-    gap: var(--space-2);
     padding-block: max(var(--space-2), env(safe-area-inset-top)) max(var(--space-2), env(safe-area-inset-bottom));
   }
 
-  .home-hero {
+  .home-header,
+  .home-controls,
+  .home-choices {
+    gap: var(--space-2);
+  }
+
+  .home-start {
+    gap: var(--space-4);
+  }
+
+  .home-hook,
+  .home-choices .button {
+    font-size: var(--text-body);
+  }
+
+  .home-choices .button {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+}
+
+@media (max-width: 59rem), (max-height: 36rem) {
+  .home-guide {
+    width: min(94vw, 106svh);
+  }
+
+  .home-mode-list {
+    display: none;
+  }
+
+  .home-modes {
+    --gutter: var(--space-4);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "picker close"
+      "caption caption"
+      "board board"
+      "controls controls";
+    gap: var(--space-4);
+    padding: var(--gutter);
+  }
+
+  .home-picker {
+    --mode-paper: var(--color-bg);
+    box-sizing: border-box;
+    min-height: var(--hit-min);
+    padding-inline: var(--space-3);
+    background: var(--color-bg);
+    color: var(--color-ink);
+    border-radius: var(--radius);
+  }
+
+  .home-picker .home-caret {
+    display: block;
+    width: 1em;
+  }
+
+  .home-picker .home-mode-art {
+    display: block;
+    width: 2.4em;
+  }
+
+  .home-picker select {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    font: inherit;
+    cursor: var(--home-pull), pointer;
+  }
+
+  .home-picker:has(:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  .home-caption p {
+    font-size: var(--text-body);
+  }
+
+  .home-controls .button {
+    min-width: 0;
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (max-width: 36rem), (max-height: 36rem) and (orientation: landscape) {
+  .home-caption p {
+    min-height: 2lh;
+  }
+
+  .home-controls .button {
+    flex: 1;
+    padding-inline: var(--space-2);
+  }
+
+  .home-progress {
+    display: none;
+  }
+}
+
+@media (max-width: 43rem) and (orientation: landscape) {
+  .home-picker {
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
+  }
+
+  .home-picker .home-mode-art {
+    width: 2em;
+  }
+
+  .home-controls .button {
+    padding-inline: var(--space-1);
+  }
+}
+
+@media (max-height: 36rem) and (orientation: landscape) {
+  .home-guide:has(.home-modes) {
+    width: min(94vw, 218svh);
+  }
+
+  .home-modes {
+    grid-template-columns: 2fr auto 3fr;
+    grid-template-areas:
+      "picker close board"
+      "caption caption board"
+      "controls controls board";
     gap: var(--space-3);
   }
 
-  .home-intro {
+  .home-modes h2 {
+    font-size: clamp(var(--text-body), 3.2vw, var(--text-title));
+  }
+}
+
+@media (max-height: 34rem) and (orientation: landscape) {
+  .home-start h1 {
+    font-size: min(8.25vw, var(--tv-score) * 1.5);
+  }
+
+  .home-start {
     gap: var(--space-2);
   }
+}
 
-  /* The two-line choices keep their 48px hit area on padding this tight. */
-  .home-choices .button {
-    padding-block: var(--space-1);
+@media (max-width: 35rem) and (orientation: landscape) {
+  .home-modes {
+    grid-template-columns: 1fr auto 1fr;
   }
 
-  .home-preview {
-    gap: var(--space-1);
+  .home-caption p {
+    min-height: 3lh;
+  }
+}
+
+@media (max-width: 22rem) {
+  .home-choices span {
+    display: none;
+  }
+}
+
+@media (max-height: 27rem) and (max-width: 35rem) {
+  .home-modes {
     padding: var(--space-2);
-  }
-
-  .home-preview .game-board {
-    justify-self: center;
-  }
-}
-
-@media (max-height: 42rem) and (orientation: portrait) {
-  .home-preview .game-board {
-    width: clamp(min(100%, calc(var(--space-8) * 2)), calc(100svh - var(--space-8) * 5.5), 100%);
-  }
-
-  .home:has(.status-message-error) .home-preview .game-board {
-    width: clamp(min(100%, calc(var(--space-8) * 2)), calc(100svh - var(--space-8) * 6.5), 100%);
-  }
-}
-
-@media (max-height: 33rem) and (orientation: portrait), (34rem <= width < 40rem) and (orientation: landscape) {
-  .home-title {
-    font-size: var(--text-title);
-  }
-}
-
-@media (max-height: 33rem) and (orientation: portrait) {
-  .home-hero {
     gap: var(--space-2);
   }
 
-  .home-intro {
+  .home-start {
     gap: var(--space-1);
   }
-}
 
-@media (max-height: 29rem) and (orientation: landscape) and (min-width: 34rem) {
-  .home-preview {
-    justify-self: end;
-    width: min(100%, calc(100svh * 0.82));
-  }
-
-  .home-preview .game-board {
-    width: min(100%, calc(100svh * 0.64));
-  }
-
-  .home:has(.status-message-error) .home-preview .game-board {
-    width: min(100%, calc(100svh * 0.52));
+  .home-start h1 {
+    font-size: min(12vw, var(--text-hero));
   }
 }
 
-@media (min-width: 80rem) and (orientation: landscape) {
-  /* The TV scale follows the viewport until the centered home layout stops growing. */
-  .home,
-  .home-logo,
-  .home-preview-header > span,
-  .home-choice > .icon,
-  .home-choice-role {
-    font-size: min(var(--tv-text), calc(var(--home-max-width) * 0.0125));
+@media (max-height: 24rem) and (orientation: landscape) {
+  .home {
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
 
-  .home-title {
-    font-size: min(var(--tv-score), calc(var(--home-max-width) * 0.0375));
-  }
-
-  .home-choices .button {
-    padding: var(--space-3) var(--space-4);
+  .home-modes {
+    padding-block: var(--space-2);
+    gap: var(--space-1);
   }
 }

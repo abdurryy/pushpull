@@ -121,7 +121,7 @@ test("the longest total hold wins at timeout, whoever has the apple then", funct
   const round = { ...createHotAppleRound({ a: 1, b: 2 }), carrier: "a", holds: { a: 20, b: 40 }, stepEvents: [{ kind: "crash" }] };
   const result = timeOutHotAppleRound(round);
   assert.equal(result.outcome, "b");
-  assert.deepEqual(result.endCause, { kind: "hotAppleTimeout", holdSeconds: { a: 7, b: 14 } });
+  assert.deepEqual(result.endCause, { kind: "hotAppleTimeout", holdSeconds: { a: 9, b: 18 } });
   assert.deepEqual(result.score, { a: 1, b: 3 });
   assert.deepEqual(result.stepEvents, []);
   assert.equal(timeOutHotAppleRound(result), result);

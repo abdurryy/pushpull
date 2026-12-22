@@ -3,12 +3,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { appleHoldLabel, heldText, teamActionStates } from "../src/views/roundCopy.js";
 
-test("a Ping route still on the board shows for its team only", function () {
-  const round = { pings: [{ team: "a", direction: "up", cells: [], untilTick: 12 }] };
-  assert.deepEqual(teamActionStates(round, null, "a"), [{ icon: "radar", text: "Ping up" }]);
-  assert.deepEqual(teamActionStates(round, null, "b"), []);
-});
-
 test("Pass the flip shows until the flip it moved lands", function () {
   const round = { passedFlipAt: { a: null, b: 48 } };
   const warning = { a: { switchAtTick: 48 }, b: { switchAtTick: 48 } };

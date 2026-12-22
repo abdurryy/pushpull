@@ -10,7 +10,6 @@ import "./controllerView.css";
 
 const previewButtons = [
   { id: "dash", label: "Dash", icon: "bolt" },
-  { id: "ping", label: "Ping", icon: "radar" },
   { id: "shed", label: "Shed", icon: "content_cut" },
   { id: "hold", label: "Hold up", icon: "front_hand" },
 ];
@@ -20,7 +19,31 @@ const directions = [
   { id: "right", label: "Right" },
   { id: "down", label: "Down" },
 ];
-const actionStateText = { ready: "Ready", pending: "Pending", spent: "Spent", cooldown: "Cooling down" };
+const denialText = {
+  spent: "No charges left", cooldown: "Cooling down", waiting: "Already called", missed: "Missed", unsent: "Not sent",
+};
+const missHint = {
+  "aim-together": "Aim together.",
+  "tap-together": "Tap together.",
+  "path-blocked": "Path blocked.",
+  "out-of-reach": "Out of reach.",
+  "too-early": "Too early. Wait for the wall warning.",
+  "tail-too-short": "Your tail is too short.",
+  frozen: "Wait until the snake moves again.",
+  clash: "Both teams pulled the same apple.",
+};
+const conditionHint = {
+  "wrap-edge-hook": "Turn sideways at the edge.",
+  "wrap-slipstream": "Push together across the edge.",
+  "walls-tuck-tail": "Aim inward during the wall warning.",
+  "sync-echo-step": "Hold your last shared direction.",
+  "switch-steady-stick": "Tap while steering is flipped.",
+  "switch-pass-flip": "Both tap during the flip warning.",
+  "checkpoint-tag": "Aim from one cell away.",
+  "checkpoint-corner-cut": "Turn as you enter the checkpoint.",
+  "hot-apple-steady-grip": "You need to carry the apple.",
+  "hot-apple-rattle": "Finish beside the other carrier.",
+};
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
 const seatRecovery = {
@@ -30,6 +53,16 @@ const seatRecovery = {
   account: { title: "Different account", reason: "The remembered seat belongs to another account." },
   retry: { title: "Couldn't restore your seat", reason: "Your seat is still saved in this tab. Check your connection and try again." },
 };
+
+// What the player needs to know under an action's name: how to use it, or why it can't be used yet.
+function actionStatus({ id, state, call, missReason }, denial) {
+  if (state === "cooldown" && missReason) return "Missed. " + (missHint[missReason] ?? conditionHint[id] ?? call);
+  if (state === "spent" || state === "cooldown") return denialText[state];
+  if (state === "pending") return "Waiting… " + call;
+  if (denial?.reason === "unsent") return "Not sent. Try again.";
+  if (denial?.reason === "missed") return "Missed. " + (missHint[denial.hint] ?? conditionHint[id] ?? call);
+  return call;
+}
 
 function readToken(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -95,7 +128,7 @@ function useControllerWakeLock(enabled) {
   }, [enabled]);
 }
 
-function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, showStickPreview }) {
+function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }) {
   const closed = ballot.winner || ballot.counting;
   const title = round ? (round.ready ? "Ready" : "Waiting for the next round")
     : ballot.winner ? ballot.winner + " won the vote." : ballot.counting ? "Counting votes…" : "Vote for a game mode";
@@ -115,7 +148,6 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
       {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
       {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
       <VoteOptions {...ballot} voterId={voterId} team={team} onVote={closed ? undefined : onVote} />
-      {ballot.winner && showStickPreview && <ControllerStickPreview />}
       {round && <p className="controller-round-turn">
         <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -127,7 +159,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote, 
 // "Play again?" after a match (#308): the same option cards as the mode vote. The chosen card takes the team colour
 // with a "You" avatar, and the others' avatars show who picked what. Tapping another card changes the choice.
 function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, onChoose }) {
-  let status = "Pick one. The TV shows everyone's choice.";
+  let status = "Pick one. The host starts the rematch on the TV.";
   if (rematch.savedChoice) status = "You picked " + rematch.savedChoice + ".";
   if (rematch.pending) status = "Saving your choice…";
   if (reconnecting) status = "Reconnecting…";
@@ -142,14 +174,6 @@ function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, o
         voterId={voterId} team={team} />
       {hostStatus && <p className="controller-match-format">{hostStatus}</p>}
     </section>
-  );
-}
-
-function ControllerStickPreview() {
-  return (
-    <div className="controller-landscape controller-stick-preview" role="group" aria-label="Joystick: idle" aria-disabled="true">
-      <span className="controller-stick-ring" aria-hidden="true"><span className="controller-stick-thumb" /></span>
-    </div>
   );
 }
 
@@ -224,7 +248,7 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
   );
 }
 
-function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, showStickPreview }) {
+function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
@@ -245,7 +269,6 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady, 
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
-      {round.mode && showStickPreview && <ControllerStickPreview />}
       <p className="controller-round-turn">
         <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
         <span>Turn your phone sideways</span>
@@ -298,8 +321,8 @@ function releaseCaptures(pointers) {
 function switcherooStatus(cue) {
   if (!cue) return null;
   const { activeSeat, warningSeat, seat } = cue;
-  const active = activeSeat == null ? "" : activeSeat === seat ? "Your left and right are swapped." : "Your teammate’s left and right are swapped.";
-  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "Your stick flips next." : "Your teammate’s stick flips next.";
+  const active = activeSeat == null ? "" : activeSeat === seat ? "All your directions are reversed." : "All your teammate’s directions are reversed.";
+  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "Your directions reverse next." : "Your teammate’s directions reverse next.";
   return [active, upcoming].filter(Boolean).join(" ");
 }
 
@@ -398,7 +421,7 @@ export function ControllerView({
     const denial = previous.denial === actionDenial ? null : actionDenial;
     if (!confirmations.length && !denial) return;
     setShownFeedback({ confirmations, denial });
-    if (vibration) vibrateAction(Boolean(denial));
+    if (vibration) vibrateAction(Boolean(denial && !denial.hint));
   }, [actionFeedback, actionDenial, active, inputPaused, waitingForNextMatch, vibration]);
 
   async function enterACB() {
@@ -644,13 +667,13 @@ export function ControllerView({
 
   if (ballot) {
     return roomController(<ControllerBallot ballot={ballot} round={betweenRounds} voterId={voterId} team={team}
-      reconnecting={reconnecting || hostAway} onVote={onVote} showStickPreview={!buttonSteering} />);
+      reconnecting={reconnecting || hostAway} onVote={onVote} />);
   }
 
   if (betweenRounds) {
     return roomController(
       <ControllerRoundBreak round={betweenRounds} countdown={countdown}
-        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} showStickPreview={!buttonSteering} />,
+        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
     );
   }
 
@@ -730,11 +753,11 @@ export function ControllerView({
               {actionPanel?.loading ? "Getting actions from the TV…" : "This mode has no actions."}
             </StatusMessage>}
             {buttons.map(function actionButtonCB(button, index) {
-              const status = actionStateText[button.state];
               const statusId = "controller-action-state-" + index;
               const confirmation = shownFeedback.confirmations.find(function matchesCB(event) { return event.actionId === button.id; });
               const denial = shownFeedback.denial?.actionId === button.id ? shownFeedback.denial : null;
               const cue = denial || confirmation;
+              const status = actionStatus(button, denial);
               const unavailableAction = button.state === "spent" || button.state === "cooldown";
               return (
                 <button key={button.slot ?? index} type="button" value={button.id} aria-label={button.label}
@@ -754,15 +777,16 @@ export function ControllerView({
                     <span>{button.label}</span>
                     {status && <span className="controller-action-state" id={statusId}>{status}</span>}
                   </span>
+                  {/* A refused press only gets the red ring here. The status line above says why. */}
                   {cue && <span key={cue.id} aria-hidden="true" className="controller-action-feedback"
-                    data-feedback={denial ? "denied" : "confirmed"}>{denial ? "Unavailable" : "Counted"}</span>}
+                    data-feedback={denial ? "denied" : "confirmed"}>{!denial && "Counted"}</span>}
                 </button>
               );
             })}
           </div>
           <div className="visually-hidden" role="status">
             {latestAction && <span key={latestCue.id}>
-              {latestAction.label + (shownFeedback.denial ? " unavailable" : " counted")}
+              {latestAction.label + (shownFeedback.denial ? ". " + actionStatus(latestAction, shownFeedback.denial) : " counted")}
             </span>}
           </div>
           <Countdown value={countdown} compact />

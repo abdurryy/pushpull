@@ -72,6 +72,35 @@ test("the accepted mode remains the same through countdown, play, and a fresh ro
   assert.equal(open(playing, "fresh", "new-connection").activeRoundId, "fresh");
 });
 
+test("a rematch restarts shared round numbering and keeps both start phases", function () {
+  const vote = open(null, "completed");
+  const completed = {
+    ...vote,
+    phase: "results",
+    rounds: { completed: {
+      ...activeVote(vote), number: 3, bestOf: 5, matchComplete: true, voteResult: { modeId: "fixture" },
+    } },
+  };
+  const id = "rematch";
+  const rematch = openVote(completed, {
+    epoch, id, eligible, modeIds: [], now: 1_000, expiresAt, rematchOf: "completed",
+  });
+
+  assert.equal(activeVote(rematch).number, 1);
+  assert.equal(activeVote(rematch).bestOf, 5);
+  assert.deepEqual(activeVote(rematch).choices, { first: "fixture" });
+  assert.equal(rematch.rounds.completed.number, 3);
+
+  const resolving = freezeVote(rematch, epoch, id, {}, 10_000);
+  const intro = acceptVote(resolving, { epoch, id, votes: {}, now: 10_000, expiresAt });
+  assert.equal(intro.phase, "modeIntro");
+  const countdown = startVotedCountdown(intro, epoch, id, introEndsAt);
+  assert.equal(countdown.phase, "countdown");
+  const playing = startVotedPlay(countdown, epoch, id, playStartsAt);
+  const results = updateVote(playing, epoch, id, "playing", "results");
+  assert.equal(activeVote(open(results, "next")).number, 2);
+});
+
 test("three votes can wait past eight seconds, but a room nearing expiry cancels the incomplete vote", function () {
   const vote = open(null, "first");
   const partial = { ada: votes.ada, max: votes.max, bo: votes.bo };
@@ -80,4 +109,29 @@ test("three votes can wait past eight seconds, but a room nearing expiry cancels
   assert.equal(expired.phase, "lobby");
   assert.equal(activeVote(expired).voteResult, undefined);
   assert.equal(activeVote(open(expired, "retried")).number, 1);
+});
+
+test("a 2-2 vote keeps the pre-drawn winner through intro, countdown and play", function () {
+  const tied = { ...votes, kim: { choice: "first" } };
+
+  for (const tieBreakChoice of ["first", "second"]) {
+    const id = "tied-" + tieBreakChoice;
+    const vote = openVote(null, { epoch, id, eligible, modeIds, now: 1_000, expiresAt, tieBreakChoice });
+    const resolving = freezeVote(vote, epoch, id, tied, 9_000);
+    assert.equal(resolving.phase, "resolving");
+
+    const intro = acceptVote(resolving, { epoch, id, votes: tied, now: 10_000, expiresAt });
+    assert.equal(intro.phase, "modeIntro");
+    const result = { modeId: activeVote(vote).choices[tieBreakChoice], votesFirst: 2, votesSecond: 2 };
+    assert.deepEqual(activeVote(intro).voteResult, result);
+
+    const countdown = startVotedCountdown(intro, epoch, id, introEndsAt);
+    assert.equal(countdown.phase, "countdown");
+    assert.equal(startVotedPlay(countdown, epoch, id, playStartsAt - 1), undefined);
+
+    const playing = startVotedPlay(countdown, epoch, id, playStartsAt);
+    assert.equal(playing.phase, "playing");
+    assert.equal(playing.activeRoundId, id);
+    assert.deepEqual(activeVote(playing).voteResult, result);
+  }
 });

@@ -1,5 +1,5 @@
 // Game model: confirms Double Snake action calls against the team's inputs and starting snake.
-import { COLUMNS, ROWS, directions } from "./doubleSnakeRules.js";
+import { directions } from "./doubleSnakeRules.js";
 import { MIN_LENGTH } from "./luckyBoxRules.js";
 
 function agreedDirection([first, second]) {
@@ -11,22 +11,6 @@ function confirmDash({ round, team, inputs }) {
   const direction = agreedDirection(inputs);
   if (!direction || snake.frozenTicks) return null;
   return { ...snake.body[0], direction };
-}
-
-function confirmPing({ round, team, inputs }) {
-  const direction = agreedDirection(inputs);
-  if (!direction) return null;
-
-  const head = round[team].body[0];
-  const step = directions[direction];
-  const cells = [];
-  for (let distance = 1; distance <= 3; distance += 1) {
-    const x = head.x + step.x * distance;
-    const y = head.y + step.y * distance;
-    if (x < 0 || x >= COLUMNS || y < 0 || y >= ROWS) break;
-    cells.push({ x, y });
-  }
-  return cells.length ? { ...head, direction, cells } : null;
 }
 
 function confirmShed({ round, team, inputs }) {
@@ -65,7 +49,6 @@ function confirmHold({ round, team, inputs, seats, presses }) {
 // "call" is what the pair agrees on, on the TV and the phones. "when" finishes the sentence on the TV rules card (#104).
 export const doubleSnakeActions = [
   { id: "dash", label: "Dash", icon: "bolt", call: "Aim down the same lane", when: "when you race for an apple.", confirm: confirmDash },
-  { id: "ping", label: "Ping", icon: "radar", call: "Point out the route together", when: "before a tight turn.", charges: 2, cooldown: 4, confirm: confirmPing },
   { id: "shed", label: "Shed", icon: "content_cut", call: "Agree on a tight turn", when: "when your own tail boxes you in.", confirm: confirmShed },
-  { id: "hold", label: "Hold up", icon: "front_hand", call: "Call a stop and let go", when: "one move before a crash.", confirm: confirmHold },
+  { id: "hold", label: "Hold up", icon: "front_hand", call: "One steers, the other lets go", when: "one move before a crash.", confirm: confirmHold },
 ];

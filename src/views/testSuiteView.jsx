@@ -16,8 +16,7 @@ export function TestSuiteView(props) {
     if (props.pending) {
       return <StatusMessage>{props.running ? "Stopping the test…" : "Reserving four test seats…"}</StatusMessage>;
     }
-    if (props.status === "stopped") return <StatusMessage kind="empty">Test stopped. The TV room is still open.</StatusMessage>;
-    if (!props.steps.length) return <StatusMessage kind="empty">Open an empty TV room and enter its code.</StatusMessage>;
+    if (props.status === "stopped" || !props.steps.length) return <StatusMessage kind="empty">Open an empty TV room and enter its code.</StatusMessage>;
     const kind = props.status === "passed" ? "success" : props.status === "failed" ? "error" : "waiting";
     return <StatusMessage kind={kind}>{props.steps.at(-1)}</StatusMessage>;
   }
@@ -28,7 +27,7 @@ export function TestSuiteView(props) {
       return (
         <>
           <StatusMessage kind="empty">Sign in with the same account you use on the TV.</StatusMessage>
-          <Link className="button" to="/room/login"><span className="icon" translate="no" aria-hidden="true">login</span>Sign in with Google</Link>
+          <Link className="button" to="/tv/login"><span className="icon" translate="no" aria-hidden="true">login</span>Sign in with Google</Link>
         </>
       );
     }

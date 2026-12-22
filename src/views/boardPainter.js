@@ -253,48 +253,6 @@ function paintDash(frame, mark) {
   });
 }
 
-function paintPingArrow(frame, tip, step, side) {
-  const { context, cell } = frame;
-  const size = cell * 0.22;
-  context.beginPath();
-  context.moveTo(tip.x - step.x * size + side.x * size, tip.y - step.y * size + side.y * size);
-  context.lineTo(tip.x, tip.y);
-  context.lineTo(tip.x - step.x * size - side.x * size, tip.y - step.y * size - side.y * size);
-  context.stroke();
-}
-
-// The mode supplies the cells and their lifetime. The route stays visible with reduced motion.
-function paintPingRoute(frame, { team, direction, cells }) {
-  const { context, cell, palette } = frame;
-  const step = DIRECTIONS[direction];
-  const side = { x: -step.y, y: step.x };
-  context.save();
-  context.strokeStyle = palette.team[team];
-  context.lineWidth = cell * 0.1;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  cells.forEach(function paintCellCB(point) {
-    paintPingArrow(frame, toPixels(frame, point), step, side);
-  });
-  context.restore();
-}
-
-// Ping's confirmation ring and the animated route used by the component preview.
-function paintPing(frame, mark) {
-  const { context, cell } = frame;
-  context.beginPath();
-  context.arc(mark.centre.x, mark.centre.y, cell * lerp(0.52, 0.8, mark.progress), 0, Math.PI * 2);
-  context.stroke();
-  if (mark.hasRoute) return;
-  [1, 2, 3].forEach(function paintCallCB(distance) {
-    // The chevrons step out one after another, within the first third of the effect.
-    if (mark.progress < (distance - 1) * 0.1) return;
-    const tip = { x: mark.centre.x + mark.step.x * cell * distance, y: mark.centre.y + mark.step.y * cell * distance };
-    if (tip.x < 0 || tip.y < 0 || tip.x > frame.boardWidth || tip.y > frame.boardHeight) return;
-    paintPingArrow(frame, tip, mark.step, mark.side);
-  });
-}
-
 // Shed: the released tail cell drifts away from the snake as a small piece of body, leaving a gap, and fades.
 // Here "step" points from the released cell towards the new tail.
 function paintShed(frame, mark) {
@@ -701,7 +659,7 @@ function paintPassTheFlip(frame, mark) {
 }
 
 const ACTION_PAINTERS = {
-  dash: paintDash, ping: paintPing, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
+  dash: paintDash, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
   "orchard-sprint": paintSprint, "orchard-reel": paintReel,
   "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
   "sync-echo-step": paintEchoStep, "sync-unison": paintUnison,
@@ -720,8 +678,71 @@ function tailStep(snake, effect) {
   return straight ? step : null;
 }
 
+// Small marks in cell units, oriented along the attempted direction. The board keeps drawing the real snakes over them.
+const MISS_STROKES = {
+  dash: [[[-0.2, -0.5], [-0.65, -0.74]], [[-0.4, 0], [-0.98, 0]], [[-0.2, 0.5], [-0.65, 0.74]]],
+  shed: [[[-0.45, -0.43], [0.45, -0.43], [0.45, 0.43], [-0.45, 0.43], [-0.45, -0.43]]],
+  hold: [[[0.32, -0.6], [0.58, -0.25]], [[0.38, 0.55], [0.72, 0.15]]],
+  "orchard-sprint": [[[0.1, -0.55], [0.55, -0.12], [0.03, 0.32]], [[0.7, -0.32], [1.01, 0], [0.67, 0.37]]],
+  "wrap-edge-hook": [[[0.2, -0.28], [0.62, -0.28], [0.8, 0.08], [0.35, 0.4]]],
+  "wrap-slipstream": [[[0.1, -0.46], [0.62, -0.35]], [[0.86, -0.2], [1.13, 0]], [[0.06, 0.26], [0.58, 0.29]]],
+  "walls-tuck-tail": [[[-0.49, -0.45], [0.03, -0.57], [0.52, -0.12]], [[0.52, 0.12], [0.03, 0.57], [-0.49, 0.45]]],
+  "walls-hold-wall": [[[0.78, -0.6], [0.36, -0.36], [0.36, 0.36], [0.78, 0.6]], [[0.36, 0], [0.08, 0.32]]],
+  "sync-echo-step": [[[-1.1, 0.55], [-0.89, 0.46], [-0.57, 0.51], [-0.45, 0.72], [-0.76, 0.87], [-1.05, 0.76], [-1.1, 0.55]]],
+  "sync-unison": [[[0.13, -0.18], [0.7, -0.49], [0.42, -0.57]], [[0.1, 0.18], [0.72, 0.51], [0.39, 0.57]]],
+  "switch-steady-stick": [[[0.1, -0.25], [0.31, 0.15], [0.52, -0.29], [0.69, 0], [1.02, -0.1]], [[0.85, 0.16], [1.02, -0.1], [0.8, -0.35]]],
+  "switch-pass-flip": [[[0.16, -0.32], [0.84, -0.32], [1.03, -0.04], [0.73, 0.3], [0.32, 0.3]], [[0.53, 0.1], [0.32, 0.3], [0.53, 0.51]]],
+  "checkpoint-tag": [[[0.21, 0], [0.42, 0]], [[0.58, 0], [0.79, 0]], [[0.96, -0.2], [0.96, 0.2]]],
+  "checkpoint-corner-cut": [[[0.22, 0], [0.59, 0], [0.72, 0.37], [1.05, 0.47]]],
+  "hot-apple-steady-grip": [[[0.09, -0.28], [0.43, -0.46], [0.76, -0.62]], [[0.09, 0.28], [0.43, 0.46], [0.76, 0.62]]],
+  "hot-apple-rattle": [[[0.25, 0], [0.44, -0.3], [0.63, 0.32], [0.81, -0.19], [0.98, 0.07]]],
+};
+
+function paintReelMiss(context, point, reach, progress) {
+  const travel = Math.min(1, progress * 2.8, (1 - progress) * 2.8);
+  const tip = reach ? reach * travel : 0.25;
+  const drop = reach ? 0 : travel * 0.48;
+  const start = point(0, 0);
+  const end = point(tip, drop);
+  const barb = point(tip - 0.2, drop + 0.17);
+  context.moveTo(start.x, start.y);
+  context.lineTo(end.x, end.y);
+  context.lineTo(barb.x, barb.y);
+}
+
+function paintMiss(frame, mark) {
+  const { context, cell } = frame;
+  const { effect, centre, step, side, progress } = mark;
+  function point(forward, lateral) {
+    return { x: centre.x + cell * (step.x * forward + side.x * lateral),
+      y: centre.y + cell * (step.y * forward + side.y * lateral) };
+  }
+  context.beginPath();
+  if (effect.kind === "action-clash") {
+    const origin = toPixels(frame, effect.apple ?? effect);
+    context.moveTo(origin.x - cell * 0.38, origin.y - cell * 0.38);
+    context.lineTo(origin.x + cell * 0.38, origin.y + cell * 0.38);
+    context.moveTo(origin.x + cell * 0.38, origin.y - cell * 0.38);
+    context.lineTo(origin.x - cell * 0.38, origin.y + cell * 0.38);
+  } else if (effect.actionId === "orchard-reel") {
+    paintReelMiss(context, point, effect.reach, progress);
+  } else {
+    const strokes = MISS_STROKES[effect.actionId];
+    if (!strokes) return;
+    for (const [first, ...others] of strokes) {
+      const start = point(...first);
+      context.moveTo(start.x, start.y);
+      for (const pair of others) {
+        const next = point(...pair);
+        context.lineTo(next.x, next.y);
+      }
+    }
+  }
+  context.stroke();
+}
+
 function paintAction(frame, effect, snakes, board) {
-  const paint = ACTION_PAINTERS[effect.kind];
+  const paint = effect.kind === "action-miss" || effect.kind === "action-clash" ? paintMiss : ACTION_PAINTERS[effect.kind];
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
   const progress = effect.age / frame.palette.effectMs;
   if (!paint || !snake || progress >= 1) return;
@@ -735,7 +756,7 @@ function paintAction(frame, effect, snakes, board) {
   context.lineCap = "round";
   context.lineJoin = "round";
   paint(frame, {
-    centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress, hasRoute: Boolean(effect.cells),
+    centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress,
     effect, snake, snakes, board,
   });
   context.globalAlpha = 1;
@@ -1201,15 +1222,16 @@ function addBendScaleRow(frame, centre, incoming, outgoing, t, offsets, spread) 
   addScaleRow(frame, point, angle, offsets, spread);
 }
 
+// The two team colours look almost the same in grayscale, so the scales tell the snakes apart (#583):
+// dark on Team A and white on Team B, the same ink colours as the team chips.
 function paintScales(frame, snake) {
   if (snake.flashing || snake.points.length < 2) return;
   const { context, cell, palette } = frame;
   const points = snake.points;
   const wideRow = [-0.23, 0, 0.23];
   const narrowRow = [-0.13, 0.13];
-  context.strokeStyle = palette.teamSoft[snake.team];
-  context.globalAlpha = 0.23;
-  context.lineWidth = cell * 0.035;
+  context.strokeStyle = palette.teamInk[snake.team];
+  context.lineWidth = cell * 0.05;
   context.lineCap = "round";
   context.beginPath();
   let incoming = scaleLink(frame, points[0], points[1]);
@@ -1230,28 +1252,6 @@ function paintScales(frame, snake) {
     addScaleRow(frame, pointAlong(frame, tail, 0.73), angle, wideRow);
   }
   context.stroke();
-  context.globalAlpha = 1;
-}
-
-// The team letter rides on the body just behind the head (#444), like the letter in the score rail's team chip.
-// The two team colours look almost the same in grayscale, so the letter is what tells the snakes apart.
-// It stays upright so it reads the same way whichever way the snake travels.
-const LETTER_PART = 2;
-
-function paintTeamLetter(frame, snake) {
-  const { context, cell, palette } = frame;
-  const point = snake.points[Math.min(LETTER_PART, snake.points.length - 1)];
-  if (!point || snake.points.length < 2) return;
-  context.save();
-  context.font = palette.bold + " " + Math.round(cell * 0.62) + "px " + palette.numbers;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  // During the crash flash the body turns ink, so the letter switches to the light surface colour to stay visible.
-  context.fillStyle = snake.flashing ? palette.surface : palette.teamInk[snake.team];
-  atWrappedPoint(frame, point, cell * 0.5, function paintLetterAtEdgeCB() {
-    context.fillText(snake.team.toUpperCase(), point.x, point.y + cell * 0.04);
-  });
-  context.restore();
 }
 
 function paintSnake(frame, snake) {
@@ -1266,7 +1266,6 @@ function paintSnake(frame, snake) {
     });
   });
   paintScales(frame, snake);
-  paintTeamLetter(frame, snake);
   paintHead(frame, snake, colour);
 }
 
@@ -1427,7 +1426,6 @@ export function paintBoard(context, memory, palette, now, calm) {
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   context.restore();
   paintWalls(frame, board);
-  board.pings.forEach(function paintRouteCB(ping) { paintPingRoute(frame, ping); });
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   paintFlipCues(frame, board, snakes);

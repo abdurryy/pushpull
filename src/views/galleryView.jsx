@@ -77,7 +77,7 @@ function describeSnakeCB(snake) {
 // Every mode action in the release roster (#27, #83 to #89). The id is the kind of the event the model sends
 // when an action goes through, and also the sound's name, so each button plays the cue a round will play.
 const MODE_ACTIONS = [
-  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "ping", label: "Ping" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
+  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
   { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
   { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
   { mode: "In Sync", actions: [{ id: "sync-echo-step", label: "Echo step" }, { id: "sync-unison", label: "Unison" }] },
@@ -197,7 +197,7 @@ const OBJECTIVE_STILLS = [
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 // One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
 const SAMPLE_INTRO_ACTIONS = [
-  { id: "sprint", icon: "sprint", label: "Sprint", call: "Sprint down this lane", when: "when the way to the apple is clear." },
+  { id: "sprint", icon: "sprint", label: "Sprint", call: "Both aim down the same lane", when: "when the way to the apple is clear." },
 ];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];
@@ -284,13 +284,6 @@ const MATCH_SAMPLES = {
     },
   },
 };
-// Who picked what on "Play again?": one option each, and Cy still deciding.
-const SAMPLE_REMATCH_VOTES = {
-  rematch: [{ id: "ada", name: "Ada", team: "a" }, { id: "bo", name: "Bo", team: "b" }],
-  shuffle: [{ id: "max", name: "Maximiliana Oxenstierna", team: "a" }],
-};
-const SAMPLE_REMATCH_WAITING = [{ id: "cy", name: "Cy", team: "b" }];
-
 // The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
 const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
 
@@ -359,6 +352,8 @@ export function GalleryView(props) {
   function replayImageLoadingACB() { setImagePreviewPending(true); }
 
   function retryACB() { setRetryKind("loading"); }
+  function showSavedACB() { props.onShowNotification("Profile saved."); }
+  function showLongNotificationACB() { props.onShowNotification("Test stopped. The TV room is still open."); }
   function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5 }); }
   function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 9 }); }
   // The effect goes where Team B's head is now, which moves after Step snakes.
@@ -468,14 +463,8 @@ export function GalleryView(props) {
   function renderResultSample() {
     const match = MATCH_SAMPLES[scorecardName];
     if (match) {
-      const rematchChoices = match.phones ? {
-        options: props.rematchOptions.map(function optionVotersCB(option) {
-          return { ...option, voters: SAMPLE_REMATCH_VOTES[option.id] || [] };
-        }),
-        waiting: SAMPLE_REMATCH_WAITING,
-      } : null;
       return (
-        <MatchSummaryView key={scorecardName} summary={match.summary} rosters={SCORECARD_TEAMS} rematchChoices={rematchChoices}
+        <MatchSummaryView key={scorecardName} summary={match.summary} rosters={SCORECARD_TEAMS}
           roomCode={match.phones ? "K7M4" : null} headingLevel={4} onReplay={function noReplayACB() {}} />
       );
     }
@@ -590,7 +579,7 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
         <h3 id="gallery-scorecard">Round and match results</h3>
-        <p className="gallery-note">Between rounds: the same score cells as the score bar, with the race to the match win as circles, and who is ready. When the match is won: the podium, "Play again?" and the rounds played.</p>
+        <p className="gallery-note">Between rounds: the same score cells as the score bar, with the race to the match win as circles, and who is ready. When the match is won: the podium, host actions and the rounds played.</p>
         <div className="gallery-row" role="group" aria-label="Result state">
           {RESULT_NAMES.map(renderScorecardButtonCB)}
         </div>
@@ -652,6 +641,15 @@ export function GalleryView(props) {
         <StatusMessage kind={retryKind} onRetry={retryACB}>
           {retryKind === "error" ? "Couldn't reach the room. Check your internet connection before you try again." : "Trying again…"}
         </StatusMessage>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-notification">
+        <h3 id="gallery-notification">Notification pill</h3>
+        <p className="gallery-note">Confirms a one-off action in the bottom-left corner, then leaves after three seconds. Press again while it shows: it stays put and the three seconds start over.</p>
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" onClick={showSavedACB}>Show notification</button>
+          <button className="button button-secondary" type="button" onClick={showLongNotificationACB}>Show long notification</button>
+        </div>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-teams">

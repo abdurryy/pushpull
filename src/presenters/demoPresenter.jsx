@@ -1,7 +1,7 @@
 // Presenter: connects the keyboard and room board to the reactive round model.
 import { observer } from "mobx-react-lite";
 import { demoModel, keyGroups, roundActionKeyLabels, roundActionKeys } from "../model/DemoModel.js";
-import { getRoundMode } from "../model/roundModes.js";
+import { getRoundMode, listRoundModes, ORCHARD_SPRINT_CRATES } from "../model/roundModes.js";
 import { promiseStatus } from "../model/resolvePromise.js";
 import { DemoView } from "../views/demoView.jsx";
 import { TvGameView } from "../views/tvGameView.jsx";
@@ -10,11 +10,18 @@ import { ResultsPresenter } from "./resultsPresenter.jsx";
 // The vote's phases after the phones pick a mode, before the round starts.
 const INTRO_PHASES = ["modeIntro", "countdown"];
 
-export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null }) {
+const practiceModes = listRoundModes();
+const pilotPracticeModes = listRoundModes({ includePilots: true }).map(function practiceModeCB(mode) {
+  return { id: mode.id, label: mode.id === ORCHARD_SPRINT_CRATES ? mode.label + " (crates)" : mode.label };
+});
+
+export const DemoPresenter = observer(function DemoPresenter({ model, modeId, room = null, onChoosePracticeMode }) {
   // Once the vote picks a mode, the TV shows that mode's empty board and rules card until the round starts (#104),
   // also after a round, so the results make way for the next mode's card.
   const nextMode = INTRO_PHASES.includes(room?.liveMatch?.phase) ? getRoundMode(room.votedRound?.voteResult?.modeId) : null;
   const mode = nextMode ?? demoModel.mode ?? getRoundMode(modeId);
+  const rematchIntro = Boolean(nextMode && room.votedRound.rematchOf);
+  const bestOf = (rematchIntro ? room.votedRound.bestOf : null) ?? demoModel.matchSeries?.bestOf;
   // The round ID keys the next-mode reveal (#124), so a repeated phase update never replays it.
   const revealKey = nextMode ? room.liveMatch.activeRoundId : null;
   const round = nextMode ? null : demoModel.round;
@@ -47,23 +54,25 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       checkpointGoal={mode.checkpointGoal}
       box={nextMode ? null : demoModel.boardBox}
       modeId={mode.id}
+      practiceModes={modeId === ORCHARD_SPRINT_CRATES ? pilotPracticeModes : practiceModes}
+      onChoosePracticeMode={onChoosePracticeMode}
       rule={mode.rule}
       goal={mode.goal}
       modeActions={mode.actions}
       switcherooCue={nextMode ? null : demoModel.switcherooDisplay}
       actionSlots={nextMode ? null : demoModel.actionSnapshot}
-      bestOf={demoModel.matchSeries?.bestOf}
+      bestOf={bestOf}
       winsNeeded={demoModel.matchSeries?.winsNeeded}
       crate={mode.crate}
       pickups={round?.pickups}
       pickupGoal={mode.pickupGoal}
       luckyResult={demoModel.luckyResult}
       inputs={demoModel.teamInputs}
-      events={demoModel.events}
+      events={rematchIntro ? [] : demoModel.events}
       tickMs={mode.tickMs}
       soundOn={demoModel.soundOn}
-      roundNumber={demoModel.roundNumber}
-      seconds={demoModel.seconds}
+      roundNumber={rematchIntro ? 1 : demoModel.roundNumber}
+      seconds={rematchIntro ? mode.seconds : demoModel.seconds}
       playing={demoModel.playing}
       canPause={demoModel.canPauseMatch}
       matchPaused={demoModel.matchPaused}
@@ -77,7 +86,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       reconnecting={Boolean(room?.reconnectingHost)}
       roomError={room?.error}
       interrupted={Boolean(interruptedRound && demoModel.remoteRoom === room && !demoModel.round)}
-      interruptedScore={savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
+      interruptedScore={rematchIntro ? null : savedRound?.score ?? (room ? demoModel.regularScore : undefined)}
       canStart={room ? Boolean(room.canOpenVote) : true}
       voteStatus={room?.voteStatus}
       ballot={room?.voteDisplay}
