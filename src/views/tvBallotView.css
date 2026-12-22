@@ -1,4 +1,4 @@
-/* View styles: readable mode cards and results on the shared display. */
+/* View styles: readable mode cards while voting, then the winning mode on the shared display. */
 .tv-ballot {
   box-sizing: border-box;
   display: grid;
@@ -15,12 +15,146 @@
   text-wrap: balance;
 }
 
-.tv-ballot .mode-intro {
-  position: static;
-  align-content: start;
-  grid-template-rows: auto;
-  padding: 0;
+/* The result: words on the left, the live board on the right and the actions below both. */
+.tv-result {
+  display: grid;
+  gap: var(--space-7);
+  line-height: 1.25;
 }
 
-.tv-ballot .mode-intro p { margin: 0; }
-.tv-ballot .mode-intro .mode-intro-goal { margin: 0; font-size: inherit; }
+.tv-result p { margin: 0; }
+
+.tv-result-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54%;
+  align-items: center;
+  gap: var(--space-6);
+}
+
+.tv-result-text {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-5);
+}
+
+.tv-result-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--color-muted);
+  font-weight: var(--weight-bold);
+}
+
+.tv-result-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-success);
+  color: var(--color-surface);
+}
+
+.tv-result-badge .icon { font-size: 1.35em; }
+
+.tv-ballot .tv-result h1 {
+  font-size: var(--tv-score);
+  line-height: 1.14;
+}
+
+.tv-result-rules {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tv-result .tv-result-goal,
+.tv-result-actions strong {
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+}
+
+.tv-result-timer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.tv-result-clock {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--tv-score) + var(--tv-title));
+  aspect-ratio: 1;
+}
+
+.tv-result-clock > * { grid-area: 1 / 1; }
+
+.tv-result-clock svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.tv-result-track {
+  stroke: var(--color-ink);
+  opacity: 0.18;
+}
+
+.tv-result-arc {
+  stroke: var(--color-success);
+  stroke-dasharray: var(--share) 1;
+}
+
+.tv-result-seconds {
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+}
+
+.tv-result-seconds small { font-size: var(--tv-text); }
+
+.tv-result-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-result-actions li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.tv-result-actions li > div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.tv-result-actions .icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--tv-score);
+  block-size: var(--tv-score);
+  border-radius: var(--radius-small);
+  background: var(--color-sunken);
+  font-size: var(--tv-title);
+}
+
+/* Laptops: tighter spaces, so the longest modes still fit without scrolling. */
+@media (max-height: 48rem) {
+  .tv-result { gap: var(--space-5); }
+  .tv-result-text,
+  .tv-result-actions { gap: var(--space-4); }
+  .tv-result-actions li { padding: var(--space-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-result-arc { stroke-dasharray: var(--share-by-second) 1; }
+}

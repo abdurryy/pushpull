@@ -11,6 +11,30 @@ export const modeCopy = {
   "closing-walls": { name: "Closing Walls" },
 };
 
+// Shorter words for the vote result on the TV, for modes whose model text is too long to read at a glance there.
+// The vote cards, the phones and the rules card on the board keep the model's text.
+const resultCopy = {
+  "wraparound": {
+    goal: "Outlast the other team.",
+    rule: "Exit one side and reappear on the other. Keep your exit clear.",
+    actions: {
+      "wrap-edge-hook": "At the edge, turn both sticks the same way.",
+      "wrap-slipstream": "Push straight across together to go one extra cell.",
+    },
+  },
+};
+
+export function modeResultCopy(mode) {
+  const short = resultCopy[mode.id];
+  return {
+    goal: short?.goal ?? mode.goal,
+    rule: short?.rule ?? mode.rule,
+    actions: mode.actions.map(function actionCopyCB({ id, label, icon, call, when }) {
+      return { id, label, icon, text: short?.actions[id] ?? call + " " + when };
+    }),
+  };
+}
+
 export function modeName(modeId) {
   return modeCopy[modeId]?.name ?? modeCopy["double-snake"].name;
 }

@@ -18,6 +18,25 @@ export function activeVote(match) {
   return match?.rounds?.[match.activeRoundId] ?? null;
 }
 
+// How the players' votes decided the mode. A tie was settled by the slot drawn when the vote opened.
+export function voteOutcome(round) {
+  const { modeId, votesFirst, votesSecond } = round.voteResult;
+  return {
+    votes: modeId === round.choices.first ? votesFirst : votesSecond,
+    total: Object.keys(round.eligible).length,
+    tied: Boolean(round.choices.second) && votesFirst === votesSecond,
+  };
+}
+
+// The whole seconds left until steering starts, and the share of the wait that is left (1 to 0).
+export function introTimeLeft(remainingMs, introMs) {
+  const totalMs = introMs + COUNTDOWN_MS;
+  // The board counts 3, 2, 1. Stay on the second before that until the host's countdown arrives.
+  const lastSecond = COUNTDOWN_MS / 1000 + 1;
+  const seconds = Math.max(lastSecond, Math.ceil(Math.min(remainingMs, totalMs) / 1000));
+  return { seconds, totalSeconds: Math.ceil(totalMs / 1000), share: Math.min(1, Math.max(0, remainingMs / totalMs)) };
+}
+
 export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, tieBreakChoice, rematchOf, bestOf }) {
   if (match?.hostInputEpoch === epoch && !["lobby", "results"].includes(match.phase)) return;
   const previous = activeVote(match);

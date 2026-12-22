@@ -1447,3 +1447,29 @@ test("only the requesting phone reports a missed window or a stale write", async
   assert.equal(phone.pressButton("dash"), false);
   assert.equal(phone.actionDenial.reason, "spent");
 });
+
+test("the TV shows the saved vote result and counts down with the room's clock", async function (t) {
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: 10_000 });
+  const eligible = {
+    s1: { uid: "ada", team: "a" }, s2: { uid: "max", team: "a" }, s3: { uid: "bo", team: "b" }, s4: { uid: "kim", team: "b" },
+  };
+  for (const tieBreakChoice of ["first", "second"]) {
+    const choices = { first: DOUBLE_SNAKE, second: ORCHARD_SPRINT };
+    const match = {
+      hostInputEpoch: "host-epoch", phase: "modeIntro", activeRoundId: "tied-round",
+      rounds: { "tied-round": {
+        number: 1, choices, eligible, tieBreakChoice, voteClosesAt: 9_000,
+        voteResult: { modeId: choices[tieBreakChoice], votesFirst: 2, votesSecond: 2 },
+        modeIntroEndsAt: Date.now() + 2_000 + 9_000, countdownEndsAt: Date.now() + 2_000 + 12_000,
+      } },
+    };
+    // The server's clock is two seconds ahead of the TV's.
+    const { model } = await hostWithMatch(t, match);
+    model.setVoteClockOffset(2_000);
+    assert.equal(model.voteDisplay.winnerId, choices[tieBreakChoice]);
+    assert.deepEqual(model.voteDisplay.outcome, { votes: 2, total: 4, tied: true });
+    assert.equal(model.voteDisplay.timeLeft.seconds, 12);
+    t.mock.timers.tick(1_000);
+    assert.equal(model.voteDisplay.timeLeft.seconds, 11);
+  }
+});

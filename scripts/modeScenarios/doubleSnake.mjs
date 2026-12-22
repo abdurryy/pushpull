@@ -208,12 +208,15 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await capture(host, "tv-three-votes");
       await first.getByRole("button", { name: "Double Snake", exact: true }).press("Enter");
       for (const screen of [host, ...phones]) {
-        await screen.getByText("Double Snake won the vote.", { exact: true }).waitFor();
-        await screen.getByRole("region", { name: "Double Snake votes" }).getByText("Ada", { exact: true }).waitFor();
+        await screen.getByText(/^Double Snake won the vote/).waitFor();
       }
-      const intro = host.locator(".mode-intro-actions");
-      await intro.waitFor();
-      const names = (await intro.locator("strong").allTextContents()).map(name => name.replace(/:$/, ""));
+      for (const phone of phones) {
+        await phone.getByRole("region", { name: "Double Snake votes" }).getByText("Ada", { exact: true }).waitFor();
+      }
+      // The TV drops the voters and shows only the chosen mode with its actions.
+      await host.getByText("4 of 4 votes", { exact: true }).waitFor();
+      assert.equal(await host.locator(".vote-option, .vote-waiting").count(), 0);
+      const names = await host.locator(".tv-result-actions strong").allTextContents();
       assert.deepEqual(names, labels);
       await capture(host, "tv-vote-reveal");
       await portrait.getByText("Turn your phone sideways", { exact: true }).waitFor();
