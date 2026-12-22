@@ -44,7 +44,8 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 **Phone (`/play`)**:
 - Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
 - The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
-- Flow: Log in → Join a room → Controller. Profile and stats open from the menu.
+- Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the home page.
+- **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the grid and the panel.
 
 Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. The TV views don't need a phone layout, and the controller doesn't need a desktop layout.
 
@@ -116,7 +117,7 @@ Rules:
 
 ## Motion
 
-**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators, the game board (see Game board below) and the picked mode's gameplay clip on the TV mode picker (`/tv/modes`). With reduced motion, the picker shows the mode's still picture instead of the clip, with alt text that describes the still. Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
+**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators, the game board (see Game board below), the two snakes on the sign-in screen (still in their first pose with reduced motion) and the picked mode's gameplay clip on the TV mode picker (`/tv/modes`). With reduced motion, the picker shows the mode's still picture instead of the clip, with alt text that describes the still. Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
 
 The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for the cream highlight. The highlight sweeps at `--duration-loading` while the image loads. Once the image is decoded, the sweep pauses and the placeholder fades over the image using `--duration-fast` (120ms) and `--ease-out`. Reduced motion reveals the image immediately.
 
