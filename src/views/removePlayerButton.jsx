@@ -1,4 +1,4 @@
-// View component: the host's Remove button for one guest, with a confirmation that names the guest.
+// View component: the host's round × button that removes one guest, with a confirmation that names the guest.
 import { useId, useRef } from "react";
 import "./closeRoomButton.css";
 import "./removePlayerButton.css";
@@ -24,10 +24,10 @@ export function RemovePlayerButton({ player, disabled, removing, onRemove }) {
 
   return (
     <>
-      <button className="button button-text remove-player-button" type="button" disabled={disabled}
+      {/* A round ×: the label names the player. While the removal is on its way it waits with an hourglass. */}
+      <button className="remove-player-button" type="button" disabled={disabled || removing}
         aria-busy={removing} aria-label={"Remove " + name} onClick={openACB}>
-        <span className="icon" translate="no" aria-hidden="true">person_remove</span>
-        <span className="remove-player-label">{removing ? "Removing…" : "Remove"}</span>
+        <span className="icon" translate="no" aria-hidden="true">{removing ? "hourglass_empty" : "close"}</span>
       </button>
       <dialog ref={dialog} className="close-room-dialog remove-player-dialog" aria-labelledby={titleId} aria-describedby={descriptionId}>
         <div className="close-room-content">

@@ -1,0 +1,136 @@
+/* View styles: a team's snake in the TV lobby. Every place is a share of the drawing, so the names and buttons
+   stay on their half at any size. Team A's outer side is the left, Team B's the right (the drawing is mirrored). */
+.team-snake {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Centred over the names, not over the whole snake: the same 17% and 21% sides as a name box. */
+.team-snake-title {
+  box-sizing: border-box;
+  width: min(100%, 57svh);
+  margin: 0;
+  padding-inline: 17% 21%;
+  font-family: var(--font-display);
+  font-size: var(--tv-title);
+  font-weight: var(--weight-display);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.team-snake-b .team-snake-title {
+  padding-inline: 21% 17%;
+}
+
+/* The drawing's viewBox is 560 × 490. */
+.team-snake-body {
+  position: relative;
+  width: min(100%, 57svh);
+  aspect-ratio: 560 / 490;
+}
+
+.team-snake-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.team-snake-a .team-snake-taken { color: var(--color-team-a); }
+.team-snake-a .team-snake-open { color: var(--color-team-a-soft); }
+.team-snake-b .team-snake-taken { color: var(--color-team-b); }
+.team-snake-b .team-snake-open { color: var(--color-team-b-soft); }
+
+.team-snake-gap {
+  fill: var(--color-bg);
+}
+
+/* Scales in the team's ink colour: dark on orange, white on blue, as on the game board. */
+.team-snake-scales {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.4;
+}
+
+.team-snake-a .team-snake-scales { stroke: var(--color-team-a-ink); }
+.team-snake-b .team-snake-scales { stroke: var(--color-team-b-ink); }
+
+.team-snake-eye { fill: var(--color-surface); }
+.team-snake-pupil { fill: var(--color-ink); }
+
+/* The seats lie over the drawing: the head half is the top 38.8%, the tail half the bottom 38.8%. */
+.team-snake-seats {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 38.8% minmax(0, 1fr) 38.8%;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A name box is 62% wide and starts 17% in from the outer side. */
+.team-snake-seat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 17% 21%;
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+  text-align: center;
+}
+
+.team-snake-b .team-snake-seat {
+  padding-inline: 21% 17%;
+}
+
+.team-snake-head { grid-row: 1; }
+.team-snake-tail { grid-row: 3; }
+
+.team-snake-a .team-snake-seat { color: var(--color-team-a-ink); }
+.team-snake-b .team-snake-seat { color: var(--color-team-b-ink); }
+
+/* At most two lines, then "…". A single very long word may break anywhere. */
+.team-snake-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A player who just joined: the name grows once and settles (design.md, Game feel). */
+.team-snake-seat:not(.team-snake-seat-open) .team-snake-name {
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+.team-snake .team-snake-seat-open {
+  color: var(--color-muted);
+  font-weight: var(--weight-regular);
+}
+
+.team-snake-seat-open .icon {
+  vertical-align: -0.12em;
+}
+
+/* The round × sits on the outer edge: 15.5% in from the side, 11.5% down for the head and 88.5% for the tail.
+   `translate` centres it there and leaves `transform` free for the press. */
+.team-snake-seat .remove-player-button {
+  position: absolute;
+  left: 15.5%;
+  translate: -50% -50%;
+}
+
+.team-snake-b .team-snake-seat .remove-player-button {
+  left: 84.5%;
+}
+
+.team-snake-head .remove-player-button { top: 11.5%; }
+.team-snake-tail .remove-player-button { top: 88.5%; }
