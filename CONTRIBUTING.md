@@ -237,6 +237,8 @@ npx --yes firebase-tools@15.37.0 emulators:exec --project demo-pushpull --only a
 
 The Firebase Hosting workflow builds and publishes the app on every push to `main`. Pull requests from branches in this repository get a temporary preview link in a comment. The production site is linked in README. Preview links can be used to try the UI, and Google sign-in on a preview requires that its hostname be added to Firebase Authentication's authorized domains.
 
+On `main`, the workflow runs `npm test` before it builds and deploys. If a test fails, the live rules and site stay as they were: open the Firebase Hosting run, fix the failing test or code in a new pull request, and the next push to `main` deploys again.
+
 The same push also deploys `database.rules.json` to the live Realtime Database, before it publishes the site, so new rules are in place before the code that needs them. Nobody needs to run `firebase deploy --only database` by hand any more. If the rules deploy fails, the site isn't published either: fix the rules or the credentials and re-run the workflow. Pull request previews never change the live rules, so a rules change only takes effect after merge. The step uses the `FIREBASE_HOSTING_SERVICE_ACCOUNT` secret, whose service account needs the **Firebase Realtime Database Admin** role in Google Cloud IAM.
 
 Deploy early and often (the course suggests Firebase Hosting). Don't deploy minified code: keep `minify: false` in `vite.config.js`.

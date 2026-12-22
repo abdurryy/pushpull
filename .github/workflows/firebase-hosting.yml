@@ -41,6 +41,13 @@ jobs:
 
       - run: npm ci
 
+      # Two pull requests can pass separately and still break when both are merged (#642).
+      # A failed test stops the job here, before the live rules or site change.
+      # Pull requests already run these tests in CI / Build.
+      - name: Run unit tests before going live
+        if: github.event_name == 'push'
+        run: npm test
+
       - name: Check that minification is disabled
         run: |
           node --input-type=module -e "
