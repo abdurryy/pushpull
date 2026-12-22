@@ -116,8 +116,20 @@ export function ResultsView(props) {
   function keyDownACB(event) { steerACB(event, true); }
   function keyUpACB(event) { steerACB(event, false); }
 
+  // A tied round waits for the trivia tie-break, which has its own full screen (#634).
+  if (props.pendingTie) {
+    return (
+      <main aria-labelledby="trivia-title" onKeyDown={keyboardTrivia ? keyDownACB : undefined}
+        onKeyUp={keyboardTrivia ? keyUpACB : undefined} onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
+        <MusicTrack name="trivia" muted={!props.soundOn} />
+        <TriviaView {...props} keyboard={keyboardTrivia} inRoom={Boolean(props.roomCode)} headingRef={heading}
+          causeText={props.result.endCause && endCauseText(props.result.endCause, null)} />
+      </main>
+    );
+  }
+
   // A round outside a best-of match, as in keyboard play, has its own full screen (#635).
-  if (!props.pendingTie && !props.summary && !props.series) {
+  if (!props.summary && !props.series) {
     return (
       <main aria-labelledby="winner-title">
         <MusicTrack name="results" muted={!props.soundOn} />
@@ -131,11 +143,8 @@ export function ResultsView(props) {
   }
 
   return (
-    <main className="results" aria-labelledby="results-title"
-      onKeyDown={keyboardTrivia ? keyDownACB : undefined}
-      onKeyUp={keyboardTrivia ? keyUpACB : undefined}
-      onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
-      <MusicTrack name={props.pendingTie ? "trivia" : "results"} muted={!props.soundOn} />
+    <main className="results" aria-labelledby="results-title">
+      <MusicTrack name="results" muted={!props.soundOn} />
       <div className="results-tools">
         {(!props.roomCode || !props.summary) && (
           <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
@@ -143,7 +152,7 @@ export function ResultsView(props) {
         <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
       </div>
       {!props.summary && <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />}
-      {!props.pendingTie && props.result.winner && questionReady && (
+      {props.result.winner && questionReady && (
         <p className="results-cause" role="status">
           {teamName(props.result.winner)} answered correctly. The answer was {props.triviaQuestion.correctAnswer}.
         </p>
@@ -151,14 +160,11 @@ export function ResultsView(props) {
       {props.summary ? (
         <MatchSummaryView summary={props.summary} rosters={props.teams} roomCode={props.roomCode} waitingForPlayers={props.waitingForPlayers}
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
-      ) : !props.pendingTie ? (
+      ) : (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
           teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
           waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
           onReplay={props.onReplay} headingRef={heading} />
-      ) : (
-        <TriviaView {...props} keyboard={keyboardTrivia} headingRef={heading}
-          causeText={props.result.endCause && endCauseText(props.result.endCause, null)} />
       )}
       <Countdown value={props.countdown} />
     </main>
