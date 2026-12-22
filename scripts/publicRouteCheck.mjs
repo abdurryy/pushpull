@@ -168,7 +168,7 @@ async function checkRoutes(page, baseUrl) {
   await page.goto(new URL("/components", baseUrl).href);
   await page.getByRole("heading", { level: 1, name: "Test components and sound" }).waitFor();
 
-  for (const [oldPath, nextPath] of [["/room", "/tv"], ["/room/practice", "/tv"], ["/room/login", "/tv/login"]]) {
+  for (const [oldPath, nextPath] of [["/room", "/tv"], ["/room/practice", "/tv"], ["/room/login", "/tv"], ["/tv/login", "/tv"]]) {
     await page.goto(new URL(oldPath, baseUrl).href);
     await page.waitForURL(new URL(nextPath, baseUrl).href);
   }

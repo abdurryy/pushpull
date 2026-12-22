@@ -112,8 +112,9 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/profile", element: <ProfilePresenter model={model} /> },
     { path: "/demo", element: <DemoRoute model={model} /> },
     { path: "/room", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
-    { path: "/room/login", loader: () => replace("/tv/login"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
-    { path: "/tv/login", element: <LoginPresenter model={model} /> },
+    // The host signs in on the lobby's own card (#632), so the old host sign-in addresses open the lobby.
+    { path: "/room/login", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
+    { path: "/tv/login", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
     { path: "/room/game", loader: ({ request }) => replace("/tv/game" + new URL(request.url).search),
       element: redirectScreen, hydrateFallbackElement: redirectScreen },
     { path: "/tv/game", element: <RoomGameRoute app={model} room={roomModel} /> },
