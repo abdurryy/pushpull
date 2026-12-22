@@ -8,7 +8,7 @@ export const ROWS = 12;
 export const TEAM_A_START_X = 4;
 export const TEAM_B_START_X = COLUMNS - 1 - TEAM_A_START_X;
 // The shared tick gives both teammates time to agree on each turn (#369, #547).
-export const TICK_MS = 450;
+export const TICK_MS = 400;
 export const ROUND_SECONDS = 60;
 
 export const directions = {

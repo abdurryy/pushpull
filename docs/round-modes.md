@@ -2,7 +2,7 @@
 
 The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s direction flip before checking agreement.
 
-All eight released modes and the Orchard Sprint crate pilot use a shared 450 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
+All eight released modes and the Orchard Sprint crate pilot use a shared 400 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
 
 ## Best-of matches
 
@@ -33,7 +33,7 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. Orchard Sprint also reads the filtered forecast from a third argument, `{ weather }`. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
-| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.7 seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
+| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.4 seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
@@ -51,7 +51,7 @@ At round start the model filters the host's local or selected city forecast thro
 
 | Mode | Weather during play |
 | --- | --- |
-| Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 450 ms tick in all conditions. |
+| Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 400 ms tick in all conditions. |
 | Orchard Sprint | Rain places the first and later apples in a free cell in the two centre columns whenever possible. A full centre falls back to any free cell, like clear weather. |
 | Hot Apple | Wind can move a loose apple one cell downwind every fifth tick when the destination is free. Pickups and drops resolve first. |
 | Checkpoint Chase, Closing Walls, In Sync, Switcheroo and Wraparound | Clear in every forecast. |
@@ -68,13 +68,13 @@ At round start the model filters the host's local or selected city forecast thro
 | Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
 | Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
 
-The proposals keep the 450 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Use the same rule for both teams and keep information readable in reduced motion with a static version of each cue. The group should agree on these effects before implementation.
+The proposals keep the 400 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Use the same rule for both teams and keep information readable in reduced motion with a static version of each cue. The group should agree on these effects before implementation.
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 
 ## Wall-crash respawn proposal ([#550](https://github.com/abdurryy/pushpull/issues/550))
 
-[Orchard Sprint](../src/model/orchardSprintRules.js) is the starting point. Today a crash resets the team's apples and returns its snake to its starting length of three. It tries the original start row first, then the nearest rows, checking the whole body and the cell ahead against the other snake, the apple and any crate. The snake waits three full ticks (1.35 seconds) after spawning. If every row is blocked, the current helper falls back to the original row.
+[Orchard Sprint](../src/model/orchardSprintRules.js) is the starting point. Today a crash resets the team's apples and returns its snake to its starting length of three. It tries the original start row first, then the nearest rows, checking the whole body and the cell ahead against the other snake, the apple and any crate. The snake waits three full ticks (1.2 seconds) after spawning. If every row is blocked, the current helper falls back to the original row.
 
 ### What resets on a wall crash
 
@@ -118,7 +118,7 @@ Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stic
 
 ## Orchard Sprint
 
-Orchard Sprint (`orchard-sprint`, #83) is a race to five apples. Rain changes where apples appear, while ordinary movement stays one cell per 450 ms tick. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
+Orchard Sprint (`orchard-sprint`, #83) is a race to five apples. Rain changes where apples appear, while ordinary movement stays one cell per 400 ms tick. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
 
 - Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
 - A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.
@@ -167,13 +167,13 @@ With the Firebase Auth and Database emulators running, use `npm run test:room --
 
 One apple starts in the middle. Steer onto its cell to pick it up, then keep it for as long as you can. Rounds last 90 seconds, and the team with the most total hold time wins when the clock runs out. Equal totals are a tie. The score bar shows both totals in seconds, and a badge on the board marks the snake that has the apple.
 
-Each tick with the apple adds one tick (0.35 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (about 2 seconds). The ring beside the carrier is full while it moves and empties while it stands still. A drop never takes away time a team has already earned. A crash also sends the snake back to its side. A head-on contest for the neutral apple leaves it free.
+Each tick with the apple adds one tick (0.4 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (2.4 seconds). The ring beside the carrier is full while it moves and empties while it stands still. A drop never takes away time a team has already earned. A crash also sends the snake back to its side. A head-on contest for the neutral apple leaves it free.
 
 Wind only moves loose apples, after both snakes have moved and any pickup or drop has resolved. A freshly dropped apple can start drifting on a later fifth tick. The shared tick and hold totals follow the same rules in calm and windy rounds.
 
 The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_TICKS` in [hotAppleRules.js](../src/model/hotAppleRules.js).
 
-- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (about 2 seconds). A crash drops the apple before the extra time counts.
+- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (2.4 seconds). A crash drops the apple before the extra time counts.
 - **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. The carrier keeps the apple. If both teams call on the same tick, the two cancel out.
 
 Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
@@ -181,9 +181,9 @@ Each action starts with one charge and a six-tick request window. An expired req
 **Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
 1. Pick up the apple, crash and let the other team recover it. Meet head-on at a neutral apple and check that neither team takes it.
-2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds about 2 seconds and the crash drops the apple.
+2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds 2.4 seconds and the crash drops the apple.
 3. Try a wide Rattle, then end safely beside the carrier as it moves. Check that the carrier's total goes down and that it keeps the apple.
-4. Hold the apple and stand still. Check that the ring empties and the apple drops after about 2 seconds, with the total kept.
+4. Hold the apple and stand still. Check that the ring empties and the apple drops after 2.4 seconds, with the total kept.
 5. Let the timer run out and check that the longer total wins.
 6. Replay and check the neutral apple, empty totals and fresh charges. Start Double Snake next and check that its apples and scoring are back.
 

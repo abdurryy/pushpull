@@ -42,7 +42,7 @@ test("clear and rainy Orchard Sprint use different apple placements at the same 
   const round = setup({ apple: { x: TEAM_A_START_X + 1, y: 6 } });
   const dryStep = mode.step(round, { inputs: right, random, weather: clear });
   const wetStep = mode.step(round, { inputs: right, random, weather: rain });
-  assert.equal(mode.tickMs, 450);
+  assert.equal(mode.tickMs, 400);
   assert.deepEqual(wetStep.a.body[0], { x: round.a.body[0].x + 1, y: 6 });
   assert.deepEqual(wetStep, { ...dryStep, apple: { x: centre - 1, y: 0 } });
   assert.deepEqual(dryStep.apple, { x: 0, y: 0 });

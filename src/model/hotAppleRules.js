@@ -7,9 +7,9 @@ import { freeCells, pickCell, sameCell } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
 
 export const HOT_APPLE_SECONDS = 90;
-// A carrier that stands still this many ticks in a row (about 2 seconds) drops the apple.
+// A carrier that stands still this many ticks in a row (2.4 seconds) drops the apple.
 export const HOT_APPLE_IDLE_TICKS = 6;
-// What Steady grip adds and Rattle removes, about 2 seconds, so one call can still decide a 90-second round.
+// What Steady grip adds and Rattle removes, 2.4 seconds, so one call can still decide a 90-second round.
 export const HOT_APPLE_CALL_TICKS = 6;
 const TEAMS = ["a", "b"];
 

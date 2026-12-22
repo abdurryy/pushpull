@@ -38,7 +38,7 @@ test("wind moves a loose apple one cell on every fifth tick without changing mov
   const before = mode.step(round, { inputs, weather, tick: 4 });
   const calm = mode.step(round, { inputs, tick: 5 });
   const windy = mode.step(round, { inputs, weather, tick: 5 });
-  assert.equal(mode.tickMs, 450);
+  assert.equal(mode.tickMs, 400);
   assert.deepEqual(mode.weather, ["wind"]);
   assert.deepEqual(before, calm);
   assert.deepEqual(windy, { ...calm, apple: { x: 11, y: 5 } });
@@ -187,7 +187,7 @@ test("the longest total hold wins at timeout, whoever has the apple then", funct
   const round = { ...createHotAppleRound({ a: 1, b: 2 }), carrier: "a", holds: { a: 20, b: 40 }, stepEvents: [{ kind: "crash" }] };
   const result = timeOutHotAppleRound(round);
   assert.equal(result.outcome, "b");
-  assert.deepEqual(result.endCause, { kind: "hotAppleTimeout", holdSeconds: { a: 9, b: 18 } });
+  assert.deepEqual(result.endCause, { kind: "hotAppleTimeout", holdSeconds: { a: 8, b: 16 } });
   assert.deepEqual(result.score, { a: 1, b: 3 });
   assert.deepEqual(result.stepEvents, []);
   assert.equal(timeOutHotAppleRound(result), result);
