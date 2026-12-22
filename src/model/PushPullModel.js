@@ -212,6 +212,9 @@ export const model = {
   findPlaces() {
     const query = this.cityQuery.trim();
     if (!query) return;
+    // setCityQuery clears the results when the text changes, so results that are still here belong to
+    // this text. If a city is already chosen from them, searching again would only throw that choice away.
+    if (this.placeSearchState.data && this.selectedWeatherPlaceId !== null) return;
     this.clearPlaceForecast();
     const request = searchPlaces(query);
     resolvePromise(request, this.placeSearchState);

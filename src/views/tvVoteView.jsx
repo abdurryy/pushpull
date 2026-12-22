@@ -57,7 +57,7 @@ export function TvVoteView({ ballot, error }) {
           </VoteProgressRing>
         </div>
         {waiting.length > 0 && (
-          <section aria-label="Still voting" className="tv-vote-waiting">
+          <section aria-label="Still voting" className="tv-vote-waiting vote-waiting" data-last-voter={waiting.length === 1}>
             <h2>Still voting</h2>
             <Voters players={waiting} />
           </section>
