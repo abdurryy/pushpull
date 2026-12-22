@@ -111,7 +111,7 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
-- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
+- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635, and `.trivia-title`, #634). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
 ## Motion
@@ -279,7 +279,7 @@ The model adds an action event only when the host confirms the action, with the 
 | Lobby, room open | `lobby` | `join` or `leave` when a player enters or leaves. Players already in the room when the TV opens or reloads stay quiet | Next to Close room |
 | Round | `round`, with the last-10-seconds layer | The countdown, the board's events from the Game feel table, and `win` or `tie` as the round ends | In the round header |
 | Results, a team won | `results` | None | In the results header |
-| Results, tied (trivia tie-break) | `trivia` | None | In the results header |
+| Results, tied (trivia tie-break) | `trivia` | None | In the trivia screen's top row, next to Back to lobby |
 | Next-mode reveal | None: the results track stops, which leaves room for the cue | `nextMode` once as the reveal starts, then the countdown's `roundClash`, `count` and `go` | In the round header |
 
 - **No replays.** `SoundCues` treats the event ids already in the list when it mounts as played, so a TV that reloads or resumes a room doesn't replay old sounds.
@@ -370,6 +370,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
 | `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635). See **Round winner** on `/components` |
 | `WinnerLanes` | `winner` (`"a"`, `"b"` or `null` for a draw), `compared` and `beside`, both from `winnerCopy.js`. It only draws | The round winner screen (#635) |
+| `TriviaLane` | `answer` (`null` while the question loads, which shows a pale arrow), `direction`, `wrong`, and `snakes`: `{ a, b }`, each `null` or `{ head, tail, state, ticks }`. `state` is `"joined"` (both teammates hold it, with `3 - ticks` apples left), `"alone"` (the tail is a dashed box asking for the teammate) or `"wrong"` (the team waits here after a wrong answer). Put it in an `<ol>` that gives it its height. It only draws | The trivia tie-break (#634). See **TriviaLane** and **Trivia tie-break** on `/components` |
 | `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | The next-mode reveal on the game board ([Between modes](#between-modes)). Try **Reveal next mode** on `/components` |
 | `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
 | `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |
