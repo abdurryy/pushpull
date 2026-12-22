@@ -1,12 +1,12 @@
 // Rules regressions for Orchard Sprint (#83): pickups, crash resets (#428), the five-apple win and the timeout.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
+import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { hasCell } from "../src/model/luckyBoxRules.js";
 import {
   RESPAWN_TICKS, WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound,
 } from "../src/model/orchardSprintRules.js";
-import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES, getRoundMode } from "../src/model/roundModes.js";
 
 const random = () => 0;
 const right = ["right", "right", null, null];
@@ -28,6 +28,55 @@ test("a pickup counts apart from length and spawns the next apple", () => {
   assert.notDeepEqual(next.apple, round.apple);
   assert.deepEqual(next.stepEvents.map(({ kind, team }) => [kind, team]), [["eat", "a"]]);
   assert.equal(next.outcome, null);
+});
+
+test("clear and rainy Orchard Sprint use different apple placements at the same pace", () => {
+  const mode = getRoundMode(ORCHARD_SPRINT);
+  const centre = COLUMNS / 2;
+  const clear = { wet: false };
+  const rain = { wet: true };
+  assert.deepEqual(mode.setup(undefined, random, { weather: clear }).apple, { x: 0, y: 0 });
+  assert.deepEqual(mode.setup(undefined, random, { weather: rain }).apple, { x: centre - 1, y: 0 });
+  assert.deepEqual(mode.setup(undefined, () => 0.99, { weather: rain }).apple, { x: centre, y: ROWS - 1 });
+
+  const round = setup({ apple: { x: TEAM_A_START_X + 1, y: 6 } });
+  const dryStep = mode.step(round, { inputs: right, random, weather: clear });
+  const wetStep = mode.step(round, { inputs: right, random, weather: rain });
+  assert.equal(mode.tickMs, 450);
+  assert.deepEqual(wetStep.a.body[0], { x: round.a.body[0].x + 1, y: 6 });
+  assert.deepEqual(wetStep, { ...dryStep, apple: { x: centre - 1, y: 0 } });
+  assert.deepEqual(dryStep.apple, { x: 0, y: 0 });
+});
+
+test("in rain, a new apple skips occupied centre cells and falls back when both columns are full", () => {
+  const centre = COLUMNS / 2;
+  const firstApple = { x: TEAM_A_START_X + 1, y: 6 };
+  const mode = getRoundMode(ORCHARD_SPRINT);
+  const settings = { inputs: right, random, weather: { wet: true } };
+  const partlyBlocked = setup({
+    apple: firstApple,
+    b: snake("up", [{ x: centre - 1, y: 0 }, { x: centre - 1, y: 1 }, { x: centre - 1, y: 2 }]),
+  });
+  assert.deepEqual(mode.step(partlyBlocked, settings).apple, { x: centre, y: 0 });
+
+  const centreCells = Array.from({ length: ROWS }, (_, y) => {
+    const row = [{ x: centre - 1, y }, { x: centre, y }];
+    return y % 2 === 0 ? row : row.reverse();
+  }).flat();
+  const full = setup({ apple: firstApple, b: snake("left", centreCells) });
+  const next = mode.step(full, settings);
+  assert.deepEqual(next.apple, { x: 0, y: 0 });
+  assert.equal(next.pickups.a, 1);
+});
+
+test("the Orchard Sprint crate pilot still uses all free cells in a rainy forecast", () => {
+  const mode = getRoundMode(ORCHARD_SPRINT_CRATES);
+  const weather = { wet: true };
+  const round = mode.setup(undefined, random, { weather });
+  assert.deepEqual(mode.weather, []);
+  assert.deepEqual(round.apple, { x: 0, y: 0 });
+  const next = mode.step({ ...round, apple: { x: TEAM_A_START_X + 1, y: 6 } }, { inputs: right, random, weather });
+  assert.deepEqual(next.apple, { x: 0, y: 0 });
 });
 
 test("a solo crash resets that snake to its start, clears only its apples and keeps the match wins", () => {
@@ -140,7 +189,7 @@ test("an idle tick leaves both snakes and the apple in place", () => {
 test("Orchard Sprint is registered with its setup, step and timeout, and Double Snake is unchanged", () => {
   const mode = getRoundMode(ORCHARD_SPRINT);
   assert.equal(mode.id, ORCHARD_SPRINT);
-  assert.deepEqual(mode.weather, []);
+  assert.deepEqual(mode.weather, ["wet"]);
   const round = mode.setup(undefined, random);
   assert.deepEqual(round.pickups, { a: 0, b: 0 });
   const next = mode.step({ ...round, apple: { x: TEAM_A_START_X + 1, y: 6 } }, { inputs: right, tick: 1, random, actions: [] });

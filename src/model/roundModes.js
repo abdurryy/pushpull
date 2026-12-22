@@ -97,7 +97,7 @@ const inSync = {
   crate: "lucky",
 };
 
-// A race to five apples on a calm board: no weather, so a crash is always the team's own doing.
+// A race to five apples. Rain affects apple placement.
 const orchardSprint = {
   id: ORCHARD_SPRINT,
   label: "Orchard Sprint",
@@ -107,11 +107,11 @@ const orchardSprint = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["wet"],
   combineSticks,
   setup: createOrchardRound,
-  step(round, { inputs, random, actions }) {
-    return stepOrchardRound(round, inputs, random, actions);
+  step(round, { inputs, random, actions, weather }) {
+    return stepOrchardRound(round, inputs, random, actions, { weather });
   },
   timeout: timeOutOrchardRound,
   actions: orchardSprintActions,
@@ -124,6 +124,10 @@ const orchardSprint = {
 const orchardSprintCrates = {
   ...orchardSprint,
   id: ORCHARD_SPRINT_CRATES,
+  weather: [],
+  setup(score, random) {
+    return createOrchardRound(score, random);
+  },
   crate: "refill",
   rule: "Race for the apples. One crate per round gives a used action back.",
   step(round, { inputs, random, actions, tick }) {

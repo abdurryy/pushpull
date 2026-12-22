@@ -190,7 +190,7 @@ test("switching from Double Snake to a calm mode drops rain, wind and night", fu
   };
   const model = makeDemoModel();
   for (const mode of listRoundModes({ includePilots: true })) {
-    if (mode.id === DOUBLE_SNAKE) continue;
+    if (mode.weather.length) continue;
     try {
       model.startRound(DOUBLE_SNAKE, forecast);
       assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
@@ -204,6 +204,22 @@ test("switching from Double Snake to a calm mode drops rain, wind and night", fu
     } finally {
       model.leaveDemo();
     }
+  }
+});
+
+test("a rainy forecast reaches Orchard Sprint's first apple and filters out wind and night", function (t) {
+  t.mock.method(Math, "random", () => 0);
+  const model = makeDemoModel();
+  const forecast = {
+    city: { name: "Stockholm" },
+    weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
+  };
+  try {
+    assert.equal(model.startRound(ORCHARD_SPRINT, forecast), true);
+    assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: null, night: false });
+    assert.deepEqual(model.round.apple, { x: (model.mode.columns / 2) - 1, y: 0 });
+  } finally {
+    model.leaveDemo();
   }
 });
 
