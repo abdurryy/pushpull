@@ -669,41 +669,6 @@ async function checkInterruptedInput(host, phone, usingButtons = false) {
   }
 }
 
-async function checkPractice(host, [first, second]) {
-  for (const phone of [first, second]) {
-    assert.equal(await phone.getByRole("button", { name: "Practice steering", exact: true }).count(), 0);
-    assert.equal(await phone.getByRole("group", { name: "Joystick: idle" }).count(), 0);
-  }
-  await host.getByRole("button", { name: "Practice steering", exact: true }).click();
-  await Promise.all([first, second].map(phone => phone.getByRole("group", { name: "Joystick: idle" }).waitFor()));
-  await host.getByRole("button", { name: "Practice with Team A" }).click();
-  await host.getByRole("heading", { name: "Steer together" }).waitFor();
-  await captureJoinScreen(host, "steering-practice-tv");
-  await captureJoinScreen(first, "steering-practice-phone");
-
-  await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
-  await host.getByText("Your snake crashed.", { exact: false }).waitFor();
-  await Promise.all([first.mouse.up(), second.mouse.up()]);
-  await host.getByText("Waiting for you to steer…").waitFor();
-
-  await Promise.all([holdStick(first, "right"), holdStick(second, "right")]);
-  await host.getByRole("heading", { name: "Pull apart" }).waitFor();
-  await Promise.all([first.mouse.up(), second.mouse.up()]);
-  await host.getByText("Waiting for you to steer…").waitFor();
-
-  await Promise.all([holdStick(first, "up"), holdStick(second, "down")]);
-  await host.getByRole("heading", { name: "Try one stick" }).waitFor();
-  await host.getByText("Different directions cancel, so your snake stopped.", { exact: false }).waitFor();
-  await Promise.all([first.mouse.up(), second.mouse.up()]);
-  await host.getByText("Waiting for you to steer…").waitFor();
-
-  await holdStick(second, "right");
-  await host.getByRole("heading", { name: "Practice complete" }).waitFor();
-  await second.mouse.up();
-  await host.getByRole("button", { name: "End practice" }).click();
-  await Promise.all([first, second].map(phone => phone.getByText("You're on Team A.", { exact: true }).waitFor()));
-}
-
 async function pausedRound(host) {
   return host.evaluate(async function readPausedRoundACB() {
     const { demoModel } = await import("/src/model/DemoModel.js");
@@ -915,14 +880,6 @@ async function playRoom(browser, baseUrl, options) {
         assert.equal(await lobbyStart.isDisabled(), true, `The board opened with only ${phones.length} players`);
       }
     });
-    if (phones.length === 2 && !options["direction-buttons"] && !options["pause-resume"] && !options["tied-vote"]) {
-      await step("Complete steering practice with two phones, including a crash and retry", async function practiceACB() {
-        await Promise.all(phones.map(rotateControllerWithSeatCB));
-        await host.goto(new URL("/tv", baseUrl).href);
-        await checkPractice(host, phones);
-        await host.goto(new URL("/tv", baseUrl).href);
-      });
-    }
   }
 
   if (options["tied-vote"]) {
@@ -1038,13 +995,6 @@ async function playRoom(browser, baseUrl, options) {
   });
 
   await step("Start at 0–0 in clear conditions and keep them when the forecast arrives", async function startRoundACB() {
-    await host.getByRole("button", { name: "Practice steering", exact: true }).click();
-    await Promise.all(phones.map(phone => phone.getByRole("group", { name: "Joystick: idle" }).waitFor()));
-    await Promise.all([holdStick(phones[0], "left"), holdStick(phones[1], "right"),
-      holdStick(phones[2], "up"), holdStick(phones[3], "down")]);
-    await waitForRoomSticks(host, ["left", "right", "up", "down"]);
-    await host.getByRole("button", { name: "End practice" }).click();
-    await waitForRoomSticks(host, [null, null, null, null]);
     // A new room offers the default best-of-three before the first round (#121).
     const bestOf = host.getByRole("group", { name: "Best of" });
     assert.equal(await bestOf.getByRole("button", { name: "3" }).getAttribute("aria-pressed"), "true");

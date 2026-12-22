@@ -1,9 +1,7 @@
-// View (TV): shows the match length, format and upcoming playlist mode.
+// View (TV): the host's match length, Best of 1, 3, 5 or 7. Every new match picks its modes with the mode vote.
 import "./matchSettingsView.css";
 
 export function MatchSettingsView(props) {
-  const { format, nextModeLabel, editableModes } = props.playlist;
-  const selectedModeCount = editableModes.filter(function selectedCB(mode) { return mode.selected; }).length;
   const controlsDisabled = props.starting || props.locked;
 
   function renderOptionCB(bestOf) {
@@ -15,22 +13,6 @@ export function MatchSettingsView(props) {
       <button key={bestOf} className="button button-secondary match-settings-option numbers" type="button"
         aria-pressed={selected} disabled={controlsDisabled} onClick={chooseACB}>
         {bestOf}
-      </button>
-    );
-  }
-
-  function chooseFormatACB(event) {
-    props.onChooseFormat(event.target.value);
-  }
-
-  function renderPlaylistModeCB(mode) {
-    function toggleModeACB() {
-      props.onTogglePlaylistMode(mode.id);
-    }
-    return (
-      <button key={mode.id} className="button button-secondary" type="button" aria-pressed={mode.selected}
-        disabled={controlsDisabled || (mode.selected && selectedModeCount === 1)} onClick={toggleModeACB}>
-        {mode.label}
       </button>
     );
   }
@@ -48,31 +30,6 @@ export function MatchSettingsView(props) {
           {props.options.map(renderOptionCB)}
         </div>
         <p className="match-settings-summary" aria-live="polite">{summary}</p>
-      </div>
-      <div className="match-settings-format">
-        <label htmlFor="match-mode-format">Mode format</label>
-        <select id="match-mode-format" value={format} disabled={controlsDisabled} onChange={chooseFormatACB}>
-          <option value="vote">Mode vote</option>
-          <option value="mixed">Mixed playlist</option>
-          <option value="surprise">Surprise playlist</option>
-        </select>
-        {editableModes.length > 0 && !controlsDisabled && (
-          <>
-            <button type="button" className="button button-secondary" popoverTarget="match-playlist-modes">
-              Edit modes
-            </button>
-            <div className="match-settings-mode-picker" id="match-playlist-modes" popover="auto"
-              role="group" aria-labelledby="playlist-mode-label">
-              <strong id="playlist-mode-label">Choose modes for this match</strong>
-              <div className="match-settings-mode-grid">{editableModes.map(renderPlaylistModeCB)}</div>
-              <button type="button" className="button button-secondary" popoverTarget="match-playlist-modes"
-                popoverTargetAction="hide">Done</button>
-            </div>
-          </>
-        )}
-        <p className="match-settings-summary match-settings-next" aria-live="polite">
-          {nextModeLabel && <>Next mode <strong>{nextModeLabel}</strong></>}
-        </p>
       </div>
     </section>
   );

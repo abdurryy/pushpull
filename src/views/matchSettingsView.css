@@ -1,4 +1,4 @@
-/* View styles: the host's match length and mode controls at the TV text size. */
+/* View styles: the host's match length at the TV text size. */
 .match-settings {
   display: flex;
   flex-basis: 100%;
@@ -37,59 +37,4 @@
 .match-settings-summary {
   margin: 0;
   font-weight: var(--weight-bold);
-}
-
-
-.match-settings-format {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
-.match-settings-format select {
-  min-height: var(--hit-min);
-  padding-inline: var(--space-3);
-  border: none;
-  border-radius: var(--radius);
-  background: var(--color-sunken);
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.match-settings-format select:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
-.match-settings-next {
-  font-weight: var(--weight-regular);
-}
-
-/* Keep the next mode on the settings row only when a playlist has one. */
-.match-settings-next:empty {
-  display: none;
-}
-
-.match-settings-mode-picker {
-  padding: var(--space-5);
-  border: none;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-ink);
-}
-
-.match-settings-mode-picker:popover-open {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.match-settings-mode-picker::backdrop {
-  background: color-mix(in srgb, var(--color-ink) 25%, transparent);
-}
-
-.match-settings-mode-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
 }
