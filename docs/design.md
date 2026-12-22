@@ -45,7 +45,7 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 - Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
 - The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
 - Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the home page.
-- **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the grid and the panel.
+- **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the logo, the grid and the panel.
 
 Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. The TV views don't need a phone layout, and the controller doesn't need a desktop layout.
 
