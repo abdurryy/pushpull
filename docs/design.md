@@ -77,7 +77,7 @@ Load the fonts and icons once, in `index.html`:
 | `--color-line` | `#EBDCC8` | Dividers only (never the only way to see an edge) |
 | `--color-team-a` | `#FF5A1F` | Team A (orange) |
 | `--color-team-b` | `#2D5BFF` | Team B (blue) |
-| `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Team areas in the lobby |
+| `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Open seats: the empty half of a lobby team snake (`TeamSnake`) |
 | `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
 | `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
 
@@ -350,8 +350,11 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `NotificationView` | None to pass: it is mounted once, in `reactRoot.jsx`. Call `model.showNotification(text)` | Confirming a one-off action, see Notifications above. Try **Show notification** on `/components` |
 | `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
-| `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Lobby (#24), join (#25) |
+| `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Join (#25), the keyboard demo. The TV lobby uses `TeamSnake` since #632 |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |
+| `TeamSnake` | `team`, `players` (`[{ id, name }]`, head first), `removingId`, `removeDisabled`, `onRemove(playerId)`. Its width follows the parent, its names are `--tv-title` and at most two lines | TV lobby (#632). See **TeamSnake** on `/components` |
+| `RemovePlayerButton` | `player` (`{ id, name }`), `removing`, `disabled`, `onRemove(playerId)`. A round × the size of `--hit-min` that asks before it removes | Lobby seats and the picking-a-side row |
+| `JoinQrCode` | `code`. Draws the join link in the rounded style, in `--color-ink` on `--color-surface`. Its width follows the parent | TV lobby (#632) |
 | `RoomCodeInput` | `value`, `onCodeChange(code)`, `disabled`, `invalid`, `label`. Put it inside a `<form>` so Enter submits | Join (#25) |
 | `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | Game board (#28) |
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |

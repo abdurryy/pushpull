@@ -74,9 +74,10 @@ async function checkRoomController(browser, phone, url) {
   await signIn(host, "host-" + playerEmail, "Host");
   await host.getByRole("link", { name: "Continue to host a room" }).click();
   await host.getByRole("button", { name: "Create room" }).click();
-  const qrTitle = host.locator(".lobby-qr svg title");
-  await qrTitle.waitFor({ state: "attached" });
-  const code = (await qrTitle.textContent()).split(" ").at(-1);
+  // The QR code is a canvas, so its label names the room (#632).
+  const qrCode = host.getByRole("img", { name: /^QR code that opens the join screen for room / });
+  await qrCode.waitFor({ state: "attached" });
+  const code = (await qrCode.getAttribute("aria-label")).split(" ").at(-1);
   const invite = "/play/join?code=" + code;
   await phone.setViewportSize(portrait);
   await phone.goto(new URL(invite, url).href);
@@ -97,7 +98,8 @@ async function checkRoomController(browser, phone, url) {
   await team.getByText(savedName, { exact: true }).waitFor();
   await team.getByText("Partner", { exact: true }).waitFor();
   await phone.setViewportSize(landscape);
-  await host.getByRole("button", { name: "Practice steering", exact: true }).click();
+  // The lobby has no practice button since #632, so start practice through the room model to show the phone controller.
+  await host.evaluate(function startPracticeACB() { return window.roomModel.setPracticeActive(true); });
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
   const actions = phone.getByRole("group", { name: "Actions" });
   assert.equal((await stick.boundingBox()).x > (await actions.boundingBox()).x, true);

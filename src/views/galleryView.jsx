@@ -7,6 +7,7 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { ImageSkeleton } from "./imageSkeleton.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
+import { TeamSnake } from "./teamSnake.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
@@ -205,6 +206,8 @@ const TRACKS = ["lobby", "round", "trivia", "results"];
 const AYA = { id: "u1", name: "Aya" };
 const BO = { id: "u2", name: "Bo" };
 const LONG_NAME = { id: "u3", name: "Maximiliana Oxenstierna" };
+// An 80-character name: it wraps to two lines on its half of the TV lobby snake and ends in "…".
+const NAME_80 = { id: "u4", name: "Maximiliana Oxenstierna af Södermanland och Wisborg, grevinna på Rosersberg gård" };
 const IMAGE_PREVIEW_DELAY_MS = 350;
 
 // The between-rounds scorecard in the states a seated player must read at a glance (#126).
@@ -593,6 +596,17 @@ export function GalleryView(props) {
         </div>
         <div className="gallery-row">
           <RoomCode code="" />
+        </div>
+      </section>
+
+      <section className="gallery-section" aria-labelledby="gallery-team-snakes">
+        <h3 id="gallery-team-snakes">TeamSnake</h3>
+        <p className="gallery-note">The TV lobby draws each team as a snake: player 1 is the head, player 2 the tail. With <code>onRemove</code> each player gets a round × button. Bo is being removed, so his × waits.</p>
+        <div className="gallery-columns gallery-snakes">
+          <TeamSnake team="a" players={[]} />
+          <TeamSnake team="b" players={[AYA]} onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="a" players={[BO, LONG_NAME]} removingId={BO.id} removeDisabled onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="b" players={[NAME_80, AYA]} onRemove={function noRemoveACB() {}} />
         </div>
       </section>
     </>

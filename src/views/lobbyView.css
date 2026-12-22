@@ -1,33 +1,39 @@
-/* View styles: the TV lobby (design.md, Layout and navigation; docs/visual-direction, lobby reference). TV sizes only. */
+/* View styles: the TV lobby (design.md, Layout and navigation, and the approved design in issue 632). TV sizes only.
+   Every value is a token or a share of the screen, so a 1080p TV and a small laptop window get the same layout. */
 
-/* The TV frame: rail, stage and the next step, inside the safe area. Nothing scrolls on a TV or a laptop.
-   The stage row can't shrink below its content: in a window even smaller than design.md's laptop sizes
-   the page scrolls a little, which beats the stage sliding under the rail and the next step. */
+/* The page: one screen, three rows (top row, middle, bottom row). min-height, not height: on a window smaller than
+   the tested sizes, the page scrolls a little instead of letting the middle slide under the bottom row.
+   --lobby-edge, the top and bottom padding, is shared with the weather panel, which lines up under the top row. */
 .lobby {
+  --lobby-edge: min(var(--tv-safe), 5svh);
+  --lobby-dot-grid: min(6.25vw, 11.1svh);
   display: grid;
-  /* minmax(0, ...) lets the column be narrower than the rail's one-row content, so the forecast sentence
-     ends in "…" instead of widening the whole lobby past a 1024 px window (#528). */
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
-  gap: var(--space-4);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-5);
   box-sizing: border-box;
   min-height: 100svh;
-  /* 5% of the height top and bottom, 5% of the width at the sides, as in demoView.css. */
-  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  padding: var(--lobby-edge) var(--tv-safe);
+  /* The board's dots on the page, so the lobby feels like the game's floor. */
+  background-color: var(--color-bg);
+  background-image: radial-gradient(circle, var(--color-board-dot) 3px, transparent 3.5px);
+  background-position: calc(var(--lobby-dot-grid) / -2) 0;
+  background-size: var(--lobby-dot-grid) var(--lobby-dot-grid);
   font-size: var(--tv-text);
 }
 
-/* Rail: the logo on the left, the weather search on the right (docs/visual-direction puts weather in the rail). */
-.lobby-rail {
+/* Top row: the logo on the left; weather, sound and Close room on the right. */
+.lobby-top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-5);
+  min-width: 0;
 }
 
 .lobby-brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--hit-min);
@@ -43,36 +49,55 @@
   height: 1em;
 }
 
-.lobby-context {
-  font-weight: var(--weight-bold);
+.lobby-top-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.lobby-muted {
-  margin: 0;
-  color: var(--color-muted);
+.lobby-top-actions .button,
+.lobby-top-actions .sound-toggle {
+  flex: none;
+  white-space: nowrap;
 }
 
-.lobby-stage {
+/* Middle row: Team A, the card and Team B. It reaches a little into the side padding, so the snakes get more room. */
+.lobby-middle {
   display: grid;
-  align-content: center;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) min(37vw, 66svh) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
   min-height: 0;
+  margin-inline: calc(var(--tv-safe) * -0.65);
 }
 
-/* Join strip: the loudest thing. Heading and sentence, then the code, then the QR code. */
+.lobby-middle > .lobby-join,
+.lobby-middle > .lobby-setup {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.lobby-middle > .team-snake-a {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.lobby-middle > .team-snake-b {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+/* The join card: heading, QR code, the address and the room code, centred. */
 .lobby-join {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-7);
-  padding: var(--space-3) var(--space-7);
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6);
   border-radius: var(--radius);
   background: var(--color-surface);
-}
-
-.lobby-join-text {
-  display: grid;
-  gap: var(--space-3);
+  text-align: center;
 }
 
 .lobby-title {
@@ -84,297 +109,172 @@
   text-wrap: balance;
 }
 
+/* About 380 px on a 1080p TV, so a phone scans it from the sofa. */
+.lobby-qr {
+  width: min(20vw, 35svh);
+}
+
+.lobby-join-hint {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.lobby-join-hint strong {
+  color: var(--color-ink);
+}
+
+/* Four equal boxes across the card. */
 .lobby-code {
+  justify-self: stretch;
   font-size: calc(var(--tv-score) * 1.5);
 }
 
-/* Big enough to scan from the sofa (about 240px at 1080p), and smaller on a short laptop screen so nothing scrolls. */
-.lobby-qr {
+.lobby-code .room-code {
   display: grid;
-  place-items: center;
-  width: min(10em, 22svh);
-  aspect-ratio: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
-.lobby-qr svg {
-  width: 100%;
-  height: 100%;
+/* min-width 0: the shared box is at least 1.3em wide, which would make the four boxes touch on a laptop. */
+.lobby-code .room-code-box {
+  min-width: 0;
+  border-radius: var(--radius-small);
 }
 
-.lobby-qr-empty {
+/* Bottom row: match length on the left, who is picking a side and the status in the middle, Start on the right.
+   Its height is fixed for a pill and a status line, so nothing moves when a label comes or goes.
+   The side columns never get narrower than their content, and the middle only takes the space left over,
+   so many or long names can never push Best of or Start match off the screen. */
+.lobby-bottom {
   display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius);
-  background: var(--color-sunken);
-  color: var(--color-muted);
-  font-size: 6em;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  min-height: calc(var(--hit-min) + var(--space-2) * 2 + var(--tv-text) * 1.45);
 }
 
-/* Team A left, Team B right. Players look for their own name from the sofa, so the rosters use --tv-title. */
-.lobby-teams {
+.lobby-settings {
+  justify-self: start;
+}
+
+.lobby-status {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-6);
-}
-
-.lobby-teams .team-roster {
-  padding: var(--space-4) var(--space-5);
-  font-size: var(--tv-title);
-}
-
-.lobby-teams .team-roster-seats {
+  justify-items: center;
+  align-content: center;
   gap: var(--space-2);
+  min-width: 0;
+  text-align: center;
 }
 
-.lobby-teams .team-roster-seat {
-  padding-block: var(--space-1);
+.lobby-status .status-message {
+  justify-items: center;
+  font-weight: var(--weight-bold);
+  text-wrap: balance;
 }
 
-/* Below the teams: the host can see undecided players before choosing the match settings. */
-.lobby-extras {
+/* One player still choosing: a white pill with their initial, the sentence and the round ×. */
+.lobby-picker {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-7);
+  gap: var(--space-3);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+  white-space: nowrap;
 }
 
-/* Players still picking a side: names in a row, each with the host's Remove button. */
-.lobby-undecided {
+.lobby-picker-initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.35em;
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  line-height: 1;
+}
+
+/* A long name ends in "…" (10em at most, and less when the row is full), so the row stays one line high. */
+.lobby-picker strong {
+  display: inline-block;
+  max-width: 10em;
+  overflow: hidden;
+  font-weight: var(--weight-bold);
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+/* Otherwise: one group per kind ("Picking a side", "Also on Team A"), each a muted label and one pill per name. */
+.lobby-picker-list .lobby-picker {
+  gap: var(--space-2);
+  padding-inline-start: var(--space-4);
+}
+
+.lobby-pickers {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-5);
+  max-width: 100%;
+  min-width: 0;
 }
 
-.lobby-undecided-title {
-  font-size: inherit;
-  font-weight: var(--weight-regular);
-}
-
-.lobby-undecided-list {
+.lobby-picker-group {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.lobby-pickers-label {
+  flex: none;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.lobby-picker-list {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.lobby-undecided-player {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: var(--weight-bold);
-}
-
-.lobby-undecided-player .button.remove-player-button {
-  margin-inline: 0;
-  font-size: 0.85em;
-}
-
-/* Weather: label, field and button on one row, the result next to it. */
-.lobby-weather {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: end;
-  gap: var(--space-3) var(--space-5);
-}
-
-.lobby-weather-form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.lobby-weather-label {
-  font-weight: var(--weight-bold);
-}
-
-.lobby-weather-input {
-  box-sizing: border-box;
-  width: 12em;
-  min-height: var(--hit-min);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-}
-
-.lobby-weather-status {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--hit-min);
-}
-
-/* The weather has its own slot in the rail: an error keeps Try again on the same line, so the rail never grows
-   and the room code and teams below stay where they are while the host retries. */
-.lobby-weather-status .status-message {
-  grid-auto-flow: column;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.lobby-weather-result {
-  margin: 0;
-  font-weight: var(--weight-bold);
-}
-
-/* The rail is always one row. If it wrapped, it would grow and push the join strip and teams down into the
-   next step, which overlapped them on laptop screens. The logo, form and status lines keep their size.
-   The city list narrows, and the forecast sentence ends in "…" with the whole sentence in its title.
-   Status and error lines are never cut: they tell the host what to do, so they are kept short enough to fit. */
-.lobby-rail,
-.lobby-weather,
-.lobby-weather-status .weather-place-results,
-.lobby-weather-status .weather-place-choice {
-  flex-wrap: nowrap;
-}
-
-.lobby-weather {
-  min-width: 0;
-}
-
-.lobby-brand,
-.lobby-weather-form,
-.lobby-weather-status .status-message {
-  flex-shrink: 0;
-}
-
-/* A status or error line, and the city list's label, stay whole on one row. */
-.lobby-weather-status .status-message-text,
-.lobby-weather-status .weather-place-choice label {
-  white-space: nowrap;
-}
-
-/* When the rail is full, the city list narrows before a status line would wrap. The closed list cuts its own
-   text, and opening it still shows every city in full. */
-.lobby-weather-status .weather-place-choice {
-  min-width: 0;
-}
-
-.lobby-weather-result {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.lobby-weather-status .weather-place-choice select {
-  min-width: 0;
-  max-inline-size: 23ch;
-}
-
-/* The next step: status in words on the left, the one primary button on the right.
-   Players read why Start is still disabled from the sofa, so this row is --tv-title (docs/visual-direction, rule 4). */
-.lobby-next {
-  --recovery-title-size: var(--tv-title);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  min-height: calc(var(--hit-min) * 1.5);
-  font-size: var(--tv-title);
-}
-
-/* The status takes the free space and wraps, so a long reason never pushes the buttons off the screen. */
-.lobby-next > .status-message {
-  flex: 1;
-  font-weight: var(--weight-bold);
-  line-height: 1.25;
-}
-
-.lobby-next > .status-message-success {
-  font-size: var(--tv-text);
-}
-
-.lobby-next .status-message-text {
-  text-wrap: balance;
-}
-
-.lobby-next > .button,
-.lobby-actions {
-  flex: none;
-}
-
-.lobby-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* Keep the primary action easy to spot from the sofa. */
-.lobby-next > .button,
-.lobby-actions > .button:not(.button-secondary, .button-text) {
-  min-height: calc(var(--hit-min) * 1.5);
+/* The one primary button on the screen, big enough to spot from the sofa. */
+.lobby-start.button {
+  justify-self: end;
+  height: calc(var(--hit-min) * 1.5);
   padding-inline: var(--space-6);
+  font-size: var(--tv-title);
+  white-space: nowrap;
 }
 
-/* The Close room dialog lives in this row but keeps its own, smaller size. */
-.lobby-next .close-room-dialog {
-  font-size: var(--tv-text);
-}
-
-/* Close room, Sound and Practice steering are supporting actions, so they stay at the smaller TV size. */
-.lobby-actions > .button-secondary,
-.lobby-actions > .button-text,
-.lobby-actions > .sound-toggle {
-  font-size: var(--tv-text);
-}
-
-.lobby-actions > .button-text {
-  margin-inline: 0;
-  padding-inline: var(--space-4);
-  text-decoration: none;
-}
-
-@media (hover: hover) {
-  .lobby-actions > .button-text:hover:not(:disabled) {
-    background: var(--color-sunken);
-    text-decoration: none;
-  }
-}
-
-/* Sign-in: the button where Create room will be, with the failed sign-in in words under it. */
-.lobby-signin {
-  display: grid;
-  justify-items: end;
-  gap: var(--space-3);
-}
-
-/* Keep a wrapped sign-in error aligned with its first line. */
-.lobby-signin .status-message {
-  justify-items: start;
-  max-width: 28em;
-  text-align: start;
-}
-
-/* A laptop window is too short for the join strip, both teams and the match settings at full spacing
-   (design.md, Laptop hosts), so the gaps between them tighten there and never on a 1080p TV.
-   The lobby needs this up to 60rem, not 48rem like the other TV screens: the TV sizes shrink with the
-   width as well, but the spaces and buttons don't, so a 1536×864 window overlapped at full spacing. */
+/* A laptop window is too short for the full spacing (design.md, Laptop hosts), so the gaps, the card and the
+   QR code tighten there and never on a 1080p TV. The lobby uses 60rem, not 48rem like the other TV screens,
+   because its spaces and buttons don't shrink with the window. */
 @media (max-height: 60rem) {
   .lobby {
-    gap: var(--space-2);
-    padding-block: min(var(--tv-safe), 3svh);
+    --lobby-edge: min(var(--tv-safe), 3.5svh);
+    gap: var(--space-3);
   }
-  .lobby-weather:has(.weather-place-choice) .lobby-weather-input { width: 9em; }
-  .lobby-stage { gap: var(--space-2); }
+
   .lobby-join {
-    gap: var(--space-5);
-    padding: var(--space-1) var(--space-5);
+    gap: var(--space-3);
+    padding: var(--space-4);
   }
-  .lobby-code { font-size: var(--tv-score); }
-  /* About 76px on a 635px window: still easy to scan with a phone held near the laptop. */
-  .lobby-qr { width: min(10em, 12svh); }
-  .lobby-teams .team-roster {
-    gap: var(--space-2);
-    padding-block: var(--space-2);
+
+  .lobby-qr {
+    width: min(18vw, 26svh);
+  }
+
+  .lobby-start.button {
+    height: var(--hit-min);
   }
 }

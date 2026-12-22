@@ -81,7 +81,7 @@ function LobbyReference(props) {
             <p className="ref-muted">Scan the QR code, or type this code at pushpull.live.</p>
           </div>
           <div className="ref-hero-code"><RoomCode code="K7M4" /></div>
-          {/* Placeholder: issue #24 draws the real code with react-qr-code. */}
+          {/* Placeholder: the live lobby draws the real code with JoinQrCode (#632). */}
           <div className="ref-qr" role="img" aria-label="QR code that opens the join screen with this room code">
             <span className="icon" aria-hidden="true">qr_code_2</span>
           </div>

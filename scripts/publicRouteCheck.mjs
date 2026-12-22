@@ -135,7 +135,9 @@ async function checkHome(page, baseUrl) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await openFromHome(page, baseUrl, "/tv", /^Host on TV$/);
-  await page.getByText("Sign in to host a room on this screen.").waitFor();
+  // Signed out, the lobby is the setup card with sign-in as its first step (#632).
+  await page.getByRole("heading", { level: 1, name: "Host a match on this screen" }).waitFor();
+  await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
   await openFromHome(page, baseUrl, "/play/login", /^Join on phone$/);
   await page.getByRole("button", { name: "Continue with Google", exact: true }).waitFor();
 }
@@ -181,7 +183,7 @@ async function checkRoutes(page, baseUrl) {
   await page.getByRole("heading", { level: 1, name: "Mode unavailable" }).waitFor();
   await page.getByRole("link", { name: "Open lobby" }).click();
   await page.waitForURL(new URL("/tv", baseUrl).href);
-  await page.getByRole("heading", { level: 1, name: "Join on your phone" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Host a match on this screen" }).waitFor();
 
   await checkClosingWalls(page, baseUrl);
   console.log("Public routes and recovery links passed, and the demo round started.");
