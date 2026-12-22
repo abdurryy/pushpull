@@ -53,7 +53,8 @@ At round start the model filters the host's local or selected city forecast thro
 | --- | --- |
 | Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 450 ms tick in all conditions. |
 | Orchard Sprint | Rain places the first and later apples in a free cell in the two centre columns whenever possible. A full centre falls back to any free cell, like clear weather. |
-| Checkpoint Chase, Closing Walls, Hot Apple, In Sync, Switcheroo and Wraparound | Clear in every forecast. |
+| Hot Apple | Wind can move a loose apple one cell downwind every fifth tick when the destination is free. Pickups and drops resolve first. |
+| Checkpoint Chase, Closing Walls, In Sync, Switcheroo and Wraparound | Clear in every forecast. |
 | Orchard Sprint with crates (opt-in pilot) | Clear in every forecast. |
 
 ### Proposals for group review ([#548](https://github.com/abdurryy/pushpull/issues/548))
@@ -65,7 +66,6 @@ At round start the model filters the host's local or selected city forecast thro
 | In Sync | Rain | Show a small ripple around a snake's head when both teammates hold the same valid direction. This reinforces the agreement cue with the same movement rule. |
 | Switcheroo | Night | Light the ground around a team's snake head during its pre-flip warning so players can pick out the upcoming flip cue. Keep the existing warning duration, seat order and direction changes. |
 | Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
-| Hot Apple | Wind | Every fifth tick, a loose apple can drift one cell downwind into a free cell. Resolve pickups and drops first, and let a newly dropped apple settle until a later tick. The carrier and both hold totals follow the usual rules. |
 | Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
 
 The proposals keep the 450 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Use the same rule for both teams and keep information readable in reduced motion with a static version of each cue. The group should agree on these effects before implementation.
@@ -168,6 +168,8 @@ With the Firebase Auth and Database emulators running, use `npm run test:room --
 One apple starts in the middle. Steer onto its cell to pick it up, then keep it for as long as you can. Rounds last 90 seconds, and the team with the most total hold time wins when the clock runs out. Equal totals are a tie. The score bar shows both totals in seconds, and a badge on the board marks the snake that has the apple.
 
 Each tick with the apple adds one tick (0.35 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (about 2 seconds). The ring beside the carrier is full while it moves and empties while it stands still. A drop never takes away time a team has already earned. A crash also sends the snake back to its side. A head-on contest for the neutral apple leaves it free.
+
+Wind only moves loose apples, after both snakes have moved and any pickup or drop has resolved. A freshly dropped apple can start drifting on a later fifth tick. The shared tick and hold totals follow the same rules in calm and windy rounds.
 
 The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_TICKS` in [hotAppleRules.js](../src/model/hotAppleRules.js).
 
