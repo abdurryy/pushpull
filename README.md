@@ -268,6 +268,7 @@ _Required in the mid-project review._
 - Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7 and can switch from the default mode vote to a playlist. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
 - The TV lobby can use weather near the host. A manual search in the lobby or keyboard demo lets players choose between cities with the same name by region or country.
+- Player initials show whose stick is aiming where on the TV board and in the trivia tie-break
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.

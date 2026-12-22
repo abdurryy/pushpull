@@ -133,7 +133,12 @@
 
 .results-cursors {
   grid-column: 2;
+}
+
+.results-cursors,
+.results-player-aims {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-1);
 }

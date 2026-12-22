@@ -282,6 +282,7 @@ export function TvGameView(props) {
             effects={props.events}
             flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
             inputs={playing ? props.inputs : {}}
+            inputPlayers={props.teams}
             weather={playing ? props.weather : null}
             safeArea={round?.safeArea}
             nextSafeArea={round?.wallWarning?.area}
