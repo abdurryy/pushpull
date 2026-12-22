@@ -7,7 +7,7 @@ import { findSafeSpawn } from "./safeSpawn.js";
 export const WINNING_PICKUPS = 5;
 // A respawned snake waits three ticks (about a second) before it moves again: that wait is what a crash costs.
 export const RESPAWN_TICKS = 3;
-// The opt-in crate pilot drops one crate per round, 40 ticks (about 14 seconds) in, once the race has started.
+// The opt-in crate pilot drops one crate per round, 40 ticks (16 seconds) in, once the race has started.
 export const CRATE_TICK = 40;
 // The refill event's kind is also the name of its sound cue (#271).
 export const CRATE_REFILL = "orchard-crate-refill";

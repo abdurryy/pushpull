@@ -13,7 +13,7 @@ Two runs with 12 single presses and 5 matching turns each. Presses were spread o
 | Press to the first board frame | 209–258 ms | 379 ms |
 | First of two matching presses (80 ms apart) to the turn | 318–366 ms | 515 ms |
 
-Most of the delay is the wait for the next tick. The tests used a 350 ms Double Snake tick. The shared tick is now 450 ms (#547).
+Most of the delay is the wait for the next tick. The tests used a 350 ms Double Snake tick. The shared tick is now 400 ms (#547).
 
 ## Presses at nearly the same time
 
