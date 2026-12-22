@@ -3,6 +3,7 @@
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
 import { APPLE_ART, CRATE_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
+import { placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
 
 const pickupPaths = new WeakMap();
 const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -1022,19 +1023,22 @@ function paintHeatWaves(frame, apple, bob) {
 }
 
 // The ring round the carried apple is full while the carrier moves and empties while it stands still.
+function appleHoldCentre(frame, head) {
+  const { cell, boardWidth } = frame;
+  return {
+    x: Math.max(cell * 0.45, Math.min(head.x, boardWidth - cell * 0.45)),
+    y: head.y + cell * (head.y < cell * 1.2 ? 0.83 : -0.83),
+  };
+}
+
 function paintAppleHold(frame, hold, snakes) {
   if (!hold?.team) return;
   const snake = snakes.find(function carrierCB(candidate) { return candidate.team === hold.team; });
   if (!snake) return;
 
   const { context, cell, palette } = frame;
-  const head = snake.points[0];
   const radius = cell * 0.34;
-  // Keep the badge beside the head and inside the top edge of the board.
-  const centre = {
-    x: Math.max(cell * 0.45, Math.min(head.x, frame.boardWidth - cell * 0.45)),
-    y: head.y + cell * (head.y < cell * 1.2 ? 0.83 : -0.83),
-  };
+  const centre = appleHoldCentre(frame, snake.points[0]);
   context.save();
   circle(context, centre.x, centre.y, radius, palette.surface);
   context.lineWidth = cell * 0.09;
@@ -1058,38 +1062,20 @@ function overlaps(first, second) {
     && first.top < second.bottom && first.bottom > second.top;
 }
 
-function paintBoardCues(frame, board, snakes) {
-  if (!board.cues?.length) return;
+function paintFlipCues(frame, cues, snakes, occupied) {
+  if (!cues.length) return;
   const { context, cell, palette, boardWidth, boardHeight } = frame;
-  // Leave the steering chevrons around each head free as well as both bodies and the pickups.
-  const occupied = snakes.flatMap(function blockedBySnakeCB(snake) {
-    return snake.points.map(function blockedByPartCB(point, index) {
-      return around(point, cell * (index === 0 ? 1.15 : 0.55));
-    });
-  });
-  for (const pickup of [...board.apples, ...(board.checkpoints ?? []), board.box].filter(Boolean)) {
-    occupied.push(around(toPixels(frame, pickup), cell * 0.55));
-  }
-
   context.save();
   context.font = palette.bold + " " + palette.textPx + "px " + palette.numbers;
   context.textAlign = "center";
   context.textBaseline = "middle";
   const height = palette.textPx * 1.4;
-  for (const { team, text, aims } of board.cues) {
+  for (const { team, text } of cues) {
     const head = snakes.find(function matchingTeamCB(snake) { return snake.team === team; })?.points[0];
     if (!head) continue;
     const width = Math.min(context.measureText(text).width + cell * 0.4, cell * 7);
     const distance = cell * 1.2 + height / 2;
     const centres = [{ x: head.x, y: head.y - distance }, { x: head.x, y: head.y + distance }];
-    if (aims) {
-      const side = cell * 1.2 + width / 2;
-      centres.push(
-        { x: head.x - side, y: head.y }, { x: head.x + side, y: head.y },
-        { x: head.x - side, y: head.y - distance }, { x: head.x + side, y: head.y - distance },
-        { x: head.x - side, y: head.y + distance }, { x: head.x + side, y: head.y + distance },
-      );
-    }
     const area = centres.map(function candidateCB({ x, y }) {
       const left = Math.max(cell * 0.15, Math.min(x - width / 2, boardWidth - width - cell * 0.15));
       return { left, right: left + width, top: y - height / 2, bottom: y + height / 2 };
@@ -1281,8 +1267,8 @@ function paintSnake(frame, snake) {
   paintHead(frame, snake, colour);
 }
 
-// A chevron next to the head for each teammate's stick. Two the same way make a double chevron; opposite ones point apart.
-function paintInputs(frame, snake, directions) {
+// Boards that have no roster keep their plain steering chevrons.
+function paintPlainInputs(frame, snake, directions) {
   const { context, cell, palette } = frame;
   const head = snake.points[0];
   const seen = {};
@@ -1307,6 +1293,87 @@ function paintInputs(frame, snake, directions) {
     context.stroke();
   });
   context.globalAlpha = 1;
+}
+
+function paintSteeringMark(frame, team, mark, head) {
+  const { context, cell, palette } = frame;
+  const { badge, chevron, step } = mark;
+  circle(context, badge.x, badge.y, cell * steeringMark.radius, palette.team[team]);
+  context.font = palette.bold + " " + cell * steeringMark.font + "px " + palette.numbers;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = palette.teamInk[team];
+  context.fillText(mark.initials, badge.x, badge.y, cell * steeringMark.radius * 1.8);
+
+  const side = { x: -step.y, y: step.x };
+  const depth = cell * steeringMark.depth / 2;
+  const halfSpan = cell * steeringMark.span / 2;
+  // Far from the head's light, the light ink token keeps the same mark visible at night.
+  const dim = frame.night && Math.hypot(chevron.x - head.x, chevron.y - head.y) > cell * 2.5;
+  context.strokeStyle = dim ? palette.surface : palette.ink;
+  context.lineWidth = cell * steeringMark.stroke;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.beginPath();
+  context.moveTo(chevron.x - step.x * depth + side.x * halfSpan, chevron.y - step.y * depth + side.y * halfSpan);
+  context.lineTo(chevron.x + step.x * depth, chevron.y + step.y * depth);
+  context.lineTo(chevron.x - step.x * depth - side.x * halfSpan, chevron.y - step.y * depth - side.y * halfSpan);
+  context.stroke();
+}
+
+function steeringObstacles(frame, board, snakes) {
+  const { cell, boardWidth, boardHeight, palette } = frame;
+  const occupied = [];
+  const radius = cell * (palette.bodyWidth / 2 + 0.03);
+  for (const snake of snakes) {
+    for (const point of snake.points) {
+      occupied.push(around(point, radius));
+      const x = point.x < radius ? boardWidth : point.x > boardWidth - radius ? -boardWidth : 0;
+      const y = point.y < radius ? boardHeight : point.y > boardHeight - radius ? -boardHeight : 0;
+      if (x) occupied.push(around({ x: point.x + x, y: point.y }, radius));
+      if (y) occupied.push(around({ x: point.x, y: point.y + y }, radius));
+      if (x && y) occupied.push(around({ x: point.x + x, y: point.y + y }, radius));
+    }
+  }
+  for (const pickup of [...board.apples, board.box].filter(Boolean)) {
+    occupied.push(around(toPixels(frame, pickup), cell * 0.55));
+  }
+  for (const marker of board.checkpoints ?? []) {
+    occupied.push(around(toPixels(frame, marker), cell * (marker.active ? 0.56 : 0.42)));
+  }
+  const carrier = snakes.find(snake => snake.team === board.appleHold?.team);
+  if (carrier) occupied.push(around(appleHoldCentre(frame, carrier.points[0]), cell * 0.41));
+  return occupied;
+}
+
+function paintSteering(frame, board, snakes) {
+  if (!snakes.some(snake => board.inputs[snake.team]?.some(direction => DIRECTIONS[direction])) && !board.flipCues?.length) return;
+  const { context, cell } = frame;
+  const occupied = steeringObstacles(frame, board, snakes);
+  const area = board.safeArea ?? { left: 0, top: 0, right: board.columns - 1, bottom: board.rows - 1 };
+  const arena = {
+    left: (area.left + 0.05) * cell, top: (area.top + 0.05) * cell,
+    right: (area.right + 0.95) * cell, bottom: (area.bottom + 0.95) * cell,
+  };
+  context.save();
+  for (const snake of snakes) {
+    if (snake.crashed || snake.frozenTicks) continue;
+    const directions = board.inputs[snake.team] ?? [];
+    const aims = board.playerAims?.[snake.team] ?? [];
+    if (!aims.length || aims.length !== directions.filter(direction => DIRECTIONS[direction]).length) {
+      paintPlainInputs(frame, snake, directions);
+      continue;
+    }
+    const head = snake.points[0];
+    const marks = placeSteeringMarks({
+      head, cell, arena, occupied,
+      aims: aims.map(aim => ({ ...aim, step: DIRECTIONS[aim.direction] })),
+    });
+    for (const mark of marks) paintSteeringMark(frame, snake.team, mark, head);
+    occupied.push(...steeringFootprints(marks, cell));
+  }
+  paintFlipCues(frame, board.flipCues ?? [], snakes, occupied);
+  context.restore();
 }
 
 // --- Weather from Open-Meteo, made visible ---
@@ -1440,7 +1507,6 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintWalls(frame, board);
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
-  paintBoardCues(frame, board, snakes);
   // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.
   const slides = reelSlides(frame, effects, board.tickMs);
   slides.forEach(function paintSlideCB(slide) { paintReeledApple(frame, slide); });
@@ -1454,9 +1520,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
   snakes.forEach(function paintSnakeCB(snake) { paintSnake(frame, snake); });
   paintAppleHold(frame, board.appleHold, snakes);
-  snakes.forEach(function paintInputsCB(snake) {
-    if (!snake.frozenTicks) paintInputs(frame, snake, board.inputs[snake.team]);
-  });
+  paintSteering(frame, board, snakes);
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
   context.restore();
 }
