@@ -66,16 +66,20 @@ test("three choices use the saved priority among leaders, and two votes can win 
   }
 });
 
-test("least offered alternatives come first and never include the last played mode", function () {
-  const pool = ["a", "b", "c", "d", "e", "f", "g", "h"];
-  const offered = {};
-  let lastPlayed;
-  for (let vote = 0; vote < 3; vote += 1) {
-    const choices = chooseBallotModes(pool, () => 0, { offered, lastPlayed });
-    assert.equal(new Set(choices).size, 3);
-    assert.ok(!choices.includes(lastPlayed));
-    for (const mode of choices) offered[mode] = (offered[mode] ?? 0) + 1;
-    lastPlayed = choices[0];
-  }
-  assert.equal(Object.keys(offered).length, 8);
-});
+for (const size of [7, 8]) {
+  test("three ballots cover " + size + " modes without repeating the previous winner", function () {
+    const pool = ["a", "b", "c", "d", "e", "f", "g", "h"].slice(0, size);
+    for (const draw of [0, 0.4, 0.99]) {
+      const offered = {};
+      let lastPlayed;
+      for (let vote = 0; vote < 3; vote += 1) {
+        const choices = chooseBallotModes(pool, () => draw, { offered, lastPlayed });
+        assert.equal(new Set(choices).size, 3);
+        assert.ok(!choices.includes(lastPlayed));
+        for (const mode of choices) offered[mode] = (offered[mode] ?? 0) + 1;
+        lastPlayed = choices[vote];
+      }
+      assert.equal(Object.keys(offered).length, size);
+    }
+  });
+}

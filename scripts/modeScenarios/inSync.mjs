@@ -121,7 +121,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
 
-    // Draw Double Snake as the other option on the next ballot and vote through the phone UI.
+    // Confirm the scheduled Double Snake round through the phone UI.
     await openTestBallot(host, phones, null, 0);
     await voteForMode(phones, "Double Snake");
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
