@@ -57,10 +57,7 @@ function AppLayout({ model }) {
 
 function PhoneLoginRoute({ model }) {
   const [searchParams] = useSearchParams();
-  const code = searchParams.get("code");
-  // Keep the invite in the URL so reloading during sign-in preserves the join code.
-  const joinSearch = code ? "?" + new URLSearchParams({ code }) : "";
-  return <LoginPresenter model={model} joinSearch={joinSearch} />;
+  return <LoginPresenter model={model} roomCode={searchParams.get("code")} />;
 }
 
 const JoinRoute = observer(function JoinRoute({ app, room }) {
@@ -119,7 +116,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
     { path: "/demo", element: <DemoRoute model={model} /> },
     { path: "/room", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
     { path: "/room/login", loader: () => replace("/tv/login"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
-    { path: "/tv/login", element: <LoginPresenter model={model} host /> },
+    { path: "/tv/login", element: <LoginPresenter model={model} /> },
     { path: "/room/game", loader: ({ request }) => replace("/tv/game" + new URL(request.url).search),
       element: redirectScreen, hydrateFallbackElement: redirectScreen },
     { path: "/tv/game", element: <RoomGameRoute app={model} room={roomModel} /> },
