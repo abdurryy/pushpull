@@ -24,6 +24,7 @@ import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { modeArt } from "./modeArt.js";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
 import { TriviaLane } from "./triviaLane.jsx";
+import { TriviaView } from "./triviaView.jsx";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -313,6 +314,81 @@ const LANE_SAMPLES = [
   { label: "Loading", answer: null, direction: "right", snakes: {} },
 ];
 
+// The whole trivia screen (#634), one sample for each picture in the issue and one with the longest texts.
+// The model's answer order: answers[i] is picked with DIRECTIONS[i] (ANSWER_DIRECTIONS in triviaTieBreak.js).
+const DIRECTIONS = ["up", "left", "down", "right"];
+const PLANETS = {
+  question: "Which planet is closest to the Sun?", answers: ["Mercury", "Mars", "Venus", "Earth"], correctAnswer: "Mercury",
+};
+const BLUES_BROTHERS = {
+  question: "In the 1980 film The Blues Brothers, what is the name of the penguin who raised Jake and Elwood?",
+  answers: ["Sister Mary Stigmata", "The Mother Superior of Calumet City", "Sister Mary Clarence", "Reverend Cleophus James"],
+  correctAnswer: "Sister Mary Stigmata",
+};
+const LONGEST = {
+  question: "In the long-running animated television series that follows a family of five in a fictional town, which "
+    + "character works as a safety inspector at the local nuclear power plant, according to the earliest episodes?",
+  answers: ["Mercury", "A sixty character answer that tests how the lane wraps its text", "Venus", "Earth"],
+  correctAnswer: "Mercury",
+};
+const TRIVIA_TEAMS = {
+  a: [{ id: "p1", name: "Abdurrahman" }, { id: "p2", name: "Casper" }],
+  b: [{ id: "p3", name: "Aryan" }, { id: "p4", name: "Faraz" }],
+};
+// The keyboard demo's keys, as the demo presenter passes them.
+const TRIVIA_KEYS = [
+  { player: "A1", keys: ["W", "A", "S", "D"] }, { player: "A2", keys: ["T", "F", "G", "H"] },
+  { player: "B1", keys: ["I", "J", "K", "L"] }, { player: "B2", keys: ["↑", "←", "↓", "→"] },
+];
+
+// A team's cursor in the model: the answer it aims at, the ticks it has held it, and a wrong answer to let go of.
+function triviaCursor(index = null, ticks = 0, wrong = null, needsRelease = false) {
+  return { index, ticks, wrong, needsRelease };
+}
+
+const TRIVIA_SAMPLES = {
+  "Locking in": {
+    cursors: { a: triviaCursor(0, 2), b: triviaCursor() }, triviaInputs: { a: ["up", "up"], b: ["right", "down"] },
+  },
+  "Question appears": { cursors: { a: triviaCursor(), b: triviaCursor() }, triviaInputs: { a: [null, null], b: [null, null] } },
+  "One teammate aims": {
+    cursors: { a: triviaCursor(0), b: triviaCursor(2) }, triviaInputs: { a: ["up", null], b: [null, "down"] },
+  },
+  "Both on one answer": {
+    cursors: { a: triviaCursor(0, 1), b: triviaCursor(0, 2) }, triviaInputs: { a: ["up", "up"], b: ["up", "up"] },
+  },
+  "Wrong answer": {
+    cursors: { a: triviaCursor(), b: triviaCursor(2, 0, 2, true) }, triviaInputs: { a: ["left", "up"], b: ["down", "down"] },
+  },
+  "Wrong, let go": {
+    cursors: { a: triviaCursor(), b: triviaCursor(null, 0, 2) }, triviaInputs: { a: [null, null], b: [null, null] },
+  },
+  "Let go to start": {
+    cursors: { a: triviaCursor(null, 0, null, true), b: triviaCursor(null, 0, null, true) },
+    triviaInputs: { a: ["up", "left"], b: ["down", null] },
+  },
+  "Long question": {
+    triviaQuestion: BLUES_BROTHERS,
+    cursors: { a: triviaCursor(0, 1), b: triviaCursor() }, triviaInputs: { a: ["up", "up"], b: ["right", "down"] },
+    teams: { ...TRIVIA_TEAMS, a: [{ id: "p5", name: "Maximiliana Oxenstierna" }, TRIVIA_TEAMS.a[1]] },
+  },
+  "Longest texts": {
+    triviaQuestion: LONGEST,
+    cursors: { a: triviaCursor(1, 2), b: triviaCursor() }, triviaInputs: { a: ["left", "left"], b: ["left", null] },
+    teams: { a: [NAME_80, TRIVIA_TEAMS.a[1]], b: [TRIVIA_TEAMS.b[0], NAME_80] },
+  },
+  "Loading": { triviaStatus: "loading" },
+  "Next question": { triviaStatus: "idle", retryIn: 3, triviaRematch: true },
+  "Couldn't load": { triviaStatus: "error", triviaError: "unavailable" },
+  "Try again soon": { triviaStatus: "error", triviaError: "unavailable", retryIn: 3 },
+  "Busy": { triviaStatus: "error", triviaError: "rate-limit" },
+  "No question": { triviaStatus: "error", triviaError: "empty" },
+  "Keyboard demo": {
+    keyboard: true, teams: undefined,
+    cursors: { a: triviaCursor(0, 1), b: triviaCursor(1) }, triviaInputs: { a: ["up", "up"], b: [null, "left"] },
+  },
+};
+
 // The round winner screen (#635) for each way a round can end. A crash doesn't record the lengths, so those samples
 // have snakeLengths, which the round model adds in a real round.
 const WINNER_SAMPLES = {
@@ -357,6 +433,7 @@ export function GalleryView(props) {
   const [scoreboardName, setScoreboardName] = useState("Tied");
   const [scorecardName, setScorecardName] = useState("Match point");
   const [winnerName, setWinnerName] = useState("Longest snake");
+  const [triviaName, setTriviaName] = useState("Locking in");
   const [buttonPending, setButtonPending] = useState(false);
   const [introModeId, setIntroModeId] = useState("orchard-sprint");
   const [introReveal, setIntroReveal] = useState(false);
@@ -553,7 +630,22 @@ export function GalleryView(props) {
     );
   }
 
-// Each sample has its name above the lane, so the lanes can be compared one by one.
+  function triviaClickACB(event) { setTriviaName(event.currentTarget.dataset.trivia); }
+  function renderTriviaButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-trivia={name} aria-pressed={triviaName === name} onClick={triviaClickACB}>{name}</button>;
+  }
+  // Every sample is in a room with the planets question unless it says otherwise. Only the keyboard demo has no room.
+  function renderTriviaSample() {
+    const sample = TRIVIA_SAMPLES[triviaName];
+    return (
+      <TriviaView key={triviaName} result={{ score: { a: 3, b: 3 } }} roundNumber={1} inRoom={!sample.keyboard}
+        soundOn={!soundOff} onToggleSound={toggleSoundACB} triviaStatus="done" triviaQuestion={PLANETS} directions={DIRECTIONS}
+        teams={TRIVIA_TEAMS} keyGroups={TRIVIA_KEYS} headingLevel={4} retryIn={0}
+        onRetry={function noRetryACB() {}} onAcceptTie={sample.keyboard ? undefined : function noDrawACB() {}} {...sample} />
+    );
+  }
+
+  // Each sample has its name above the lane, so the lanes can be compared one by one.
   function renderLaneSampleCB(sample) {
     return (
       <li key={sample.label} className="gallery-trivia-lane">
@@ -682,6 +774,15 @@ export function GalleryView(props) {
           {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
         </div>
         <div className="gallery-full-screen">{renderWinnerSample()}</div>
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-trivia">
+        <h3 id="gallery-trivia">Trivia tie-break</h3>
+        <p className="gallery-note">After a tied round, for each picture in issue 634. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <div className="gallery-row" role="group" aria-label="Trivia state">
+          {Object.keys(TRIVIA_SAMPLES).map(renderTriviaButtonCB)}
+        </div>
+        <div className="gallery-full-screen">{renderTriviaSample()}</div>
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-trivia-lanes">

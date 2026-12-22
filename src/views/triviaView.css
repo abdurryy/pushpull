@@ -124,8 +124,10 @@
   font-weight: var(--weight-bold);
 }
 
+/* Each team gets half the row, so a long name in one status never squeezes the other. */
 .trivia-team {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: var(--space-4);
   min-width: 0;
@@ -144,6 +146,7 @@
 /* After an error, Try again and Continue with a draw take the team row. */
 .trivia-actions {
   justify-content: flex-start;
+  flex-wrap: wrap;
   gap: var(--space-4);
 }
 
