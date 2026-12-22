@@ -666,7 +666,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         if (this.pendingTie) this.startTieBreak(now);
         else this.showResults(now);
       }
-      const events = [...accepted, ...missed, ...this.round.stepEvents];
+      // The TV names the newest event, so a call that worked comes after the apple it helped to eat.
+      const apples = this.round.stepEvents.filter(function isEatCB(event) { return event.kind === "eat"; });
+      const others = this.round.stepEvents.filter(function isOtherCB(event) { return event.kind !== "eat"; });
+      const events = [...missed, ...apples, ...accepted, ...others];
       this.crashed = events.filter(function isCrashCB(event) { return event.kind === "crash"; })
         .map(function teamCB(event) { return event.team; });
       // A crash says enough: the crashed team's tug or in-sync moment would only cover it.

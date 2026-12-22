@@ -5,7 +5,7 @@ import {
   advanceRoundActions, CALL_WINDOW_TICKS, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "../src/model/roundActions.js";
 import { allRoundModes } from "../src/model/roundModes.js";
-import { TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
+import { START_ROW, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
 
 const round = fixture.setup(undefined, () => 0);
@@ -93,8 +93,8 @@ test("each team can act on the same tick and visible slot order preserves the ot
     press("solo", "a1", fixtureSolo.id),
   ]);
   assert.deepEqual(next.accepted, [
-    { kind: fixtureDuo.id, actionId: fixtureDuo.id, team: "a", x: TEAM_A_START_X, y: 6 },
-    { kind: fixtureDuo.id, actionId: fixtureDuo.id, team: "b", x: TEAM_B_START_X, y: 6 },
+    { kind: fixtureDuo.id, actionId: fixtureDuo.id, team: "a", x: TEAM_A_START_X, y: START_ROW },
+    { kind: fixtureDuo.id, actionId: fixtureDuo.id, team: "b", x: TEAM_B_START_X, y: START_ROW },
   ]);
   assert.equal(roundActionSnapshot(next.state, 1, []).a[1].charges, 2);
 

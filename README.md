@@ -144,7 +144,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
 │   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
 │   │   ├── demoView.jsx/.css     # keyboard board (/demo): Double Snake board, keyboard controls and round results
-│   │   ├── tvGameView.jsx/.css   # room board on the TV: a one-row rail with scores, charges and events, then the board
+│   │   ├── tvGameView.jsx/.css   # room board on the TV: the fullscreen board with the floating scoreboard, event pill and controls
 │   │   ├── roundWinnerView.jsx/.css  # keyboard play: who won the round and why, with a countdown to the next
 │   │   ├── winnerLanes.jsx       # both snakes side by side on the winner screen
 │   │   ├── winnerCopy.js         # words and numbers for the winner screen
@@ -171,7 +171,11 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── teamRoster.jsx/.css   # one team's seats, with player names or "Open seat"
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
-│   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
+│   │   ├── scoreBar.jsx/.css     # score bar on /demo: scores pop on change, the timer warns at 10 seconds
+│   │   ├── tvScoreboard.jsx/.css # the room game's floating scoreboard: actions, scores, round and timer
+│   │   ├── eventPill.jsx/.css    # the newest round event as one short sentence on the TV
+│   │   ├── roundEventCopy.js     # the event pill's icons and sentences
+│   │   ├── overlayPlace.js       # moves a floating TV control away from snakes and pickups
 │   │   ├── countdown.jsx/.css    # shared countdown for the TV board and phone controller
 │   │   ├── countdownRing.jsx/.css  # seconds left inside a ring that empties
 │   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
@@ -259,7 +263,7 @@ _Required in the mid-project review._
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
-- TV game screen for sofa distance: during a round only a one-row rail (scores, action charges, event feed, round and timer, weather that changes play, sound) and a board that fills the rest of the screen
+- TV game screen for sofa distance: during a round a 16 × 9 board fills the whole screen, with a floating scoreboard (scores, actions, round and timer), one event message at a time and Pause. They move aside when a snake or pickup needs their place
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API

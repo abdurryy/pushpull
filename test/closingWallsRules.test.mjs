@@ -16,8 +16,8 @@ function snake(heading, ...cells) {
 function board() {
   const round = createClosingWallsRound({ a: 2, b: 3 }, firstFree);
   return {
-    ...round, a: snake("right", [9, 5], [8, 5], [7, 5]), b: snake("left", [14, 6], [15, 6], [16, 6]),
-    apple: { x: 10, y: 7 },
+    ...round, a: snake("right", [7, 3], [6, 3], [5, 3]), b: snake("left", [10, 4], [11, 4], [12, 4]),
+    apple: { x: 8, y: 5 },
   };
 }
 
@@ -36,8 +36,8 @@ test("each warning previews the smaller area before any cell is lost, and shrink
     assert.equal(round.outcome, null);
   }
   assert.equal(round.nextShrinkAt, null);
-  assert.equal(round.safeArea.right - round.safeArea.left + 1, 18);
-  assert.equal(round.safeArea.bottom - round.safeArea.top + 1, 6);
+  assert.equal(round.safeArea.right - round.safeArea.left + 1, 12);
+  assert.equal(round.safeArea.bottom - round.safeArea.top + 1, 5);
   assert.deepEqual(stepClosingWallsRound(round, idle, 20 * SHRINK_INTERVAL, firstFree).safeArea, round.safeArea);
 });
 
@@ -75,10 +75,10 @@ test("an unsafe apple relocates inside the new walls and later pickups spawn onl
   round.apple = { x: 0, y: 0 };
   const narrowed = stepClosingWallsRound(round, idle, SHRINK_INTERVAL, firstFree);
   assert.deepEqual(narrowed.apple, { x: 1, y: 1 });
-  narrowed.apple = { x: 10, y: 5 };
+  narrowed.apple = { x: 8, y: 3 };
   const ate = stepClosingWallsRound(narrowed, ["right", "right", null, null], SHRINK_INTERVAL + 1, firstFree);
   assert.deepEqual(ate.apple, { x: 1, y: 1 });
-  assert.deepEqual(ate.stepEvents, [{ kind: "eat", team: "a", x: 10, y: 5 }]);
+  assert.deepEqual(ate.stepEvents, [{ kind: "eat", team: "a", x: 8, y: 3, amount: 1 }]);
   assert.equal(ate.box, undefined);
 });
 

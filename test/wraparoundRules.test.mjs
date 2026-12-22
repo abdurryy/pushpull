@@ -36,7 +36,7 @@ test("eating at the wrapped landing grows once and respawns the apple off both s
   round.apple = { x: lastColumn, y: 5 };
   const next = stepWraparoundRound(round, ["left", "left", null, null], firstFree);
   assert.deepEqual(next.a.body, [round.apple, ...round.a.body]);
-  assert.deepEqual(next.stepEvents, [{ kind: "eat", team: "a", ...round.apple }]);
+  assert.deepEqual(next.stepEvents, [{ kind: "eat", team: "a", ...round.apple, amount: 1 }]);
   assert.deepEqual(next.score, round.score);
   assert.deepEqual(next.apple, { x: 0, y: 0 });
 });

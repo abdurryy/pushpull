@@ -1,14 +1,27 @@
-/* View styles: the TV game screen, a one-row rail on top and the board filling the rest (#137).
+/* View styles: the TV game screen. The board fills the screen and the controls float on it (#616).
    The page is exactly one screen tall, so nothing scrolls. */
 .tv-game {
-  box-sizing: border-box;
+  /* One square cell: the largest that fits every column and row on this screen. */
+  --cell: min(100vw / var(--board-columns), 100svh / var(--board-rows));
+  /* A window that isn't 16:9 has plain background above and below, or beside, the board. */
+  --board-edge: calc((100svh - var(--cell) * var(--board-rows)) / 2);
+  position: relative;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--space-3);
+  place-items: center;
   height: 100svh;
-  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  overflow: hidden;
   font-size: var(--tv-text);
 }
+
+/* On a small window the text shrinks with the board, so the scoreboard never reaches the Pause button. */
+@media (max-width: 75rem) {
+  .tv-game {
+    --tv-text: calc(var(--cell) * .2);
+    --tv-title: calc(var(--cell) * .4);
+  }
+}
+
+.tv-game > header { display: contents; }
 
 .tv-game h2,
 .tv-game p {
@@ -21,251 +34,89 @@
   font-weight: var(--weight-display);
 }
 
-/* The rail: Team A, the event feed, round and timer, what changes play, Team B and the sound button.
-   The feed gets two thirds of the free width. Fixed shares keep the clock in the same place all round.
-   Every pixel of rail height is taken from the board, so its cells are two tight lines at most (#541). */
-.tv-game-rail {
-  display: grid;
-  grid-template-columns: auto minmax(0, 2fr) auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
-  padding: var(--space-2) var(--space-5);
-  line-height: 1.2;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-
-.tv-game-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-
-.tv-game-team {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-/* Team B mirrors Team A, so both scores sit next to the clock side of their team. */
-.tv-game-team-b,
-.tv-game-team-b .tv-game-team-title {
-  flex-direction: row-reverse;
-}
-
-.tv-game-team-name {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-}
-
-.tv-game-team-b .tv-game-team-name {
-  justify-items: end;
-}
-
-/* The chip with the score's state ("Match point") beside it, so the state adds no line under the score. */
-.tv-game-team-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-.tv-game-team-detail {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 1lh;
-  white-space: nowrap;
-}
-
-/* Keep a row for each team's steering status outside the canvas throughout Switcheroo. */
-.tv-game-flips {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.tv-game-flip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-small);
-  background: var(--color-team-a-soft);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-.tv-game-flip-b {
-  background: var(--color-team-b-soft);
-}
-
-.tv-game-flip-warning {
-  color: var(--color-warning);
-}
-
-/* A long name gives way first, so both steering states fit in the team panel. */
-.tv-game-flipped-name {
-  display: inline-block;
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-}
-
-.tv-game-progress {
-  display: inline-block;
-  color: var(--color-muted);
-  font-weight: var(--weight-bold);
-  animation: pop var(--duration-effect) var(--ease-out);
-}
-
-/* A lasting action state (#272): the icon sits before its words, like the conditions on the right. */
-.tv-game-action-state {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-
-/* Each action slot is its icon. A used one is crossed out, a cooling one is quieter until it is ready again. */
-.tv-game-charges {
-  display: flex;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tv-game-charge {
+.tv-game-arena {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: var(--weight-bold);
-  transition: color var(--duration) var(--ease-out);
+  width: calc(var(--cell) * var(--board-columns));
 }
 
-.tv-game-charge .icon {
-  font-size: 1.25em;
-}
+/* The board reaches the edges of the screen, so its corners are square here. */
+.tv-game .game-board-canvas { border-radius: 0; }
 
-/* Muted, not see-through, so the icon keeps a contrast pair from design.md (muted on surface, 5.7:1). */
-.tv-game-charge-waiting,
-.tv-game-charge-used {
-  color: var(--color-muted);
-}
-
-.tv-game-charge-used::after {
-  content: "";
+/* A floating control is centred on a board row, counted from the top edge or, when a snake or pickup needs
+   that place, from the bottom edge. It never changes the board's size. */
+.tv-game-float {
+  --from-edge: calc(var(--board-edge) + var(--cell) * var(--row));
   position: absolute;
-  inset-inline: calc(var(--space-1) * -1);
-  top: 50%;
-  height: var(--space-1);
-  border-radius: var(--radius-round);
-  background: var(--color-ink);
-  transform: translateY(-50%) rotate(-45deg);
-}
-
-/* The event feed: the newest chip first, older ones fade. A chip that doesn't fit wraps onto a hidden
-   second line, so the row never shows half a chip. */
-.tv-game-news {
-  min-width: 0;
-}
-
-.tv-game-feed {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  height: calc(1lh + var(--space-1) * 2);
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  list-style: none;
-}
-
-.tv-game-feed-item {
-  display: flex;
-}
-
-/* The newest chip has the full team colour. Older chips fade back to the soft team fill with ink text,
-   so their words stay as readable as the rest (ink on the soft fills is 12.6:1 and 12.4:1). */
-.tv-game-feed-new { animation: pop var(--duration-effect) var(--ease-out); }
-
-.tv-game-feed-old .team-chip {
-  color: var(--color-ink);
-  transition: background-color var(--duration) var(--ease-out);
-}
-
-.tv-game-feed-old .team-chip-a { background: var(--color-team-a-soft); }
-.tv-game-feed-old .team-chip-b { background: var(--color-team-b-soft); }
-
-.tv-game-clock {
   display: grid;
   justify-items: center;
 }
 
-.tv-game-round {
-  color: var(--color-muted);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
+.tv-game-at-top,
+.tv-game-at-faded {
+  top: var(--from-edge);
+  translate: 0 -50%;
+  animation: tv-game-from-top var(--duration) var(--ease-out);
 }
 
-.tv-game-timer {
-  display: inline-block;
-  font-size: var(--tv-title);
-  font-weight: var(--weight-bold);
-  line-height: 1;
+.tv-game-at-bottom {
+  bottom: var(--from-edge);
+  translate: 0 50%;
+  animation: tv-game-from-bottom var(--duration) var(--ease-out);
 }
 
-.tv-game-warning {
-  color: var(--color-warning);
-  animation: pop var(--duration-effect) var(--ease-out);
+/* Snakes at both edges: the board shows through the control. */
+.tv-game-at-faded { opacity: .55; }
+
+@keyframes tv-game-from-top {
+  from { opacity: 0; transform: translateY(-25%); }
 }
 
-/* Up to two lines, like the team cells, so rain, wind and night all fit in the narrow column. */
-.tv-game-conditions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  gap: 0 var(--space-4);
-  min-width: 0;
-  color: var(--color-muted);
-  font-weight: var(--weight-bold);
-  text-align: end;
+@keyframes tv-game-from-bottom {
+  from { opacity: 0; transform: translateY(25%); }
 }
 
-.tv-game-condition {
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: var(--space-1);
+.tv-game-score {
+  --row: .5;
+  inset-inline: 0;
+  justify-self: center;
+  width: max-content;
 }
 
-/* The wall countdown is a longer sentence, so it wraps to a second line instead of running into the clock. */
-.tv-game-walls {
-  white-space: normal;
+/* At the bottom edge the teams' status lines stand on the bar instead of hanging off the screen. */
+.tv-game-at-bottom .tv-scoreboard-status {
+  inset-block: auto 100%;
+  border-radius: var(--radius) var(--radius) 0 0;
 }
 
-/* The board takes the largest size of its shape that fits the space under the rail, with plain background
-   around it on a screen of another shape (cqw and cqh are the width and height of .tv-game-board-space). */
-.tv-game-board-space {
-  display: grid;
-  align-content: center;
-  min-height: 0;
-  container-type: size;
+.tv-game-news {
+  --row: 1.283;
+  inset-inline: 0;
+  justify-self: center;
+  width: max-content;
 }
 
-.tv-game-arena {
-  position: relative;
-  width: min(100cqw, 100cqh * var(--board-columns) / var(--board-rows));
-  margin-inline: auto;
-  border-radius: var(--radius);
+.tv-game-news .status-message {
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+}
+
+.tv-game-controls {
+  --row: .5;
+  --button-height: max(2.52em, var(--hit-min));
+  right: calc(var(--tv-text) * 2);
+  justify-items: end;
+  gap: var(--space-2);
+  /* The first button is centred on its row, so it stays put when the sound button joins it. */
+  translate: 0;
+  margin-block: calc(var(--button-height) / -2);
+}
+
+.tv-game-controls .button,
+.tv-game-controls .sound-toggle {
+  min-height: var(--button-height);
+  padding-inline: 1em;
+  border-radius: var(--radius-round);
 }
 
 .tv-game-overlay {
@@ -287,17 +138,13 @@
 .tv-game-outcome {
   inset: auto 0 0;
   background: var(--color-sunken);
-  border-radius: 0 0 var(--radius) var(--radius);
 }
 
-/* A laptop window is short: tighter spacing leaves more height for the board. */
-@media (max-height: 48rem) {
-  .tv-game {
-    gap: var(--space-2);
-  }
+/* The rules card covers the empty board, below the scoreboard and the message under it. */
+.tv-game .mode-intro {
+  padding: calc(var(--cell) * 1.8) calc(var(--tv-text) * 2) calc(var(--tv-text) * 2);
+}
 
-  .tv-game-rail {
-    gap: var(--space-1) var(--space-4);
-    padding-block: var(--space-1);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .tv-game-float { animation: none; }
 }
