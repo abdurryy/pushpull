@@ -141,10 +141,12 @@
 }
 
 /* Bottom row: match length on the left, who is picking a side and the status in the middle, Start on the right.
-   Its height is fixed for a pill and a status line, so nothing moves when a label comes or goes. */
+   Its height is fixed for a pill and a status line, so nothing moves when a label comes or goes.
+   The side columns never get narrower than their content, and the middle only takes the space left over,
+   so many or long names can never push Best of or Start match off the screen. */
 .lobby-bottom {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: var(--space-5);
   min-height: calc(var(--hit-min) + var(--space-2) * 2 + var(--tv-text) * 1.45);
@@ -174,6 +176,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin: 0;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
   border-radius: var(--radius-round);
@@ -195,8 +200,14 @@
   line-height: 1;
 }
 
+/* A long name ends in "…" (10em at most, and less when the row is full), so the row stays one line high. */
 .lobby-picker strong {
+  display: inline-block;
+  max-width: 10em;
+  overflow: hidden;
   font-weight: var(--weight-bold);
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 /* Two or more: a muted label and one pill per name. */
@@ -209,9 +220,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  max-width: 100%;
+  min-width: 0;
 }
 
 .lobby-pickers-label {
+  flex: none;
   color: var(--color-muted);
   white-space: nowrap;
 }
@@ -219,6 +233,7 @@
 .lobby-picker-list {
   display: flex;
   gap: var(--space-3);
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
