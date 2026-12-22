@@ -1,5 +1,6 @@
-// Browser regression: a wall warning, confirmed team calls and a contraction defeat in a four-controller room.
+// Browser regression: a wall warning, confirmed team calls and a safe respawn after contraction in a four-controller room.
 import assert from "node:assert/strict";
+import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { pressReady } from "./actionChecks.mjs";
 import { HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL } from "../../src/model/closingWallsRules.js";
 
@@ -61,7 +62,7 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
     assert.equal(await host.evaluate(() => window.readClosingWalls().round.a.body.length), lengthBefore - 1);
   });
 
-  await step("Hold the wall for one tick, then lose the outer row", async function holdWallACB() {
+  await step("Hold the wall for one tick, then respawn inside the contraction", async function holdWallACB() {
     await host.waitForFunction(function holdWindowACB(expected) {
       return window.readClosingWalls().ticks >= expected;
     }, SHRINK_INTERVAL - 3);
@@ -70,16 +71,20 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
     await host.waitForFunction(() => window.readClosingWalls().round.wallDelayed);
     const heldInset = await host.evaluate(() => window.readClosingWalls().round.safeArea.left);
     assert.equal(heldInset, 0, "Hold wall leaves the full board open for its one extra tick");
-    await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
-    await expectScore(host, 1, 0);
+    await waitForWallRespawn(host, "b");
+    await expectScore(host, 0, 0);
     const { round, events } = await host.evaluate(() => window.readClosingWalls());
     assert.equal(round.safeArea.left, 1, "The boundary contracts right after the delay");
-    assert.equal(round.endCause.teams.b, "wall");
+    assert.ok(round.b.body.every(cell => cell.x >= round.safeArea.left && cell.y >= round.safeArea.top));
+    assert.equal(round.outcome, null);
     const earlyHold = events.find(event => event.kind === "action-miss" && event.actionId === HOLD_WALL);
     assert.equal(earlyHold?.reason, "too-early");
     const confirmedCalls = events.filter(event => event.actionId && event.kind !== "action-miss");
     assert.deepEqual(confirmedCalls.map(event => event.actionId), [TUCK_TAIL, HOLD_WALL]);
-    await capture(host, "closing-walls-result");
+    await capture(host, "closing-walls-respawn");
+    await finishLengthRound(host, "a");
+    await host.getByRole("heading", { name: "Team A wins round 1", exact: true }).waitFor();
+    await expectScore(host, 1, 0);
   });
 
   await step("Replay Closing Walls with the score, full board and fresh charges", async function replayACB() {

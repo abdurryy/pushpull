@@ -1,5 +1,6 @@
 // Browser regression: Double Snake uses each phone action and resets the controls at the next round.
 import assert from "node:assert/strict";
+import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { callAction, waitForActionState } from "./actionChecks.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -97,6 +98,9 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     const firstId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     try {
       await Promise.all([holdStick(first, "up"), holdStick(second, "up")]);
+      await waitForWallRespawn(host, "a");
+      await expectScore(host, 0, 0);
+      await finishLengthRound(host, "b");
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
       await first.getByRole("heading", { name: waiting }).waitFor();
       await second.mouse.up();

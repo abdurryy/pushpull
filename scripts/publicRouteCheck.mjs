@@ -2,6 +2,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
+import { finishLengthRound, waitForWallRespawn } from "./modeScenarios/wallRespawnChecks.mjs";
 
 // Apples and crates are placed with Math.random when a round starts. Fixing it before
 // "Start round" gives the same board on every run, with the apple in the bottom-right
@@ -27,6 +28,8 @@ async function checkClosingWalls(page, baseUrl) {
   try {
     await page.keyboard.down("w");
     await page.keyboard.down("t");
+    await waitForWallRespawn(page, "a");
+    await finishLengthRound(page, "b");
     await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
   } finally {
     await page.keyboard.up("w");
@@ -221,9 +224,11 @@ async function checkInSyncKeyboard(page, baseUrl) {
   await page.keyboard.up("d");
   await page.keyboard.up("h");
 
-  // Both turn toward the top wall to finish the round.
+  // Both turn toward the top wall and verify a respawn before ending at timeout.
   await page.keyboard.down("w");
   await page.keyboard.down("t");
+  await waitForWallRespawn(page, "a");
+  await finishLengthRound(page, "b");
   await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
   await page.keyboard.up("w");
   await page.keyboard.up("t");
