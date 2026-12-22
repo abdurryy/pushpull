@@ -72,6 +72,8 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       await host.getByText("Different directions.", { exact: true }).waitFor();
       await checkStopped();
 
+      // The deliberately missed press starts a cooldown. Wait before steering together and retrying.
+      await waitForActionState(first, "Echo step", "ready");
       await second.mouse.up();
       await holdStick(second, "right");
       await waitForRoomSticks(host, ["right", "right", null, null]);
