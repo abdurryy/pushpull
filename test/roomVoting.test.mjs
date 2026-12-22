@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  acceptVote, activeVote, COUNTDOWN_MS, currentMatch, freezeVote, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
+  acceptVote, activeVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown,
+  startVotedPlay, updateVote, voteOutcome,
 } from "../src/model/roomVoting.js";
 
 const eligible = {
@@ -134,4 +135,27 @@ test("a 2-2 vote keeps the pre-drawn winner through intro, countdown and play", 
     assert.equal(playing.activeRoundId, id);
     assert.deepEqual(activeVote(playing).voteResult, result);
   }
+});
+
+test("the outcome counts the chosen mode's votes and marks a tie in either slot", function () {
+  const choices = { first: "double-snake", second: "wraparound" };
+  function outcome(modeId, votesFirst, votesSecond) {
+    return voteOutcome({ choices, eligible, voteResult: { modeId, votesFirst, votesSecond } });
+  }
+  assert.deepEqual(outcome("double-snake", 4, 0), { votes: 4, total: 4, tied: false });
+  assert.deepEqual(outcome("wraparound", 1, 3), { votes: 3, total: 4, tied: false });
+  assert.deepEqual(outcome("double-snake", 2, 2), { votes: 2, total: 4, tied: true });
+  assert.deepEqual(outcome("wraparound", 2, 2), { votes: 2, total: 4, tied: true });
+});
+
+test("the intro counts from 28 seconds and leaves 3, 2, 1 to the board", function () {
+  function seconds(remainingMs) { return introTimeLeft(remainingMs, MODE_INTRO_MS).seconds; }
+  assert.deepEqual(introTimeLeft(28_000, MODE_INTRO_MS), { seconds: 28, totalSeconds: 28, share: 1 });
+  // A clock estimate that is a little off never shows more than the full wait.
+  assert.deepEqual(introTimeLeft(28_400, MODE_INTRO_MS), { seconds: 28, totalSeconds: 28, share: 1 });
+  assert.equal(introTimeLeft(14_000, MODE_INTRO_MS).share, 0.5);
+  assert.deepEqual([12_001, 12_000, 11_999].map(seconds), [13, 12, 12]);
+  // The host's write can arrive just after the deadline, so 4 stays until the board takes over.
+  assert.deepEqual([4_001, 4_000, 3_001, 3_000, 2_500, -100].map(seconds), [5, 4, 4, 4, 4, 4]);
+  assert.equal(introTimeLeft(-100, MODE_INTRO_MS).share, 0);
 });
