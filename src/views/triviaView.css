@@ -19,7 +19,7 @@
 .trivia :is(h1, h2, h3, h4, h5, h6, p, ol, ul) { margin: 0; }
 
 /* Text on the dotted page gets the page's colour behind it, so no dot sits behind a letter. */
-.trivia :is(.trivia-brand, .trivia-round, .trivia-title, .trivia-question, .trivia-status, .trivia-hint, .trivia-keys) {
+.trivia :is(.trivia-brand, .trivia-round, .trivia-title, .trivia-question, .trivia-status, .trivia-actions p, .trivia-hint, .trivia-keys) {
   background: var(--color-bg);
 }
 
@@ -110,6 +110,8 @@
   line-height: 1.15;
 }
 
+.trivia-question[data-error] { color: var(--color-error); }
+
 /* Team row: Team A on the left, Team B mirrored on the right. */
 .trivia-teams {
   display: flex;
@@ -139,6 +141,14 @@
 
 .trivia-status[data-wrong] { color: var(--color-error); }
 
+/* After an error, Try again and Continue with a draw take the team row. */
+.trivia-actions {
+  justify-content: flex-start;
+  gap: var(--space-4);
+}
+
+.trivia-actions .button { font-size: var(--tv-text); }
+
 .trivia-lanes {
   display: grid;
   grid-template-rows: repeat(4, minmax(0, 1fr));
@@ -151,10 +161,16 @@
 /* When any answer is long, all four get the smaller size, so they still look like one list. */
 .trivia-lanes-long .trivia-answer-text { font-size: calc(var(--tv-title) * 0.67); }
 
-/* Bottom row: how to answer, or the keyboard demo's keys. */
+/* Bottom row: how to answer, or the keyboard demo's keys. After an error it keeps its height but shows nothing. */
+.trivia-bottom {
+  display: flex;
+  justify-content: center;
+}
+
+.trivia-bottom[data-empty] { visibility: hidden; }
+
 .trivia-hint,
 .trivia-keys {
-  justify-self: center;
   font-size: calc(var(--tv-text) * 1.15);
   text-align: center;
 }
@@ -181,17 +197,4 @@
   .trivia-heading { gap: var(--space-1); }
   .trivia-teams { margin-top: 0; }
   .trivia-lanes { gap: var(--space-2); }
-}
-
-/* Kept from the old screen until the loading and error states are rebuilt. */
-.results-trivia-fallback {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-
-.results-trivia-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }

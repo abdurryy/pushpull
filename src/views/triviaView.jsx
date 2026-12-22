@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { AppleArt } from "./homeModeArt.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
-import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TriviaLane } from "./triviaLane.jsx";
 import "./triviaView.css";
@@ -93,19 +92,21 @@ function TeamStatuses({ cursors, triviaInputs, rosters, answers }) {
   );
 }
 
+// Without a question (loading or an error) the lanes stay in place with pale arrows, hidden from screen readers.
 function Lanes({ question, directions, cursors, triviaInputs, rosters }) {
   function isLongCB(answer) { return answer.length > LONG_ANSWER; }
-  const longAnswers = question.answers.some(isLongCB);
+  const longAnswers = Boolean(question?.answers.some(isLongCB));
   return (
-    <ol className={"trivia-lanes" + (longAnswers ? " trivia-lanes-long" : "")} aria-label="Answers">
+    <ol className={"trivia-lanes" + (longAnswers ? " trivia-lanes-long" : "")} aria-label="Answers" aria-hidden={!question || undefined}>
       {LANE_ORDER.map(function laneCB(direction) {
         const index = directions.indexOf(direction);
         function snakeForTeam(team) {
+          if (!question) return null;
           return laneSnake(team, direction, index, cursors[team], triviaInputs?.[team] ?? [], rosters);
         }
         return (
-          <TriviaLane key={direction} answer={question.answers[index]} direction={direction}
-            wrong={cursors.a.wrong === index || cursors.b.wrong === index}
+          <TriviaLane key={direction} answer={question ? question.answers[index] : null} direction={direction}
+            wrong={Boolean(question) && (cursors.a.wrong === index || cursors.b.wrong === index)}
             snakes={{ a: snakeForTeam("a"), b: snakeForTeam("b") }} />
         );
       })}
@@ -132,33 +133,34 @@ function BottomRow({ keyboard, keyGroups }) {
   );
 }
 
-function Fallback({ triviaStatus, triviaError, retryIn, triviaRematch, onRetry, onAcceptTie }) {
+// The words in the question's place while there is no question: loading, waiting for the next one, or why it failed.
+function waitingText({ triviaStatus, triviaError, retryIn, triviaRematch }) {
   if (triviaStatus === "error") {
-    const empty = triviaError === "empty";
-    const message = {
-      "rate-limit": "Trivia is busy. Give it a moment.",
-      empty: "No trivia question came back.",
-    }[triviaError] || "Couldn't load the trivia question.";
-    return (
-      <div className="results-trivia-fallback">
-        <StatusMessage kind={empty ? "empty" : "error"}>{message}</StatusMessage>
-        {retryIn > 0 && <p role="timer">Try again in {retryIn} {retryIn === 1 ? "second" : "seconds"}.</p>}
-        <div className="results-trivia-actions">
-          <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>Try again</button>
-          {onAcceptTie && (
-            <button className="button button-secondary" type="button" onClick={onAcceptTie}>
-              Continue with a draw
-            </button>
-          )}
-        </div>
-      </div>
-    );
+    const messages = { "rate-limit": "Trivia is busy. Give it a moment.", empty: "No trivia question came back." };
+    return messages[triviaError] || "Couldn't load the trivia question.";
   }
+  const next = triviaStatus === "idle" && retryIn ? "Next question in " + retryIn + "s…" : "Loading a trivia question…";
+  return (triviaRematch ? "Both teams answered correctly. " : "") + next;
+}
+
+// Before a question has loaded, the team row shows only the two chips.
+function TeamChips() {
   return (
-    <StatusMessage kind="loading">
-      {triviaRematch && "Both teams answered correctly. "}
-      {triviaStatus === "idle" && retryIn ? "Next question in " + retryIn + "s…" : "Loading a trivia question…"}
-    </StatusMessage>
+    <div className="trivia-teams">
+      <p className="trivia-team"><TeamChip team="a" /></p>
+      <p className="trivia-team"><TeamChip team="b" /></p>
+    </div>
+  );
+}
+
+// When the question can't load: ask again, or (in a room) end the round as a draw. Try again waits for the cooldown.
+function ErrorActions({ retryIn, onRetry, onAcceptTie }) {
+  return (
+    <div className="trivia-teams trivia-actions">
+      <button className="button" type="button" onClick={onRetry} disabled={retryIn > 0}>Try again</button>
+      {onAcceptTie && <button className="button button-secondary" type="button" onClick={onAcceptTie}>Continue with a draw</button>}
+      {retryIn > 0 && <p role="timer">Try again in {retryIn} {retryIn === 1 ? "second" : "seconds"}.</p>}
+    </div>
   );
 }
 
@@ -169,7 +171,9 @@ export function TriviaView(props) {
   const Title = "h" + headingLevel;
   const Question = "h" + (headingLevel + 1);
   const ready = triviaStatus === "done";
-  const longQuestion = ready && question.question.length > LONG_QUESTION;
+  const failed = triviaStatus === "error";
+  // The loading and error words use the long question's size.
+  const longText = !ready || question.question.length > LONG_QUESTION;
 
   return (
     <section className="trivia" aria-labelledby="trivia-title">
@@ -178,21 +182,22 @@ export function TriviaView(props) {
       <div className="trivia-heading">
         {/* The heading gets focus when the screen opens, so a screen reader starts here. */}
         <Title id="trivia-title" className="trivia-title" tabIndex={-1} ref={props.headingRef}>Trivia tie-break</Title>
-        {ready && (
-          <Question className={"trivia-question" + (longQuestion ? " trivia-question-long" : "")}>{question.question}</Question>
-        )}
+        {/* Live, so a screen reader hears the question once it loads, or why it didn't. */}
+        <Question className={"trivia-question" + (longText ? " trivia-question-long" : "")} aria-live="polite"
+          data-error={(failed && props.triviaError !== "empty") || undefined}>
+          {ready ? question.question : waitingText(props)}
+        </Question>
         {props.causeText && <p className="visually-hidden">{props.causeText}</p>}
       </div>
-      {ready ? (
-        <TeamStatuses cursors={props.cursors} triviaInputs={props.triviaInputs} rosters={props.teams} answers={question.answers} />
-      ) : (
-        <Fallback {...props} />
-      )}
-      {ready && (
-        <Lanes question={question} directions={props.directions} cursors={props.cursors}
-          triviaInputs={props.triviaInputs} rosters={props.teams} />
-      )}
-      <BottomRow keyboard={props.keyboard} keyGroups={props.keyGroups} />
+      {ready && <TeamStatuses cursors={props.cursors} triviaInputs={props.triviaInputs} rosters={props.teams} answers={question.answers} />}
+      {failed && <ErrorActions retryIn={props.retryIn} onRetry={props.onRetry} onAcceptTie={props.onAcceptTie} />}
+      {!ready && !failed && <TeamChips />}
+      <Lanes question={ready ? question : null} directions={props.directions} cursors={props.cursors}
+        triviaInputs={props.triviaInputs} rosters={props.teams} />
+      {/* After an error the bottom row is empty but keeps its height, so the lanes don't move. */}
+      <div className="trivia-bottom" data-empty={failed || undefined}>
+        <BottomRow keyboard={props.keyboard} keyGroups={props.keyGroups} />
+      </div>
     </section>
   );
 }
