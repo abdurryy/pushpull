@@ -1,0 +1,164 @@
+<!doctype html>
+<!-- Design reference for the round winner screen. Not part of the app. Open with ?s=1 to ?s=15. -->
+<html lang="en"><meta charset="utf-8"><title>Round winner reference</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&family=Unbounded:wght@500;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=block">
+<style>
+.winner {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  height: 100svh;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  font-size: var(--tv-text);
+}
+.winner :is(h1, p) { margin: 0; }
+
+.winner-tools, .winner-heading, .winner-score, .winner-team, .winner-countdown {
+  display: flex;
+  align-items: center;
+}
+.winner-tools { gap: var(--space-6); min-height: var(--hit-min); }
+.winner-tools a { color: var(--color-ink); }
+.winner-tools label { display: flex; align-items: center; gap: var(--space-3); font-weight: var(--weight-bold); }
+.winner-tools select {
+  min-height: var(--hit-min); padding-inline: var(--space-3); border: 0; border-radius: var(--radius);
+  background: var(--color-sunken); color: var(--color-ink); font: inherit;
+}
+.winner-tools .sound-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--hit-min); margin-inline-start: auto;
+  padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-bold);
+}
+
+.winner-heading { justify-content: space-between; gap: var(--space-6); }
+.winner-words { display: grid; gap: var(--space-3); }
+.winner-title {
+  font-family: var(--font-display); font-size: calc(var(--tv-title) * 2); font-weight: var(--weight-display); line-height: 1.05;
+}
+.winner-reason { font-size: var(--tv-title); font-weight: var(--weight-bold); line-height: 1.15; }
+
+.winner-countdown { gap: var(--space-4); font-weight: var(--weight-bold); white-space: nowrap; }
+.winner-ring { position: relative; display: grid; place-items: center; width: calc(var(--tv-score) + var(--tv-title)); aspect-ratio: 1; }
+.winner-ring svg { position: absolute; inset: 0; }
+.winner-ring circle { fill: none; stroke-width: 5; }
+.winner-ring-track { stroke: var(--color-ink); stroke-opacity: .18; }
+.winner-ring-left { stroke: var(--color-success); stroke-linecap: round; }
+.winner-ring strong { font-size: var(--tv-title); line-height: 1; font-variant-numeric: tabular-nums; }
+.winner-ring small { font-size: .5em; }
+.winner-message { max-width: 22ch; font-weight: var(--weight-bold); }
+.winner-error { display: grid; justify-items: start; gap: var(--space-4); font-weight: var(--weight-bold); }
+.winner-error p { display: flex; gap: var(--space-2); max-width: 22ch; color: var(--color-error); }
+.winner-error button { min-height: var(--hit-min); padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius); background: var(--color-ink); color: var(--color-surface); font: inherit; font-weight: var(--weight-bold); }
+
+.winner-board { overflow: hidden; border-radius: var(--radius); background: var(--color-board); }
+.winner-board svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.winner-score { display: grid; grid-template-columns: 1fr auto 1fr; gap: var(--space-5); }
+.winner-team { gap: var(--space-5); }
+.winner-team:last-child { justify-content: flex-end; }
+.winner-wins { font-family: var(--font-display); font-size: calc(var(--tv-score) * 1.25); font-weight: var(--weight-display); line-height: 1; }
+.winner-chip { padding: var(--space-1) var(--space-3); border-radius: var(--radius); font-weight: var(--weight-bold); white-space: nowrap; }
+.winner-chip-a { background: var(--color-team-a); color: var(--color-team-a-ink); }
+.winner-chip-b { background: var(--color-team-b); color: var(--color-team-b-ink); }
+.winner-label { font-size: var(--tv-title); font-weight: var(--weight-bold); line-height: 1.15; }
+
+@media (max-height: 48rem) {
+  .winner { gap: var(--space-4); }
+  .winner-words { gap: var(--space-2); }
+}
+</style>
+<body></body>
+<script>
+const CELL = 132;                       // one board cell in SVG units
+const color = { a: "var(--color-team-a)", b: "var(--color-team-b)" };
+const ink = { a: "var(--color-team-a-ink)", b: "var(--color-team-b-ink)" };
+
+// How long the longest bar may be, so the words beside it always fit.
+function barLength(value, values, kind) {
+  let longest, scale;
+  if (kind === "words") { longest = 1056; scale = Math.max(8, ...values); }
+  else if (kind === "seconds") { longest = 792; scale = Math.max(...values) || 1; }
+  else if (kind === "goal") { longest = 1056; scale = 5; }
+  else { longest = Math.max(...values) > 9 ? 1056 : 1188; scale = Math.max(9, ...values); }
+  return Math.max(330, longest * value / scale);
+}
+
+function floor() {
+  let out = "";
+  for (let i = -1; i < 26; i++) out += `<path d="M${i * CELL} -396V924"/>`;
+  for (let i = -3; i < 8; i++) out += `<path d="M0 ${i * CELL}H3300"/>`;
+  let dots = "";
+  for (let x = 0; x < 25; x++) for (let y = -3; y < 7; y++) dots += `<circle cx="${(x + .5) * CELL}" cy="${(y + .5) * CELL}" r="6"/>`;
+  return `<g stroke="var(--color-board-dot)" stroke-opacity=".32" stroke-width="3">${out}</g><g fill="var(--color-board-dot)">${dots}</g>`;
+}
+
+function snake(team, y, length, crashed) {
+  let out = `<path d="M0 ${y - 55}H${length - 55}a55 55 0 0 1 0 110H0Z" fill="${color[team]}"/>`;
+  out += `<text x="46" y="${y}" font-family="var(--font-display)" font-weight="800" font-size="60" fill="${ink[team]}" dominant-baseline="central">${team.toUpperCase()}</text>`;
+  // Scales: a row of three, then a row of two, in every cell between the letter and the face.
+  for (let x = 170; x < length - 130; x += CELL) {
+    [[x, [-30, 0, 30]], [x + 61, [-15, 15]]].forEach(([left, rows]) => {
+      if (left < length - 130) rows.forEach(row => { out += `<path d="M${left - 7} ${y + row - 9}l14 9l-14 9" fill="none" stroke="${ink[team]}" stroke-opacity=".4" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`; });
+    });
+  }
+  for (const eye of [y - 24, y + 24]) {
+    const x = length - 33;
+    out += `<circle cx="${x}" cy="${eye}" r="19" fill="var(--color-surface)"/>`;
+    out += crashed
+      ? `<path d="M${x - 9} ${eye - 9}l18 18m0 -18l-18 18" stroke="var(--color-ink)" stroke-width="7" stroke-linecap="round"/>`
+      : `<circle cx="${x + 7}" cy="${eye}" r="10" fill="var(--color-ink)"/>`;
+  }
+  return out;
+}
+
+function trophy(x, y, r) {
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--color-ink)"/><text x="${x}" y="${y}" font-family="var(--font-icons)" font-size="${r * 1.15}" fill="var(--color-surface)" text-anchor="middle" dominant-baseline="central" style="font-feature-settings:'liga'">emoji_events</text>`;
+}
+
+function lane(team, y, s) {
+  const length = barLength(s.values[team], [s.values.a, s.values.b], s.kind);
+  const won = s.winner === team;
+  let out = snake(team, y, length, s.crashed?.includes(team));
+  if (s.kind === "words") {
+    if (won) out += trophy(length + 86, y, 52);
+    return out + `<text x="${length + (won ? 166 : 46)}" y="${y}" font-size="60" font-weight="700" fill="var(--color-ink)" dominant-baseline="central">${s.words[team]}</text>`;
+  }
+  out += `<text x="${length + 48}" y="${y}" fill="var(--color-ink)" dominant-baseline="central"><tspan font-family="var(--font-display)" font-weight="800" font-size="${won || !s.winner ? 120 : 96}">${s.shown?.[team] ?? s.values[team]}</tspan><tspan dx="20" font-size="48" font-weight="700">${s.unit[team]}</tspan></text>`;
+  return won ? out + trophy(1618, y, 66) : out;
+}
+
+function countdown(s) {
+  if (s.message) return `<p class="winner-message">${s.message}</p>`;
+  if (s.error) return `<div class="winner-error"><p><span class="icon">error</span>${s.error}</p><button>Try again</button></div>`;
+  const full = 2 * Math.PI * 28, seconds = s.seconds ?? 7;
+  return `<div class="winner-countdown">Next round in <span class="winner-ring"><svg viewBox="0 0 64 64"><circle class="winner-ring-track" cx="32" cy="32" r="28"/><circle class="winner-ring-left" cx="32" cy="32" r="28" transform="rotate(-90 32 32)" stroke-dasharray="${full * seconds / 10} ${full}"/></svg><strong>${seconds}<small>s</small></strong></span></div>`;
+}
+
+const both = word => ({ a: word, b: word });
+const states = {
+  1: { mode: "Double Snake", winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1] },
+  2: { mode: "Double Snake", winner: "b", reason: "Team A ran into Team B.", kind: "words", values: { a: 6, b: 5 }, crashed: ["a"], words: { a: "Crashed into Team B", b: "Still going" }, score: [1, 2] },
+  3: { mode: "Double Snake", winner: "a", reason: "Team B ran into its own body.", kind: "words", values: { a: 4, b: 8 }, crashed: ["b"], words: { a: "Still going", b: "Crashed into itself" }, score: [2, 1] },
+  4: { mode: "In Sync", winner: "b", reason: "Longest snake when time ran out.", values: { a: 12, b: 21 }, unit: both("tiles"), score: [1, 2] },
+  5: { mode: "Orchard Sprint", winner: "a", reason: "First to eat 5 apples.", kind: "goal", values: { a: 5, b: 1 }, unit: { a: "apples", b: "apple" }, score: [2, 1] },
+  6: { mode: "Orchard Sprint", winner: "b", reason: "Most apples when time ran out.", kind: "goal", values: { a: 0, b: 3 }, unit: both("apples"), score: [1, 2] },
+  7: { mode: "Checkpoint Chase", winner: "b", reason: "First to clear the course.", kind: "goal", values: { a: 4, b: 5 }, unit: both("checkpoints"), score: [1, 2] },
+  8: { mode: "Hot Apple", winner: "a", reason: "Held the apple longest.", kind: "seconds", values: { a: 41.6, b: 28.4 }, shown: { a: "41.6", b: "28.4" }, unit: both("seconds"), score: [2, 1] },
+  9: { mode: "Double Snake", winner: "a", reason: "Same length, so trivia decided it.", answer: "Team A answered correctly. The answer was Mercury.", values: { a: 7, b: 7 }, unit: both("tiles"), score: [2, 1] },
+  10: { mode: "Double Snake", winner: "b", reason: "Both snakes crashed, so trivia decided it.", answer: "Team B answered correctly. The answer was Mercury.", kind: "words", values: { a: 6, b: 5 }, crashed: ["a", "b"], words: { a: "Crashed", b: "Won the trivia" }, score: [1, 2] },
+  11: { mode: "Double Snake", winner: null, reason: "Both snakes were the same length.", values: { a: 7, b: 7 }, unit: both("tiles"), score: [1, 1] },
+  12: { mode: "Double Snake", winner: null, reason: "Both snakes crashed.", kind: "words", values: { a: 6, b: 5 }, crashed: ["a", "b"], words: { a: "Crashed", b: "Crashed" }, score: [1, 1] },
+  13: { mode: "Double Snake", winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], seconds: 1 },
+  14: { room: true, winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], message: "Waiting for 1 more player on Team B." },
+  15: { room: true, winner: "a", reason: "Longest snake when time ran out.", values: { a: 9, b: 5 }, unit: both("tiles"), score: [2, 1], error: "Couldn't open the vote. Check your internet." },
+};
+const s = states[new URLSearchParams(location.search).get("s") ?? 1];
+document.body.innerHTML = `<main class="winner">
+  <div class="winner-tools"><a href="#">${s.room ? "Back to lobby" : "Back to home"}</a>${s.room ? "" : `<label>Game mode <select><option>${s.mode}</option></select></label>`}<button class="sound-toggle"><span class="icon">volume_off</span>Sound off</button></div>
+  <div class="winner-heading"><div class="winner-words"><h1 class="winner-title">${s.winner ? `Team ${s.winner.toUpperCase()} wins round 3` : "Round 3 is a draw"}</h1><p class="winner-reason">${s.reason}</p>${s.answer ? `<p>${s.answer}</p>` : ""}</div>${countdown(s)}</div>
+  <div class="winner-board"><svg viewBox="0 0 1728 528" preserveAspectRatio="xMinYMid meet">${floor()}${lane("a", 132, s)}${lane("b", 396, s)}</svg></div>
+  <div class="winner-score"><span class="winner-team"><span class="winner-wins">${s.score[0]}</span><span class="winner-chip winner-chip-a">Team A</span></span><span class="winner-label">Rounds won</span><span class="winner-team"><span class="winner-chip winner-chip-b">Team B</span><span class="winner-wins">${s.score[1]}</span></span></div>
+</main>`;
+</script></html>
