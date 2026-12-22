@@ -98,7 +98,8 @@ async function checkRoomController(browser, phone, url) {
   await team.getByText(savedName, { exact: true }).waitFor();
   await team.getByText("Partner", { exact: true }).waitFor();
   await phone.setViewportSize(landscape);
-  await host.getByRole("button", { name: "Practice steering", exact: true }).click();
+  // The lobby has no practice button since #632, so start practice through the room model to show the phone controller.
+  await host.evaluate(function startPracticeACB() { return window.roomModel.setPracticeActive(true); });
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
   const actions = phone.getByRole("group", { name: "Actions" });
   assert.equal((await stick.boundingBox()).x > (await actions.boundingBox()).x, true);

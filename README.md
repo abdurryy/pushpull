@@ -248,9 +248,8 @@ _Required in the mid-project review._
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
-- TV mode picker (`/tv/modes`, linked from the lobby): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
+- TV mode picker (`/tv/modes`): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
 - The TV mode vote previews both choices with gameplay clips, or still pictures with reduced motion. The TV and phones show each mode's short rule.
-- The host starts and ends steering practice on the TV. Seated phones switch automatically between the controller and team seats.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
@@ -264,10 +263,10 @@ _Required in the mid-project review._
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
 - Mode art: an original still board picture for each of the eight modes, drawn in the token colours by `npm run art` and shown on `/components` ([mode-kit.md](docs/visual-direction/mode-kit.md))
-- TV lobby (`/tv`): the host signs in on the TV itself, creates a room and sees its code and QR code, players fill Team A and Team B live, the weather search keeps working while they join, and Start match stays disabled (and says why) until each team has two players
-- Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7 and can switch from the default mode vote to a playlist. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
+- TV lobby (`/tv`), rebuilt around the QR code: a setup card walks the host through signing in and creating a room, then a join card shows the rounded QR code and the room code. Each team is a snake that fills in live, head then tail, with a round × to remove a player. The weather button opens a city search, and Start match stays disabled (and says why) until each team has two players. Nothing scrolls at 1920 × 1080, 1536 × 864, 1366 × 635 or 1280 × 720.
+- Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7, and the phones vote on each mode. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
-- The TV lobby can use weather near the host. A manual search in the lobby or keyboard demo lets players choose between cities with the same name by region or country.
+- The TV lobby can use weather near the host. A manual search in the lobby's weather panel or the keyboard demo lets players choose between cities with the same name by region or country.
 - Player initials show whose stick is aiming where on the TV board and in the trivia tie-break
 - Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
