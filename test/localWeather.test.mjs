@@ -183,6 +183,30 @@ test("only the selected place can supply weather, including after clearing the q
   assert.equal(lobby.chosenWeatherState.data.city.name, "Uppsala");
 });
 
+test("searching the same text again keeps the chosen city, and new text starts over (#659)", async function () {
+  const calls = stubFetch({ places: SPRINGFIELDS });
+  const lobby = freshModel();
+  lobby.setCityQuery("Springfield");
+  lobby.findPlaces();
+  await settle();
+  lobby.choosePlace(3);
+  await settle();
+
+  lobby.setCityQuery("Springfield ");
+  lobby.findPlaces();
+  await settle();
+  assert.equal(lobby.selectedWeatherPlaceId, 3);
+  assert.equal(lobby.chosenWeatherState.data.city.region, "Massachusetts");
+  assert.equal(calls.filter(function searchCB(url) { return url.includes("geocoding"); }).length, 1);
+
+  lobby.setCityQuery("Paris");
+  stubFetch();
+  lobby.findPlaces();
+  await settle();
+  assert.equal(lobby.weatherPlaces[0].name, "Paris");
+  assert.equal(lobby.chosenWeatherState.data.city.name, "Paris");
+});
+
 test("a location without coordinates is an error, not a place at 0, 0", async function () {
   stubFetch({ location: { country: "Sweden", latitude: "", longitude: null } });
   await assert.rejects(findLocalCity(), /couldn't place/);
