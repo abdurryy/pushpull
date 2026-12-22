@@ -1,7 +1,7 @@
 // View: shows the account, the player's last game, stats and earlier games, and lets them edit their settings.
 import { Link } from "react-router-dom";
 import { AccountAvatar } from "./accountAvatar.jsx";
-import { AccountSignIn } from "./accountSignIn.jsx";
+import { LoginView } from "./loginView.jsx";
 import { SlowSaveStatus } from "./slowSaveStatus.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./loginView.css";
@@ -195,14 +195,6 @@ export function ProfileView(props) {
     if (!props.authChecked) {
       return <StatusMessage>Checking your account…</StatusMessage>;
     }
-    if (!props.user) {
-      return (
-        <div className="login-card">
-          <p className="login-hint">Sign in to see your profile.</p>
-          <AccountSignIn status={props.status} error={props.error} onSignIn={props.onSignIn} />
-        </div>
-      );
-    }
 
     const { displayName, avatar, loadStatus } = props.profile;
     const name = displayName || props.user.name?.trim() || "Google player";
@@ -240,6 +232,10 @@ export function ProfileView(props) {
         {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
       </div>
     );
+  }
+
+  if (props.authChecked && !props.user) {
+    return <LoginView forProfile status={props.status} error={props.error} onSignIn={props.onSignIn} />;
   }
 
   return (

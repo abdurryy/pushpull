@@ -12,6 +12,12 @@ const ERROR_MESSAGES = {
   "auth/unauthorized-domain": "Signing in isn't allowed from this web address yet.",
 };
 
+// Without internet, Firebase can't load Google's sign-in script and only reports an internal error (#638).
+function errorMessage(error) {
+  if (error?.code === "auth/internal-error" && !navigator.onLine) return ERROR_MESSAGES["auth/network-request-failed"];
+  return ERROR_MESSAGES[error?.code] || "Signing in didn't work. Try again.";
+}
+
 export function AccountSignIn({ status, error, onSignIn, secondary = false, label = "Continue with Google" }) {
   const pending = status === "loading";
   const buttonClass = secondary ? "button button-secondary" : "button";
@@ -27,9 +33,7 @@ export function AccountSignIn({ status, error, onSignIn, secondary = false, labe
         {pending ? "Signing in…" : label}
       </button>
       {status === "error" && (
-        <StatusMessage kind="error">
-          {ERROR_MESSAGES[error?.code] || "Signing in didn't work. Try again."}
-        </StatusMessage>
+        <StatusMessage kind="error">{errorMessage(error)}</StatusMessage>
       )}
     </>
   );

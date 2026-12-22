@@ -90,7 +90,7 @@ async function signInEmulator(page, baseUrl, route, name, existing = false) {
     await popup.locator("#display-name-input").fill(name);
     await popup.getByRole("button", { name: "Sign in with Google" }).click();
   }
-  await page.getByText(`Signed in as ${name}`, { exact: true }).waitFor();
+  await page.waitForFunction(function signedInACB(player) { return window.myModel.user?.name === player; }, name);
 }
 
 async function openPhone(browser) {
@@ -161,6 +161,28 @@ async function holdStick(phone, direction) {
   await phone.mouse.down();
   await phone.mouse.move(centerX + dx, centerY + dy);
   await phone.getByRole("group", { name: `Joystick: ${direction}` }).waitFor();
+}
+
+// Mechanics checks intentionally replay a mode. Only a playlist can schedule consecutive repeats.
+async function scheduleTestRounds(host, playlist) {
+  if (!playlist.includes(ORCHARD_SPRINT_CRATES) && new Set(playlist).size === playlist.length) {
+    // This seed puts In Sync before Double Snake in the mixed playlist.
+    const scheduled = await host.evaluate(async function planACB(modeIds) {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      demoModel.setMatchPlaylist(window.roomModel.code, { seed: 1000, modeIds });
+      return demoModel.matchPlaylistSetup?.playlist.slice();
+    }, playlist);
+    assert.deepEqual(scheduled, playlist);
+    return;
+  }
+  // The picker excludes pilots and duplicates. Only these fixtures need an explicit queue.
+  await host.evaluate(async function scheduleACB(modes) {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+    runInAction(function setFixtureACB() {
+      demoModel.matchPlaylistSetup = { code: window.roomModel.code, format: "mixed", seed: 0, playlist: modes };
+    });
+  }, playlist);
 }
 
 async function voteForMode(phones, mode) {
@@ -528,12 +550,12 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await captureJoinScreen(phone, "directions-profile");
 
   await signOut.click();
-  await signInEmulator(phone, baseUrl, "/play/login", "Rita");
+  await signInEmulator(phone, baseUrl, "/play/join", "Rita");
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
   await signOut.click();
-  await signInEmulator(phone, baseUrl, "/play/login", player.name, true);
+  await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
   await phone.goto(profile);
   await settings.and(phone.locator(":checked")).waitFor();
   await phone.getByRole("link", { name: "Try the controller" }).click();
@@ -816,12 +838,20 @@ async function checkTiedVote(host, phones, baseUrl) {
       && document.scrollingElement.scrollWidth <= innerWidth), true, "The TV ballot fits at " + width + "×" + height);
     if (voteCaptureDir) await host.screenshot({ path: join(voteCaptureDir, "vote-" + width + ".png") });
   }
+  const previews = host.locator(".tv-vote-preview canvas");
+  async function readPreviews() {
+    return previews.evaluateAll(boards => boards.map(board => board.toDataURL()));
+  }
+  const moving = await readPreviews();
+  assert.equal(moving.length, 3);
+  await delay(800);
+  const laterFrames = await readPreviews();
+  assert.ok(moving.every((frame, index) => frame !== laterFrames[index]), "All three previews move");
   await host.emulateMedia({ reducedMotion: "reduce" });
-  const canvas = host.locator(".tv-vote-preview canvas").first();
   await delay(500);
-  const still = await canvas.evaluate(board => board.toDataURL());
+  const still = await readPreviews();
   await delay(700);
-  assert.equal(await canvas.evaluate(board => board.toDataURL()), still);
+  assert.deepEqual(await readPreviews(), still, "All three previews stop with reduced motion");
   await host.emulateMedia({ reducedMotion: "no-preference" });
 
   async function pick(phone, index) {
@@ -845,7 +875,27 @@ async function checkTiedVote(host, phones, baseUrl) {
   await host.reload();
   await host.waitForFunction(() => document.querySelector(".tv-vote-number")?.textContent === "1/4");
   assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.choices })), choices);
-  await Promise.all(phones.slice(1).map((phone, index) => pick(phone, index + 1)));
+  // A changed vote must move Max between cards without counting him twice.
+  await pick(phones[1], 0);
+  const oldCard = host.getByRole("region", { name: labels[1] + " votes" });
+  await oldCard.getByText("Max", { exact: true }).waitFor();
+  await pick(phones[1], 1);
+  await host.getByRole("region", { name: labels[2] + " votes" }).getByText("Max", { exact: true }).waitFor();
+  assert.equal(await oldCard.getByText("Max", { exact: true }).count(), 0);
+  await pick(phones[2], 2);
+  await host.waitForFunction(() => document.querySelector(".tv-vote-number")?.textContent === "3/4");
+  const waiting = phones[0].getByRole("region", { name: "Still voting" });
+  await waiting.getByText("Kim", { exact: true }).waitFor();
+  assert.ok(await waiting.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
+  assert.ok(await phones[0].locator(".controller-room-identity").evaluate(node => node.getBoundingClientRect().top >= 0));
+  if (voteCaptureDir) {
+    for (const [width, height] of [[1920, 1080], [1280, 720], [1366, 635]]) {
+      await host.setViewportSize({ width, height });
+      await host.screenshot({ path: join(voteCaptureDir, "three-" + width + ".png") });
+    }
+    await phones[0].screenshot({ path: join(voteCaptureDir, "three-phone.png") });
+  }
+  await pick(phones[3], 3);
   const winnerLabel = modes.find(mode => mode.id === winner).label;
   await Promise.all(phones.map(function winnerVisibleCB(phone) {
     return phone.getByText(winnerLabel + " won the vote.", { exact: true }).and(phone.locator(":visible")).waitFor();
@@ -874,6 +924,43 @@ async function checkTiedVote(host, phones, baseUrl) {
   assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "playing");
   assert.equal(await host.evaluate(() => window.roomModel.error), null);
   await expectScore(host, 0, 0);
+
+  // With the fixed draw above Orchard wins the tie. Give each team one point to reach a third vote.
+  assert.equal(winner, ORCHARD_SPRINT);
+  await host.evaluate(async function endRaceACB() {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    demoModel.round.pickups.a = 2;
+    demoModel.deadline = 0;
+    demoModel.tick();
+  });
+  const seen = new Set(Object.values(choices));
+  let previous = winner;
+  for (const number of [2, 3]) {
+    await openTestBallot(host, phones, null);
+    await host.locator(".tv-vote-card").last().waitFor();
+    const ids = await host.evaluate(() => {
+      const { first, second, third } = window.roomModel.votedRound.choices;
+      return [first, second, third];
+    });
+    assert.equal(new Set(ids).size, 3);
+    assert.ok(!ids.includes(previous));
+    const names = ids.map(id => modes.find(mode => mode.id === id).label);
+    console.log("Vote", number, names);
+    for (const id of ids) seen.add(id);
+    for (const screen of screens) {
+      const cards = screen.locator(".vote-option:visible");
+      await cards.nth(2).waitFor();
+      assert.deepEqual(await cards.locator(".vote-option-title, button").allTextContents(), names);
+    }
+    if (number === 3) break;
+    assert.ok(ids.includes(SWITCHEROO));
+    await voteForMode(phones, "Switcheroo");
+    await roundLabel(host, number).waitFor();
+    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
+    await finishLengthRound(host, "b");
+    previous = SWITCHEROO;
+  }
+  assert.deepEqual(seen, new Set(modes.map(mode => mode.id)));
 }
 
 async function playRoom(browser, baseUrl, options) {
@@ -884,9 +971,7 @@ async function playRoom(browser, baseUrl, options) {
   const lobbyStart = host.getByRole("button", { name: "Start match", exact: true });
 
   const invite = await step("Create a fresh room with both teams empty", async function createRoomACB() {
-    await signInEmulator(host, baseUrl, "/tv/login", "Host");
-    await host.getByRole("link", { name: "Continue to host a room" }).click();
-    await host.waitForURL(new URL("/tv", baseUrl).href);
+    await signInEmulator(host, baseUrl, "/tv", "Host");
     await host.getByRole("button", { name: "Create room" }).click();
     await rosterA.getByText("0 of 2").waitFor();
     await rosterB.getByText("0 of 2").waitFor();
@@ -908,7 +993,7 @@ async function playRoom(browser, baseUrl, options) {
           Object.defineProperty(document, "fullscreenEnabled", { value: false });
         });
       }
-      await signInEmulator(phone, baseUrl, "/play/login", player.name);
+      await signInEmulator(phone, baseUrl, "/play/join", player.name);
       if (options["direction-buttons"] && player === PLAYERS[0]) {
         await step("Switch accounts and check keyboard and touch in the steering preview", function previewACB() {
           return checkDirectionProfile(phone, baseUrl, player);
@@ -1051,8 +1136,9 @@ async function playRoom(browser, baseUrl, options) {
     await host.getByText("First to 3 wins.", { exact: true }).waitFor();
     await bestOf.getByRole("button", { name: "3" }).click();
     await host.getByText("First to 2 wins.", { exact: true }).waitFor();
+    await scheduleTestRounds(host, [DOUBLE_SNAKE]);
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start match" }));
-    await host.getByRole("heading", { name: "Pick the next mode", exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     await voteForMode(phones, "Double Snake");
     await Promise.all([host, ...phones].map(function winnerCB(page) {
       return page.getByText(/^Double Snake won the vote/).waitFor();
@@ -1127,7 +1213,7 @@ async function playRoom(browser, baseUrl, options) {
     await openTestBallot(host, [phones[3]], null);
     const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
     assert.ok(openedAt < deadline, "The fourth Ready opens the vote before the deadline");
-    await host.getByRole("heading", { name: "Pick the next mode", exact: true }).waitFor();
+    await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");
     await host.getByText(/^Double Snake won the vote/).waitFor();
@@ -1497,12 +1583,12 @@ async function signInPhones(browser, baseUrl, hosted, startedAt, ask) {
     const player = { ...seat, phone, startedAt, tracing: false };
     await playerStep(player, "Sign in", async function signInACB() {
       if (hosted) {
-        await phone.goto(new URL("/play/login", baseUrl).href);
+        await phone.goto(new URL("/play/join", baseUrl).href);
         await phone.bringToFront();
         await ask(`In the browser, sign in with the designated ${player.name} test account using Continue with Google, then press Enter. `);
-        await expectRoomResult(phone, phone.getByRole("link", { name: "Continue to join a room" }));
+        await expectRoomResult(phone, phone.getByRole("heading", { name: "Join a room" }));
       } else {
-        await signInEmulator(phone, baseUrl, "/play/login", player.name);
+        await signInEmulator(phone, baseUrl, "/play/join", player.name);
       }
       const uid = await phone.evaluate(function accountACB() { return window.roomModel.user?.uid; });
       assert.ok(uid && !usedAccounts.has(uid), "Each seat needs its own signed-in test account.");
@@ -1657,7 +1743,7 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
     await first.goto(new URL("/profile", baseUrl).href);
     await first.getByRole("button", { name: "Sign out", exact: true }).tap();
     await first.waitForFunction(() => !window.myModel.user);
-    await signInEmulator(first, baseUrl, "/play/login", "Other player");
+    await signInEmulator(first, baseUrl, "/play/join", "Other player");
     const otherUid = await phoneUid(first);
     assert.notEqual(otherUid, entry.uid);
     // Simulate older tab state left behind by an account switch while this page was closed.
@@ -1698,7 +1784,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     }, seed);
 
     await step("Create an emulator room", async function createModeRoomACB() {
-      await signInEmulator(host, baseUrl, "/tv/login", "Host");
+      await signInEmulator(host, baseUrl, "/tv", "Host");
       await host.goto(new URL("/tv", baseUrl).href);
       await host.getByRole("button", { name: "Create room" }).click();
       await readPhoneInvite(host);
@@ -1711,7 +1797,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
         sessions.push(session);
         phones.push(phone);
         await trace(session);
-        await signInEmulator(phone, baseUrl, "/play/login", player.name);
+        await signInEmulator(phone, baseUrl, "/play/join", player.name);
         await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
         if (phones.length === 2) {
           await captureModeACB(phone, "full-team-portrait");
@@ -1736,6 +1822,12 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
       await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
       await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
       const start = host.getByRole("button", { name: "Start round", exact: true });
+      const sequences = {
+        [ORCHARD_SPRINT]: [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT],
+        [SWITCHEROO]: [SWITCHEROO, SWITCHEROO, DOUBLE_SNAKE],
+        [IN_SYNC]: [IN_SYNC, DOUBLE_SNAKE],
+      };
+      await scheduleTestRounds(host, sequences[mode.id] ?? [initial.id]);
       if (initial.id === ORCHARD_SPRINT_CRATES) await openTestBallot(host, phones, start);
       else await start.click();
       await phones[0].getByRole("heading", { name: "Vote for a game mode" }).waitFor();
