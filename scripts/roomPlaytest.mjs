@@ -1286,9 +1286,10 @@ async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {
 }
 
 async function readPhoneInvite(host) {
-  const title = host.locator(".lobby-qr svg title");
-  await title.waitFor({ state: "attached" });
-  const code = (await title.textContent()).split(" ").at(-1);
+  // The QR code is a canvas, so its label names the room (#632).
+  const qrCode = host.getByRole("img", { name: /^QR code that opens the join screen for room / });
+  await qrCode.waitFor({ state: "attached" });
+  const code = (await qrCode.getAttribute("aria-label")).split(" ").at(-1);
   assert.ok(validRoomCode(code), "The TV QR code has a room code");
   return "/play/join?code=" + code;
 }

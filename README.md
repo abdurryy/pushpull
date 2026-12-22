@@ -287,7 +287,7 @@ _Required in the mid-project review._
 _Required in the final submission: user-visible components written by others for the framework we use. Grades B and A need at least one (router and suspense don't count)._
 
 Used:
-- [react-qr-code](https://www.npmjs.com/package/react-qr-code) (MIT): the QR code on the TV lobby that players scan to join a room (`src/views/lobbyView.jsx`)
+- [react-qrcode-logo](https://www.npmjs.com/package/react-qrcode-logo) (MIT): the rounded QR code on the TV lobby that players scan to join a room (`src/views/joinQrCode.jsx`)
 
 Fonts and icons (Google Fonts):
 - [Unbounded](https://fonts.google.com/specimen/Unbounded) and [Atkinson Hyperlegible Next](https://fonts.google.com/specimen/Atkinson+Hyperlegible+Next)

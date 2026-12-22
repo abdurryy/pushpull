@@ -74,9 +74,10 @@ async function checkRoomController(browser, phone, url) {
   await signIn(host, "host-" + playerEmail, "Host");
   await host.getByRole("link", { name: "Continue to host a room" }).click();
   await host.getByRole("button", { name: "Create room" }).click();
-  const qrTitle = host.locator(".lobby-qr svg title");
-  await qrTitle.waitFor({ state: "attached" });
-  const code = (await qrTitle.textContent()).split(" ").at(-1);
+  // The QR code is a canvas, so its label names the room (#632).
+  const qrCode = host.getByRole("img", { name: /^QR code that opens the join screen for room / });
+  await qrCode.waitFor({ state: "attached" });
+  const code = (await qrCode.getAttribute("aria-label")).split(" ").at(-1);
   const invite = "/play/join?code=" + code;
   await phone.setViewportSize(portrait);
   await phone.goto(new URL(invite, url).href);

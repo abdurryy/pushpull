@@ -1,9 +1,9 @@
 // View (TV): the lobby. Shows the room code and QR code, both teams filling up live, the weather search, the match settings
 // and Start match.
 // Layout from docs/visual-direction (lobby reference): rail on top, join strip, teams, and the next step at the bottom.
-import QRCode from "react-qr-code";
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
+import { JoinQrCode } from "./joinQrCode.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
@@ -16,11 +16,6 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
 import { formatWeatherPlace, WeatherPlaceResults } from "./weatherPlaceResults.jsx";
 import "./lobbyView.css";
-
-// The address a phone opens after scanning: this same site, on the join screen with the code filled in.
-function joinUrl(code) {
-  return new URL("/play/join?code=" + code, window.location.href).href;
-}
 
 // One short line about the weather, e.g. "Stockholm, Sweden: 4 m/s wind, rain or snow, night".
 // "near you" marks the weather found from the host's location, so it reads as a guess the host can change.
@@ -87,9 +82,8 @@ export function LobbyView(props) {
         <div className="lobby-code"><RoomCode code={props.hasRoom ? props.code : ""} /></div>
         <div className="lobby-qr">
           {props.hasRoom
-            ? <QRCode value={joinUrl(props.code)} title={"QR code that opens the join screen for room " + props.code}
-                fgColor="var(--color-ink)" bgColor="var(--color-surface)" viewBox="0 0 256 256" />
-            : <span className="icon lobby-qr-empty" translate="no" aria-hidden="true">qr_code_2</span>}
+            ? <JoinQrCode code={props.code} />
+            :<span className="icon lobby-qr-empty" translate="no" aria-hidden="true">qr_code_2</span>}
         </div>
       </section>
     );

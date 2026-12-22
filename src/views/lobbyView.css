@@ -96,9 +96,8 @@
   aspect-ratio: 1;
 }
 
-.lobby-qr svg {
+.lobby-qr .join-qr-code {
   width: 100%;
-  height: 100%;
 }
 
 .lobby-qr-empty {
