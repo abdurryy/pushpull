@@ -264,12 +264,21 @@ export function modeCatalogue() {
   return [...built, ...planned];
 }
 
-export function roundVoteChoices(modeId) {
-  const available = [...modes.keys()].filter(function defaultModeCB(id) { return id !== ORCHARD_SPRINT_CRATES; });
-  if (!modes.has(modeId)) return chooseBallotModes(available);
-  // Keep the mode picked by the host eligible, and draw its opponent from the other playable modes.
-  const alternatives = available.filter(function alternativeCB(id) { return id !== modeId; });
-  return [modeId, ...chooseBallotModes(alternatives).slice(0, 1)];
+export function roundVoteChoices(preferred, rounds = {}, forcePreferred = false) {
+  const available = [...modes.keys()].filter(id => id !== ORCHARD_SPRINT_CRATES || id === preferred);
+  const history = Object.values(rounds).filter(round => round.voteResult && Number.isFinite(round.countdownEndsAt))
+    .sort((a, b) => a.countdownEndsAt - b.countdownEndsAt);
+  const lastPlayed = history.at(-1)?.voteResult.modeId;
+  const currentSeries = history.slice(history.findLastIndex(round => round.matchComplete) + 1);
+  const offered = {};
+  for (const round of currentSeries) {
+    for (const id of Object.values(round.choices)) offered[id] = (offered[id] ?? 0) + 1;
+  }
+  return chooseBallotModes(available, Math.random, {
+    preferred: !currentSeries.length || forcePreferred ? preferred : undefined,
+    lastPlayed: forcePreferred && preferred === lastPlayed ? undefined : lastPlayed,
+    offered,
+  });
 }
 
 // QA can enumerate registered modes, including opt-in modes when requested.

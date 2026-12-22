@@ -583,3 +583,16 @@
   .controller-direction[data-held="true"]:enabled,
   .controller-action[data-held="true"]:enabled .controller-action-face { transform: none; }
 }
+
+.controller-vote .vote-options { grid-template-columns: minmax(0, 1fr); }
+
+@media (orientation: landscape) {
+  .controller-vote .vote-options[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .controller-vote .vote-options[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .controller-vote .vote-waiting {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+}

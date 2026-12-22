@@ -29,7 +29,7 @@ export function VoteOptions({ choices, waiting = [], waitingTitle = "Still votin
   function chooseACB(event) { onVote(event.currentTarget.value); }
   return (
     <>
-      <div className="vote-options">
+      <div className="vote-options" data-count={choices.length}>
         {choices.map(function choiceCB(choice) {
           const picked = savedMode === choice.label;
           const art = showModePreviews ? modeArt[choice.id] : null;

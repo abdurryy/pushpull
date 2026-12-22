@@ -270,8 +270,17 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       const presence = roomRef(code, "/hostOnline");
       await onDisconnect(presence).set(false);
       // Publish the new input epoch with presence so a queued write from before the outage cannot steer.
+      const epoch = crypto.randomUUID();
       try {
-        await update(roomRef(code), { hostOnline: true, hostInputEpoch: crypto.randomUUID() });
+        await update(roomRef(code), { hostOnline: true, hostInputEpoch: epoch });
+        // Votes are tied to the round and its seats. Reattach an open ballot to the new input epoch
+        // without carrying over the old steering or opening a new ballot.
+        const match = (await get(roomRef(code, "/match"))).val();
+        if (match && ["voting", "resolving"].includes(match.phase) && !match.rounds?.[match.activeRoundId]?.rematchOf) {
+          await runTransaction(roomRef(code, "/match/hostInputEpoch"), function resumeVoteACB(previous) {
+            if (previous === match.hostInputEpoch) return epoch;
+          }, { applyLocally: false });
+        }
       } catch (error) {
         if (error.message !== "permission_denied" && error.code !== "PERMISSION_DENIED") throw error;
         throw new Error("Could not confirm the TV connection. Check the Firebase room rules and reopen the room.", { cause: error });
