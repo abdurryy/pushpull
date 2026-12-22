@@ -1,22 +1,13 @@
 // Game model rules: each tick returns a new board from the same pair of team inputs.
-import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength } from "./luckyBoxRules.js";
+import { COLUMNS, ROWS, directions, startingSnakes } from "./boardGrid.js";
+import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
+import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 
-// 24 × 12 is about 2:1, the shape of the space under the TV's score bar (#369).
-export const COLUMNS = 24;
-export const ROWS = 12;
-// The snakes start mirrored: each head is the same number of cells from its own side wall.
-export const TEAM_A_START_X = 4;
-export const TEAM_B_START_X = COLUMNS - 1 - TEAM_A_START_X;
+export { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X, directions, startingSnakes } from "./boardGrid.js";
+
 // The shared tick gives both teammates time to agree on each turn (#369, #547).
 export const TICK_MS = 400;
 export const ROUND_SECONDS = 60;
-
-export const directions = {
-  up: { x: 0, y: -1 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 },
-  right: { x: 1, y: 0 },
-};
 
 export function combineSticks(first, second) {
   return first === second && Object.hasOwn(directions, first) ? first : null;
@@ -28,12 +19,6 @@ function spawnApple(round, random) {
   return pickCell(area ? open.filter(function safeCB(cell) { return !outside(cell, area); }) : open, random);
 }
 
-export function startingSnakes() {
-  const a = { heading: "right", body: [{ x: TEAM_A_START_X, y: 6 }, { x: TEAM_A_START_X - 1, y: 6 }, { x: TEAM_A_START_X - 2, y: 6 }] };
-  const b = { heading: "left", body: [{ x: TEAM_B_START_X, y: 6 }, { x: TEAM_B_START_X + 1, y: 6 }, { x: TEAM_B_START_X + 2, y: 6 }] };
-  return { a, b };
-}
-
 export function createRound(score = { a: 0, b: 0 }, random = Math.random, { crates = true } = {}) {
   const { a, b } = startingSnakes();
   const round = { a, b, score, apple: spawnApple({ a, b }, random), outcome: null, endCause: null, stepEvents: [] };
@@ -41,7 +26,7 @@ export function createRound(score = { a: 0, b: 0 }, random = Math.random, { crat
 }
 
 export function nextSnakeMove(snake, heading) {
-  if (!Object.hasOwn(directions, heading) || snake.frozenTicks) return null;
+  if (!Object.hasOwn(directions, heading) || snake.frozenTicks || !snake.body.length) return null;
   const step = directions[heading];
   const current = snake.body[0];
   const head = { x: current.x + step.x, y: current.y + step.y };
@@ -122,7 +107,11 @@ function finishCrash(round, crashed, endCause) {
 // The longer snake wins when the clock runs out, or when the board has no free cell left ("fullBoard").
 export function timeOutRound(round, kind = "timeout") {
   if (round.outcome) return round;
-  const lengths = { a: snakeLength(round.a), b: snakeLength(round.b) };
+  const starts = startingSnakes();
+  const lengths = {
+    a: snakeLength(round.a.waitingForSpawn ? starts.a : round.a),
+    b: snakeLength(round.b.waitingForSpawn ? starts.b : round.b),
+  };
   const endCause = { kind, lengths };
   if (lengths.a > lengths.b) return finishRound(round, "a", endCause);
   if (lengths.b > lengths.a) return finishRound(round, "b", endCause);
@@ -138,7 +127,7 @@ export function headsCollide(round, a, b) {
 }
 
 // Both modes resolve a pair of planned moves together, after they have chosen the landing cells.
-export function stepSnakeMovement(round, [moveA, moveB], random) {
+export function stepSnakeMovement(round, [moveA, moveB], random, wallRespawn = false) {
   const a = applySnakeMove(round.a, moveA, round.apple);
   const b = applySnakeMove(round.b, moveB, round.apple);
 
@@ -146,19 +135,21 @@ export function stepSnakeMovement(round, [moveA, moveB], random) {
   if (headsCollide(round, a, b)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
   const causes = { a: crashCause(a, b, round.safeArea), b: crashCause(b, a, round.safeArea) };
   const crashed = ["a", "b"].filter(function crashedCB(team) { return causes[team]; });
-  if (crashed.length) return finishCrash(round, crashed, { kind: "crash", teams: causes });
+  if (crashed.length && (!wallRespawn || crashed.some(team => causes[team] !== "wall"))) {
+    return finishCrash(round, crashed, { kind: "crash", teams: causes });
+  }
 
-  let next = { ...round, a: a.snake, b: b.snake, stepEvents: [] };
-  if (a.ate || b.ate) {
-    const team = a.ate ? "a" : "b";
+  let next = queueWallRespawns({ ...round, a: a.snake, b: b.snake, stepEvents: [] }, round, crashed);
+  if ((a.ate && !causes.a) || (b.ate && !causes.b)) {
+    const team = a.ate && !causes.a ? "a" : "b";
     next.apple = spawnApple(next, random);
     next.stepEvents.push({ kind: "eat", team, ...next[team].body[0] });
   }
 
   if (next.box) {
-    if (a.moved && sameCell(a.snake.body[0], next.box)) {
+    if (a.moved && !causes.a && sameCell(a.snake.body[0], next.box)) {
       next = openLuckyBox(next, "a", COLUMNS, ROWS, random);
-    } else if (b.moved && sameCell(b.snake.body[0], next.box)) {
+    } else if (b.moved && !causes.b && sameCell(b.snake.body[0], next.box)) {
       next = openLuckyBox(next, "b", COLUMNS, ROWS, random);
     }
   }
@@ -176,7 +167,7 @@ function shedTail(snake, action) {
   return { ...snake, body: snake.body.slice(0, -1) };
 }
 
-export function stepRound(round, inputs, random = Math.random, { actions = [], crates = true } = {}) {
+export function stepRound(round, inputs, random = Math.random, { actions = [], crates = true, wallRespawn = false } = {}) {
   if (round.outcome) return round;
   const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
@@ -189,9 +180,10 @@ export function stepRound(round, inputs, random = Math.random, { actions = [], c
   for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {
     const headingA = step < aMoves ? combineSticks(inputs[0], inputs[1], next.a.heading) : null;
     const headingB = step < bMoves ? combineSticks(inputs[2], inputs[3], next.b.heading) : null;
-    next = stepSnakeMovement(next, [nextSnakeMove(next.a, headingA), nextSnakeMove(next.b, headingB)], random);
+    next = stepSnakeMovement(next, [nextSnakeMove(next.a, headingA), nextSnakeMove(next.b, headingB)], random, wallRespawn);
     events.push(...next.stepEvents);
   }
   const stepped = { ...next, stepEvents: events };
-  return crates ? advanceLuckyBox(stepped, COLUMNS, ROWS, random) : stepped;
+  if (crates) return placeWaitingSnakes(advanceLuckyBox(stepped, COLUMNS, ROWS, random));
+  return wallRespawn ? placeWaitingSnakes({ ...stepped, a: thaw(stepped.a), b: thaw(stepped.b) }) : stepped;
 }

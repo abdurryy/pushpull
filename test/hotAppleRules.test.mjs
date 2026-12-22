@@ -90,7 +90,7 @@ test("wind waits until a later fifth tick after a crash drop or idle drop", func
     assert.deepEqual(dropped, mode.step(round, { inputs, random, tick: 5 }));
     assert.equal(dropped.carrier, null);
     assert.deepEqual(dropped.apple, apple);
-    assert.deepEqual(dropped.holds, base.holds);
+    assert.deepEqual(dropped.holds, { ...base.holds, a: inputs === idle ? 10 : 0 });
     const later = mode.step(dropped, { inputs: idle, weather, tick: 10 });
     assert.deepEqual(later.apple, { x: apple.x + 1, y: apple.y });
   }

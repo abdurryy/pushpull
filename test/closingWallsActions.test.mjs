@@ -34,7 +34,9 @@ function step(round, inputs, tick, actions = []) {
 
 test("Tuck tail removes one segment before movement, saving a tail still outside", function () {
   const round = board();
-  assert.equal(step(round, inward, closingTick).outcome, "b");
+  const hit = step(round, inward, closingTick);
+  assert.equal(hit.outcome, null);
+  assert.equal(hit.a.frozenTicks, 3);
   const { accepted, state } = advance(round, inward, [press(TUCK_TAIL)]);
   assert.deepEqual(accepted.map(event => event.actionId), [TUCK_TAIL]);
   assert.equal(state.a[0].charges, 0);
