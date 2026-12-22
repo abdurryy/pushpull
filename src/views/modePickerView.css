@@ -232,9 +232,11 @@
 }
 
 /* A phone or tablet can open this page from a shared link. Below 56rem wide the list column leaves too little room
-   for the board and the controls (#624), and a short phone held sideways has no height to spare, so the list and the
-   picked mode stack and the page scrolls. A laptop host window (1024px and wider) or a TV never matches this rule. */
-@media (max-width: 56rem), (max-height: 30rem) {
+   for the board and the controls (#624). Below 37.5rem (600px) high, at any width, the rail and the eight mode rows
+   (each at least --hit-min tall) don't fit in the card, so a phone held sideways or a short laptop window stacks too
+   (#626). In both cases the list and the picked mode stack and the page scrolls. A laptop window of 600px or more
+   high, or a TV, keeps two columns. */
+@media (max-width: 56rem), (height < 37.5rem) {
   .mode-picker {
     height: auto;
     min-height: 100svh;
