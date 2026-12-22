@@ -1,0 +1,49 @@
+/* View styles: the event pill, one dark line with a round icon in the acting team's colour (#616).
+   Sizes in em follow the TV text, so the pill keeps its proportions on every screen. */
+.event-pill {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: .25em 1em .25em .25em;
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: calc(var(--tv-text) * 1.17);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  animation: event-pill-in var(--duration) var(--ease-out);
+}
+
+.event-pill-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: var(--radius-round);
+}
+
+.event-pill-icon-a {
+  background: var(--color-team-a);
+  color: var(--color-team-a-ink);
+}
+
+.event-pill-icon-b {
+  background: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
+
+@keyframes event-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(-25%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-pill { animation: none; }
+}

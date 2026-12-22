@@ -35,7 +35,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await grip.press("Enter");
       await grip.locator('[data-feedback="confirmed"]').waitFor();
       await teammateGrip.locator('[data-feedback="confirmed"]').waitFor();
-      await host.getByRole("list", { name: "Latest events" }).getByText("A · Steady grip", { exact: true }).waitFor();
+      await host.getByRole("status", { name: "Latest event" }).getByText("Team A used Steady grip", { exact: true }).waitFor();
       await grip.and(caller.locator('[data-action-state="spent"]')).waitFor();
     } finally {
       await Promise.all([caller.mouse.up(), partner.mouse.up()]);

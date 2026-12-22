@@ -35,12 +35,12 @@ test("the five checkpoints are mirrored and a fresh round uses the shared starti
 });
 
 test("future checkpoints never count, and an ordered course ends the round once", function () {
-  let round = { ...createCheckpointRound({ a: 2, b: 1 }, () => 0), a: snakeAt(7, 3, "up") };
+  let round = { ...createCheckpointRound({ a: 2, b: 1 }, () => 0), a: snakeAt(5, 3, "up") };
   round = stepCheckpointRound(round, ["up", "up", null, null]);
   assert.equal(round.progress.a, 0);
 
-  round = { ...round, a: snakeAt(4, 6) };
-  for (const [direction, steps] of [["right", 3], ["up", 4], ["right", 2], ["down", 6], ["left", 4]]) {
+  round = { ...round, a: snakeAt(3, 4) };
+  for (const [direction, steps] of [["right", 2], ["up", 2], ["right", 1], ["down", 4], ["left", 4]]) {
     for (let index = 0; index < steps; index += 1) {
       round = stepCheckpointRound(round, [direction, direction, null, null]);
     }
@@ -54,7 +54,7 @@ test("future checkpoints never count, and an ordered course ends the round once"
 
 test("simultaneous finishes tie, and opposite inputs cancel at the last checkpoint", function () {
   const round = {
-    ...createCheckpointRound(undefined, () => 0), a: snakeAt(4, 8), b: snakeAt(19, 8, "left"),
+    ...createCheckpointRound(undefined, () => 0), a: snakeAt(1, 6), b: snakeAt(14, 6, "left"),
     progress: { a: 4, b: 4 },
   };
   const tied = stepCheckpointRound(round, ["right", "right", "left", "left"]);

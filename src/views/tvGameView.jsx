@@ -1,125 +1,35 @@
-// View: the room game on the TV. During play it shows only a one-row rail on top and the board under it (#137).
+// View: the room game on the TV. The board fills the screen, and the scoreboard, the event pill and Pause float on it (#616).
 import { useEffect } from "react";
 import { Navigate } from "react-router-dom";
 import { GameBoard } from "./gameBoard.jsx";
 import { Countdown } from "./countdown.jsx";
+import { EventPill } from "./eventPill.jsx";
 import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
-import { TeamChip } from "./teamChip.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
-import { formatTime } from "./scoreBar.jsx";
-import { ScoreCell, scoreState } from "./scoreCell.jsx";
+import { TvScoreboard } from "./tvScoreboard.jsx";
+import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
-import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
+import { overlayPlace, visibleCells } from "./overlayPlace.js";
+import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
-// The feed shows the newest few events. Older chips fade, so the eye goes to the newest one first.
-const FEED_SIZE = 4;
+// The columns and row each floating control covers, with room for its widest text.
+const SCOREBOARD_AREA = { left: 2, right: 13, row: 0 };
+const CONTROLS_AREA = { left: 14, right: 15, row: 0 };
+const NEWS_AREA = { left: 5, right: 10, row: 1 };
 
-// Short names for the Lucky Box outcomes, so a feed chip stays one short line ("B · Lucky box: swap").
-const luckyVerbs = {
-  growth: "growth",
-  shrink: "shrink",
-  steal: "heist",
-  snip: "snip",
-  swap: "swap",
-  bonusApple: "triple bite",
-  freeze: "freeze",
-  appleDelivery: "apple delivery",
-};
-
-// The words of one feed chip, or null for events the feed leaves out (sounds, round start, teamwork moments).
-function feedVerb(event, actions) {
-  if (event.outcome === "refill") return "Crate: " + event.label;
-  if (event.outcome) return "Lucky box: " + (luckyVerbs[event.outcome] ?? event.outcome);
-  if (event.actionId) {
-    const action = actions.find(function sameActionCB(candidate) { return candidate.id === event.actionId; });
-    if (!action) return null;
-    if (event.kind === "action-miss") return action.label + " missed";
-    if (event.kind === "action-clash") return action.label + " clash";
-    return action.label;
-  }
-  if (event.kind === "eat") return "Apple";
-  if (event.kind === "crash") return "Crash";
-  return null;
-}
-
-// The newest team events first, each with the team and a short verb.
-function feedItems(events, actions) {
-  const items = [];
-  for (const event of [...events].reverse()) {
-    const verb = event.team && feedVerb(event, actions);
-    if (verb) items.push({ id: event.id, team: event.team, verb });
-    if (items.length === FEED_SIZE) break;
-  }
-  return items;
-}
-
-function renderFeedItemCB(item, index) {
-  return (
-    <li key={item.id} className={"tv-game-feed-item " + (index === 0 ? "tv-game-feed-new" : "tv-game-feed-old")}>
-      <TeamChip team={item.team}>{item.team.toUpperCase()} · {item.verb}</TeamChip>
-    </li>
-  );
-}
-
-// One action slot: its icon and how many charges are left. A used action is crossed out, not only greyed.
-function renderChargeCB(slot) {
-  const used = slot.state === "spent";
-  const waiting = slot.state === "cooldown";
-  const label = slot.label + (used ? ", used" : ", " + slot.charges + " left" + (waiting ? ", cooling down" : ""));
-  return (
-    <li key={slot.id} className={"tv-game-charge" + (used ? " tv-game-charge-used" : "") + (waiting ? " tv-game-charge-waiting" : "")}
-      aria-label={label}>
-      <span className="icon" translate="no" aria-hidden="true">{slot.icon}</span>
-      {slot.charges > 1 && <span className="numbers" aria-hidden="true">{slot.charges}</span>}
-    </li>
-  );
-}
-
-// In Sync (#87): why a team's snake is standing still, in words the room can read.
+// Why a team's snake is missing after a wall crash (#550) or standing still in In Sync (#87), in words the room can read.
 const stopCopy = {
   "waiting-for-spawn": "Waiting for a clear start.",
   "one-idle": "One player is idle.",
-  "different-directions": "Sticks point different ways.",
+  "different-directions": "Different directions.",
 };
-
-// A lasting action state (#272): its icon and a word or two, beside the team's charges.
-function renderActionStateCB(actionState) {
-  return (
-    <span key={actionState.text} className="tv-game-progress tv-game-action-state">
-      <span className="icon" translate="no" aria-hidden="true">{actionState.icon}</span>{actionState.text}
-    </span>
-  );
-}
-
-// Beside the team chip: the score's state. Under it: action charges, race progress, steering stops and lasting actions.
-function TeamCell({ team, score, state, slots, progress, heldSeconds, stopped, actionStates }) {
-  return (
-    <div className={"tv-game-team tv-game-team-" + team}>
-      <div className="tv-game-team-name">
-        <div className="tv-game-team-title">
-          <TeamChip team={team} />
-          {state && <span>{state}</span>}
-        </div>
-        <div className="tv-game-team-detail">
-          {slots?.length > 0 && <ul className="tv-game-charges" aria-label={"Team " + team.toUpperCase() + " actions"}>{slots.map(renderChargeCB)}</ul>}
-          {progress && <span key={progress} className="tv-game-progress numbers">{progress}</span>}
-          {/* No key: the total changes every tick, so it shouldn't pop. */}
-          {heldSeconds !== undefined && <span className="tv-game-progress numbers">{heldText(heldSeconds)}</span>}
-          {stopped && <span className="tv-game-progress" role="status">{stopped}</span>}
-          {actionStates?.map(renderActionStateCB)}
-        </div>
-      </div>
-      <ScoreCell team={team} score={score} />
-    </div>
-  );
-}
 
 function raceProgress(props, team) {
   const counts = props.checkpointProgress ?? props.pickups;
@@ -129,42 +39,44 @@ function raceProgress(props, team) {
 }
 
 function nameForSeat(players, team, seat) {
-  return players?.[team]?.[seat]?.name || "Player " + (seat + 1);
+  const characters = Array.from(players?.[team]?.[seat]?.name || "Player " + (seat + 1));
+  return characters.length > 12 ? characters.slice(0, 11).join("") + "…" : characters.join("");
 }
 
 function boardFlipCues(cue, players) {
   return Object.entries(cue ?? {}).flatMap(function labelCB([team, { activeSeat, warningSeat, warningSeconds }]) {
     const seat = warningSeat ?? activeSeat;
     if (seat === null) return [];
-    const characters = Array.from(nameForSeat(players, team, seat));
-    const name = characters.length > 12 ? characters.slice(0, 11).join("") + "…" : characters.join("");
-    const text = "↔↕ " + name + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
+    const text = "↔↕ " + nameForSeat(players, team, seat) + (warningSeat === null ? " reversed" : " in " + warningSeconds + "s");
     return [{ team, text }];
   });
 }
 
-function SwitcherooStatus({ cue, players }) {
-  return (
-    <div className="tv-game-flips">
-      {Object.entries(cue).map(function teamCueCB([team, { activeSeat, warningSeat, warningSeconds }]) {
-        return (
-          <div key={team} className={"tv-game-flip tv-game-flip-" + team}
-            role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>
-            <span className="tv-game-flip-active">
-              {activeSeat === null ? "Normal steering" : (
-                <><span className="tv-game-flipped-name">{nameForSeat(players, team, activeSeat)}</span> · all directions reversed</>
-              )}
-            </span>
-            {warningSeat !== null && (
-              <span className="tv-game-flip-warning">
-                <span className="tv-game-flipped-name">{nameForSeat(players, team, warningSeat)}</span> flips in <span className="numbers">{warningSeconds}s</span> ↔↕
-              </span>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+// Switcheroo: whose steering is reversed, or who is next. The warning comes first, because it is what to prepare for.
+function flipText(props, team) {
+  const { activeSeat, warningSeat, warningSeconds } = props.switcherooCue[team];
+  const [passed] = teamActionStates(props.round, props.switcherooCue, team);
+  if (warningSeat !== null) {
+    const name = nameForSeat(props.teams, team, warningSeat);
+    return (passed ? passed.text + " · " + name + " in " : name + " flips in ") + warningSeconds + "s";
+  }
+  return activeSeat === null ? "Normal steering" : nameForSeat(props.teams, team, activeSeat) + " · reversed";
+}
+
+// The one line under a team's side of the scoreboard: the match state between rounds, the mode's own count during play.
+function teamStatus(props, score, team) {
+  if (!props.playing) return scoreState(score, team, props.winsNeeded);
+  const stopReason = props.teamStopReasons?.[team];
+  // A team without a snake on the board needs to know why before anything the mode counts.
+  if (stopReason === "waiting-for-spawn") return <span role="status">{stopCopy[stopReason]}</span>;
+  if (props.switcherooCue) {
+    return <span role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>{flipText(props, team)}</span>;
+  }
+  // Closing Walls: the countdown stands on both sides, so the pill stays free for the calls made during it.
+  if (props.round.wallWarning) return <span className="numbers">{wallText(props.round, props.tickMs)}</span>;
+  if (props.appleHold) return <span className="numbers">{heldText(props.appleHold.seconds[team])}</span>;
+  const stopped = stopCopy[stopReason];
+  return stopped ? <span role="status">{stopped}</span> : raceProgress(props, team);
 }
 
 function roundText(roundNumber, bestOf) {
@@ -172,18 +84,15 @@ function roundText(roundNumber, bestOf) {
   return bestOf && roundNumber <= bestOf ? "Round " + roundNumber + " of " + bestOf : "Round " + roundNumber;
 }
 
-// Weather is only named when it changes play. Clear weather changes nothing, so the rail leaves it out.
-function playWeather(weather) {
-  if (!weather?.wet && !weather?.wind && !weather?.night) return [];
-  return weatherParts(weather);
+function readySlotCB(action) {
+  return { ...action, charges: action.charges ?? 1, state: "ready" };
 }
 
-function renderConditionCB(part) {
-  return (
-    <span key={part.icon} className="tv-game-condition">
-      <span className="icon" translate="no" aria-hidden="true">{part.icon}</span>{part.text}
-    </span>
-  );
+// Before the round starts there are no charges yet, so the mode's actions show as ready and the bar keeps its size.
+function scoreboardSlots(props) {
+  if (props.actionSlots) return props.actionSlots;
+  const ready = props.playing ? [] : props.modeActions.map(readySlotCB);
+  return { a: ready, b: ready };
 }
 
 export function TvGameView(props) {
@@ -200,7 +109,6 @@ export function TvGameView(props) {
   const holdLabel = appleHoldLabel(props.appleHold);
   const seconds = props.interrupted ? null : props.seconds;
   const warning = seconds !== null && seconds <= WARNING_SECONDS && playing && !props.matchPaused;
-  const feed = playing ? feedItems(props.events, props.modeActions) : [];
 
   if (props.ballot && !props.reconnecting) {
     return (
@@ -210,7 +118,7 @@ export function TvGameView(props) {
     );
   }
 
-  // What the room needs to read now, in the feed's place: a problem, the vote, or how to start.
+  // What the room needs to read now, in the event pill's place: a problem, the vote, or how to start.
   function renderMessage() {
     if (props.reconnecting && !props.interrupted) return <StatusMessage kind="waiting">Reconnecting to the room…</StatusMessage>;
     if (props.roomError) return <StatusMessage kind="error">{props.roomError}</StatusMessage>;
@@ -225,95 +133,88 @@ export function TvGameView(props) {
   }
 
   const message = renderMessage();
-  const walls = wallText(round, props.tickMs);
-  const conditions = playing ? playWeather(props.weather).map(renderConditionCB) : [];
+  const cells = playing ? visibleCells(props) : [];
+  function placeOf(area) { return " tv-game-at-" + overlayPlace(cells, area, props.rows); }
+
+  function renderNews() {
+    if (message) return message;
+    return playing && <EventPill events={props.events} actions={props.modeActions} />;
+  }
+
+  // During play only Pause floats on the board. The sound button comes with the pause and between rounds.
+  const showSound = !playing || props.matchPaused || !props.canPause;
 
   const board = (
-    <main className="tv-game">
+    <main className="tv-game" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
       <MusicTrack name={musicFor(playing, round)} intensity={playing && props.seconds <= WARNING_SECONDS ? 1 : 0} muted={!props.soundOn} />
       <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
-      <header className="tv-game-rail">
-        <TeamCell team="a" score={score.a} state={scoreState(score, "a", props.winsNeeded)} slots={props.actionSlots?.a} progress={raceProgress(props, "a")}
-          heldSeconds={props.appleHold?.seconds.a}
-          stopped={playing && stopCopy[props.teamStopReasons?.a]}
-          actionStates={playing ? teamActionStates(round, props.switcherooCue, "a") : []} />
-        <div className="tv-game-news">
-          {message ?? (feed.length > 0 && <ol className="tv-game-feed" aria-label="Latest events">{feed.map(renderFeedItemCB)}</ol>)}
+      <div className="tv-game-arena">
+        <GameBoard
+          columns={props.columns}
+          rows={props.rows}
+          snakes={props.snakes}
+          apples={props.apples}
+          appleHold={props.appleHold}
+          checkpoints={props.checkpoints}
+          box={props.box}
+          effects={props.events}
+          flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
+          inputs={playing ? props.inputs : {}}
+          inputPlayers={props.teams}
+          weather={playing ? props.weather : null}
+          safeArea={round?.safeArea}
+          nextSafeArea={round?.wallWarning?.area}
+          tickMs={props.tickMs}
+          label={[boardLabel(props.snakes, props.box), holdLabel, wallText(round, props.tickMs)].filter(Boolean).join(". ")}
+        />
+        {!playing && !round?.outcome && !props.interrupted && (
+          <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
+            {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+            {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
+          </ModeIntro>
+        )}
+        {props.interrupted && (
+          <div className="tv-game-overlay">
+            <StatusMessage kind="waiting">
+              The TV lost its connection. The round ended without a point. Reconnecting…
+            </StatusMessage>
+          </div>
+        )}
+        {round?.outcome && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+        {props.matchPaused && !props.reconnecting ? (
+          <div className="tv-game-overlay tv-game-pause">
+            <StatusMessage kind="waiting">
+              {props.pauseRequest === "paused" ? "Pausing match…" :
+                props.pauseRequest === "playing" ? "Resuming match…" : "Match paused"}
+            </StatusMessage>
+          </div>
+        ) : <Countdown value={props.countdown} />}
+      </div>
+      <header>
+        <div className={"tv-game-float tv-game-score" + placeOf(SCOREBOARD_AREA)}>
+          <TvScoreboard
+            score={score}
+            slots={scoreboardSlots(props)}
+            status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
+            title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
+            seconds={seconds}
+            warning={warning}
+          />
         </div>
-        <div className="tv-game-clock">
-          <span className="tv-game-round">{roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}</span>
-          {seconds !== null && (
-            <span key={warning ? seconds : "calm"} className={"tv-game-timer numbers" + (warning ? " tv-game-warning" : "")}
-              role="timer">
-              {formatTime(seconds)}
-            </span>
-          )}
-        </div>
-        <div className="tv-game-conditions">
-          {conditions}
-          {walls && <span className="tv-game-condition tv-game-walls" role={round.wallWarning ? "timer" : undefined}>{walls}</span>}
-        </div>
-        <TeamCell team="b" score={score.b} state={scoreState(score, "b", props.winsNeeded)} slots={props.actionSlots?.b} progress={raceProgress(props, "b")}
-          heldSeconds={props.appleHold?.seconds.b}
-          stopped={playing && stopCopy[props.teamStopReasons?.b]}
-          actionStates={playing ? teamActionStates(round, props.switcherooCue, "b") : []} />
-        <div className="tv-game-controls">
+        <div className={"tv-game-float tv-game-news" + placeOf(NEWS_AREA)}>{renderNews()}</div>
+        <div className={"tv-game-float tv-game-controls" + placeOf(CONTROLS_AREA)}>
           {props.canPause && (
-            <button type="button" className={props.matchPaused ? "button" : "button button-secondary"}
+            <button type="button" className="button"
+              aria-label={props.matchPaused ? "Resume match" : "Pause match"}
               disabled={Boolean(props.pauseRequest)} aria-busy={Boolean(props.pauseRequest)}
               onClick={props.matchPaused ? props.onResume : props.onPause}>
-              {props.matchPaused ? "Resume match" : "Pause match"}
+              <span className="icon" translate="no" aria-hidden="true">{props.matchPaused ? "play_arrow" : "pause"}</span>
+              {props.matchPaused ? "Resume" : "Pause"}
             </button>
           )}
-          <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
+          {showSound && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
         </div>
-        {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
       </header>
-      {/* The space the board may fill: the board takes the largest size of its shape that fits (tvGameView.css). */}
-      <div className="tv-game-board-space" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
-        <div className="tv-game-arena">
-          <GameBoard
-            columns={props.columns}
-            rows={props.rows}
-            snakes={props.snakes}
-            apples={props.apples}
-            appleHold={props.appleHold}
-            checkpoints={props.checkpoints}
-            box={props.box}
-            effects={props.events}
-            flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
-            inputs={playing ? props.inputs : {}}
-            inputPlayers={props.teams}
-            weather={playing ? props.weather : null}
-            safeArea={round?.safeArea}
-            nextSafeArea={round?.wallWarning?.area}
-            tickMs={props.tickMs}
-            label={[boardLabel(props.snakes, props.box), holdLabel].filter(Boolean).join(". ")}
-          />
-          {!playing && !round?.outcome && !props.interrupted && (
-            <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
-              {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
-              {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
-            </ModeIntro>
-          )}
-          {props.interrupted && (
-            <div className="tv-game-overlay">
-              <StatusMessage kind="waiting">
-                The TV lost its connection. The round ended without a point. Reconnecting…
-              </StatusMessage>
-            </div>
-          )}
-          {round?.outcome && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
-          {props.matchPaused && !props.reconnecting ? (
-            <div className="tv-game-overlay tv-game-pause">
-              <StatusMessage kind="waiting">
-                {props.pauseRequest === "paused" ? "Pausing match…" :
-                  props.pauseRequest === "playing" ? "Resuming match…" : "Match paused"}
-              </StatusMessage>
-            </div>
-          ) : <Countdown value={props.countdown} />}
-        </div>
-      </div>
     </main>
   );
   return (

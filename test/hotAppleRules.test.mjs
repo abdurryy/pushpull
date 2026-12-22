@@ -98,13 +98,13 @@ test("wind waits until a later fifth tick after a crash drop or idle drop", func
 
 test("rounds last 90 seconds and holding never ends one early", function () {
   assert.equal(getRoundMode(HOT_APPLE).seconds, 90);
-  const round = { ...createHotAppleRound({ a: 2, b: 1 }), a: snake(1, 6), b: snake(20, 1), apple: { x: 2, y: 6 } };
+  const round = { ...createHotAppleRound({ a: 2, b: 1 }), a: snake(1, 6), b: snake(14, 1), apple: { x: 2, y: 6 } };
   const picked = carry(round, 1);
   assert.equal(picked.carrier, "a");
   assert.equal(picked.apple, null);
   assert.deepEqual(picked.holds, { a: 0, b: 0 });
-  const held = carry(picked, 18);
-  assert.deepEqual(held.holds, { a: 18, b: 0 });
+  const held = carry(picked, 12);
+  assert.deepEqual(held.holds, { a: 12, b: 0 });
   assert.equal(held.outcome, null);
   assert.deepEqual(held.score, { a: 2, b: 1 });
 });

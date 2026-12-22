@@ -1,6 +1,6 @@
 // Browser regression: In Sync's steering and actions, followed by a voted change of mode in the same room.
 import assert from "node:assert/strict";
-import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
+import { finishLengthRound, releaseSnake, stopSnakeAt, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { DOUBLE_SNAKE } from "../../src/model/roundModes.js";
 import { ECHO_STEP, UNISON } from "../../src/model/inSyncRules.js";
 import { waitForActionState } from "./actionChecks.mjs";
@@ -11,7 +11,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
   const [first, second, third, fourth] = phones;
   const echo = first.getByRole("button", { name: "Echo step", exact: true });
   const unison = phone => phone.getByRole("button", { name: "Unison", exact: true });
-  const feed = host.getByRole("list", { name: "Latest events" });
+  const pill = host.getByRole("status", { name: "Latest event" });
   let firstRoundId;
   let roster;
 
@@ -50,6 +50,8 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
           if (kind !== actionId || !actionIds.includes(actionId) || Object.hasOwn(window.inSyncMoves, actionId)) continue;
           window.inSyncMoves[actionId] = { team, cells: Math.abs(current[team].x - previous[team].x)
             + Math.abs(current[team].y - previous[team].y) };
+          // Both snakes start on the same row, so stop here before held sticks can drive them into each other.
+          demoModel.round[team].frozenTicks = 100;
         }
         previous = current;
       });
@@ -67,7 +69,7 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
 
       await holdStick(second, "up");
       await waitForRoomSticks(host, ["right", "up", null, null]);
-      await host.getByText("Sticks point different ways.", { exact: true }).waitFor();
+      await host.getByText("Different directions.", { exact: true }).waitFor();
       await checkStopped();
 
       await second.mouse.up();
@@ -76,12 +78,13 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       const startX = await host.evaluate(() => window.readInSync().a.x);
       await host.waitForFunction(x => window.readInSync().a.x > x, startX);
       await echo.press("Enter");
-      await waitForSlot("a", 0, "spent");
-      await feed.getByText("A · Echo step", { exact: true }).waitFor();
+      await Promise.all([waitForSlot("a", 0, "spent"), pill.getByText("Team A used Echo step", { exact: true }).waitFor()]);
     } finally {
       await Promise.all([first.mouse.up(), second.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
+    await stopSnakeAt(host, "b");
+    await releaseSnake(host, "a");
     await checkStopped();
   });
 
@@ -90,12 +93,14 @@ export async function playInSync({ host, phones, step, holdStick, waitForRoomSti
       await Promise.all([holdStick(third, "left"), holdStick(fourth, "left")]);
       await waitForRoomSticks(host, [null, null, "left", "left"]);
       await Promise.all([unison(third).press("Enter"), unison(fourth).press("Enter")]);
-      await waitForSlot("b", 1, "spent");
-      await feed.getByText("B · Unison", { exact: true }).waitFor();
+      await waitForSlot("b", 1, "pending");
+      await releaseSnake(host, "b");
+      await Promise.all([waitForSlot("b", 1, "spent"), pill.getByText("Team B used Unison", { exact: true }).waitFor()]);
     } finally {
       await Promise.all([third.mouse.up(), fourth.mouse.up()]);
     }
     await waitForRoomSticks(host, neutral);
+    await releaseSnake(host, "b");
     const moves = await host.evaluate(() => window.inSyncMoves);
     assert.deepEqual(moves, {
       [ECHO_STEP]: { team: "a", cells: 2 },

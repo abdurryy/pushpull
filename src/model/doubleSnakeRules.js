@@ -3,7 +3,7 @@ import { COLUMNS, ROWS, directions, startingSnakes } from "./boardGrid.js";
 import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 
-export { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X, directions, startingSnakes } from "./boardGrid.js";
+export { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X, directions, startingSnakes } from "./boardGrid.js";
 
 // The shared tick gives both teammates time to agree on each turn (#369, #547).
 export const TICK_MS = 400;
@@ -143,7 +143,9 @@ export function stepSnakeMovement(round, [moveA, moveB], random, wallRespawn = f
   if ((a.ate && !causes.a) || (b.ate && !causes.b)) {
     const team = a.ate && !causes.a ? "a" : "b";
     next.apple = spawnApple(next, random);
-    next.stepEvents.push({ kind: "eat", team, ...next[team].body[0] });
+    // The amount is what the TV announces: one tile, or three after a triple bite.
+    const amount = snakeLength(next[team]) - snakeLength(round[team]);
+    next.stepEvents.push({ kind: "eat", team, ...next[team].body[0], amount });
   }
 
   if (next.box) {

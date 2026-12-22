@@ -1,7 +1,7 @@
 // Model regressions: apply wall recovery through the modes used by the demo and hosted rooms.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COLUMNS, ROWS, startingSnakes } from "../src/model/boardGrid.js";
+import { COLUMNS, ROWS, START_ROW, startingSnakes } from "../src/model/boardGrid.js";
 import { openLuckyBox } from "../src/model/luckyBoxRules.js";
 import { advanceRoundActions, keyboardTeamSeats, startRoundActions } from "../src/model/roundActions.js";
 import { getRoundMode, listRoundModes } from "../src/model/roundModes.js";
@@ -32,7 +32,7 @@ test("both wall crashes on one tick respawn and leave the match score alone", fu
   const mode = getRoundMode("double-snake");
   const round = mode.setup(undefined, random);
   const a = { heading: "up", body: [{ x: 4, y: 0 }, { x: 4, y: 1 }] };
-  const b = { heading: "up", body: [{ x: 19, y: 0 }, { x: 19, y: 1 }] };
+  const b = { heading: "up", body: [{ x: 11, y: 0 }, { x: 11, y: 1 }] };
   const next = mode.step({ ...round, a, b }, { inputs: ["up", "up", "up", "up"], random, tick: 1 });
   assert.equal(next.outcome, null);
   assert.deepEqual(next.score, { a: 0, b: 0 });
@@ -44,7 +44,7 @@ test("a blocked team waits, cannot trigger an action, and moves after three full
   const mode = getRoundMode("double-snake");
   const round = mode.setup(undefined, random);
   const a = { heading: "up", body: [{ x: 2, y: 0 }, { x: 2, y: 1 }, { x: 2, y: 2 }] };
-  const b = { heading: "up", body: Array.from({ length: ROWS }, (_, y) => ({ x: 4, y })) };
+  const b = { heading: "up", body: Array.from({ length: ROWS }, (_, y) => ({ x: start.a.body[0].x, y })) };
   let next = mode.step({ ...round, a, b }, { inputs: up, random, tick: 1 });
   assert.deepEqual(next.a.body, []);
   assert.equal(next.a.waitingForSpawn, true);
@@ -68,18 +68,18 @@ test("a blocked team waits, cannot trigger an action, and moves after three full
     assert.deepEqual(next.a.body, start.a.body);
   }
   next = mode.step(next, { inputs: up, random, tick: 7 });
-  assert.deepEqual(next.a.body[0], { x: 4, y: 5 });
+  assert.deepEqual(next.a.body[0], { x: start.a.body[0].x, y: START_ROW - 1 });
 });
 
 test("a contraction clears a trapped tail and places it inside the current safe area", function () {
   const mode = getRoundMode("closing-walls");
   const round = mode.setup(undefined, random);
   round.a = { heading: "right", body: [{ x: 4, y: 4 }, { x: 3, y: 4 }, { x: 2, y: 4 }] };
-  round.safeArea = { left: 2, right: 21, top: 2, bottom: 9 };
+  round.safeArea = { left: 1, right: 14, top: 1, bottom: 7 };
   const next = mode.step(round, { inputs: idle, random, tick: round.nextShrinkAt });
   assert.equal(next.outcome, null);
-  assert.deepEqual(next.a.body, [{ x: 5, y: 6 }, { x: 4, y: 6 }, { x: 3, y: 6 }]);
-  assert.deepEqual(next.safeArea, { left: 3, right: 20, top: 3, bottom: 8 });
+  assert.deepEqual(next.a.body, [{ x: 4, y: 4 }, { x: 3, y: 4 }, { x: 2, y: 4 }]);
+  assert.deepEqual(next.safeArea, { left: 2, right: 13, top: 2, bottom: 6 });
   assert.equal(next.nextShrinkAt, null);
 });
 

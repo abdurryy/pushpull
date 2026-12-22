@@ -11,6 +11,26 @@ export async function waitForWallRespawn(page, team) {
   }, team);
 }
 
+// Freezes a snake when its head reaches a cell, so it stays there however long the phones take to let go.
+// Leave out x or y to match a whole column or row, or both to stop it where it is.
+export async function stopSnakeAt(page, team, cell = {}) {
+  await page.evaluate(async () => {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    window.stopSnakeGame = demoModel;
+  });
+  await page.waitForFunction(({ side, target }) => {
+    const snake = window.stopSnakeGame.round[side];
+    const head = snake.body[0];
+    if (!head || (target.x ?? head.x) !== head.x || (target.y ?? head.y) !== head.y) return false;
+    snake.frozenTicks = 100;
+    return true;
+  }, { side: team, target: cell });
+}
+
+export function releaseSnake(page, team) {
+  return page.evaluate(side => { window.stopSnakeGame.round[side].frozenTicks = 0; }, team);
+}
+
 export async function finishLengthRound(page, winner) {
   await page.evaluate(async side => {
     const { demoModel } = await import("/src/model/DemoModel.js");

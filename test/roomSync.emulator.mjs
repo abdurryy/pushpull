@@ -10,7 +10,7 @@ import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectMatchPause, connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
-import { COLUMNS, ROWS, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
+import { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, roundVoteChoices, WRAPAROUND } from "../src/model/roundModes.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { openVote } from "../src/model/roomVoting.js";
@@ -577,18 +577,18 @@ async function checkRoundActions() {
     phones[2].model.pressButton("shed");
     await eventually(() => currentPresses().length === 4);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
-    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 2, y: 5 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: START_ROW });
+    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 2, y: START_ROW - 1 });
     assert.equal(game.round.b.body.length, 2);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[2]?.state === "spent"
       && phone.model.liveRoundActions.b[1]?.state === "spent"));
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: 6 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: START_ROW });
     phones[1].model.setStick("right");
     await eventually(() => host.model.steering.join() === "right,right,up,up");
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: 6 });
+    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: START_ROW });
     assert.equal(game.events.filter(event => event.actionId === "dash").length, 2);
     runInAction(() => { game.deadline = 0; });
     game.tick();
@@ -749,7 +749,7 @@ async function checkWraparoundActions() {
 
     // Move Team B off Team A's starting row, then steer each caller to its seam.
     await steer(null, null, "up", "up");
-    for (let tick = 0; tick < 6; tick += 1) game.tick();
+    for (let tick = 0; tick < START_ROW; tick += 1) game.tick();
     await steer("right", "right", null, null);
     for (let tick = TEAM_A_START_X; tick < COLUMNS - 1; tick += 1) game.tick();
     await steer("right", "left", null, null);
@@ -763,7 +763,7 @@ async function checkWraparoundActions() {
     controllers[2].setActionHeld(SLIPSTREAM, true);
     await eventually(() => host.model.roundActionPresses.some(press => press.actionId === SLIPSTREAM));
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: 0, y: 5 });
+    assert.deepEqual(game.round.a.body[0], { x: 0, y: START_ROW - 1 });
     assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X, y: ROWS - 2 });
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"
       && phone.model.liveRoundActions?.b[1]?.state === "spent" && phone.model.actionFeedback.length === 1));

@@ -23,8 +23,8 @@ function makeRound() {
   };
 }
 
-test("the board is 24 × 12 and both snakes start mirrored, the same distance from their own wall", () => {
-  assert.deepEqual([COLUMNS, ROWS], [24, 12]);
+test("the board is 16 × 9 and both snakes start mirrored, the same distance from their own wall", () => {
+  assert.deepEqual([COLUMNS, ROWS], [16, 9]);
   const round = createRound(undefined, firstFreeCell);
   // Mirroring a cell across the board's middle turns Team A's snake into Team B's.
   const mirrored = round.a.body.map(({ x, y }) => ({ x: COLUMNS - 1 - x, y }));
@@ -129,7 +129,7 @@ test("two snakes crashing into different things in one tick each keep their own 
   const round = makeRound();
   // Team A drives into the right wall while Team B turns up into Team A's body.
   round.a = { heading: "right", body: [{ x: COLUMNS - 1, y: 6 }, { x: COLUMNS - 2, y: 6 }, { x: COLUMNS - 3, y: 6 }] };
-  round.b = { heading: "up", body: [{ x: COLUMNS - 2, y: 7 }, { x: COLUMNS - 2, y: 8 }, { x: COLUMNS - 2, y: 9 }] };
+  round.b = { heading: "up", body: [{ x: COLUMNS - 2, y: 7 }, { x: COLUMNS - 2, y: 8 }, { x: COLUMNS - 3, y: 8 }] };
   const next = stepRound(round, ["right", "right", "up", "up"], firstFreeCell);
 
   assert.equal(next.outcome, "tie");
@@ -144,7 +144,7 @@ test("eating an apple keeps the tail and puts a new apple on a free square", () 
 
   assert.deepEqual(next.a.body, [{ x: 5, y: 6 }, ...original.a.body]);
   assert.deepEqual(next.apple, { x: 0, y: 0 });
-  assert.deepEqual(next.stepEvents, [{ kind: "eat", team: "a", x: 5, y: 6 }]);
+  assert.deepEqual(next.stepEvents, [{ kind: "eat", team: "a", x: 5, y: 6, amount: 1 }]);
   assert.deepEqual(round, original);
 });
 
