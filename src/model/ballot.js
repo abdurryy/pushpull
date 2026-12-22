@@ -31,10 +31,6 @@ export function tallyBallot(round, votes = {}) {
   return { ...counts, allVoted: total === eligible.length };
 }
 
-export function ballotClosed(round, tally, now) {
-  return tally.allVoted || Boolean(round.rematchOf && now >= round.voteClosesAt);
-}
-
 export function ballotResult(round, votes) {
   const { allVoted, ...counts } = tallyBallot(round, votes);
   const highest = Math.max(...Object.values(counts));

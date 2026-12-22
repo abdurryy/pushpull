@@ -1227,22 +1227,19 @@ async function playRoom(browser, baseUrl, options) {
     await departingPhone.getByText("Waiting for the host to start the next match…", { exact: true }).waitFor();
 
     await rematch.and(host.locator(":enabled")).waitFor();
-    await rematch.evaluate(function pressTwiceACB(button) { button.click(); button.click(); });
-    await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "modeIntro");
-    assert.equal(await host.evaluate(() => window.roomModel.votedRound.number), 1);
-    await roundLabel(host, 1).waitFor();
-    await expectScore(host, 0, 0);
-    await Promise.all(phones.map(async function rematchIntroCB(phone) {
-      await phone.getByText("Round 1 · Double Snake. Steer at Go.", { exact: true })
-        .and(phone.locator(":visible")).waitFor();
-      assert.equal(await phone.evaluate(() => window.roomModel.liveMatch.phase), "modeIntro");
+    const pressTwice = { click() { return rematch.evaluate(function pressTwiceACB(button) { button.click(); button.click(); }); } };
+    await openTestBallot(host, phones, pressTwice, 0.99);
+    const winner = await voteInRematch(host, phones, "Double Snake");
+    await Promise.all([host, ...phones].map(function winnerCB(page) {
+      return page.getByText(new RegExp("^" + winner + " won the vote")).first().waitFor();
     }));
+    assert.equal(await host.evaluate(() => window.roomModel.votedRound.number), 1);
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
     }));
     await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
     await roundLabel(host, 1).waitFor();
-    await host.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
+    await host.getByRole("heading", { name: winner, exact: true }).waitFor();
     await expectScore(host, 0, 0);
     const replay = await host.evaluate(function readRematchACB(id) {
       return {
@@ -1312,6 +1309,26 @@ async function playRoom(browser, baseUrl, options) {
   });
   await closeRoom(host);
   console.log(`Room ${code} passed. Team B won 0–2, both TV reloads kept the room, and a fresh match started at 0–0.`);
+}
+
+// A rematch opens a fresh vote (#648). Waiting picks nothing, and the mode with two of the four votes wins.
+async function voteInRematch(host, phones, lastPlayed) {
+  const labels = await host.evaluate(() => window.roomModel.voteDisplay.choices.map(choice => choice.label));
+  assert.equal(new Set(labels).size, 3);
+  assert.ok(!labels.includes(lastPlayed), "The rematch vote leaves out " + lastPlayed);
+  await Promise.all([host, ...phones].map(function optionsCB(page) {
+    return Promise.all(labels.map(label => page.getByRole("region", { name: label + " votes", exact: true }).waitFor()));
+  }));
+  await captureJoinScreen(host, "rematch-vote-tv");
+  await captureJoinScreen(phones[0], "rematch-vote-phone");
+  await delay(2_500);
+  assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "voting", "Nothing starts without votes");
+  const picks = [labels[1], labels[1], labels[0], labels[2]];
+  await Promise.all(phones.map(function pickCB(phone, index) {
+    return phone.getByRole("region", { name: "Vote for a game mode" })
+      .getByRole("button", { name: picks[index], exact: true }).click();
+  }));
+  return labels[1];
 }
 
 async function checkOrchardRound(host, phones, baseUrl, checkFeedback) {

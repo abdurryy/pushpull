@@ -1,7 +1,7 @@
 // Model tests: ballot choices, eligible votes and closing conditions.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ballotClosed, ballotResult, chooseBallotModes, tallyBallot } from "../src/model/ballot.js";
+import { ballotResult, chooseBallotModes, tallyBallot } from "../src/model/ballot.js";
 
 const ballot = {
   choices: { first: "double-snake", second: "orchard-sprint" },
@@ -27,13 +27,9 @@ test("unseated votes and abstentions never close a map ballot", function () {
   };
   const partial = tallyBallot(ballot, votes);
   assert.deepEqual(partial, { votesFirst: 1, votesSecond: 1, allVoted: false });
-  assert.equal(ballotClosed(ballot, partial, 7999), false);
-  assert.equal(ballotClosed(ballot, partial, 8000), false);
-  assert.equal(ballotClosed({ ...ballot, rematchOf: "previous-round" }, partial, 8000), true);
 
   const complete = tallyBallot(ballot, { ...votes, bo: { choice: "first" }, kim: { choice: "first" } });
   assert.deepEqual(complete, { votesFirst: 3, votesSecond: 1, allVoted: true });
-  assert.equal(ballotClosed(ballot, complete, 1000), true);
 });
 
 test("the larger count wins and a tie or no votes use the same pre-drawn choice", function () {

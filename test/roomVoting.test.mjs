@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  acceptVote, activeVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown,
+  acceptVote, activeVote, cancelVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown,
   startVotedPlay, updateVote, voteOutcome,
 } from "../src/model/roomVoting.js";
 
@@ -73,7 +73,7 @@ test("the accepted mode remains the same through countdown, play, and a fresh ro
   assert.equal(open(playing, "fresh", "new-connection").activeRoundId, "fresh");
 });
 
-test("a rematch restarts shared round numbering and keeps both start phases", function () {
+function openRematch() {
   const vote = open(null, "completed");
   const completed = {
     ...vote,
@@ -82,24 +82,50 @@ test("a rematch restarts shared round numbering and keeps both start phases", fu
       ...activeVote(vote), number: 3, bestOf: 5, matchComplete: true, voteResult: { modeId: "fixture" },
     } },
   };
-  const id = "rematch";
-  const rematch = openVote(completed, {
-    epoch, id, eligible, modeIds: [], now: 1_000, expiresAt, rematchOf: "completed",
+  return openVote(completed, {
+    epoch, id: "rematch", eligible, modeIds: ["wraparound", "hot-apple", "switcheroo"], now: 1_000, expiresAt,
+    tieBreakOrder: "second,first,third", rematchOf: "completed",
   });
+}
 
+test("a rematch opens a normal vote for round 1 and only starts with four fresh votes", function () {
+  const id = "rematch";
+  const rematch = openRematch();
   assert.equal(activeVote(rematch).number, 1);
   assert.equal(activeVote(rematch).bestOf, 5);
-  assert.deepEqual(activeVote(rematch).choices, { first: "fixture" });
+  assert.deepEqual(activeVote(rematch).choices, { first: "wraparound", second: "hot-apple", third: "switcheroo" });
   assert.equal(rematch.rounds.completed.number, 3);
 
-  const resolving = freezeVote(rematch, epoch, id, {}, 10_000);
-  const intro = acceptVote(resolving, { epoch, id, votes: {}, now: 10_000, expiresAt });
+  // Waiting never picks a mode, neither after the old 1.5 seconds nor with three votes in.
+  const { kim, ...threeVotes } = votes;
+  assert.equal(freezeVote(rematch, epoch, id, {}, 2_501), undefined);
+  assert.equal(freezeVote(rematch, epoch, id, threeVotes, 10_000), undefined);
+
+  const tied = { ...votes, kim: { choice: "first" } };
+  const resolving = freezeVote(rematch, epoch, id, tied, 10_000);
+  const intro = acceptVote(resolving, { epoch, id, votes: tied, now: 10_000, expiresAt });
   assert.equal(intro.phase, "modeIntro");
+  assert.equal(activeVote(intro).voteResult.modeId, "hot-apple");
   const countdown = startVotedCountdown(intro, epoch, id, introEndsAt);
   assert.equal(countdown.phase, "countdown");
   const playing = startVotedPlay(countdown, epoch, id, playStartsAt);
   const results = updateVote(playing, epoch, id, "playing", "results");
   assert.equal(activeVote(open(results, "next")).number, 2);
+});
+
+test("a rematch vote that can't finish brings back the finished result", function () {
+  const rematch = openRematch();
+  const { voteClosesAt } = activeVote(rematch);
+  const expired = freezeVote(rematch, epoch, "rematch", {}, voteClosesAt);
+  const incomplete = acceptVote({ ...rematch, phase: "resolving" }, { epoch, id: "rematch", votes: {}, now: 10_000, expiresAt });
+  for (const cancelled of [expired, incomplete, cancelVote(rematch, epoch, "rematch", "voting")]) {
+    assert.equal(cancelled.phase, "results");
+    assert.equal(cancelled.activeRoundId, "completed");
+    assert.deepEqual(cancelled.rounds.completed, rematch.rounds.completed);
+  }
+  // A late write from an older connection or phase changes nothing.
+  assert.equal(cancelVote(rematch, "old-connection", "rematch", "voting"), undefined);
+  assert.equal(cancelVote(rematch, epoch, "rematch", "modeIntro"), undefined);
 });
 
 test("three votes can wait past eight seconds, but a room nearing expiry cancels the incomplete vote", function () {
