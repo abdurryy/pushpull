@@ -2,16 +2,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AccountSignIn } from "./accountSignIn.jsx";
-import { GameBoard } from "./gameBoard.jsx";
 import { AppleArt, HomeModeArt } from "./homeModeArt.jsx";
+import { ModePreviewBoard, PREVIEW_TICK_MS, useSceneStep } from "./modePreviewBoard.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { modeName } from "./modeCopy.js";
-import { titleBoard, previews, previewBoard } from "./homeScenes.js";
+import { titleBoard, previews } from "./homeScenes.js";
 import { animateTitle } from "./homeBoard.js";
 import "./homeView.css";
-
-const PREVIEW_TICK_MS = 350;
 
 // A native cursor stays under the pointer even if the board drops a frame.
 function snakeCursor(style, colour) {
@@ -95,40 +93,6 @@ function TitleBoard({ paused }) {
   );
 }
 
-function useSceneStep(still = 0, paused = false) {
-  const [step, setStep] = useState(0);
-
-  // Advance only the poses. GameBoard handles the in-between frames at display speed.
-  useEffect(function playACB() {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let timer;
-    function updateMotionACB() {
-      clearInterval(timer);
-      if (reduced.matches) {
-        setStep(still);
-        return;
-      }
-      if (paused) return;
-      timer = setInterval(function nextPoseACB() {
-        setStep(function advanceACB(current) { return current + 1; });
-      }, PREVIEW_TICK_MS);
-    }
-    updateMotionACB();
-    reduced.addEventListener("change", updateMotionACB);
-    return function stopACB() {
-      clearInterval(timer);
-      reduced.removeEventListener("change", updateMotionACB);
-    };
-  }, [still, paused]);
-  return step;
-}
-
-function ModeBoard({ mode }) {
-  const step = useSceneStep(mode.still);
-  const board = previewBoard(mode, Math.min(step % 16, 12));
-  return <GameBoard {...board} tickMs={PREVIEW_TICK_MS} label={mode.rule} />;
-}
-
 function CloseGuide() {
   return (
     <form method="dialog" className="home-dismiss">
@@ -201,7 +165,7 @@ function ModePreview() {
         <h2 id="home-guide-title">{modeName(mode.id)}</h2>
         <p>{mode.rule}</p>
       </div>
-      <ModeBoard key={mode.id} mode={mode} />
+      <ModePreviewBoard key={mode.id} mode={mode} />
       <div className="home-controls">
         <button className="button button-secondary" type="button" onClick={previousACB}>← Previous</button>
         <span className="home-progress" aria-hidden="true">
