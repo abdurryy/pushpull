@@ -72,6 +72,35 @@ The proposals keep the 450 ms tick, ordinary movement distance, steering agreeme
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 
+## Wall-crash respawn proposal ([#550](https://github.com/abdurryy/pushpull/issues/550))
+
+[Orchard Sprint](../src/model/orchardSprintRules.js) is the starting point. Today a crash resets the team's apples and returns its snake to its starting length of three. It tries the original start row first, then the nearest rows, checking the whole body and the cell ahead against the other snake, the apple and any crate. The snake waits three full ticks (1.35 seconds) after spawning. If every row is blocked, the current helper falls back to the original row.
+
+### What resets on a wall crash
+
+| Mode | Proposed reset for the team that hit the wall |
+| --- | --- |
+| Double Snake | Return to a three-cell snake and clear pending growth and any unused Lucky Box apple bonus. Use length at timeout. |
+| In Sync | Apply the Double Snake reset. Both players still need matching sticks to move after respawn. Use length at timeout. |
+| Switcheroo | Apply the Double Snake reset and keep the current flip, selected seat and flip schedule. Use length at timeout. |
+| Closing Walls | Return to three cells and clear pending growth, including if a contraction catches only the tail. Place the new body inside the current safe area and keep the wall schedule. Use length at timeout. |
+| Orchard Sprint | Keep the current reset to three cells and zero apples for that team. The other team's apples stay counted. Use apple count at timeout. |
+| Orchard Sprint with crates (opt-in pilot) | Use the same reset as Orchard Sprint. Keep the existing crate state and spent action charges. Use apple count at timeout. |
+| Checkpoint Chase | Return to three cells and zero cleared checkpoints. The first marker becomes the next target on the same course. Use cleared checkpoints at timeout. |
+| Hot Apple | Return to three cells and zero the team's accumulated hold time on a wall crash, even if it is chasing. If it is carrying, drop the apple at the nearest free cell to the crash position and clear the idle-drop counter. Use total hold time at timeout. |
+| Wraparound | Crossing an edge wraps to the opposite side, so there is no wall reset. Use length at timeout. |
+
+A wall crash keeps the match score, round deadline, the other team's progress and both teams' action charges. Clear the crashed team's pending calls. Use each mode's existing result rules for snake collisions. In a mode where a snake collision ends the round, that result takes precedence on a tick that also includes a wall crash. Keep Orchard Sprint's five-apple win and Checkpoint Chase's completed-course win. The timer decides the result when no other win condition has been met.
+
+### What happens if the start is occupied
+
+1. Try the normal inward-facing starting position. If the boundary in Closing Walls has moved past it, shift the starting position the minimum distance inward so the full body and the cell ahead fit inside the current safe area.
+2. If the position is blocked, try the nearest usable row on the team's side, checking the row above first if both rows are equally close. Check the full three-cell body and the cell ahead against the boundary, both snakes already on the board, the apple, the crate and any checkpoint markers.
+3. If all candidate rows are blocked, keep the snake off the board and retry on each tick while the round clock and the other team keep going. A snake cannot occupy space, collect anything, or call an action while waiting. If both teams crash into walls on the same tick, reset each team's progress once and reserve any chosen spawn before placing the other snake.
+4. After placement, wait three full ticks before the snake can move. If time runs out while a team is waiting for a position, count its reset progress, including the three-cell starting length in length-based modes.
+
+Group decisions before implementation: confirm the Hot Apple hold-time reset, the wait when every start row is blocked, and keeping the early goal wins. Later verification should cover a free start, a blocked start, no safe row, simultaneous wall crashes, a Closing Walls contraction and timeout while a snake is waiting.
+
 ## Double Snake
 
 The keyboard demo and hosted room both offer three team actions. **Dash** moves an extra step when both teammates aim the same way. **Shed** trims the tail before an agreed turn. **Hold up** brakes for one tick when the caller steers and their teammate lets go.
@@ -92,7 +121,7 @@ Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stic
 Orchard Sprint (`orchard-sprint`, #83) is a race to five apples on a calm board. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
 
 - Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
-- A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The apple and both counts stay.
+- A crash never scores and never ends the round. The crashed snake goes back to its starting cells and waits three ticks. When the other snake or the apple covers those cells, it uses the nearest free row. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.
 - **Sprint** (`orchard-sprint`): both sticks in the same lane take one extra step that tick. Both steps check for apples and crashes.
 - **Reel apple** (`orchard-reel`): both sticks aimed at an apple two to five cells ahead pull it to the cell in front of the head, so the snake eats it as it moves. On the TV the apple slides along the lane to the head. With reduced motion there is no slide: the apple disappears as the snake eats it, the score goes up and a new apple appears. Every cell between the head and the apple must be free: a blocked pull keeps waiting and spends nothing. When both teams reel the same apple on one tick, it stays put and both keep the charge.
 
