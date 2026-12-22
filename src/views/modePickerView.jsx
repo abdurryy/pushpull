@@ -23,18 +23,19 @@ export function ModePickerView(props) {
   }
 
   // A mode with a scripted scene plays it on the live board, which glides as smoothly as the home page (#614).
+  // The rule is already written next to the board, so the board is described with the mode's alt text (#617).
   // The other modes loop their recorded clip. With reduced motion the browser shows the still instead,
   // and if the clip can't load, the still takes its place. A mode with neither keeps the board-coloured box.
   function renderClip(mode) {
+    const art = modeArt[mode.id];
     const preview = previews.find(function isModeCB(scene) { return scene.id === mode.id; });
     if (preview) {
       return (
         <div className="mode-picker-clip mode-picker-live">
-          <ModePreviewBoard key={preview.id} mode={preview} />
+          <ModePreviewBoard key={preview.id} mode={preview} label={art?.alt} />
         </div>
       );
     }
-    const art = modeArt[mode.id];
     const still = art
       ? <img className="mode-picker-clip-still" src={art.src} alt={art.alt} />
       : <span className="icon mode-picker-clip-empty" translate="no" aria-hidden="true">grid_on</span>;
