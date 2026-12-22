@@ -90,7 +90,7 @@ async function signInEmulator(page, baseUrl, route, name, existing = false) {
     await popup.locator("#display-name-input").fill(name);
     await popup.getByRole("button", { name: "Sign in with Google" }).click();
   }
-  await page.getByText(`Signed in as ${name}`, { exact: true }).waitFor();
+  await page.waitForFunction(function signedInACB(player) { return window.myModel.user?.name === player; }, name);
 }
 
 async function openPhone(browser) {
@@ -528,12 +528,12 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await captureJoinScreen(phone, "directions-profile");
 
   await signOut.click();
-  await signInEmulator(phone, baseUrl, "/play/login", "Rita");
+  await signInEmulator(phone, baseUrl, "/play/join", "Rita");
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
   await signOut.click();
-  await signInEmulator(phone, baseUrl, "/play/login", player.name, true);
+  await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
   await phone.goto(profile);
   await settings.and(phone.locator(":checked")).waitFor();
   await phone.getByRole("link", { name: "Try the controller" }).click();
@@ -859,9 +859,7 @@ async function playRoom(browser, baseUrl, options) {
   const lobbyStart = host.getByRole("button", { name: "Start match", exact: true });
 
   const invite = await step("Create a fresh room with both teams empty", async function createRoomACB() {
-    await signInEmulator(host, baseUrl, "/tv/login", "Host");
-    await host.getByRole("link", { name: "Continue to host a room" }).click();
-    await host.waitForURL(new URL("/tv", baseUrl).href);
+    await signInEmulator(host, baseUrl, "/tv", "Host");
     await host.getByRole("button", { name: "Create room" }).click();
     await rosterA.getByText("0 of 2").waitFor();
     await rosterB.getByText("0 of 2").waitFor();
@@ -883,7 +881,7 @@ async function playRoom(browser, baseUrl, options) {
           Object.defineProperty(document, "fullscreenEnabled", { value: false });
         });
       }
-      await signInEmulator(phone, baseUrl, "/play/login", player.name);
+      await signInEmulator(phone, baseUrl, "/play/join", player.name);
       if (options["direction-buttons"] && player === PLAYERS[0]) {
         await step("Switch accounts and check keyboard and touch in the steering preview", function previewACB() {
           return checkDirectionProfile(phone, baseUrl, player);
@@ -1455,12 +1453,12 @@ async function signInPhones(browser, baseUrl, hosted, startedAt, ask) {
     const player = { ...seat, phone, startedAt, tracing: false };
     await playerStep(player, "Sign in", async function signInACB() {
       if (hosted) {
-        await phone.goto(new URL("/play/login", baseUrl).href);
+        await phone.goto(new URL("/play/join", baseUrl).href);
         await phone.bringToFront();
         await ask(`In the browser, sign in with the designated ${player.name} test account using Continue with Google, then press Enter. `);
-        await expectRoomResult(phone, phone.getByRole("link", { name: "Continue to join a room" }));
+        await expectRoomResult(phone, phone.getByRole("heading", { name: "Join a room" }));
       } else {
-        await signInEmulator(phone, baseUrl, "/play/login", player.name);
+        await signInEmulator(phone, baseUrl, "/play/join", player.name);
       }
       const uid = await phone.evaluate(function accountACB() { return window.roomModel.user?.uid; });
       assert.ok(uid && !usedAccounts.has(uid), "Each seat needs its own signed-in test account.");
@@ -1615,7 +1613,7 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
     await first.goto(new URL("/profile", baseUrl).href);
     await first.getByRole("button", { name: "Sign out", exact: true }).tap();
     await first.waitForFunction(() => !window.myModel.user);
-    await signInEmulator(first, baseUrl, "/play/login", "Other player");
+    await signInEmulator(first, baseUrl, "/play/join", "Other player");
     const otherUid = await phoneUid(first);
     assert.notEqual(otherUid, entry.uid);
     // Simulate older tab state left behind by an account switch while this page was closed.
@@ -1656,7 +1654,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
     }, seed);
 
     await step("Create an emulator room", async function createModeRoomACB() {
-      await signInEmulator(host, baseUrl, "/tv/login", "Host");
+      await signInEmulator(host, baseUrl, "/tv", "Host");
       await host.goto(new URL("/tv", baseUrl).href);
       await host.getByRole("button", { name: "Create room" }).click();
       await readPhoneInvite(host);
@@ -1669,7 +1667,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
         sessions.push(session);
         phones.push(phone);
         await trace(session);
-        await signInEmulator(phone, baseUrl, "/play/login", player.name);
+        await signInEmulator(phone, baseUrl, "/play/join", player.name);
         await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
         if (phones.length === 2) {
           await captureModeACB(phone, "full-team-portrait");
