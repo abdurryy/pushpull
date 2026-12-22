@@ -46,7 +46,8 @@ export function WeatherPlaceResults({ searchStatus, places, requiresSelection, s
       return <StatusMessage kind="empty">No city found. Try another city or start in clear conditions.</StatusMessage>;
     }
     if (searchStatus === "done" && needsChoice && selectedId === null) {
-      return <p>Choose a city to see its weather.</p>;
+      // role="status" lets a screen reader announce the hint when the search finishes.
+      return <p role="status">Choose a city to see its weather.</p>;
     }
     if (searchStatus === "idle") return <p>Search for a city to use its weather in the next round.</p>;
     return null;
