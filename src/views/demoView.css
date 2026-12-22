@@ -79,14 +79,6 @@
   outline-offset: var(--focus-offset);
 }
 
-/* Match the result panel’s frame without stacking both screens’ vertical padding. */
-.demo-practice-result {
-  max-width: calc(var(--phone-max-width) * 4);
-  padding-block-end: 0;
-}
-
-.demo-practice-result + .results { padding-block-start: var(--space-3); }
-
 .demo-actions,
 .demo-round {
   display: flex;

@@ -1,4 +1,4 @@
-/* Login screen on the phone. Values come from src/styles/tokens.css. */
+/* The sign-in screen, and the page and cards the profile shares. Values come from src/styles/tokens.css. */
 
 .login {
   box-sizing: border-box;
@@ -35,46 +35,9 @@
   background: var(--color-surface);
 }
 
-.login-text {
-  margin: 0;
-  font-size: var(--text-large);
-  overflow-wrap: anywhere;
-}
-
 .login-hint {
   margin: 0;
   color: var(--color-muted);
-}
-
-.login-entry {
-  gap: var(--space-6);
-  padding-block-start: max(var(--space-4), env(safe-area-inset-top));
-  padding-block-end: max(var(--space-5), env(safe-area-inset-bottom));
-}
-
-.login-entry .login-brand {
-  font-family: var(--font-display);
-  text-decoration: none;
-}
-
-.login-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-.login-content h1 {
-  margin: 0;
-  font: var(--weight-display) var(--text-hero) / 1.15 var(--font-display);
-  text-wrap: balance;
-}
-
-.login-content .login-text {
-  font-size: var(--text-body);
-}
-
-.login-sign-out {
-  justify-self: start;
 }
 
 .login-user {
@@ -98,4 +61,114 @@
   background: var(--color-team-b-soft);
   font-family: var(--font-display);
   font-weight: var(--weight-display);
+}
+
+/* Sign-in screen (#638): a full page of board, with the snakes at the top and the panel at the bottom.
+   17rem is the room the panel needs under the board. */
+.login-screen {
+  --cell: calc(min(100vw, 100svh - 17rem) / 7);
+  --grid-line: color-mix(in srgb, var(--color-board-dot) 32%, transparent);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 100svh;
+  padding: var(--space-3);
+  padding-block-end: max(var(--space-3), env(safe-area-inset-bottom));
+  /* The same grid as the board canvas, one cell per tile, so the board runs on to the edges of the page. */
+  background:
+    radial-gradient(circle, var(--color-board-dot) calc(var(--cell) * 0.045), transparent calc(var(--cell) * 0.045 + 0.5px)),
+    linear-gradient(var(--grid-line) 1px, transparent 0),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 0),
+    var(--color-board);
+  background-position: top center;
+  background-size: var(--cell) var(--cell);
+}
+
+.login-board {
+  position: absolute;
+  inset-block-start: 0;
+  width: calc(var(--cell) * 7);
+}
+
+.login-screen .login-logo {
+  position: absolute;
+  inset-block-start: max(var(--space-2), env(safe-area-inset-top));
+  inset-inline-start: max(var(--space-5), env(safe-area-inset-left));
+  background: var(--color-board);
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  text-decoration: none;
+}
+
+.login-panel {
+  --focus-ring: 3px solid var(--color-surface);
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  width: 100%;
+  max-width: calc(var(--phone-max-width) - 2 * var(--space-3));
+  padding: var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.login-panel h1 {
+  margin: 0;
+  font: var(--weight-display) var(--text-title) / 1.15 var(--font-display);
+  text-wrap: balance;
+}
+
+.login-panel p {
+  margin: 0;
+}
+
+/* The shared sign-in button puts its error last. Here the error is read before the button it explains. */
+.login-panel .button {
+  order: 1;
+  min-height: calc(var(--hit-min) + var(--space-2));
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.login-panel .button:disabled {
+  background: var(--color-muted);
+  color: var(--color-surface);
+}
+
+.login-panel .button[aria-busy="true"]::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  border: 3px solid color-mix(in srgb, var(--color-surface) 35%, transparent);
+  border-block-start-color: var(--color-surface);
+  border-radius: var(--radius-round);
+  animation: login-ring var(--duration-loading) linear infinite;
+}
+
+@keyframes login-ring {
+  to { transform: rotate(1turn); }
+}
+
+.login-panel .status-message {
+  padding: var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  font-weight: var(--weight-bold);
+}
+
+/* A phone held sideways has no room for the snakes, so only the grid stays. */
+@media (max-height: 30rem) {
+  .login-screen {
+    --cell: var(--space-8);
+  }
+
+  .login-board {
+    display: none;
+  }
 }

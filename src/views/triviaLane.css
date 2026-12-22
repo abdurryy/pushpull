@@ -1,0 +1,203 @@
+/* View styles: one trivia lane (#634). Team A's side, the answer, then Team B's side, mirrored. Tokens only. */
+.trivia-lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 31.25% minmax(0, 1fr);
+  /* The page decides the lane's height. Without this, the eyes' default SVG size would stretch it. */
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+/* The sides look like the game board: its fill with its dots. */
+.trivia-side {
+  min-width: 0;
+  background-color: var(--color-board);
+  background-image: radial-gradient(circle, var(--color-board-dot) 3px, transparent 3.5px);
+  background-size: calc(var(--tv-text) * 1.92) calc(var(--tv-text) * 1.92);
+}
+
+/* The snake starts at the screen edge, and the apples wait next to the answer. */
+.trivia-side-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.trivia-side-b .trivia-side-row,
+.trivia-side-b .trivia-snake,
+.trivia-side-b .trivia-head {
+  flex-direction: row-reverse;
+}
+
+/* The snake's length is a share of its side: longer for each apple eaten. */
+.trivia-snake {
+  display: flex;
+  flex: none;
+  gap: calc(var(--space-1) * 1.5);
+  height: 52%;
+  font-size: calc(var(--tv-text) * 1.15);
+  font-weight: var(--weight-bold);
+}
+
+.trivia-snake[data-state="joined"] { width: 71%; }
+.trivia-snake[data-ticks="1"] { width: 79%; }
+.trivia-snake[data-ticks="2"] { width: 87%; }
+.trivia-snake[data-state="alone"] { width: 69%; }
+.trivia-snake[data-state="wrong"] { width: 72%; }
+
+.trivia-half {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* Each name stays on one line and ends in "…" when it is too long. */
+.trivia-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The first player is the head and the second the tail, 1.5 to 1. */
+.trivia-tail {
+  flex: 1 1 0;
+  padding-inline: var(--space-2);
+}
+
+.trivia-head {
+  flex: 1.5 1 0;
+}
+
+.trivia-snake[data-state="alone"] .trivia-head { flex: 1 1 0; }
+
+.trivia-eyes {
+  flex: none;
+  height: 100%;
+}
+
+/* The teammate who isn't here yet: their name and a question mark in a dashed box. */
+.trivia-waiting {
+  flex: 0 1 auto;
+  max-width: 55%;
+  padding-inline: var(--space-4);
+  border: 3px dashed;
+  border-radius: var(--radius-small);
+  background: var(--color-board);
+  color: var(--color-ink);
+  font-weight: var(--weight-regular);
+}
+
+/* Team A comes in from the left, so its head is round on the right. Inner corners are small. */
+.trivia-side-a :is(.trivia-tail, .trivia-head) {
+  background: var(--color-team-a);
+  color: var(--color-team-a-ink);
+}
+
+.trivia-side-a .trivia-tail { border-radius: 0 var(--radius-small) var(--radius-small) 0; }
+
+.trivia-side-a .trivia-head {
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border-radius: var(--radius-small) var(--radius-round) var(--radius-round) var(--radius-small);
+}
+
+.trivia-side-a .trivia-waiting { border-color: var(--color-team-a); }
+
+.trivia-side-b :is(.trivia-tail, .trivia-head) {
+  background: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
+
+.trivia-side-b .trivia-tail { border-radius: var(--radius-small) 0 0 var(--radius-small); }
+
+.trivia-side-b .trivia-head {
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-radius: var(--radius-round) var(--radius-small) var(--radius-small) var(--radius-round);
+}
+
+.trivia-side-b .trivia-waiting { border-color: var(--color-team-b); }
+
+.trivia-apples {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.trivia-side-a .trivia-apples { margin-right: var(--space-3); }
+.trivia-side-b .trivia-apples { margin-left: var(--space-3); }
+
+.trivia-apple {
+  width: calc(var(--tv-text) * 1.67);
+  height: auto;
+}
+
+/* A half that is new in this lane slides in from its team's edge, once. With reduced motion it is just there. */
+.trivia-side-a .trivia-half { animation: trivia-slide-from-left var(--duration) var(--ease-out); }
+.trivia-side-b .trivia-half { animation: trivia-slide-from-right var(--duration) var(--ease-out); }
+
+@keyframes trivia-slide-from-left {
+  from { transform: translateX(-100%); }
+}
+
+@keyframes trivia-slide-from-right {
+  from { transform: translateX(100%); }
+}
+
+.trivia-answer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-width: 0;
+  padding-inline: var(--space-5);
+  background: var(--color-surface);
+}
+
+.trivia-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tv-score);
+  height: var(--tv-score);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: var(--tv-title);
+}
+
+/* At most three lines. A longer answer ends in "…". */
+.trivia-answer-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: calc(var(--tv-title) * 0.85);
+  font-weight: var(--weight-bold);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* A wrong answer is crossed out, and its arrow turns into a red cross. */
+.trivia-lane[data-wrong] .trivia-arrow { background: var(--color-error); }
+
+.trivia-lane[data-wrong] .trivia-answer-text {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+/* While the question loads, only pale arrows show where the answers will be. */
+.trivia-lane[data-empty] .trivia-arrow {
+  background: var(--color-sunken);
+  color: var(--color-muted);
+}
+
+@media (max-height: 48rem) {
+  .trivia-answer {
+    gap: var(--space-4);
+    padding-inline: var(--space-4);
+  }
+}

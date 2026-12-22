@@ -70,9 +70,8 @@ async function checkController(phone, leftHanded, vibration) {
 
 async function checkRoomController(browser, phone, url) {
   const host = await browser.newPage();
-  await host.goto(url + "tv/login");
+  await host.goto(url + "tv");
   await signIn(host, "host-" + playerEmail, "Host");
-  await host.getByRole("link", { name: "Continue to host a room" }).click();
   await host.getByRole("button", { name: "Create room" }).click();
   // The QR code is a canvas, so its label names the room (#632).
   const qrCode = host.getByRole("img", { name: /^QR code that opens the join screen for room / });
@@ -85,7 +84,7 @@ async function checkRoomController(browser, phone, url) {
   await phone.getByRole("button", { name: "Team A", exact: true }).tap();
   await phone.getByText("You're on Team A.", { exact: true }).waitFor();
   const partner = await openPhone(browser);
-  await partner.goto(url + "play/login");
+  await partner.goto(url + "play/join");
   await signIn(partner, "partner-" + playerEmail, "Partner");
   await partner.getByText("Partner", { exact: true }).waitFor();
   await partner.goto(new URL(invite, url).href);

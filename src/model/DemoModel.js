@@ -2,6 +2,7 @@
 import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
 import { holdSeconds } from "./hotAppleRules.js";
+import { snakeLength } from "./luckyBoxRules.js";
 import { roundWeather } from "./demoWeather.js";
 import { IN_SYNC } from "./inSyncRules.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, getRoundMode, listRoundModes } from "./roundModes.js";
@@ -10,7 +11,7 @@ import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, MATCH_PRESETS, createMatchSeries, 
 import { buildPlaylist } from "./playlist.js";
 import { getTieBreakQuestion } from "../api/triviaSource.js";
 import { resolvePromise } from "./resolvePromise.js";
-import { checkTriviaTick, newTriviaCursors, triviaAim } from "./triviaTieBreak.js";
+import { checkTriviaTick, newTriviaCursors } from "./triviaTieBreak.js";
 import {
   advanceRoundActions, clearPendingRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
@@ -158,6 +159,12 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return this.testId ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
     },
 
+    // Both snakes' lengths for the round winner picture (#635). endCause only has them when length decided the round.
+    get snakeLengths() {
+      if (!this.round) return null;
+      return { a: snakeLength(this.round.a), b: snakeLength(this.round.b) };
+    },
+
     // The finished match for the summary screen, or null while the match is still running (#99).
     get matchSummary() {
       return this.pendingTie ? null : summarizeMatch(this.matchSeries);
@@ -264,15 +271,6 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const steering = this.playing ? this.mode?.steeringInputs?.(this.round, inputs, this.ticks) : null;
       const [a1, a2, b1, b2] = steering ?? inputs;
       return { a: [a1, a2], b: [b1, b2] };
-    },
-
-    get triviaCancelled() {
-      const { a, b } = this.teamInputs;
-      const requireAgreement = this.modeId === IN_SYNC;
-      return {
-        a: Boolean(a[0] && a[1] && triviaAim(a, requireAgreement) === -1),
-        b: Boolean(b[0] && b[1] && triviaAim(b, requireAgreement) === -1),
-      };
     },
 
     get teamStopReasons() {
@@ -668,7 +666,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         if (this.pendingTie) this.startTieBreak(now);
         else this.showResults(now);
       }
-      const events = [...accepted, ...missed, ...this.round.stepEvents];
+      // The TV names the newest event, so a call that worked comes after the apple it helped to eat.
+      const apples = this.round.stepEvents.filter(function isEatCB(event) { return event.kind === "eat"; });
+      const others = this.round.stepEvents.filter(function isOtherCB(event) { return event.kind !== "eat"; });
+      const events = [...missed, ...apples, ...accepted, ...others];
       this.crashed = events.filter(function isCrashCB(event) { return event.kind === "crash"; })
         .map(function teamCB(event) { return event.team; });
       // A crash says enough: the crashed team's tug or in-sync moment would only cover it.

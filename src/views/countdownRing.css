@@ -1,0 +1,27 @@
+/* View styles: the countdown ring. Tokens only. The same drawing as the vote result's ring (tvBallotView.css). */
+.countdown-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--tv-score) + var(--tv-title));
+  aspect-ratio: 1;
+}
+
+.countdown-ring svg {
+  position: absolute;
+  inset: 0;
+}
+
+.countdown-ring-track {
+  stroke: var(--color-ink);
+  opacity: 0.18;
+}
+
+.countdown-ring-left { stroke: var(--color-success); }
+
+.countdown-ring strong {
+  font-size: var(--tv-title);
+  line-height: 1;
+}
+
+.countdown-ring small { font-size: 0.5em; }

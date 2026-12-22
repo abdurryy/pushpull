@@ -136,7 +136,8 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
-│   │   ├── loginView.jsx/.css    # Continue with Google, with checking, signing-in and error states
+│   │   ├── loginView.jsx/.css    # sign-in screen for joining a room and the profile: ready, signing in and error
+│   │   ├── signInBoard.jsx       # the two snakes circling the sign-in screen's board
 │   │   ├── profileView.jsx       # profile editor, controller preferences and account actions
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
 │   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
@@ -144,7 +145,12 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
 │   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
 │   │   ├── demoView.jsx/.css     # keyboard board (/demo): Double Snake board, keyboard controls and round results
-│   │   ├── tvGameView.jsx/.css   # room board on the TV: a one-row rail with scores, charges and events, then the board
+│   │   ├── tvGameView.jsx/.css   # room board on the TV: the fullscreen board with the floating scoreboard, event pill and controls
+│   │   ├── roundWinnerView.jsx/.css  # keyboard play: who won the round and why, with a countdown to the next
+│   │   ├── winnerLanes.jsx       # both snakes side by side on the winner screen
+│   │   ├── winnerCopy.js         # words and numbers for the winner screen
+│   │   ├── triviaView.jsx/.css   # TV trivia tie-break: the question, each team's status and four answer lanes
+│   │   ├── triviaLane.jsx/.css   # one trivia answer with each player's snake half and the apples left
 │   │   ├── roundCopy.js          # shared words about a running round (outcome, board label, weather, walls)
 │   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
 │   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
@@ -166,8 +172,13 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── teamRoster.jsx/.css   # one team's seats, with player names or "Open seat"
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
-│   │   ├── scoreBar.jsx/.css     # TV score bar: scores pop on change, the timer warns at 10 seconds
+│   │   ├── scoreBar.jsx/.css     # score bar on /demo: scores pop on change, the timer warns at 10 seconds
+│   │   ├── tvScoreboard.jsx/.css # the room game's floating scoreboard: actions, scores, round and timer
+│   │   ├── eventPill.jsx/.css    # the newest round event as one short sentence on the TV
+│   │   ├── roundEventCopy.js     # the event pill's icons and sentences
+│   │   ├── overlayPlace.js       # moves a floating TV control away from snakes and pickups
 │   │   ├── countdown.jsx/.css    # shared countdown for the TV board and phone controller
+│   │   ├── countdownRing.jsx/.css  # seconds left inside a ring that empties
 │   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
 │   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
 │   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
@@ -242,7 +253,7 @@ _Required in the mid-project review._
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
-- Firebase project and Google sign-in on the phone (`/play/login`)
+- Firebase project and Google sign-in: one screen with one button for signed-out players, on `/play/join` and `/profile`. Signing in opens the join form (with the scanned room code filled in) or the profile on the same address, and signed-in players skip the screen.
 - Global leaderboard on the profile: the ten highest win totals, with the signed-in player marked when ranked.
 - Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
@@ -253,7 +264,7 @@ _Required in the mid-project review._
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
-- TV game screen for sofa distance: during a round only a one-row rail (scores, action charges, event feed, round and timer, weather that changes play, sound) and a board that fills the rest of the screen
+- TV game screen for sofa distance: during a round a 16 × 9 board fills the whole screen, with a floating scoreboard (scores, actions, round and timer), one event message at a time and Pause. They move aside when a snake or pickup needs their place
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
@@ -267,8 +278,9 @@ _Required in the mid-project review._
 - Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7, and the phones vote on each mode. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
 - The TV lobby can use weather near the host. A manual search in the lobby's weather panel or the keyboard demo lets players choose between cities with the same name by region or country.
-- Player initials show whose stick is aiming where on the TV board and in the trivia tie-break
-- Round results with an apple tally, a replay countdown, and an Open Trivia DB tie-break played with both teammates' sticks
+- Player initials show whose stick is aiming where on the TV board
+- In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
+- The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's actions and a circular countdown to the start

@@ -11,6 +11,8 @@ import { TeamSnake } from "./teamSnake.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { ScoreBar } from "./scoreBar.jsx";
+import { TvScoreboard } from "./tvScoreboard.jsx";
+import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
@@ -22,6 +24,9 @@ import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { modeArt } from "./modeArt.js";
+import { RoundWinnerView } from "./roundWinnerView.jsx";
+import { TriviaLane } from "./triviaLane.jsx";
+import { TriviaView } from "./triviaView.jsx";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -31,7 +36,7 @@ const SAMPLE_SNAKES = [
   { team: "a", heading: "right", looking: "down", body: [{ x: 7, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 5 }, { x: 5, y: 6 }, { x: 5, y: 7 }] },
   { team: "b", heading: "left", torn: true, body: [{ x: 13, y: 6 }, { x: 14, y: 6 }, { x: 15, y: 6 }, { x: 15, y: 5 }] },
 ];
-const SAMPLE_APPLES = [{ x: 10, y: 5 }, { x: 11, y: 9 }];
+const SAMPLE_APPLES = [{ x: 10, y: 5 }, { x: 11, y: 8 }];
 const SAMPLE_BOX = { x: 9, y: 7 };
 const LUCKY_SAMPLES = {
   growth: { amount: 3 },
@@ -55,11 +60,11 @@ const STEPS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 // Moves a sample snake one cell forward, wrapping at the edges, so the gallery can show the glide between ticks.
 // A crashed snake stays where it hit, as it does at the end of a real round.
-function stepSnakeCB(snake) {
+function stepSnake(snake, columns, rows) {
   if (snake.crashed) return snake;
   const [dx, dy] = STEPS[snake.heading];
   const head = snake.body[0];
-  const next = { x: (head.x + dx + 20) % 20, y: (head.y + dy + 12) % 12 };
+  const next = { x: (head.x + dx + columns) % columns, y: (head.y + dy + rows) % rows };
   return { ...snake, body: [next, ...snake.body.slice(0, -1)] };
 }
 
@@ -133,8 +138,8 @@ function renderModeStillCB(mode) {
 // One still board per mode objective (#148), with the display data the model passes in a round.
 // Each symbol has its own shape, so cover the colours and every one should still be clear.
 const START_SNAKES = [
-  { team: "a", heading: "right", body: [{ x: 4, y: 6 }, { x: 3, y: 6 }, { x: 2, y: 6 }] },
-  { team: "b", heading: "left", body: [{ x: 19, y: 6 }, { x: 20, y: 6 }, { x: 21, y: 6 }] },
+  { team: "a", heading: "right", body: [{ x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }] },
+  { team: "b", heading: "left", body: [{ x: 12, y: 4 }, { x: 13, y: 4 }, { x: 14, y: 4 }] },
 ];
 const OBJECTIVE_STILLS = [
   {
@@ -143,15 +148,15 @@ const OBJECTIVE_STILLS = [
     symbol: "Next checkpoint: filled ring in aim brackets. Later ones: small dashed rings.",
     board: {
       snakes: [
-        { team: "a", heading: "up", body: [{ x: 7, y: 5 }, { x: 7, y: 6 }, { x: 6, y: 6 }, { x: 5, y: 6 }] },
+        { team: "a", heading: "up", body: [{ x: 5, y: 4 }, { x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }] },
         START_SNAKES[1],
       ],
       checkpoints: [
-        { team: "a", number: 2, label: "A2", active: true, x: 7, y: 3 },
-        { team: "a", number: 3, label: "A3", active: false, x: 10, y: 3 },
-        { team: "b", number: 1, label: "B1", active: true, x: 16, y: 6 },
-        { team: "b", number: 2, label: "B2", active: false, x: 16, y: 3 },
-        { team: "b", number: 3, label: "B3", active: false, x: 13, y: 3 },
+        { team: "a", number: 2, label: "A2", active: true, x: 5, y: 2 },
+        { team: "a", number: 3, label: "A3", active: false, x: 7, y: 2 },
+        { team: "b", number: 1, label: "B1", active: true, x: 10, y: 4 },
+        { team: "b", number: 2, label: "B2", active: false, x: 10, y: 2 },
+        { team: "b", number: 3, label: "B3", active: false, x: 8, y: 2 },
       ],
     },
   },
@@ -161,19 +166,19 @@ const OBJECTIVE_STILLS = [
     symbol: "Closed cells: dense hatching. Closing next: light hatching inside the dashed line.",
     board: {
       snakes: [
-        { team: "a", heading: "right", body: [{ x: 6, y: 5 }, { x: 5, y: 5 }, { x: 4, y: 5 }] },
-        { team: "b", heading: "left", body: [{ x: 17, y: 7 }, { x: 18, y: 7 }, { x: 19, y: 7 }] },
+        { team: "a", heading: "right", body: [{ x: 5, y: 3 }, { x: 4, y: 3 }, { x: 3, y: 3 }] },
+        { team: "b", heading: "left", body: [{ x: 10, y: 5 }, { x: 11, y: 5 }, { x: 12, y: 5 }] },
       ],
-      apples: [{ x: 12, y: 4 }],
-      safeArea: { left: 1, top: 1, right: 22, bottom: 10 },
-      nextSafeArea: { left: 2, top: 2, right: 21, bottom: 9 },
+      apples: [{ x: 8, y: 3 }],
+      safeArea: { left: 1, top: 1, right: 14, bottom: 7 },
+      nextSafeArea: { left: 2, top: 2, right: 13, bottom: 6 },
     },
   },
   {
     id: "hot-loose",
     name: "Hot Apple, loose",
     symbol: "The apple to grab has a wavy heat line on each side.",
-    board: { snakes: START_SNAKES, apples: [{ x: 11, y: 6, kind: "hot" }] },
+    board: { snakes: START_SNAKES, apples: [{ x: 7, y: 4, kind: "hot" }] },
   },
   {
     id: "hot-carried",
@@ -181,7 +186,7 @@ const OBJECTIVE_STILLS = [
     symbol: "A white badge by the carrier's head has a ring that empties while the carrier stands still.",
     board: {
       snakes: [
-        { team: "a", heading: "right", body: [{ x: 9, y: 6 }, { x: 8, y: 6 }, { x: 7, y: 6 }, { x: 6, y: 6 }] },
+        { team: "a", heading: "right", body: [{ x: 6, y: 4 }, { x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
         START_SNAKES[1],
       ],
       appleHold: { team: "a", ticksLeft: 4, limit: 6 },
@@ -191,7 +196,7 @@ const OBJECTIVE_STILLS = [
     id: "crate",
     name: "Orchard Sprint crate",
     symbol: "The action crate shows a return arrow, the Lucky Box a question mark.",
-    board: { snakes: START_SNAKES, apples: [{ x: 14, y: 4 }], box: { x: 11, y: 8, kind: "refill" } },
+    board: { snakes: START_SNAKES, apples: [{ x: 9, y: 2 }], box: { x: 7, y: 6, kind: "refill" } },
   },
 ];
 
@@ -218,7 +223,29 @@ const SCORECARD_TEAMS = {
   b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
 };
 
-// The round scoreboard on the TV in each state it reads differently (#144): a lead, a tie, the warning clock,
+// The room game's floating scoreboard (#616): each action state, a mode's line per team, and the red last seconds.
+const TV_SLOTS = {
+  a: [
+    { id: "dash", label: "Dash", icon: "bolt", charges: 0, state: "spent" },
+    { id: "shed", label: "Shed", icon: "content_cut", charges: 1, state: "cooldown" },
+    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+  ],
+  b: [
+    { id: "dash", label: "Dash", icon: "bolt", charges: 1, state: "ready" },
+    { id: "shed", label: "Shed", icon: "content_cut", charges: 0, state: "spent" },
+    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+  ],
+};
+const TV_SCOREBOARDS = [
+  { id: "playing", seconds: 42, warning: false, status: {} },
+  { id: "race", seconds: 7, warning: true, status: { a: "2 of 5 apples", b: "4 of 5 apples" } },
+];
+
+function renderTvScoreboardCB({ id, ...sample }) {
+  return <TvScoreboard key={id} score={{ a: 2, b: 1 }} slots={TV_SLOTS} title="Round 4 of 5" {...sample} />;
+}
+
+// The keyboard board's score bar in each state it reads differently (#144): a lead, a tie, the warning clock,
 // the race modes' counts, a hold, and a round that stopped without a clock.
 const SCOREBOARD_SAMPLES = {
   Leading: { scoreA: 3, scoreB: 1, title: "Double Snake · Round 2", secondsLeft: 42 },
@@ -290,6 +317,137 @@ const MATCH_SAMPLES = {
 // The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
 const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
 
+// One trivia lane (#634) for each way a team's snake can sit in it. Abdurrahman and Aryan are first on their teams,
+// so they are the heads.
+const JOINED_A = { head: "Abdurrahman", tail: "Casper", state: "joined" };
+const LANE_SAMPLES = [
+  { label: "Empty", answer: "Mercury", direction: "up", snakes: {} },
+  { label: "One half", answer: "Mercury", direction: "up", snakes: { a: { head: "Abdurrahman", tail: "Casper", state: "alone" } } },
+  { label: "Three apples left", answer: "Mercury", direction: "up", snakes: { a: { ...JOINED_A, ticks: 0 } } },
+  { label: "Two apples left", answer: "Mercury", direction: "up", snakes: { a: { ...JOINED_A, ticks: 1 } } },
+  { label: "One apple left", answer: "Mercury", direction: "up", snakes: { a: { ...JOINED_A, ticks: 2 } } },
+  {
+    label: "Both teams", answer: "Mercury", direction: "up",
+    snakes: { a: { ...JOINED_A, ticks: 1 }, b: { head: "Aryan", tail: "Faraz", state: "joined", ticks: 2 } },
+  },
+  { label: "Wrong", answer: "Venus", direction: "down", wrong: true, snakes: { b: { head: "Aryan", tail: "Faraz", state: "wrong" } } },
+  {
+    label: "Long names", answer: "The Mother Superior of Calumet City", direction: "left",
+    snakes: { a: { head: LONG_NAME.name, tail: "Casper", state: "joined", ticks: 1 }, b: { head: "Aryan", tail: NAME_80.name, state: "alone" } },
+  },
+  { label: "Loading", answer: null, direction: "right", snakes: {} },
+];
+
+// The whole trivia screen (#634), one sample for each picture in the issue and one with the longest texts.
+// The model's answer order: answers[i] is picked with DIRECTIONS[i] (ANSWER_DIRECTIONS in triviaTieBreak.js).
+const DIRECTIONS = ["up", "left", "down", "right"];
+const PLANETS = {
+  question: "Which planet is closest to the Sun?", answers: ["Mercury", "Mars", "Venus", "Earth"], correctAnswer: "Mercury",
+};
+const BLUES_BROTHERS = {
+  question: "In the 1980 film The Blues Brothers, what is the name of the penguin who raised Jake and Elwood?",
+  answers: ["Sister Mary Stigmata", "The Mother Superior of Calumet City", "Sister Mary Clarence", "Reverend Cleophus James"],
+  correctAnswer: "Sister Mary Stigmata",
+};
+const LONGEST = {
+  question: "In the long-running animated television series that follows a family of five in a fictional town, which "
+    + "character works as a safety inspector at the local nuclear power plant, according to the earliest episodes?",
+  answers: ["Mercury", "A sixty character answer that tests how the lane wraps its text", "Venus", "Earth"],
+  correctAnswer: "Mercury",
+};
+const TRIVIA_TEAMS = {
+  a: [{ id: "p1", name: "Abdurrahman" }, { id: "p2", name: "Casper" }],
+  b: [{ id: "p3", name: "Aryan" }, { id: "p4", name: "Faraz" }],
+};
+// The keyboard demo's keys, as the demo presenter passes them.
+const TRIVIA_KEYS = [
+  { player: "A1", keys: ["W", "A", "S", "D"] }, { player: "A2", keys: ["T", "F", "G", "H"] },
+  { player: "B1", keys: ["I", "J", "K", "L"] }, { player: "B2", keys: ["↑", "←", "↓", "→"] },
+];
+
+// A team's cursor in the model: the answer it aims at, the ticks it has held it, and a wrong answer to let go of.
+function triviaCursor(index = null, ticks = 0, wrong = null, needsRelease = false) {
+  return { index, ticks, wrong, needsRelease };
+}
+
+const TRIVIA_SAMPLES = {
+  "Locking in": {
+    cursors: { a: triviaCursor(0, 2), b: triviaCursor() }, triviaInputs: { a: ["up", "up"], b: ["right", "down"] },
+  },
+  "Question appears": { cursors: { a: triviaCursor(), b: triviaCursor() }, triviaInputs: { a: [null, null], b: [null, null] } },
+  "One teammate aims": {
+    cursors: { a: triviaCursor(0), b: triviaCursor(2) }, triviaInputs: { a: ["up", null], b: [null, "down"] },
+  },
+  "Both on one answer": {
+    cursors: { a: triviaCursor(0, 1), b: triviaCursor(0, 2) }, triviaInputs: { a: ["up", "up"], b: ["up", "up"] },
+  },
+  "Wrong answer": {
+    cursors: { a: triviaCursor(), b: triviaCursor(2, 0, 2, true) }, triviaInputs: { a: ["left", "up"], b: ["down", "down"] },
+  },
+  "Wrong, let go": {
+    cursors: { a: triviaCursor(), b: triviaCursor(null, 0, 2) }, triviaInputs: { a: [null, null], b: [null, null] },
+  },
+  "Let go to start": {
+    cursors: { a: triviaCursor(null, 0, null, true), b: triviaCursor(null, 0, null, true) },
+    triviaInputs: { a: ["up", "left"], b: ["down", null] },
+  },
+  "Long question": {
+    triviaQuestion: BLUES_BROTHERS,
+    cursors: { a: triviaCursor(0, 1), b: triviaCursor() }, triviaInputs: { a: ["up", "up"], b: ["right", "down"] },
+    teams: { ...TRIVIA_TEAMS, a: [{ id: "p5", name: "Maximiliana Oxenstierna" }, TRIVIA_TEAMS.a[1]] },
+  },
+  "Longest texts": {
+    triviaQuestion: LONGEST,
+    cursors: { a: triviaCursor(1, 2), b: triviaCursor() }, triviaInputs: { a: ["left", "left"], b: ["left", null] },
+    teams: { a: [NAME_80, TRIVIA_TEAMS.a[1]], b: [TRIVIA_TEAMS.b[0], NAME_80] },
+  },
+  "Loading": { triviaStatus: "loading" },
+  "Next question": { triviaStatus: "idle", retryIn: 3, triviaRematch: true },
+  "Couldn't load": { triviaStatus: "error", triviaError: "unavailable" },
+  "Try again soon": { triviaStatus: "error", triviaError: "unavailable", retryIn: 3 },
+  "Busy": { triviaStatus: "error", triviaError: "rate-limit" },
+  "No question": { triviaStatus: "error", triviaError: "empty" },
+  "Keyboard demo": {
+    keyboard: true, teams: undefined,
+    cursors: { a: triviaCursor(0, 1), b: triviaCursor(1) }, triviaInputs: { a: ["up", "up"], b: [null, "left"] },
+  },
+};
+
+// The round winner screen (#635) for each way a round can end. A crash doesn't record the lengths, so those samples
+// have snakeLengths, which the round model adds in a real round.
+const WINNER_SAMPLES = {
+  "Longest snake": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } } },
+  "Crashed into rival": {
+    modeId: "double-snake", winner: "b", endCause: { kind: "crash", teams: { a: "rival", b: null } }, snakeLengths: { a: 6, b: 5 },
+  },
+  "Crashed into itself": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "crash", teams: { a: null, b: "self" } }, snakeLengths: { a: 4, b: 8 },
+  },
+  "Long snakes": { modeId: "in-sync", winner: "b", endCause: { kind: "timeout", lengths: { a: 12, b: 21 } } },
+  "First to 5 apples": { modeId: "orchard-sprint", winner: "a", endCause: { kind: "orchardFive", pickups: { a: 5, b: 1 } } },
+  "Most apples": { modeId: "orchard-sprint", winner: "b", endCause: { kind: "orchardTimeout", pickups: { a: 0, b: 3 } } },
+  "Checkpoints": { modeId: "checkpoint-chase", winner: "b", endCause: { kind: "checkpointFinish", progress: { a: 4, b: 5 } } },
+  "Hold time": { modeId: "hot-apple", winner: "a", endCause: { kind: "hotAppleTimeout", holdSeconds: { a: 41.6, b: 28.4 } } },
+  "Trivia, same length": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 7, b: 7 } }, correctAnswer: "Mercury",
+  },
+  "Trivia, both crashed": {
+    modeId: "double-snake", winner: "b", endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 }, correctAnswer: "Mercury",
+  },
+  "Draw, same length": { modeId: "double-snake", winner: null, endCause: { kind: "timeout", lengths: { a: 7, b: 7 } } },
+  "Draw, both crashed": { modeId: "double-snake", winner: null, endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 } },
+  "One second left": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } }, seconds: 1 },
+  // Only a room saved before best-of matches can show these two. It links back to the lobby.
+  "Waiting for a player": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
+    room: { waitingForPlayers: "Waiting for 1 more player on Team B." },
+  },
+  "Vote error": {
+    modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
+    room: { roomError: "Couldn't open the vote. Check your internet." },
+  },
+};
+
 export function GalleryView(props) {
   const lastEventId = useRef(0);
   const [retryKind, setRetryKind] = useState("error");
@@ -298,6 +456,8 @@ export function GalleryView(props) {
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [scoreboardName, setScoreboardName] = useState("Tied");
   const [scorecardName, setScorecardName] = useState("Match point");
+  const [winnerName, setWinnerName] = useState("Longest snake");
+  const [triviaName, setTriviaName] = useState("Locking in");
   const [buttonPending, setButtonPending] = useState(false);
   const [introModeId, setIntroModeId] = useState("orchard-sprint");
   const [introReveal, setIntroReveal] = useState(false);
@@ -357,8 +517,8 @@ export function GalleryView(props) {
   function retryACB() { setRetryKind("loading"); }
   function showSavedACB() { props.onShowNotification("Profile saved."); }
   function showLongNotificationACB() { props.onShowNotification("Test stopped. The TV room is still open."); }
-  function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5 }); }
-  function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 9 }); }
+  function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5, amount: 1 }); }
+  function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 8, amount: 1 }); }
   // The effect goes where Team B's head is now, which moves after Step snakes.
   function crashACB() {
     const head = snakes.find(isTeamBCB).body[0];
@@ -432,6 +592,7 @@ export function GalleryView(props) {
   }
 
   function toggleSoundACB() { setSoundOff(!soundOff); }
+  function stepSnakeCB(snake) { return stepSnake(snake, props.columns, props.rows); }
   function stepSnakesACB() { setSnakes(snakes.map(stepSnakeCB)); }
   function weatherClickACB(event) { setWeatherName(event.currentTarget.dataset.weather); }
 
@@ -479,6 +640,48 @@ export function GalleryView(props) {
     );
   }
 
+  function winnerClickACB(event) { setWinnerName(event.currentTarget.dataset.winner); }
+  function renderWinnerButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-winner={name} aria-pressed={winnerName === name} onClick={winnerClickACB}>{name}</button>;
+  }
+  function renderWinnerSample() {
+    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7, room } = WINNER_SAMPLES[winnerName];
+    // The winner has one round more, as after two rounds that went one each.
+    const score = { a: winner === "a" ? 2 : 1, b: winner === "b" ? 2 : 1 };
+    return (
+      <RoundWinnerView key={winnerName} result={{ winner, endCause, score }} snakeLengths={snakeLengths} modeId={modeId}
+        roundNumber={3} correctAnswer={correctAnswer} seconds={seconds} soundOn={!soundOff} onToggleSound={toggleSoundACB}
+        headingLevel={4} inRoom={Boolean(room)} {...room} onReplay={function noReplayACB() {}} />
+    );
+  }
+
+  function triviaClickACB(event) { setTriviaName(event.currentTarget.dataset.trivia); }
+  function renderTriviaButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-trivia={name} aria-pressed={triviaName === name} onClick={triviaClickACB}>{name}</button>;
+  }
+  // Every sample is in a room with the planets question unless it says otherwise. Only the keyboard demo has no room.
+  function renderTriviaSample() {
+    const sample = TRIVIA_SAMPLES[triviaName];
+    return (
+      <TriviaView key={triviaName} result={{ score: { a: 3, b: 3 } }} roundNumber={1} inRoom={!sample.keyboard}
+        soundOn={!soundOff} onToggleSound={toggleSoundACB} triviaStatus="done" triviaQuestion={PLANETS} directions={DIRECTIONS}
+        teams={TRIVIA_TEAMS} keyGroups={TRIVIA_KEYS} headingLevel={4} retryIn={0}
+        onRetry={function noRetryACB() {}} onAcceptTie={sample.keyboard ? undefined : function noDrawACB() {}} {...sample} />
+    );
+  }
+
+  // Each sample has its name above the lane, so the lanes can be compared one by one.
+  function renderLaneSampleCB(sample) {
+    return (
+      <li key={sample.label} className="gallery-trivia-lane">
+        <p className="gallery-note">{sample.label}</p>
+        <ol className="gallery-trivia-lane-box">
+          <TriviaLane answer={sample.answer} direction={sample.direction} wrong={sample.wrong} snakes={sample.snakes} />
+        </ol>
+      </li>
+    );
+  }
+
   // A button that waits keeps waiting until Reset, so the pending state can be looked at without a timer.
   function pendingButtonACB() { setButtonPending(true); }
   function resetPendingButtonACB() { setButtonPending(false); }
@@ -503,7 +706,7 @@ export function GalleryView(props) {
   // draws it (#272). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
   function playAction(action, team) {
     const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
-    addEvent(props.actionEvent(action, team, body));
+    addEvent({ ...props.actionEvent(action, team, body), actionId: action });
   }
   function actionClickACB(event) {
     const { action, label } = event.currentTarget.dataset;
@@ -515,7 +718,7 @@ export function GalleryView(props) {
     const teams = boardTeam === "both" ? ["a", "b"] : [boardTeam];
     teams.forEach(function playForTeamCB(team) { playAction(action, team); });
     setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
-    // Written out too, as on the TV's event feed, so the preview says what happened with sound off and reduced motion.
+    // Written out too, so the preview says what happened with sound off and reduced motion.
     // The count changes on every press, so a screen reader announces a repeated action too.
     const text = BOARD_TEAMS[boardTeam] + " used " + label + ".";
     setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
@@ -573,7 +776,9 @@ export function GalleryView(props) {
     <>
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scoreboard">
         <h3 id="gallery-scoreboard">Scoreboard</h3>
-        <p className="gallery-note">The score bar above the board. A tie says "Tied" in words, and the clock turns to a warning in the last 10 seconds.</p>
+        <p className="gallery-note">The room game's bar floats on the board. A used action is crossed out, one that is cooling down is dimmed. The event pill under it appears when you press an effect or action button further down.</p>
+        <div className="gallery-tv-scoreboards">{TV_SCOREBOARDS.map(renderTvScoreboardCB)}</div>
+        <p className="gallery-note">The score bar above the keyboard board. A tie says "Tied" in words, and the clock turns to a warning in the last 10 seconds.</p>
         <div className="gallery-row" role="group" aria-label="Scoreboard state">
           {Object.keys(SCOREBOARD_SAMPLES).map(renderScoreboardButtonCB)}
         </div>
@@ -587,6 +792,34 @@ export function GalleryView(props) {
           {RESULT_NAMES.map(renderScorecardButtonCB)}
         </div>
         {renderResultSample()}
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-winner">
+        <h3 id="gallery-winner">Round winner</h3>
+        <p className="gallery-note">After a round in keyboard play, for each way a round can end. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <div className="gallery-row" role="group" aria-label="Round winner state">
+          {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
+        </div>
+        <div className="gallery-full-screen">{renderWinnerSample()}</div>
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-trivia">
+        <h3 id="gallery-trivia">Trivia tie-break</h3>
+        <p className="gallery-note">After a tied round, for each picture in issue 634. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <div className="gallery-row" role="group" aria-label="Trivia state">
+          {Object.keys(TRIVIA_SAMPLES).map(renderTriviaButtonCB)}
+        </div>
+        <div className="gallery-full-screen">{renderTriviaSample()}</div>
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-trivia-lanes">
+        <h3 id="gallery-trivia-lanes">TriviaLane</h3>
+        <p className="gallery-note">One answer of the trivia tie-break with each team's snake: a half for each player who holds it, a dashed box for a teammate who doesn't yet, and the apples still to eat before the answer goes through. The lanes are as wide and tall as on the TV.</p>
+        <div className="gallery-full-screen">
+          <ol className="gallery-trivia-lanes" aria-label="Trivia lane samples">
+            {LANE_SAMPLES.map(renderLaneSampleCB)}
+          </ol>
+        </div>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-code">
@@ -755,11 +988,12 @@ export function GalleryView(props) {
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
         <h4>Mode actions on the board</h4>
-        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the line below the buttons names the action, like the TV's event feed.</p>
+        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the event pill below the buttons still names the action, as on the TV.</p>
         <div className="gallery-row" role="group" aria-label="Acting team">
           {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
         <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
+        <EventPill events={events} actions={props.modes.flatMap(function actionsCB(mode) { return mode.actions; })} />
         <p className="gallery-note" role="status">
           {lastBoardAction.count > 0 && lastBoardAction.text + " Preview " + lastBoardAction.count + "."}
         </p>
