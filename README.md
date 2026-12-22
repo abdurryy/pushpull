@@ -148,6 +148,8 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roundWinnerView.jsx/.css  # keyboard play: who won the round and why, with a countdown to the next
 │   │   ├── winnerLanes.jsx       # both snakes side by side on the winner screen
 │   │   ├── winnerCopy.js         # words and numbers for the winner screen
+│   │   ├── triviaView.jsx/.css   # TV trivia tie-break: the question, each team's status and four answer lanes
+│   │   ├── triviaLane.jsx/.css   # one trivia answer with each player's snake half and the apples left
 │   │   ├── roundCopy.js          # shared words about a running round (outcome, board label, weather, walls)
 │   │   ├── practiceView.jsx/.css # practice board, current steering lesson and next step
 │   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
@@ -275,8 +277,9 @@ _Required in the mid-project review._
 - Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7, and the phones vote on each mode. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
 - The TV lobby can use weather near the host. A manual search in the lobby's weather panel or the keyboard demo lets players choose between cities with the same name by region or country.
-- Player initials show whose stick is aiming where on the TV board and in the trivia tie-break
+- Player initials show whose stick is aiming where on the TV board
 - In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
+- The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's actions and a circular countdown to the start
