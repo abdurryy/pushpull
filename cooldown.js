@@ -14,7 +14,7 @@ const ring = { floor(g) {
     circle(c, head.x, head.y, cell * .8, g.soft);
     c.lineWidth = cell * .13; c.lineCap = "butt"; c.strokeStyle = g.colour; c.globalAlpha = .3; c.beginPath(); c.arc(head.x, head.y, cell * .78, 0, 7); c.stroke(); c.globalAlpha = 1;
     // it starts where the body leaves the ring, so the hidden part is the first bit
-    const from = Math.atan2(g.step.y, g.step.x);
+    const next = g.snake.points.at(-2), from = Math.atan2(next.y - head.y, next.x - head.x);
     c.strokeStyle = pal.ink; c.beginPath(); c.arc(head.x, head.y, cell * .78, from, from + g.cool * Math.PI * 2); c.stroke();
   } else if (readyPart(g) < 1) {
     const r = readyPart(g); c.globalAlpha = 1 - r; c.strokeStyle = g.colour; c.lineWidth = cell * .14; c.beginPath(); c.arc(head.x, head.y, cell * lerp(.78, 1.25, easeOut(r)), 0, 7); c.stroke(); c.globalAlpha = 1;
