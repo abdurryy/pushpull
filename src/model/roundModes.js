@@ -187,11 +187,11 @@ const hotApple = {
   rows: ROWS,
   seconds: HOT_APPLE_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["wind"],
   combineSticks,
   setup: createHotAppleRound,
-  step(round, { inputs, random, actions }) {
-    return stepHotAppleRound(round, inputs, random, actions);
+  step(round, { inputs, random, actions, weather, tick }) {
+    return stepHotAppleRound(round, inputs, random, actions, { wind: weather?.wind, tick });
   },
   timeout: timeOutHotAppleRound,
   actions: hotAppleActions,

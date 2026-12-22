@@ -20,8 +20,8 @@ export function roundWeather(result, supported = DOUBLE_SNAKE_WEATHER) {
   };
 }
 
-function driftApple(round, wind) {
-  if (!round.apple || !wind) return round;
+export function driftApple(round, wind, tick) {
+  if (!round.apple || !wind || round.outcome || tick % DRIFT_EVERY_TICKS !== 0) return round;
   const { x, y } = round.apple;
   const destination = { x: x + directions[wind].x, y: y + directions[wind].y };
   if (destination.x < 0 || destination.x >= COLUMNS || destination.y < 0 || destination.y >= ROWS) {
@@ -34,6 +34,5 @@ function driftApple(round, wind) {
 
 export function weatherStep(round, inputs, weather, ticks, random = Math.random, actions = []) {
   const next = stepRound(round, inputs, random, { actions });
-  if (!next.outcome && ticks % DRIFT_EVERY_TICKS === 0) return driftApple(next, weather?.wind);
-  return next;
+  return driftApple(next, weather?.wind, ticks);
 }

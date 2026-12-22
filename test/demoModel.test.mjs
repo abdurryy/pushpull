@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, ORCHARD_SPRINT, getRoundMode, listRoundModes } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode, listRoundModes } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishAtWall(game) {
@@ -218,6 +218,25 @@ test("a rainy forecast reaches Orchard Sprint's first apple and filters out wind
     assert.equal(model.startRound(ORCHARD_SPRINT, forecast), true);
     assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: null, night: false });
     assert.deepEqual(model.round.apple, { x: (model.mode.columns / 2) - 1, y: 0 });
+  } finally {
+    model.leaveDemo();
+  }
+});
+
+test("Hot Apple uses the wind forecast on the fifth game tick", function () {
+  const model = makeDemoModel();
+  const forecast = {
+    city: { name: "Stockholm" },
+    weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
+  };
+  try {
+    assert.equal(model.startRound(HOT_APPLE, forecast), true);
+    assert.deepEqual(model.weather, { city: "Stockholm", wet: false, wind: "left", night: false });
+    const first = { ...model.round.apple };
+    for (let tick = 0; tick < 4; tick += 1) model.tick();
+    assert.deepEqual(model.round.apple, first);
+    model.tick();
+    assert.deepEqual(model.round.apple, { x: first.x - 1, y: first.y });
   } finally {
     model.leaveDemo();
   }
