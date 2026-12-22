@@ -252,3 +252,22 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
 .gallery-action-mode {
   color: var(--color-muted);
 }
+
+/* Trivia lanes are as wide as the TV's safe area and as tall as one of the four lanes on a 1080p TV. */
+.gallery-trivia-lanes,
+.gallery-trivia-lane-box {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery-trivia-lanes {
+  gap: var(--space-5);
+  padding-inline: var(--tv-safe);
+}
+
+.gallery-trivia-lane-box {
+  grid-template-rows: calc(var(--tv-score) * 2);
+}

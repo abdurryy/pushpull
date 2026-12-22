@@ -23,6 +23,7 @@ import { ModeTransition } from "./modeTransition.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { modeArt } from "./modeArt.js";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
+import { TriviaLane } from "./triviaLane.jsx";
 import { SOUND_NAMES } from "../sound/effects.js";
 import { prepareSound } from "../sound/soundPlayer.js";
 import "./galleryView.css";
@@ -291,6 +292,27 @@ const MATCH_SAMPLES = {
 // The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
 const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
 
+// One trivia lane (#634) for each way a team's snake can sit in it. Abdurrahman and Aryan are first on their teams,
+// so they are the heads.
+const JOINED_A = { head: "Abdurrahman", tail: "Casper", state: "joined" };
+const LANE_SAMPLES = [
+  { label: "Empty", answer: "Mercury", direction: "up", snakes: {} },
+  { label: "One half", answer: "Mercury", direction: "up", snakes: { a: { head: "Abdurrahman", tail: "Casper", state: "alone" } } },
+  { label: "Three apples left", answer: "Mercury", direction: "up", snakes: { a: { ...JOINED_A, ticks: 0 } } },
+  { label: "Two apples left", answer: "Mercury", direction: "up", snakes: { a: { ...JOINED_A, ticks: 1 } } },
+  { label: "One apple left", answer: "Mercury", direction: "up", snakes: { a: { ...JOINED_A, ticks: 2 } } },
+  {
+    label: "Both teams", answer: "Mercury", direction: "up",
+    snakes: { a: { ...JOINED_A, ticks: 1 }, b: { head: "Aryan", tail: "Faraz", state: "joined", ticks: 2 } },
+  },
+  { label: "Wrong", answer: "Venus", direction: "down", wrong: true, snakes: { b: { head: "Aryan", tail: "Faraz", state: "wrong" } } },
+  {
+    label: "Long names", answer: "The Mother Superior of Calumet City", direction: "left",
+    snakes: { a: { head: LONG_NAME.name, tail: "Casper", state: "joined", ticks: 1 }, b: { head: "Aryan", tail: NAME_80.name, state: "alone" } },
+  },
+  { label: "Loading", answer: null, direction: "right", snakes: {} },
+];
+
 // The round winner screen (#635) for each way a round can end. A crash doesn't record the lengths, so those samples
 // have snakeLengths, which the round model adds in a real round.
 const WINNER_SAMPLES = {
@@ -531,6 +553,18 @@ export function GalleryView(props) {
     );
   }
 
+// Each sample has its name above the lane, so the lanes can be compared one by one.
+  function renderLaneSampleCB(sample) {
+    return (
+      <li key={sample.label} className="gallery-trivia-lane">
+        <p className="gallery-note">{sample.label}</p>
+        <ol className="gallery-trivia-lane-box">
+          <TriviaLane answer={sample.answer} direction={sample.direction} wrong={sample.wrong} snakes={sample.snakes} />
+        </ol>
+      </li>
+    );
+  }
+
   // A button that waits keeps waiting until Reset, so the pending state can be looked at without a timer.
   function pendingButtonACB() { setButtonPending(true); }
   function resetPendingButtonACB() { setButtonPending(false); }
@@ -648,6 +682,16 @@ export function GalleryView(props) {
           {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
         </div>
         <div className="gallery-full-screen">{renderWinnerSample()}</div>
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-trivia-lanes">
+        <h3 id="gallery-trivia-lanes">TriviaLane</h3>
+        <p className="gallery-note">One answer of the trivia tie-break with each team's snake: a half for each player who holds it, a dashed box for a teammate who doesn't yet, and the apples still to eat before the answer goes through. The lanes are as wide and tall as on the TV.</p>
+        <div className="gallery-full-screen">
+          <ol className="gallery-trivia-lanes" aria-label="Trivia lane samples">
+            {LANE_SAMPLES.map(renderLaneSampleCB)}
+          </ol>
+        </div>
       </section>
 
       <section className="gallery-section" aria-labelledby="gallery-code">
