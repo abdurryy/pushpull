@@ -145,6 +145,32 @@ The deciding-round state, where both teams are on match point:
 4. **Pick a side:** two big toggles (the shared secondary button with `aria-pressed`), each with the team chip, "2 of 2" and who's on it. The TV lists all players, so the phone doesn't repeat the rosters. Both steps fit on a 360 × 640 phone without scrolling.
 5. **Status and I'm ready:** the status says what we wait for, and the primary button is the last thing in the column, within thumb reach.
 
+### 5. TV trivia tie-break
+
+#634 turned the tie-break into four lanes, one per answer. The pictures are the **Trivia tie-break** samples on `/components` at 1920 × 1080.
+
+![Trivia tie-break: Team A is one apple from answering Mercury, and Team B is split between Earth and Venus](images/trivia-tie-break.png)
+
+**Loudest:** the question. **Primary action:** both teammates hold their sticks toward the same answer.
+
+1. **Top row:** the logo, then Team A's chip and score, "Round 1" and Team B's, then Sound and Back to lobby. It replaces the white score bar on this screen.
+2. **Question:** "Trivia tie-break" is the only h1, small, in the display font. The question under it is the h2 at `calc(var(--tv-score) * 0.9)`, or `--tv-title` when it is longer than 60 characters.
+3. **Team row:** each team's chip with what it should do now in words ("Keep holding…", "Split! Pick the same answer.", "Casper, hold the same way."). A wrong answer turns the words red.
+4. **Lanes** (`TriviaLane`): up, left, right and down, each with its arrow and answer in a white middle and board-dotted sides. Each player is half of their team's snake and slides into the lane they hold from their team's edge. When both teammates hold the same lane, the snake joins (head is the first player) and has up to three apples left to eat before the answer goes through. A teammate who isn't there yet is a dashed box with their name and a question mark.
+5. **Bottom row:** "Hold your stick toward an answer. Join your teammate and eat three apples to answer." The keyboard demo lists each player's keys instead.
+
+A wrong answer crosses the lane out, and that team's snake waits there until both let go:
+
+![Trivia tie-break: Venus is crossed out and Team B's snake waits in its lane](images/trivia-wrong-answer.png)
+
+While the question loads, the lanes stay in place with pale arrows, and the words go where the question will be. An error uses the same place in red, with Try again and Continue with a draw in the team row:
+
+![Trivia tie-break while the question loads](images/trivia-loading.png)
+
+A 1280 × 720 laptop window gets the same layout with closer rows:
+
+![Trivia tie-break at 1280 × 720](images/trivia-laptop.png)
+
 ## Token changes
 
 **None.** Everything uses tokens that already exist. Two derived sizes are used: `calc(var(--tv-score) * 2)` for the hero number (already in `countdown.css`) and `calc(var(--tv-score) * 1.5)` for the lobby room code. If a third View needs either one, add it as a token (`--tv-hero`, `--tv-code`) in its own small PR first. The first View to adopt it owns that PR.
