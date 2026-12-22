@@ -13,7 +13,7 @@ Read this first. It sums up the rules below without changing them. For the detai
 - **Icons:** Material Symbols Rounded only, with the meaning in text or `aria-label`. No photos. ([Icons and images](#icons-and-images))
 - **States:** every View that shows data has loading (`StatusMessage` with a sentence; the rest of the screen stays usable), empty and error (with a retry). ([Components](#components))
 - **Shared components first:** check `/components` and the table in [Shared components](#shared-components) before writing your own.
-- **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed, and only the contrast pairs in the Colour table.
+- **Accessibility:** a visible label on every input, `alt` on every image, the focus ring is never removed from a control, and only the contrast pairs in the Colour table.
 - **TV:** 1920×1080, nothing inside the 5% edge (`--tv-safe`), no text smaller than `--tv-text`, nothing scrolls. ([Layout and navigation](#layout-and-navigation))
 - **Controller:** landscape only. Act on `pointerdown`, an instant pressed state, a buzz where supported, confirmation from the TV, big zones, multi-touch by `pointerId`, `touch-action: none`. ([Controller](#controller-phone-landscape), rules 1–10)
 - **Motion:** short (`--duration-fast`, `--duration`), only when something changes, and nothing extra with reduced motion. ([Motion](#motion))
@@ -106,7 +106,7 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
-- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it.
+- **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
 ## Motion
@@ -170,10 +170,13 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 | Beat | Phase | On the TV | Motion |
 |---|---|---|---|
 | 1. Finish | `playing` ends | "Team A wins the round!" (or "Round tied.") over the frozen board | Win or tie banner (Round won or tied above) |
-| 2. Score update | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
+| 2. Score update, in a match | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
+| 2. Round winner, in keyboard play | No room phase: `/demo` has a result | "Team A wins round 3" with the reason under it, both snakes side by side at the lengths they were compared by, the rounds won, and a ring with the seconds to the next round (`roundWinnerView.jsx`, #635). A room saved before best-of matches shows it too, and says what it waits for or why the vote didn't open | Only the winner's number pops once, and the ring empties. With reduced motion the number doesn't pop |
 | 3. Vote result | `modeIntro` after a vote | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview and one card per action (`tvBallotView.jsx`, #622) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
 | 3. Next-mode reveal | `modeIntro` without a vote (a rematch) | The next mode's empty board and rules card, with "Next mode" and its name in the middle | The arrows glide together in `--duration`, then the name rises in `--duration-effect` |
 | 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" take the middle of the board from the name. Rounds without a synced countdown (#93 owns which) keep the name until play starts | Each number enters once (Round starts above) |
+
+On the round winner screen, length means the number that decided the round: tiles, apples, checkpoints or seconds held. After a crash the words say who hit what, and the crashed snake's eyes are crossed out. Nobody has to press anything. The next round starts by itself after ten seconds, and a button shows only when something went wrong (**Try again**).
 
 The next mode's name shows twice before play: in the board's heading and in the reveal. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
 
@@ -358,6 +361,8 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `RoomCodeInput` | `value`, `onCodeChange(code)`, `disabled`, `invalid`, `label`. Put it inside a `<form>` so Enter submits | Join (#25) |
 | `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | Game board (#28) |
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
+| `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635). See **Round winner** on `/components` |
+| `WinnerLanes` | `winner` (`"a"`, `"b"` or `null` for a draw), `compared` and `beside`, both from `winnerCopy.js`. It only draws | The round winner screen (#635) |
 | `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | The next-mode reveal on the game board ([Between modes](#between-modes)). Try **Reveal next mode** on `/components` |
 | `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
 | `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |

@@ -13,6 +13,12 @@ async function fixBoard(page) {
   });
 }
 
+// The winner screen has no button: the next round starts by itself after ten seconds (#635).
+async function waitForNextRound(page) {
+  assert.equal(await page.getByRole("button", { name: "Play another round" }).count(), 0);
+  await page.getByText("Round 2", { exact: true }).waitFor({ timeout: 15_000 });
+}
+
 async function checkClosingWalls(page, baseUrl) {
   console.log("Checking Closing Walls warning, contraction and keyboard replay");
   await page.goto(new URL("/demo?mode=closing-walls", baseUrl).href);
@@ -30,13 +36,12 @@ async function checkClosingWalls(page, baseUrl) {
     await page.keyboard.down("t");
     await waitForWallRespawn(page, "a");
     await finishLengthRound(page, "b");
-    await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
   } finally {
     await page.keyboard.up("w");
     await page.keyboard.up("t");
   }
-  await page.getByRole("button", { name: "Play another round", exact: true }).click();
-  await page.getByText("Round 2", { exact: true }).waitFor();
+  await waitForNextRound(page);
   await page.waitForFunction(function resetACB() { return window.testWallInset() === 0; });
 }
 
@@ -85,8 +90,8 @@ async function checkKeyboardWraparound(page, baseUrl) {
   await page.keyboard.up("s");
   await page.keyboard.up("g");
   await page.getByRole("button", { name: "Continue with a draw", exact: true }).click();
-  await page.getByRole("button", { name: "Play another round", exact: true }).click();
-  await page.getByText("Round 2", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Round 1 is a draw", exact: true }).waitFor();
+  await waitForNextRound(page);
 }
 
 async function checkHome(page, baseUrl) {
@@ -231,12 +236,12 @@ async function checkInSyncKeyboard(page, baseUrl) {
   await page.keyboard.down("t");
   await waitForWallRespawn(page, "a");
   await finishLengthRound(page, "b");
-  await page.getByRole("heading", { name: "Team B wins the round!", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
   await page.keyboard.up("w");
   await page.keyboard.up("t");
-  assert.equal(await modePicker.inputValue(), "in-sync");
-  await page.getByRole("button", { name: "Play another round", exact: true }).click();
-  await page.getByText("Round 2", { exact: true }).waitFor();
+  await page.getByText("In Sync", { exact: true }).waitFor();
+  assert.equal(await modePicker.count(), 0);
+  await waitForNextRound(page);
 }
 
 // Ignore local .env files and inherited settings that could enable Firebase.
