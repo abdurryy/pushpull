@@ -79,7 +79,8 @@
    (--name-inner). The inner side stops moving in where the box would get narrower than 6.4em, the width of an
    11-letter name like Abdurrahman, so a short name never breaks. The inner side never passes 21%: the eyes.
    On a small window both sides are at their limits, and the narrowest box is 63.5% of the snake (100% - 15.5% - 21%)
-   minus half a ×. The font is never so big that 6.4em is wider than that box, so 11 letters still fit. */
+   minus half a ×. The font is never so big that 6.4em is wider than that box, so 11 letters still fit, and never
+   smaller than --tv-text, the smallest TV size. On a window too narrow for both, a long name wraps to two lines. */
 .team-snake-seat {
   --name-outer: max(17%, calc(15.5% + var(--hit-min) / 2));
   --name-inner: max(21%, min(calc(4% + var(--name-outer)), calc(100% - var(--name-outer) - 6.4em)));
@@ -88,7 +89,7 @@
   justify-content: center;
   min-width: 0;
   padding-inline: var(--name-outer) var(--name-inner);
-  font-size: min(var(--tv-title), calc((63.5cqi - var(--hit-min) / 2) / 6.4));
+  font-size: max(var(--tv-text), min(var(--tv-title), calc((63.5cqi - var(--hit-min) / 2) / 6.4)));
   font-weight: var(--weight-bold);
   line-height: 1.15;
   text-align: center;
