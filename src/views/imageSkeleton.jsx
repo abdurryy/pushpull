@@ -1,5 +1,5 @@
 // View component: reserves space for an image and shows its loading, ready or fallback state.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./imageSkeleton.css";
 
 export function ImageSkeleton(props) {
@@ -7,12 +7,38 @@ export function ImageSkeleton(props) {
   return <ImageSkeletonContent key={props.src} {...props} />;
 }
 
+// True while the player asks for reduced motion. It follows a change in the setting, so the alt text keeps matching
+// the picture the browser shows. Only a component with a still has anything to follow.
+function useReducedMotion(needed) {
+  const [reduced, setReduced] = useState(function readSettingACB() {
+    return needed && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+
+  useEffect(function followSettingACB() {
+    if (!needed) return undefined;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function settingChangedACB(event) {
+      setReduced(event.matches);
+    }
+    setReduced(query.matches);
+    query.addEventListener("change", settingChangedACB);
+    return function stopFollowingACB() {
+      query.removeEventListener("change", settingChangedACB);
+    };
+  }, [needed]);
+
+  return reduced;
+}
+
 // stillSrc is optional: a still picture the browser shows instead of src when the player asks for reduced motion,
 // for example a mode's SVG instead of its looping GIF (#540). The browser picks it through <picture>, so no JavaScript.
-function ImageSkeletonContent({ src, stillSrc, alt, width, height, className = "", fallback, referrerPolicy, pending = false }) {
+// <source> can't carry its own text, so stillAlt describes the still and is chosen here with the same media query (#569).
+function ImageSkeletonContent({ src, stillSrc, alt, stillAlt, width, height, className = "", fallback, referrerPolicy, pending = false }) {
   const [status, setStatus] = useState("loading");
   const imageState = src ? status : "error";
   const state = pending ? "loading" : imageState;
+  const reducedMotion = useReducedMotion(Boolean(stillSrc));
+  const showsStill = stillSrc && reducedMotion;
 
   async function imageLoadedACB(event) {
     // Keep the placeholder visible until the browser has pixels ready to paint.
@@ -37,7 +63,7 @@ function ImageSkeletonContent({ src, stillSrc, alt, width, height, className = "
             <img
               className="image-skeleton-image"
               src={src}
-              alt={alt}
+              alt={showsStill ? stillAlt : alt}
               referrerPolicy={referrerPolicy}
               onLoad={imageLoadedACB}
               onError={imageFailedACB}

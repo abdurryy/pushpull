@@ -1,7 +1,8 @@
 // View data: the still picture and the looping gameplay clip of each round mode, with alt text for each.
 // The SVGs come from scripts/drawModeArt.mjs (rules in docs/visual-direction/mode-kit.md), the GIFs from
 // scripts/captureModeGifs.mjs (docs/visual-direction/gifs/README.md, #243). The mode name stays live text next
-// to the picture, so the alt text describes the mechanic, not the name. clipAlt says what the clip shows (#540).
+// to the picture, so the alt text describes the mechanic, not the name. clipAlt says what the clip shows (#540), and alt is used
+// for the still, also when it replaces the clip under reduced motion (#569).
 export const modeArt = {
   "double-snake": {
     src: "/modes/double-snake.svg",

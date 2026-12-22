@@ -90,10 +90,16 @@
 }
 
 /* Every clip is 752 x 540: the board, with the score bar above it and the mode's status row below it
-   (docs/visual-direction/gifs). The box keeps that shape while it loads, so nothing jumps when it arrives. */
+   (docs/visual-direction/gifs). The box keeps that shape while it loads, so nothing jumps when it arrives.
+   In a short, wide window the column's width would make it too tall, so its width is also capped by the height
+   left after the page padding, the rail, the heading and the two gaps between them (#569). */
 .mode-picker-clip {
+  --mode-picker-height-left: calc(100svh - 2 * min(var(--tv-safe), 5svh) - var(--hit-min) - 1.15 * var(--tv-title)
+    - 2 * var(--space-5));
   display: grid;
   width: 100%;
+  max-width: calc(var(--mode-picker-height-left) * 752 / 540);
+  justify-self: center;
   aspect-ratio: 752 / 540;
   border-radius: var(--radius);
 }
@@ -159,4 +165,10 @@
 @media (max-width: 37.5rem) {
   .mode-picker-body,
   .mode-picker-detail { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Phone pages scroll, so the clip doesn't need to fit the window's height. A short laptop or TV window is wider than
+   a sideways phone, so it keeps the cap. */
+@media (max-width: 37.5rem), (max-height: 30rem) and (max-width: 60rem) {
+  .mode-picker-clip { max-width: none; }
 }
