@@ -130,7 +130,7 @@ Use `PushMark` from `src/views/pushMark.jsx` in the app wordmark and at round st
 | Variant | Motion | Use |
 |---|---|---|
 | `static` | None | Alongside the Push/Pull wordmark |
-| `entry` | Arrows glide together with a brief glint | On entering the homepage, and when the TV reveals the next mode (see [Between modes](#between-modes)) |
+| `entry` | Arrows glide together with a brief glint | On entering the homepage, and in `ModeTransition` on `/components` |
 | `game-start` | The outlines trace before the arrows fill | When the Double Snake round starts |
 
 Start the round and enable controls on their normal schedule, independently of the animation.
@@ -150,7 +150,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
 | Last 10 seconds | The timer turns `--color-error` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
-| Next mode revealed (#124) | In the rules card, between the goal and the actions, the Push/Pull arrows glide together, then the mode's name rises into place under "Next mode" | `nextMode` (#151): a soft swoosh as the arrows glide, then marimba D5 and A5 as the name rises. The open fifth sounds unfinished, and `go` answers it with a C major chord when the round starts. Once per round, keyed like the reveal, and only on the TV | None: each phone already shows the winning mode under the vote |
+| Vote decided, next mode shown (#622) | The whole TV changes to the chosen mode, with its name as the heading (see [Between modes](#between-modes)) | `nextMode` (#676): marimba D5, A5 and D6, with a soft chord under the last note. It starts with the mode's name and plays once per round, only on the TV. It sounds finished, because `go` comes 15 seconds later | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
 | A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event pill names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
 | A valid mode action runs out of time | A short team-coloured effect at the snake or intended target. The event pill names the attempt and team. See [Mode action misses](#mode-action-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
@@ -179,13 +179,12 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 | 2. Score update, in a match | `results`, `voting`, `resolving` | The between-rounds scorecard: the headline, both scores and the path to the match | Only the score that changed pops once |
 | 2. Match end | `results`, when the round has `matchComplete` | Both team snakes, the winner bigger and with a trophy, and a card with "Team A wins!", the score and the phones' vote on Rematch or New teams (`matchSummaryView.jsx`, #640). The first vote starts a 15 second ring. The winning choice starts by itself | The winner's snake, each new name and each new check pop once. Nothing pops with reduced motion |
 | 2. Round winner, in keyboard play | No room phase: `/demo` has a result | "Team A wins round 3" with the reason under it, both snakes side by side at the lengths they were compared by, the rounds won, and a ring with the seconds to the next round (`roundWinnerView.jsx`, #635). A room saved before best-of matches shows it too, and says what it waits for or why the vote didn't open | Only the winner's number pops once, and the ring empties. With reduced motion the number doesn't pop |
-| 3. Vote result | `modeIntro`, also in a rematch | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview and one card per action (`tvBallotView.jsx`, #622) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
-| 3. Next-mode reveal | The start of `countdown`, until the first number shows | The next mode's empty board and rules card, with "Next mode" and its name in the middle | The arrows glide together in `--duration`, then the name rises in `--duration-effect` |
-| 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" take the middle of the board from the name. Rounds without a synced countdown (#93 owns which) keep the name until play starts | Each number enters once (Round starts above) |
+| 3. Vote result | `modeIntro`, also in a rematch | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview, one card per action and the sound button at the end of the top row (`tvBallotView.jsx`, #622). `nextMode` plays as it shows (#676) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
+| 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" in the middle of the next mode's empty board and rules card | Each number enters once (Round starts above) |
 
 On the round winner screen, length means the number that decided the round: tiles, apples, checkpoints or seconds held. After a crash the words say who hit what, and the crashed snake's eyes are crossed out. Nobody has to press anything. The next round starts by itself after ten seconds, and a button shows only when something went wrong (**Try again**).
 
-The next mode's name shows twice before play: in the board's heading and in the reveal. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
+The next mode's name is the heading of the Next mode screen, and screen readers also hear it as the board's heading. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
 
 ### Mode action effects
 
@@ -277,18 +276,19 @@ The model adds an action event only when the host confirms the action, with the 
 | Round | `round`, with the last-10-seconds layer | The countdown, the board's events from the Game feel table, and `win` or `tie` as the round ends | In the round header |
 | Results, a team won | `results` | None | In the results header |
 | Results, tied (trivia tie-break) | `trivia` | None | In the trivia screen's top row, next to Back to lobby |
-| Next-mode reveal | None: the results track stops, which leaves room for the cue | `nextMode` once as the reveal starts, then the countdown's `roundClash`, `count` and `go` | In the round header |
+| Vote | `lobby` before the match's first round, `results` after a round | None | At the end of the top row, next to the badge |
+| Next mode | `lobby` before the match's first round, none after a round | `nextMode` once, as the mode's name shows | The same place as on the vote |
 
 - **No replays.** `SoundCues` treats the event ids already in the list when it mounts as played, so a TV that reloads or resumes a room doesn't replay old sounds.
 
 - **Melodies use the five notes of the key's pentatonic scale.** Effects use only C, D, E, G and A (and Team B's, a fourth higher, F, G, A, C and D). All four keys contain these notes, so an effect never clashes with the music.
 - **Mix:** effects sit clearly above the music (music at about half their level). Every effect is about as loud as the others, and a limiter on the output stops clipping.
 - **Variation:** a sound that repeats (eating, ticks) shifts its pitch slightly each time, and the same sound for the same team never starts twice within 50ms. Twenty apples shouldn't sound like a machine gun, but both teams acting on the same tick still play two cues.
-- **Turning sound on and off:** browsers only allow sound after a press, so the first press on the TV ("Create room", "Start round") turns it on. Whenever the TV can play sound (an open room, a round, results), it shows a sound button with an icon and a label ("Sound on" / "Sound off"). The setup screen before a room exists plays nothing, so it has no button. Whether sound is on is application state.
+- **Turning sound on and off:** browsers only allow sound after a press, so the first press on the TV ("Create room", "Start round") turns it on. Whenever the TV can play sound (an open room, a vote, a round, results), it shows a sound button with an icon and a label ("Sound on" / "Sound off"). The setup screen before a room exists plays nothing, so it has no button. Whether sound is on is application state.
 - **Never sound alone.** Every sound has a picture that says the same thing (see the Game feel table), so deaf players and muted TVs miss nothing.
 - **Where it lives:** `src/sound/` (`instruments.js`, `effects.js` with one function per event, `actionEffects.js` with the mode action cues, `music.js` with the tracks as note patterns, `soundPlayer.js` with the mix and the music clock). Sound is output, like a View: Views use it through `MusicTrack`, `SoundCues` and `SoundToggle` (Shared components), and the model never imports it. Try every sound on `/components`.
 - **Check levels before you ship a sound:** `node .agents/skills/game-audio/scripts/render-audio.mjs` renders every effect and track to WAV files and warns about clipping and effects that are much louder or quieter than the rest.
-- **The next-mode cue (#151)** measured -8.0 dBFS peak and -16.6 dB loudness with no warnings: in the middle of the effects (median about -17 dB) and about 5 dB above the music (-21 to -23 dB). Nobody has listened to it on real speakers yet. The listening check in #110 covers it.
+- **The next-mode cue (#151, #676)** measured -6.5 dBFS peak and -15.9 dB loudness, close to the other effects (median about -17.5 dB). In the first vote of a match it plays over `lobby`, and it is about 7 dB louder than the music there. Nobody has listened to it on real speakers yet.
 
 ## Components
 
@@ -368,10 +368,11 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635, #640). See **Round winner** and **Match end** on `/components` |
 | `WinnerLanes` | `winner` (`"a"`, `"b"` or `null` for a draw), `compared` and `beside`, both from `winnerCopy.js`. It only draws | The round winner screen (#635) |
 | `TriviaLane` | `answer` (`null` while the question loads, which shows a pale arrow), `direction`, `wrong`, and `snakes`: `{ a, b }`, each `null` or `{ head, tail, state, ticks }`. `state` is `"joined"` (both teammates hold it, with `3 - ticks` apples left), `"alone"` (the tail is a dashed box asking for the teammate) or `"wrong"` (the team waits here after a wrong answer). Put it in an `<ol>` that gives it its height. It only draws | The trivia tie-break (#634). See **TriviaLane** and **Trivia tie-break** on `/components` |
-| `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | The next-mode reveal on the game board ([Between modes](#between-modes)). Try **Reveal next mode** on `/components` |
+| `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | Only `/components` (**Reveal next mode**). In a room the Next mode screen shows the mode instead, and the countdown always has a number in this place. It has no sound |
 | `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects. A crash also has `cause` (`wall`, `self`, `rival` or `headOn`), `heading`, the `body` before the crash and `endsRound`), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
 | `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |
 | `SoundCues` | `cues`: the same event list as `GameBoard`. Plays each new `id` once. Lucky Box cues use `outcome` and `amount`. Other cues use `kind` as the sound name. | Every TV screen with events |
+| `NextModeSound` (in `soundCues.jsx`) | `ballot`: the model's `voteDisplay`. Plays `nextMode` once per `roundId` when it has a `winnerMode`. Render it outside the part of the View that switches screens, or it stays quiet | The TV lobby and the room board |
 | `MusicTrack` | `name` (`lobby`, `round`, `trivia`, `results` or nothing), `intensity` (1 in the last 10 seconds), `muted`. One per screen | Every TV screen |
 | `SoundToggle` | `muted`, `onToggle` | Every TV screen |
 
