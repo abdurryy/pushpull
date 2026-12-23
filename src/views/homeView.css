@@ -132,7 +132,8 @@
 
 /* The player's face keeps its white button, so it is easy to find on the board. */
 .home-header .button.face-button {
-  max-width: min(3 * var(--space-8), 36vw);
+  /* What the logo and How to play leave free, so a long name never moves the button to a second row. */
+  max-width: min(3 * var(--space-8), 100vw - 3 * var(--space-8) - var(--space-4));
   padding-inline-end: var(--space-3);
   background: var(--color-surface);
 }
