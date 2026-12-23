@@ -47,14 +47,17 @@ function renderActionCB(action) {
   );
 }
 
-function VoteResult({ mode, outcome, timeLeft }) {
+function VoteResult({ mode, outcome, timeLeft, soundToggle }) {
   const { goal, rule, actions } = modeResultCopy(mode);
   const preview = previews.find(function isSceneCB(scene) { return scene.id === mode.id; });
   return (
     <div className="tv-result">
       <div className="tv-result-top">
         <div className="tv-result-text">
-          <VoteOutcome outcome={outcome} />
+          <div className="tv-ballot-top">
+            <VoteOutcome outcome={outcome} />
+            {soundToggle}
+          </div>
           <h1 id="tv-ballot-title">{mode.label}</h1>
           <div className="tv-result-rules">
             <p className="tv-result-goal">{goal}</p>
@@ -74,7 +77,8 @@ function resultAnnouncement(winner, { votes, total, tied }) {
   return winner + " won the vote with " + votes + " of " + total + " votes.";
 }
 
-export function TvBallotView({ ballot, error, children }) {
+// soundToggle is the TV's sound button. Both screens show it at the end of the badge row.
+export function TvBallotView({ ballot, error, soundToggle, children }) {
   const { winner, winnerMode, outcome, timeLeft } = ballot;
   return (
     <main className="tv-ballot" data-voting={!winnerMode} aria-labelledby="tv-ballot-title">
@@ -83,8 +87,8 @@ export function TvBallotView({ ballot, error, children }) {
       <p className="visually-hidden" aria-live="polite">{winnerMode && resultAnnouncement(winner, outcome)}</p>
       {winnerMode
         ? <>{error && <StatusMessage kind="error">{error}</StatusMessage>}
-          <VoteResult mode={winnerMode} outcome={outcome} timeLeft={timeLeft} /></>
-        : <TvVoteView ballot={ballot} error={error} />}
+          <VoteResult mode={winnerMode} outcome={outcome} timeLeft={timeLeft} soundToggle={soundToggle} /></>
+        : <TvVoteView ballot={ballot} error={error} soundToggle={soundToggle} />}
     </main>
   );
 }
