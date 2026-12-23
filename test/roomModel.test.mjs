@@ -5,7 +5,7 @@ import { makeAutoObservable, runInAction, when } from "mobx";
 import { makeRoomModel } from "../src/model/RoomModel.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { makeRoomSync, playerRoomStatus } from "../src/persistence/roomSync.js";
-import { connectRoomProgress, makeDemoModel } from "../src/model/DemoModel.js";
+import { connectRematchVote, connectRoomProgress, makeDemoModel } from "../src/model/DemoModel.js";
 import { buildPlaylist } from "../src/model/playlist.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
@@ -754,7 +754,7 @@ test("a missing seat pauses rematch and a replacement can restart the same compl
     seats: { ...remainingSeats, s4: "sam" },
     players: { ...shortRoom.players, sam: player("Sam", "b", "s4") },
   });
-  assert.equal(model.phoneRematchStatus, "Waiting for the host to start the next match…");
+  assert.equal(model.phoneRematchStatus, "Tap one. It starts when everyone has voted.");
   assert.equal(await model.rematch(null), true);
   assert.notEqual(model.liveMatch.activeRoundId, cancelledId);
   assert.equal(model.votedRound.eligible.s4.uid, "sam");
@@ -824,26 +824,27 @@ function waitingNames(display) {
 
 test("each player's Play again choice shows on its row and the rest are still deciding", async function (t) {
   const { model } = phoneAfterMatch(t, "ada");
-  assert.deepEqual(votersOf(model.rematchDisplay), [[], [], []]);
+  assert.deepEqual(votersOf(model.rematchDisplay), [[], []]);
   assert.deepEqual(waitingNames(model.rematchDisplay), ["Ada", "Max", "Bo", "Kim"]);
 
   assert.equal(await model.chooseRematch("rematch"), true);
   model.receiveRoom({ ...model.room, rematchChoices: { "completed-match": {
     ...model.room.rematchChoices["completed-match"], max: { choice: "rematch" }, bo: { choice: "shuffle" },
   } } });
-  assert.deepEqual(votersOf(model.rematchDisplay), [["Ada", "Max"], ["Bo"], []]);
+  assert.deepEqual(votersOf(model.rematchDisplay), [["Ada", "Max"], ["Bo"]]);
   assert.deepEqual(waitingNames(model.rematchDisplay), ["Kim"]);
   assert.equal(model.playerRematch.savedChoice, "Rematch");
+  assert.equal(model.phoneRematchStatus, "Waiting for Kim…");
 });
 
 test("a player can change their Play again choice but not resend the same one", async function (t) {
   const { model } = phoneAfterMatch(t, "ada");
   assert.equal(await model.chooseRematch("shuffle"), true);
   assert.equal(await model.chooseRematch("shuffle"), false);
-  assert.equal(await model.chooseRematch("leave"), true);
-  assert.equal(model.rematchChoice, "leave");
-  assert.deepEqual(votersOf(model.rematchDisplay), [[], [], ["Ada"]]);
-  assert.equal(await model.chooseRematch("stay"), false);
+  assert.equal(await model.chooseRematch("rematch"), true);
+  assert.equal(model.rematchChoice, "rematch");
+  assert.deepEqual(votersOf(model.rematchDisplay), [["Ada"], []]);
+  assert.equal(await model.chooseRematch("leave"), false);
 });
 
 test("a failed Play again save says so and lets the player try again", async function (t) {
@@ -881,7 +882,7 @@ test("a player who leaves drops out of the Play again rows", async function (t) 
   const { kim, ...players } = model.room.players;
   const { s4, ...seats } = model.room.seats;
   model.receiveRoom({ ...model.room, players, seats });
-  assert.deepEqual(votersOf(model.rematchDisplay), [[], [], []]);
+  assert.deepEqual(votersOf(model.rematchDisplay), [[], []]);
   assert.deepEqual(waitingNames(model.rematchDisplay), ["Ada", "Max", "Bo"]);
 });
 
@@ -900,6 +901,159 @@ test("Play again choices reset when the next match starts", async function (t) {
     rounds: { ...model.room.match.rounds, "next-match": { number: 3, matchComplete: true } } } });
   assert.equal(model.rematchChoice, null);
   assert.deepEqual(waitingNames(model.rematchDisplay), ["Ada", "Max", "Bo", "Kim"]);
+});
+
+// #640: the TV after a match, with the reaction that starts what the phones voted for.
+async function hostWithVote(t) {
+  const host = await hostAfterMatch(t);
+  t.after(connectRematchVote(host.model, makeDemoModel()));
+  return host;
+}
+
+function setVotes(model, votes) {
+  const choices = Object.fromEntries(Object.entries(votes).map(([uid, choice]) => [uid, { choice }]));
+  model.receiveRoom({ ...model.room, rematchChoices: { "completed-match": choices } });
+}
+
+function endVoteClock(model) {
+  runInAction(function clockEndedACB() { model.rematchVoteClosesAt = Date.now() - 1; });
+  model.updateCountdownTime();
+}
+
+// The start of the next match is asynchronous, so let its promises finish.
+function settle() { return new Promise(function waitACB(resolve) { setTimeout(resolve, 20); }); }
+
+test("the first vote after a match starts a 15 second clock and four votes for Rematch start one new ballot", async function (t) {
+  const { model, writes } = await hostWithVote(t);
+  assert.equal(model.rematchWait, null);
+  assert.equal(model.rematchDecision, null);
+
+  setVotes(model, { ada: "rematch" });
+  assert.deepEqual({ ...model.rematchWait }, { names: "Max, Bo, and Kim", seconds: 15 });
+  setVotes(model, { ada: "rematch", max: "rematch", bo: "shuffle" });
+  assert.equal(model.rematchDecision, null);
+  setVotes(model, {});
+  assert.equal(model.rematchVoteClosesAt, null, "The clock stops when the only vote is gone");
+
+  setVotes(model, { ada: "rematch", max: "rematch", bo: "rematch", kim: "rematch" });
+  assert.equal(model.rematchStarting, true);
+  await settle();
+  assert.equal(writes.length, 1);
+  assert.equal(model.liveMatch.phase, "voting");
+  assert.equal(model.votedRound.rematchOf, "completed-match");
+  assert.equal(model.votedRound.number, 1);
+});
+
+test("when the clock ends the leading choice wins, and a tie starts the rematch", async function (t) {
+  for (const [votes, phase] of [
+    [{ ada: "shuffle", max: "shuffle", bo: "rematch" }, "lobby"],
+    [{ ada: "rematch", max: "rematch", bo: "shuffle" }, "voting"],
+    [{ ada: "shuffle", max: "rematch" }, "voting"],
+  ]) {
+    const { model } = await hostWithVote(t);
+    setVotes(model, votes);
+    await settle();
+    assert.equal(model.liveMatch.phase, "results", "The clock is still running");
+    endVoteClock(model);
+    await settle();
+    assert.equal(model.liveMatch.phase, phase);
+  }
+});
+
+test("New teams takes the match to the lobby, and the next match there starts at round 1", async function (t) {
+  const { model } = await hostWithVote(t);
+  setVotes(model, { ada: "shuffle", max: "shuffle", bo: "shuffle", kim: "rematch" });
+  await settle();
+  assert.equal(model.liveMatch.phase, "lobby");
+  assert.equal(await model.openRoundVote(null), true);
+  assert.equal(model.votedRound.number, 1);
+  assert.equal(model.votedRound.rematchOf, undefined);
+});
+
+test("a rematch with an open seat shows the room code and starts when the seat is filled", async function (t) {
+  const { model, writes } = await hostWithVote(t);
+  const fullRoom = model.room;
+  const { s4, ...seats } = fullRoom.seats;
+  model.receiveRoom({ ...fullRoom, seats, players: withoutPlayer("kim") });
+  setVotes(model, { ada: "rematch", max: "rematch", bo: "rematch" });
+  await settle();
+  assert.equal(writes.length, 0);
+  assert.equal(model.rematchBlockedReason, "Waiting for 1 more player on Team B. Join with code K7M4.");
+
+  // The replacement doesn't have to vote on the match they never played.
+  model.receiveRoom({ ...model.room, seats: { ...seats, s4: "sam" }, players: { ...withoutPlayer("kim"), sam: player("Sam", "b", "s4") } });
+  await settle();
+  assert.equal(writes.length, 1);
+  assert.equal(model.liveMatch.phase, "voting");
+});
+
+test("a rematch that can't start waits for Try again", async function (t) {
+  const { model, sync } = await hostWithVote(t);
+  const save = sync.updateMatch;
+  let attempts = 0;
+  sync.updateMatch = async function offlineACB() { attempts += 1; throw new Error("offline"); };
+  setVotes(model, { ada: "rematch", max: "rematch", bo: "rematch", kim: "rematch" });
+  await settle();
+  assert.equal(model.error, "Couldn't start the rematch. Check your internet.");
+  await settle();
+  assert.equal(attempts, 1);
+
+  sync.updateMatch = save;
+  assert.equal(await makeDemoModel().startVotedChoice(model), true);
+  assert.equal(model.error, null);
+  assert.equal(model.liveMatch.phase, "voting");
+});
+
+test("Try again during the vote only clears the error", async function (t) {
+  const { model, writes } = await hostWithVote(t);
+  setVotes(model, { ada: "shuffle" });
+  model.setError(new Error("offline"));
+  assert.equal(makeDemoModel().startVotedChoice(model), false);
+  await settle();
+  assert.equal(model.error, null);
+  assert.equal(writes.length, 0);
+  assert.equal(model.liveMatch.phase, "results");
+});
+
+test("Back to lobby ends the vote, so no rematch starts by itself", async function (t) {
+  const { model, writes } = await hostWithVote(t);
+  setVotes(model, { ada: "rematch" });
+  assert.equal(await model.endMatch(), true);
+  assert.equal(model.liveMatch.phase, "lobby");
+  assert.equal(model.rematchVoteClosesAt, null);
+  setVotes(model, { ada: "rematch", max: "rematch", bo: "rematch", kim: "rematch" });
+  await settle();
+  assert.equal(model.liveMatch.phase, "lobby");
+  assert.equal(writes.length, 1);
+  assert.equal(await model.endMatch(), false);
+});
+
+test("a phone leaves its team when New teams wins, but not after Back to lobby or a reload", async function (t) {
+  async function sidesAfter(votes, reloaded = false) {
+    const { model, sync } = phoneAfterMatch(t, "ada");
+    const sides = [];
+    sync.setSide = async function setSideACB(code, uid, side) { sides.push(side); };
+    const lobby = { ...model.room, match: { ...model.room.match, phase: "lobby" },
+      rematchChoices: { "completed-match": Object.fromEntries(Object.entries(votes).map(([uid, choice]) => [uid, { choice }])) } };
+    if (reloaded) model.receiveRoom({ ...lobby, match: null });
+    model.receiveRoom(lobby);
+    await settle();
+    return sides;
+  }
+  assert.deepEqual(await sidesAfter({ ada: "rematch", max: "shuffle", bo: "shuffle" }), ["center"]);
+  assert.deepEqual(await sidesAfter({ ada: "rematch", max: "shuffle" }), []);
+  assert.deepEqual(await sidesAfter({ max: "shuffle", bo: "shuffle" }, true), []);
+});
+
+test("the finished match and its vote come back after a TV reload", async function (t) {
+  const { model } = await hostAfterMatch(t);
+  const game = makeDemoModel();
+  assert.equal(game.finishedMatchFor(model), null);
+  game.restoreRoomProgress({ code: "K7M4", score: { a: 1, b: 0 }, roundNumber: 1,
+    series: { bestOf: 1, results: [{ id: "completed-match", outcome: "a", modeId: ORCHARD_SPRINT }] } });
+  assert.equal(game.finishedMatchFor(model).winner, "a");
+  assert.equal(await game.rematch(model), true);
+  assert.equal(model.votedRound.rematchOf, "completed-match");
 });
 
 function firstRoundMatch(phase, countdownEndsAt) {

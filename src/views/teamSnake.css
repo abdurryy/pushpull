@@ -1,6 +1,8 @@
 /* View styles: a team's snake in the TV lobby. Every place is a share of the drawing, so the names and buttons
    stay on their half at any size. Team A's outer side is the left, Team B's the right (the drawing is mirrored). */
 .team-snake {
+  --snake-width: min(100%, 57svh);
+  --snake-name: var(--tv-title);
   display: grid;
   justify-items: center;
   gap: var(--space-3);
@@ -10,7 +12,7 @@
 /* Centred over the names, not over the whole snake: the same 17% and 21% sides as a name box. */
 .team-snake-title {
   box-sizing: border-box;
-  width: min(100%, 57svh);
+  width: var(--snake-width);
   margin: 0;
   padding-inline: 17% 21%;
   font-family: var(--font-display);
@@ -28,7 +30,7 @@
 .team-snake-body {
   position: relative;
   container-type: inline-size;
-  width: min(100%, 57svh);
+  width: var(--snake-width);
   aspect-ratio: 560 / 490;
 }
 
@@ -89,7 +91,7 @@
   justify-content: center;
   min-width: 0;
   padding-inline: var(--name-outer) var(--name-inner);
-  font-size: max(var(--tv-text), min(var(--tv-title), calc((63.5cqi - var(--hit-min) / 2) / 6.4)));
+  font-size: max(var(--tv-text), min(var(--snake-name), calc((63.5cqi - var(--hit-min) / 2) / 6.4)));
   font-weight: var(--weight-bold);
   line-height: 1.15;
   text-align: center;
@@ -144,3 +146,45 @@
 
 .team-snake-head .remove-player-button { top: 11.5%; }
 .team-snake-tail .remove-player-button { top: 88.5%; }
+
+/* After a match: the trophy before the winner's name, and a smaller snake for the team that lost. */
+.team-snake-title .icon {
+  margin-inline-end: var(--space-3);
+  vertical-align: -0.12em;
+}
+
+.team-snake-lost {
+  --snake-width: min(80%, 45svh);
+  --snake-name: calc(var(--tv-title) * 0.8);
+}
+
+/* The vote mark sits where the × button is in the lobby. The screen that shows it can set another size. */
+.team-snake-vote {
+  position: absolute;
+  left: 15.5%;
+  display: grid;
+  place-items: center;
+  width: var(--vote-mark, var(--hit-min));
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--tv-text);
+  translate: -50% -50%;
+}
+
+.team-snake-b .team-snake-vote { left: 84.5%; }
+.team-snake-head .team-snake-vote { top: 11.5%; }
+.team-snake-tail .team-snake-vote { top: 88.5%; }
+
+.team-snake-vote .icon { font-size: 1.25em; }
+
+.team-snake-vote[data-voted="true"] {
+  background: var(--color-success);
+  color: var(--color-surface);
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-snake-vote[data-voted="true"] { animation: none; }
+}

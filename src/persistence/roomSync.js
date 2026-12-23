@@ -277,9 +277,10 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
         const match = (await get(roomRef(code, "/match"))).val();
         const round = match?.rounds?.[match.activeRoundId];
         const openBallot = ["voting", "resolving"].includes(match?.phase);
-        const waitingForReady = match?.phase === "results" && !round?.matchComplete
-          && Boolean(round?.awaitingReady || round?.readyClosesAt);
-        if (openBallot || waitingForReady) {
+        const waitingForReady = match?.phase === "results" && Boolean(round?.awaitingReady || round?.readyClosesAt);
+        // A finished match stays on screen the same way, so its phones can still choose what happens next (#640).
+        const finished = match?.phase === "results" && Boolean(round?.matchComplete);
+        if (openBallot || waitingForReady || finished) {
           await runTransaction(roomRef(code, "/match/hostInputEpoch"), function resumeVoteACB(previous) {
             if (previous === match.hostInputEpoch) return epoch;
           }, { applyLocally: false });

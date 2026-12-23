@@ -1,161 +1,280 @@
-/* TV View styles: the podium at the end of a best-of match, read from the sofa. Tokens only. */
+/* TV View styles: the end of a best-of match (#640). Tokens and shares of the screen only, so a 1080p TV and a
+   small laptop window get the same layout. */
+
+/* One screen, three rows: the tools, the card between the snakes, and the status. The dots are the lobby's floor. */
 .summary {
-  display: grid;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border-radius: var(--radius);
-}
-
-.summary-result {
-  display: grid;
-  gap: var(--space-2);
-}
-
-/* Keep the winner heading at score size in both the results page and gallery. */
-.summary .summary-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display);
-  font-size: var(--tv-score);
-  line-height: 1.1;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
-.summary-played {
-  color: var(--color-muted);
-  font-weight: var(--weight-bold);
-}
-
-.summary-podium {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-/* minmax(0, ...) keeps the column as wide as the panel, so a long name ends in "…" instead of pushing
-   the names and the score out over the other team (#533). */
-.summary-team {
+  --summary-dot-grid: min(6.25vw, 11.1svh);
+  --summary-gap: var(--space-4);
+  --summary-mark: calc(var(--hit-min) + var(--space-1));
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: start;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--space-3);
-  min-inline-size: 0;
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius);
-  font-size: var(--tv-title);
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(circle, var(--color-board-dot) 3px, transparent 3.5px);
+  background-position: calc(var(--summary-dot-grid) / -2) calc(var(--summary-dot-grid) / -2);
+  background-size: var(--summary-dot-grid) var(--summary-dot-grid);
+  font-size: var(--tv-text);
 }
 
-.summary-team-a { background: var(--color-team-a-soft); }
-.summary-team-b { background: var(--color-team-b-soft); }
+.summary p,
+.summary ul { margin: 0; }
 
-/* The compact winner effect: the winner's panel grows into place once. Reduced motion sets the duration to 0,
-   so the panel simply shows in its final state and the "Winner" label carries the meaning. */
-.summary-team-winner { animation: summary-win var(--duration-effect) var(--ease-out) both; }
-
-@keyframes summary-win {
-  from {
-    opacity: 0;
-    transform: scale(calc(2 - var(--pop-scale)));
-  }
-}
-
-/* The chip and score share the first line. The winner's "Winner" label gets its own line, so both fit in half the screen. */
-.summary-team-header {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.summary-winner-label {
-  grid-row: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: var(--weight-bold);
-}
-
-.summary-score {
-  grid-row: 1;
-  grid-column: 2;
-  justify-self: end;
-  font-family: var(--font-display);
-  font-size: var(--tv-score);
-  font-weight: var(--weight-display);
-  line-height: 1;
-}
-
-/* Both players share one line. A long name ends in "…" instead of pushing the panel taller. */
-.summary-players {
-  display: flex;
-  gap: var(--space-4);
-  margin: 0;
+.summary ul {
   padding: 0;
   list-style: none;
-  font-size: var(--tv-text);
-  font-weight: var(--weight-bold);
 }
 
-.summary-players li {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.summary-top,
+.summary-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.summary-tools > * {
+  flex: none;
   white-space: nowrap;
 }
 
-/* The modes played as one row of small cells that share the width, so drawn rounds that add cells
-   never push Rematch off the screen. */
-.summary-rounds {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.summary-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-min);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.1em;
+  font-weight: var(--weight-display);
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.summary-round {
+.summary-brand .push-mark {
+  width: 2em;
+  height: 1em;
+}
+
+/* The columns reach a little into the side margin, so the snakes get bigger. */
+.summary-middle {
   display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  padding: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) min(38vw, 67svh) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 0;
+  margin-inline: calc(var(--tv-safe) * -0.65);
+}
+
+.summary-card { grid-area: 1 / 2; }
+.summary-middle > .team-snake-a { grid-area: 1 / 1; }
+.summary-middle > .team-snake-b { grid-area: 1 / 3; }
+
+.summary-card {
+  display: grid;
+  gap: var(--summary-gap);
+  min-width: 0;
+  padding: var(--space-6);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* Two classes, so the headings look the same as h1 and h2 on the TV and as h4 and h5 in the gallery. */
+.summary :is(.summary-title, .summary-question) {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--tv-title);
+  font-weight: var(--weight-display);
+  line-height: 1.1;
+}
+
+.summary .summary-title {
+  font-size: calc(var(--tv-title) * 1.25);
+  text-align: center;
+}
+
+/* The heading only gets focus so a screen reader starts here. Nobody can press it, so the ring would mislead. */
+.summary-title:focus-visible { outline: none; }
+
+.summary .summary-question { margin-block-start: var(--space-3); }
+
+.summary-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.summary-score {
+  display: grid;
+  place-items: center;
+  height: calc(var(--tv-score) * 1.6);
+  border-radius: var(--radius-small);
+  font-family: var(--font-display);
+  font-size: calc(var(--tv-score) * 1.25);
+  line-height: 1;
+}
+
+.summary-score-number { font-weight: var(--weight-display); }
+
+.summary-score-a {
+  background: var(--color-team-a);
+  color: var(--color-team-a-ink);
+}
+
+.summary-score-b {
+  background: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
+
+.summary-new-match {
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+
+.summary-options {
+  display: grid;
+  gap: var(--summary-gap);
+}
+
+.summary-option {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
   border-radius: var(--radius-small);
   background: var(--color-sunken);
 }
 
-.summary-round-number {
-  color: var(--color-muted);
-  font-weight: var(--weight-bold);
-}
-
-.summary-round-mode { overflow-wrap: anywhere; }
-
-/* In a narrow cell, "Team B won" may wrap inside its chip rather than spill out of the cell. */
-.summary-round .team-chip {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.summary-actions {
+.summary-option-words {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--space-3);
 }
 
-.summary .button { font-size: inherit; }
+.summary-option-name { font-size: var(--tv-title); }
 
-/* Laptop hosts: a shorter window tightens the spacing so the podium still fits (design.md, Laptop hosts). */
-@media (min-width: 48rem) and (max-height: 48rem) {
+/* An empty row is as high as a chip (its text and its padding), so nothing jumps when the first name arrives. */
+.summary-voters {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 1.95em;
+}
+
+.summary-voters li {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+.summary-voters .team-chip {
+  min-width: 0;
+  padding: 0.25em var(--space-4);
+}
+
+/* A name longer than about eleven letters ends in "…". Four long names in one row get shorter still. */
+.summary-voter-name {
+  max-width: 7.25em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-main-button.button {
+  min-height: calc(var(--hit-min) * 1.5);
+  padding: 0 var(--space-6);
+  font-size: var(--tv-title);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* The snakes: the winner is as big as in the lobby and pops once. A small pop, so it stays clear of the card.
+   Their names sit centred over them here, since no name has a × beside it. */
+.summary .team-snake-title {
+  padding-inline: 0;
+  font-size: var(--tv-title);
+}
+
+.summary .team-snake { --vote-mark: var(--summary-mark); }
+.summary .team-snake-won .team-snake-drawing {
+  --pop-scale: 1.05;
+  animation: pop var(--duration-effect) var(--ease-out);
+}
+
+/* The bottom row keeps the ring's height when the ring is gone. */
+.summary-bottom {
+  --summary-ring: calc(var(--tv-title) * 2.5);
+  display: flex;
+  align-items: center;
+  min-height: var(--summary-ring);
+}
+
+.summary-status {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: var(--space-5);
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.summary-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-error);
+}
+
+.summary-clock {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.summary-clock .countdown-ring { width: var(--summary-ring); }
+
+@media (prefers-reduced-motion: reduce) {
+  .summary-voters li,
+  .summary .team-snake-won .team-snake-drawing { animation: none; }
+}
+
+/* A laptop window is short, so the parts sit closer and the card gets wider. 60rem as in the lobby, since the spaces
+   and buttons don't shrink with the window. */
+@media (max-height: 60rem) {
   .summary {
-    gap: var(--space-4);
-    padding: var(--space-5);
+    --summary-gap: var(--space-3);
+    --summary-mark: calc(var(--space-6) + var(--space-1));
+    padding-block: min(var(--tv-safe), 3.5svh);
   }
-  .summary-team { padding-block: var(--space-3); }
-  .summary-round { padding: var(--space-2); }
+
+  .summary-middle { grid-template-columns: minmax(0, 1fr) min(38vw, 74svh) minmax(0, 1fr); }
+  .summary-card { padding: var(--space-4); }
+  .summary-score { height: calc(var(--tv-score) * 1.3); }
+  .summary .summary-question { margin-block-start: 0; }
+
+  .summary-option {
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .summary-main-button.button { min-height: var(--hit-min); }
+  .summary-bottom { --summary-ring: calc(var(--tv-title) * 2.1); }
+}
+
+/* The screen is made for a TV or laptop. In a phone-wide window the snakes go below the card. */
+@media (max-width: 37.5rem) {
+  .summary-top,
+  .summary-bottom { flex-wrap: wrap; }
+
+  .summary-middle { grid-template-columns: minmax(0, 1fr); }
+  .summary-middle > :is(.summary-card, .team-snake-a, .team-snake-b) { grid-area: auto; }
 }

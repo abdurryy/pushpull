@@ -21,11 +21,13 @@ const HOLD_CHECK_MS = 500;
 const VOTE_PHASES = ["voting", "resolving", "modeIntro", "countdown"];
 // Double Snake is two against two: a round can start only with exactly this many players on each team.
 const TEAM_SIZE = 2;
+// After a match, the phones have this long to vote once the first vote is in (#640).
+const REMATCH_VOTE_MS = 15_000;
+const REMATCH_FAILED = "Couldn't start the rematch. Check your internet.";
 // The answers to "Play again?" after a match (#308). The id is what a phone saves; label and detail are what players read.
 export const REMATCH_OPTIONS = [
-  { id: "rematch", label: "Rematch", detail: "Same teams" },
-  { id: "shuffle", label: "Shuffle teams", detail: "New partners" },
-  { id: "leave", label: "Leave", detail: "Saved to your history" },
+  { id: "rematch", label: "Rematch", detail: "Same teams, from 0–0" },
+  { id: "shuffle", label: "New teams", detail: "Pick sides again" },
 ];
 
 function seatOrderCB(first, second) {
@@ -104,6 +106,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     resumedUntil: null,
     voteSubmission: null,
     rematchSubmission: null,
+    // TV: when the vote on what to play next ends. Null until someone has voted.
+    rematchVoteClosesAt: null,
+    // TV: true while the finished match is being closed on the way to the lobby.
+    endingMatch: false,
     votedRoundStarted: null,
     voteClockOffset: 0,
     countdownTime: Date.now(),
@@ -447,17 +453,51 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get rematchResult() { return this.liveMatch?.phase === "results" && this.votedRound?.matchComplete === true; },
 
-    get canRematch() { return this.canOpenVote && this.rematchResult; },
+    get canRematch() { return this.canOpenVote && this.rematchResult && !this.endingMatch; },
+
+    // The short wait between the vote for a rematch and the new mode ballot.
+    get rematchStarting() { return this.rematchResult && Boolean(this.voteRequest); },
+
+    get canEndMatch() {
+      return Boolean(this.actionHostEpoch && this.rematchResult && !this.endingMatch && !this.voteRequest);
+    },
 
     get phoneRematchStatus() {
       if (!this.rematchResult) return null;
-      return this.teamStartBlockedReason ?? "Waiting for the host to start the next match…";
+      if (this.teamStartBlockedReason) return this.teamStartBlockedReason;
+      if (!this.rematchChoice) return "Tap one. It starts when everyone has voted.";
+      const names = this.rematchWaitingNames;
+      return names ? "Waiting for " + names + "…" : "Everyone has voted. Look at the TV.";
+    },
+
+    // TV: why the next match can't start yet. An open seat shows the code that a new player needs.
+    get rematchBlockedReason() {
+      if (!this.rematchResult || !this.startBlockedReason) return null;
+      const openSeats = this.openTeamSeats.a + this.openTeamSeats.b;
+      if (!openSeats || this.startBlockedReason !== this.teamStartBlockedReason) return this.startBlockedReason;
+      return this.startBlockedReason.replace("…", ". Join with code " + this.code + ".");
     },
 
     // A new match with the same teams and length. It opens a normal vote, without the mode they just played.
     rematch(forecast) {
       if (!this.canRematch) return false;
       return this.openRoundVote(forecast, undefined, this.liveMatch.activeRoundId);
+    },
+
+    // Closes the finished match and goes back to the lobby. Teams stay as they are on the TV.
+    async endMatch() {
+      if (!this.canEndMatch) return false;
+      const { requestId } = this;
+      const { activeRoundId: id } = this.liveMatch;
+      this.endingMatch = true;
+      this.error = null;
+      try {
+        return await changeMatch(function endMatchACB(match, epoch) { return updateVote(match, epoch, id, "results", "lobby"); });
+      } finally {
+        runInAction(function finishEndingACB() {
+          if (model.requestId === requestId) model.endingMatch = false;
+        });
+      }
     },
 
     // Each seated player's answer to "Play again?" (#308). Choices are saved under the finished match's round id,
@@ -469,7 +509,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get rematchChoice() { return this.currentRematchChoices[this.user?.uid]?.choice ?? null; },
 
-    // The podium's "Play again?" rows: who picked each option, and who is still deciding. A player who leaves
+    // The "Play again?" rows: who picked each option, and who is still deciding. A player who leaves
     // their team drops out of both lists.
     get rematchDisplay() {
       if (!this.rematchResult) return null;
@@ -485,7 +525,53 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       };
     },
 
-    // Only a save for the podium on screen counts, so one that never settled on an earlier podium can't block this one.
+    get rematchWaitingNames() {
+      const names = (this.rematchDisplay?.waiting ?? []).map(function nameCB(player) { return player.name; });
+      return new Intl.ListFormat("en").format(names);
+    },
+
+    // Nobody has voted yet ("none"), someone has ("voting"), or everyone in a seat has ("done").
+    get rematchVoteState() {
+      const display = this.rematchDisplay;
+      const voted = display?.options.some(function hasVotersCB(option) { return option.voters.length > 0; });
+      if (!voted) return "none";
+      return display.waiting.length ? "voting" : "done";
+    },
+
+    // The first vote starts the clock. When everyone has voted the vote is over at once, and it stays over
+    // if a new player takes an open seat after that.
+    timeRematchVote(state) {
+      const now = Date.now();
+      this.countdownTime = now;
+      if (state === "none") this.rematchVoteClosesAt = null;
+      else if (state === "done") this.rematchVoteClosesAt = now;
+      else this.rematchVoteClosesAt ??= now + REMATCH_VOTE_MS;
+    },
+
+    // TV: who hasn't voted yet and how long they have left. Null before the first vote and after the last second.
+    get rematchWait() {
+      const remaining = this.rematchVoteClosesAt - this.countdownTime;
+      if (this.rematchVoteState !== "voting" || remaining <= 0) return null;
+      return { names: this.rematchWaitingNames, seconds: Math.ceil(remaining / 1000) };
+    },
+
+    // TV: what the phones voted for, once the vote is over. A tie plays the same teams again.
+    get rematchDecision() {
+      if (this.rematchVoteState === "none" || this.rematchVoteClosesAt === null || this.countdownTime < this.rematchVoteClosesAt) return null;
+      const [rematch, shuffle] = this.rematchDisplay.options;
+      return shuffle.voters.length > rematch.voters.length ? "shuffle" : "rematch";
+    },
+
+    // Phone: true when more votes in the last finished match asked for new teams. It still answers after the match
+    // has moved on to the lobby, and counts players who have already left their team.
+    get newTeamsLead() {
+      const choices = Object.values(this.room?.rematchChoices?.[this.liveMatch?.activeRoundId] ?? {});
+      const newTeams = choices.filter(function newTeamsCB({ choice }) { return choice === "shuffle"; }).length;
+      const rematch = choices.filter(function rematchCB({ choice }) { return choice === "rematch"; }).length;
+      return newTeams > rematch;
+    },
+
+    // Only a save for the results on screen counts, so one that never settled after an earlier match can't block this one.
     get rematchPending() {
       return this.rematchSubmission?.roundId === this.liveMatch?.activeRoundId && Boolean(this.rematchSubmission?.pending);
     },
@@ -568,15 +654,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         const vote = { epoch, id, eligible, modeIds: modes, now: Date.now() + offset, expiresAt, tieBreakChoice, tieBreakOrder, rematchOf, bestOf };
         const written = await writeOpeningVote(code, requestId, vote);
         if (!written && this.requestId === requestId && this.liveMatch?.activeRoundId !== id) {
-          this.setError(new Error("Couldn't open the vote. Try again or create a new room."));
+          this.setError(new Error(rematchOf ? REMATCH_FAILED : "Couldn't open the vote. Try again or create a new room."));
         }
-        if (written) {
-          await when(() => model.requestId !== requestId || model.liveMatch?.activeRoundId === id,
-            { timeout: 5000 });
-        }
+        // The save can finish before the room shows the new vote. Until then the TV must not open another one.
+        if (written) await voteArrived(id, requestId);
         return written;
       } catch (error) {
-        if (this.requestId === requestId) this.setError(error);
+        if (this.requestId === requestId) this.setError(rematchOf ? new Error(REMATCH_FAILED) : error);
         return false;
       } finally {
         runInAction(function clearVoteRequestACB() {
@@ -919,6 +1003,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.hostRecovery = null;
       this.voteRequest = null;
       this.pauseRequest = null;
+      this.rematchVoteClosesAt = null;
+      this.endingMatch = false;
       this.practicePending = false;
       this.resumedUntil = null;
       this.voteForecast = null;
@@ -1098,6 +1184,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       }
     },
 
+    clearError() { this.error = null; },
+
     setError(error) {
       this.error = !error.code && error.message ? error.message : "Room sync failed. Try again.";
       this.loading = false;
@@ -1217,6 +1305,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       this.removingUid = null;
       this.voteRequest = null;
       this.pauseRequest = null;
+      this.rematchVoteClosesAt = null;
+      this.endingMatch = false;
       this.practicePending = false;
       this.resumedUntil = null;
       this.voteForecast = null;
@@ -1348,6 +1438,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         return openVote(match, { ...vote, bestOf: null });
       });
     }
+  }
+
+  // Waits until the room shows this vote, five seconds at most.
+  function voteArrived(id, requestId) {
+    return when(function arrivedACB() {
+      return model.requestId !== requestId || Boolean(model.liveMatch?.rounds?.[id]);
+    }, { timeout: 5000 }).catch(function stopWaitingACB() {});
   }
 
   function changeMatch(change) {
@@ -1497,7 +1594,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     function countdownVisibleACB() {
       // Only the TV shows the time left during the mode intro, so phones don't run a clock for it.
       const introOnTv = model.role === "host" && model.liveMatch?.phase === "modeIntro";
-      return !model.reconnectingHost && (introOnTv || model.countdownInputPaused
+      const rematchClock = model.rematchVoteClosesAt > model.countdownTime;
+      return !model.reconnectingHost && (introOnTv || rematchClock || model.countdownInputPaused
         || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime) || model.roundResumed);
     },
     function updateCountdownClockACB(visible) {
@@ -1505,6 +1603,18 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (!visible) return;
       model.updateCountdownTime();
       countdownTimer = setInterval(model.updateCountdownTime, 100);
+    },
+  );
+  const stopRematchClock = reaction(
+    function rematchVotesACB() { return model.role === "host" ? model.rematchVoteState : "none"; },
+    model.timeRematchVote,
+  );
+  // Phone: after a vote for new teams, everyone picks a side again. Only the change itself counts, so a reload in the
+  // lobby never undoes a side the player has picked since.
+  const stopNewTeams = reaction(
+    function playerPhaseACB() { return model.role === "player" ? model.liveMatch?.phase : null; },
+    function leaveOldTeamACB(phase, previousPhase) {
+      if (previousPhase === "results" && phase === "lobby" && model.newTeamsLead) model.pickSide("center");
     },
   );
   let testExpiry;
@@ -1599,6 +1709,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       voteSchedule += 1;
       clearTimeout(voteTimer);
       stopCountdownClock();
+      stopRematchClock();
+      stopNewTeams();
       clearInterval(countdownTimer);
       stopTestExpiry();
       clearTimeout(testExpiry);

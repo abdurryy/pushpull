@@ -52,6 +52,15 @@ test("Start and Continue only open a ballot, with a different ID for each round"
   assert.equal(resolve(next, "first"), undefined);
 });
 
+test("a match opened from the lobby after a finished one starts at round 1, and keeps it if the vote is cancelled", function () {
+  const finished = { hostInputEpoch: epoch, phase: "lobby", activeRoundId: "last", rounds: { last: { number: 4, matchComplete: true } } };
+  const vote = open(finished, "next");
+  assert.equal(activeVote(vote).number, 1);
+  const cancelled = cancelVote(vote, epoch, "next", "voting");
+  assert.equal(cancelled.phase, "lobby");
+  assert.equal(activeVote(open(cancelled, "again")).number, 1);
+});
+
 test("the accepted mode remains the same through countdown, play, and a fresh room snapshot", function () {
   const vote = open(null, "first");
   assert.equal(freezeVote(vote, epoch, "first", {}, 8999), undefined);

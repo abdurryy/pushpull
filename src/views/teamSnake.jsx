@@ -1,6 +1,7 @@
 // View component: one team in the TV lobby, drawn as a snake bent around the QR code. Player 1 is the head half,
 // player 2 the tail half, and an open half says "Open seat". With onRemove, each player gets a round × button.
-// A snake has two seats: the lobby lists a third or fourth player on the team in its bottom row.
+// With votedIds, each player gets a mark that says if they have voted, and outcome ("won" or "lost") shows how the
+// match went: a trophy, or a smaller snake that looks at the ground (#640). A snake has two seats: the lobby lists a third or fourth player on the team in its bottom row.
 import { useId } from "react";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import "./teamSnake.css";
@@ -42,6 +43,9 @@ export function TeamSnake(props) {
   const tail = players[1];
   const teamName = "Team " + props.team.toUpperCase();
 
+  // After a lost match both pupils look down and away from the winner.
+  const gaze = props.outcome === "lost" ? "translate(-14 13)" : undefined;
+
   // The drawing: tail first, then the head over it, then the gap between the players, the scales and the eyes.
   function renderDrawing() {
     return (
@@ -55,13 +59,24 @@ export function TeamSnake(props) {
           {head && (
             <g className="team-snake-eyes">
               <circle className="team-snake-eye" cx="488" cy="130" r="29" />
-              <circle className="team-snake-pupil" cx="498" cy="130" r="15" />
+              <circle className="team-snake-pupil" cx="498" cy="130" r="15" transform={gaze} />
               <circle className="team-snake-eye" cx="488" cy="210" r="29" />
-              <circle className="team-snake-pupil" cx="498" cy="210" r="15" />
+              <circle className="team-snake-pupil" cx="498" cy="210" r="15" transform={gaze} />
             </g>
           )}
         </g>
       </svg>
+    );
+  }
+
+  // The round mark on the outer edge: three dots until the player has voted, then a check. The new key replays the pop.
+  function renderVoteMark(player) {
+    const voted = props.votedIds.includes(player.id);
+    return (
+      <span key={voted ? "voted" : "waiting"} className="team-snake-vote" data-voted={voted}>
+        <span className="icon" translate="no" aria-hidden="true">{voted ? "check" : "more_horiz"}</span>
+        <span className="visually-hidden">{voted ? "Has voted" : "Hasn't voted yet"}</span>
+      </span>
     );
   }
 
@@ -79,6 +94,7 @@ export function TeamSnake(props) {
     return (
       <li key={player.id} className={"team-snake-seat team-snake-" + half}>
         <span className="team-snake-name">{player.name || "Player"}</span>
+        {props.votedIds && renderVoteMark(player)}
         {props.onRemove && (
           <RemovePlayerButton player={player} removing={player.id === props.removingId}
             disabled={props.removeDisabled} onRemove={props.onRemove} />
@@ -88,8 +104,11 @@ export function TeamSnake(props) {
   }
 
   return (
-    <section className={"team-snake team-snake-" + props.team} aria-labelledby={titleId}>
-      <h2 id={titleId} className="team-snake-title">{teamName}</h2>
+    <section className={"team-snake team-snake-" + props.team + (props.outcome ? " team-snake-" + props.outcome : "")} aria-labelledby={titleId}>
+      <h2 id={titleId} className="team-snake-title">
+        {props.outcome === "won" && <span className="icon" translate="no" aria-hidden="true">emoji_events</span>}
+        {teamName}
+      </h2>
       {/* Screen readers and the room test count the seats; on screen the snake shows them. */}
       <p className="visually-hidden numbers">{players.length} of {SEATS}</p>
       <div className="team-snake-body">
