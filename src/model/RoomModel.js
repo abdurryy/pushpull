@@ -275,6 +275,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         roundId,
         phase,
+        number: this.votedRound.number,
+        waiting: this.readyWait?.names ?? null,
         mode: phase === "results" ? null : this.winningModeLabel,
         ready: this.readyRoundId === roundId && this.inputReady && this.readyPlayerIds.includes(this.user.uid),
       };
@@ -378,6 +380,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         error: this.ballotError,
         canVote: this.canCastVote,
       };
+    },
+
+    // Phone: the mode that won, its rule and the time until Go, shown before every round (#641).
+    get nextMode() {
+      const { winnerMode, timeLeft } = this.voteDisplay ?? {};
+      if (!this.joined || !winnerMode) return null;
+      return { label: winnerMode.label, detail: winnerMode.rule, timeLeft };
     },
 
     get canCastVote() {
@@ -590,6 +599,26 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return (side === "a" || side === "b") && this.room.seats?.[seat] === this.user.uid;
     },
 
+    // Phone: the finished match in rounds won, for "You won 3–1!" (#641). Null until the last round's result arrives.
+    get matchScore() {
+      const { roundResults, match } = this.room ?? {};
+      if (!this.rematchResult || !this.joined || !roundResults?.[match.activeRoundId]) return null;
+      const finished = Object.entries(roundResults).sort(function oldestFirstCB([, first], [, second]) {
+        return first.finishedAt - second.finishedAt;
+      });
+      // The room keeps every round. This match starts after the last round of the match before it.
+      const previousEnd = finished.findLastIndex(function endedMatchCB([id]) {
+        return id !== match.activeRoundId && match.rounds[id]?.matchComplete;
+      });
+      const own = this.side;
+      const other = own === "a" ? "b" : "a";
+      const outcomes = finished.slice(previousEnd + 1).map(function outcomeCB([, result]) { return result.outcome; });
+      return {
+        own: outcomes.filter(function ownWinCB(outcome) { return outcome === own; }).length,
+        other: outcomes.filter(function otherWinCB(outcome) { return outcome === other; }).length,
+      };
+    },
+
     // What the phone shows: the same rows as the TV plus this player's own choice and how saving it went.
     get playerRematch() {
       const display = this.rematchDisplay;
@@ -620,7 +649,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       } catch {
         runInAction(function reportRematchErrorACB() {
           if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId) {
-            model.rematchSubmission = { roundId, error: "Couldn't save your choice. Try again." };
+            model.rematchSubmission = { roundId, error: "Couldn't save your vote. Tap again." };
           }
         });
         return false;
@@ -1604,10 +1633,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   let countdownTimer;
   const stopCountdownClock = reaction(
     function countdownVisibleACB() {
-      // Only the TV shows the time left during the mode intro, so phones don't run a clock for it.
-      const introOnTv = model.role === "host" && model.liveMatch?.phase === "modeIntro";
+      // The TV and the phones show the same seconds left before the round.
+      const introClock = model.liveMatch?.phase === "modeIntro";
       const rematchClock = model.rematchVoteClosesAt > model.countdownTime;
-      return !model.reconnectingHost && (introOnTv || rematchClock || model.countdownInputPaused
+      return !model.reconnectingHost && (introClock || rematchClock || model.countdownInputPaused
         || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime) || model.roundResumed);
     },
     function updateCountdownClockACB(visible) {
