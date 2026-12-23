@@ -68,13 +68,14 @@ export const soundEffects = {
     });
   },
 
-  // Next mode revealed between rounds (#151): a soft swoosh while the two arrows glide together, then D and A rise
-  // as the name appears. The open fifth leaves the question open; "Go!" answers it by landing on a C major chord.
-  // The times follow the reveal's motion: the arrows take --duration (0.18 s), then the name rises.
+  // The vote is decided and the TV shows the next mode (#151, #676): D, A and the D above land on a soft chord.
+  // The first note comes together with the mode's name. The third note makes it sound finished, because "Go!" comes
+  // 15 seconds later, and keeps it apart from the two notes of join.
   nextMode(output, time, pitch) {
-    instruments.swoosh(output, time, 0, 0.2);
-    melody(instruments.marimba, output, time, pitch, 0.34, [["D5", 0.18], ["A5", 0.3]]);
-    instruments.pluck(output, time + 0.3, noteFrequency("D5") * pitch, 0.14);
+    melody(instruments.marimba, output, time, pitch, 0.34, [["D5", 0], ["A5", 0.14], ["D6", 0.28]]);
+    ["D5", "A5"].forEach(function playChordNoteCB(note) {
+      instruments.pluck(output, time + 0.28, noteFrequency(note) * pitch, 0.14);
+    });
   },
 
   // Each of the last 10 seconds: a small, quiet tick.
