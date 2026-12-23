@@ -35,10 +35,12 @@
   max-height: calc(5 * var(--space-8));
 }
 
+/* The snake stands on the bottom edge. The limit keeps a wide one away from Shuffle on a narrow phone. */
 .snake-maker-picture {
   position: absolute;
-  inset-block: 0;
+  inset-block-end: 0;
   inset-inline-start: 50%;
+  height: min(100%, 65vw);
   aspect-ratio: 120 / 162;
   transform: translateX(-50%);
 }
