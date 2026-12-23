@@ -162,7 +162,7 @@ export function ResultsView(props) {
           roomError={props.roomError} replayDisabled={props.replayDisabled} onReplay={props.onReplay} headingRef={heading} />
       ) : (
         <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
-          teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
+          teams={props.teams} readyPlayerIds={props.readyPlayerIds} hosted={props.hosted}
           waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
           onReplay={props.onReplay} headingRef={heading} />
       )}

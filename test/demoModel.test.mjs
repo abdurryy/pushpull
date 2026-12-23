@@ -381,28 +381,26 @@ test("a hosted best-of-five stops at three wins and a deliberate replay starts a
   assert.deepEqual(game.matchSeries.results, []);
 });
 
-test("hosted results wait for Ready even when the room reports it can open a vote", function () {
+test("hosted results wait past their former deadline until the room can open a vote", function () {
   const game = makeDemoModel();
   let votes = 0;
   const room = makeAutoObservable({
     code: "R3DY",
     canStart: true,
-    canOpenVote: true,
-    nextRoundReadyDeadline: 10_000,
-    readyWait: { names: "Kim", seconds: 1 },
+    canOpenVote: false,
     steering: [null, null, null, null],
     openRoundVote() { votes += 1; return true; },
   });
   game.startRound(DOUBLE_SNAKE, null, room);
   finishWithTeamBLead(game);
-  const beforeDeadline = game.resultsUntil - 1;
-  game.tick(beforeDeadline);
+  const afterDeadline = game.resultsUntil + 30_000;
+  game.tick(afterDeadline);
   assert.equal(votes, 0, "The TV stays on the scoreboard while Kim is waiting");
 
-  runInAction(function readyAcknowledgedACB() { room.readyWait = null; });
-  game.tick(beforeDeadline);
-  game.tick(beforeDeadline);
-  assert.equal(votes, 1, "The fourth Ready starts one vote before the scoreboard timer ends");
+  runInAction(function readyAcknowledgedACB() { room.canOpenVote = true; });
+  game.tick(afterDeadline);
+  game.tick(afterDeadline);
+  assert.equal(votes, 1, "The fourth Ready starts one vote even when the game clock ticks twice");
 });
 
 test("the hosted rematch keeps the result visible until a fresh round resets the score and actions", function () {

@@ -1240,12 +1240,28 @@ async function playRoom(browser, baseUrl, options) {
     await pressReady(phones.slice(0, 3));
     await host.getByText("Waiting for Kim to press Ready.", { exact: true }).waitFor();
     await captureJoinScreen(host, "ready-waiting-for-kim");
-    assert.equal(await host.getByRole("button", { name: "Continue now" }).isDisabled(), true);
+    assert.equal(await host.getByRole("button", { name: "Continue now" }).count(), 0);
+    assert.equal(await host.getByRole("timer").count(), 0);
+    const previousCount = await host.evaluate(() => Object.keys(window.roomModel.liveMatch.rounds).length);
+    await delay(31_000);
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
-    const deadline = await host.evaluate(() => window.roomModel.nextRoundReadyDeadline);
-    await openTestBallot(host, [phones[3]], null);
-    const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
-    assert.ok(openedAt < deadline, "The fourth Ready opens the vote before the deadline");
+    assert.equal(await host.evaluate(() => window.roomModel.readyPlayerIds.length), 3);
+    await host.getByText("Waiting for Kim to press Ready.", { exact: true }).waitFor();
+    for (const phone of phones) assert.equal(await phone.getByRole("region", { name: "Vote for a game mode" }).count(), 0);
+
+    await phones[3].reload();
+    await phones[3].waitForFunction(() => window.roomModel.inputReady && window.roomModel.phoneBetweenRounds?.phase === "results");
+    assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
+    await captureJoinScreen(phones[3], "ready-phone-wait");
+    const latest = phones[3].getByRole("button", { name: "Ready", exact: true });
+    await latest.evaluate(button => { button.click(); button.click(); });
+    await Promise.all(phones.map(phone => phone.getByRole("region", { name: "Vote for a game mode" }).waitFor()));
+    const nextId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
+    await delay(750);
+    assert.deepEqual(await host.evaluate(() => ({
+      id: window.roomModel.liveMatch.activeRoundId,
+      rounds: Object.keys(window.roomModel.liveMatch.rounds).length,
+    })), { id: nextId, rounds: previousCount + 1 });
     await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");
