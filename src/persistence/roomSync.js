@@ -276,7 +276,7 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
         // Keep the ballot or between-round wait across a TV reconnect. Phones must send fresh input.
         const match = (await get(roomRef(code, "/match"))).val();
         const round = match?.rounds?.[match.activeRoundId];
-        const openBallot = ["voting", "resolving"].includes(match?.phase) && !round?.rematchOf;
+        const openBallot = ["voting", "resolving"].includes(match?.phase);
         const waitingForReady = match?.phase === "results" && !round?.matchComplete
           && Boolean(round?.awaitingReady || round?.readyClosesAt);
         if (openBallot || waitingForReady) {

@@ -11,7 +11,7 @@ import { makeRoomSync } from "../src/persistence/roomSync.js";
 import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectMatchPause, connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
 import { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
-import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, WRAPAROUND } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, roundVoteChoices, WRAPAROUND } from "../src/model/roundModes.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { openVote } from "../src/model/roomVoting.js";
 import { finishedRoundsFor } from "../src/model/matchHistory.js";
@@ -868,7 +868,10 @@ async function checkCompleteBallot() {
 }
 
 async function checkHostedRematch() {
-  const host = client("rematch-tv", "rematch-tv", () => [DOUBLE_SNAKE, ORCHARD_SPRINT]);
+  // The first vote has two fixed choices. The rematch uses the game's own draw.
+  const host = client("rematch-tv", "rematch-tv", function rematchModesACB(preferred, rounds, force) {
+    return rounds.length ? roundVoteChoices(preferred, rounds, force) : [DOUBLE_SNAKE, ORCHARD_SPRINT];
+  });
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("rematch-" + uid));
   const game = makeDemoModel();
   await eventually(() => host.model.connected && phones.every(phone => phone.model.connected));
@@ -921,12 +924,20 @@ async function checkHostedRematch() {
   await assert.rejects(set(ref(host.db, resultPath + crypto.randomUUID()), result), /permission.denied/i);
   await assert.rejects(set(ref(phones[0].db, resultPath + completedId), result), /permission.denied/i);
 
+  // A rematch must point at the finished match and start again from round 1. A phone can't open it.
+  const matchPath = "rooms/" + code + "/match";
   const forged = openVote(host.model.liveMatch, {
     epoch: host.model.actionHostEpoch, id: crypto.randomUUID(), eligible: host.model.voteEligibleSeats,
+    modeIds: [DOUBLE_SNAKE, WRAPAROUND], tieBreakChoice: "first",
     rematchOf: completedId, now: Date.now(), expiresAt: host.model.room.meta.expiresAt,
   });
-  forged.rounds[forged.activeRoundId].choices.first = DOUBLE_SNAKE;
-  await assert.rejects(set(ref(host.db, "rooms/" + code + "/match"), forged), /permission.denied/i);
+  const forgedRound = forged.rounds[forged.activeRoundId];
+  function withRound(fields) {
+    return { ...forged, rounds: { ...forged.rounds, [forged.activeRoundId]: { ...forgedRound, ...fields } } };
+  }
+  await assert.rejects(set(ref(host.db, matchPath), withRound({ number: 2 })), /permission.denied/i);
+  await assert.rejects(set(ref(host.db, matchPath), withRound({ rematchOf: crypto.randomUUID() })), /permission.denied/i);
+  await assert.rejects(set(ref(phones[0].db, matchPath), forged), /permission.denied/i);
 
   const first = game.rematch();
   assert.equal(game.rematch(), false);
@@ -936,11 +947,40 @@ async function checkHostedRematch() {
   // Once the next match is starting, the podium's question is closed.
   await assert.rejects(set(ref(phones[2].db, choicesPath + completedId + "/" + thirdUid), { choice: "leave" }), /permission.denied/i);
   assert.equal(host.model.rematchDisplay, null);
+
+  // TV and phones get the same three modes, without the one they just played. Waiting picks nothing.
+  const choices = { ...host.model.votedRound.choices };
+  assert.equal(new Set(Object.values(choices)).size, 3);
+  assert.ok(!Object.values(choices).includes(ORCHARD_SPRINT));
+  await eventually(() => phones.every(phone => phone.model.canCastVote));
+  for (const phone of phones) assert.deepEqual(phone.model.playerBallot.choices.map(({ id }) => id), Object.values(choices));
+  await delay(2_000);
+  await host.model.advanceRoundVote();
+  assert.equal(host.model.liveMatch.phase, "voting");
+  await assert.rejects(set(ref(host.db, matchPath + "/phase"), "resolving"), /permission.denied/i);
+
+  // A short TV outage keeps the open vote and the votes in it.
+  assert.equal(await phones[0].model.castVote(choices.first), true);
+  const epochBefore = host.model.actionHostEpoch;
+  goOffline(host.db);
+  await eventually(() => !host.model.connected);
+  goOnline(host.db);
+  await eventually(() => host.model.actionHostEpoch && host.model.actionHostEpoch !== epochBefore
+    && host.model.liveMatch?.activeRoundId === cancelledId && host.model.voteDisplay?.waiting.length === 3);
+
   const departing = phones[3];
   await departing.model.departRoom();
   await eventually(() => host.model.liveMatch?.activeRoundId === completedId && !host.model.canRematch
     && phones[0].model.phoneRematchStatus === "Waiting for 1 more player on Team B…");
   assert.equal(game.rematch(), false);
+  // The finished result is untouched, and the cancelled vote can't be voted in or opened again.
+  assert.equal(host.model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
+  assert.equal(host.model.votedRound.matchComplete, true);
+  assert.deepEqual(game.matchSeries.score, { a: 0, b: 1 });
+  const oldBallots = "rooms/" + code + "/ballots/" + cancelledId + "/";
+  await assert.rejects(set(ref(phones[1].db, oldBallots + phones[1].session.user.uid), { choice: "first" }), /permission.denied/i);
+  const cancelledMatch = (await get(ref(host.db, matchPath))).val();
+  await assert.rejects(set(ref(host.db, matchPath), { ...cancelledMatch, phase: "voting", activeRoundId: cancelledId }), /permission.denied/i);
   await departing.model.joinRoom(code);
   await eventually(() => departing.model.inputReady);
   await departing.model.pickSide("b");
@@ -951,19 +991,37 @@ async function checkHostedRematch() {
   const rematchId = host.model.liveMatch.activeRoundId;
   assert.notEqual(rematchId, cancelledId);
   assert.deepEqual({ ...host.model.room.seats }, seats);
+  assert.deepEqual({ ...host.model.currentBallots }, {});
   const staleSteering = ref(phones[0].db, "rooms/" + code + "/inputs/" + phones[0].session.user.uid + "/stick");
   await set(staleSteering, "up");
+
+  // Two votes against one and one: the mode with two votes starts.
+  const { first: winner, second, third } = host.model.votedRound.choices;
+  await eventually(() => phones.every(phone => phone.model.canCastVote));
+  await Promise.all([winner, winner, second, third].map(async function splitVoteCB(modeId, index) {
+    assert.equal(await phones[index].model.castVote(modeId), true, phones[index].model.ballotError);
+  }));
   await when(() => host.model.liveMatch?.phase === "playing", { timeout: 12_000 });
   await eventually(() => phones[0].model.steeringRoundId === rematchId);
-  assert.equal(host.model.votedRound.voteResult.modeId, ORCHARD_SPRINT);
+  assert.equal(host.model.votedRound.voteResult.modeId, winner);
   assert.deepEqual(host.model.steering, [null, null, null, null]);
-  assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, rematchId), true);
+  assert.equal(game.startRound(winner, null, host.model, null, rematchId), true);
+  assert.equal(game.startRound(winner, null, host.model, null, rematchId), undefined);
   assert.deepEqual(game.round.score, { a: 0, b: 0 });
   assert.equal(game.roundNumber, 1);
   phones[0].model.setStick("up");
   await eventually(() => host.model.steering[0] === "up");
+
+  // The new match's first win scores once, and both matches keep their own result.
+  runInAction(function aWinsACB() { game.round = { ...game.round, outcome: "a" }; });
+  game.showResults(performance.now());
+  await eventually(() => host.model.canRematch && host.model.liveMatch.activeRoundId === rematchId);
+  assert.deepEqual(game.matchSeries.score, { a: 1, b: 0 });
+  assert.equal(game.matchSeries.results.length, 1);
+  await eventually(() => host.model.room.roundResults?.[rematchId]?.outcome === "a");
+  assert.equal(host.model.room.roundResults[completedId].outcome, "b");
   await host.model.departRoom();
-  console.log("Rematch passed: same mode and seats, one request, missing-seat recovery, score reset and fresh input.");
+  console.log("Rematch passed: fresh three-mode vote, same seats, one request, TV outage, missing-seat recovery, score reset and fresh input.");
 }
 
 async function checkHostRemoval() {
