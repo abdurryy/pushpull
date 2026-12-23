@@ -51,6 +51,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
   for (const team of TEAMS) {
     const teamInputs = team === "a" ? inputs.slice(0, 2) : inputs.slice(2, 4);
     const waiting = round[team].waitingForSpawn;
+    const bothConnected = connectedSeats[team].length === 2;
     let usedSlot = false;
     next[team] = state[team].map(function resolveSlotCB(slot, index) {
       const { action } = slot;
@@ -64,7 +65,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       const expired = present.filter(press => press.until < tick);
       for (const press of expired) {
         denyPress(next, index, press);
-        if (!press.contended) taps.push({ seatKey: press.seatKey, landed: false });
+        if (!press.contended && bothConnected) taps.push({ seatKey: press.seatKey, landed: false });
       }
       // A late second tap keeps its own window. A tap after both windows close cannot extend the attempt.
       const candidate = !pending.length && expired.some(press => !press.contended);
@@ -84,7 +85,6 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       const context = { team, round, inputs: teamInputs, roundInputs: inputs, seats: seats[team], presses: pending, tick };
       const effect = !waiting && !usedSlot && pending.length ? action.confirm?.(context) : null;
       if (!effect) {
-        const bothConnected = connectedSeats[team].length === 2;
         if (candidate) {
           const event = slot.expiringMiss ?? missedAction(action, { ...context, presses: expired });
           expiring.push({ team, index, event });

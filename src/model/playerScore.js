@@ -26,7 +26,7 @@ function winningPoints({ outcome, team }) {
 
 function scoringPoints({ scored, teamScores }) {
   if (!teamScores) return SCORING.teamNeverScored;
-  return Math.round(SCORING.most * scored / teamScores);
+  return limit(Math.round(SCORING.most * scored / teamScores), SCORING.most);
 }
 
 function addParts(parts) {

@@ -44,9 +44,24 @@ test("the round is compared with the average, once there is one", function () {
   assert.equal(averageText({ total: 778 }, null), null);
 });
 
-test("the help has the same points for winning as the rules, and a text for every part and title", function () {
-  const explanations = partExplanations(SCORE_PARTS);
-  assert.equal(explanations.winning, "250 for a win and 125 for a tie.");
-  assert.deepEqual(Object.keys(explanations), SCORE_PARTS.map(({ id }) => id));
+test("the help explains every part, with the same points for winning as the rules", function () {
+  assert.deepEqual(partExplanations(SCORE_PARTS), {
+    reading: "You lose points when you start pulling apart, and win them back when you're the one who fixes it.",
+    winning: "250 for a win and 125 for a tie.",
+    scoring: "How often you were steering the right way when your team scored.",
+    abilities: "Points for every ability you tap that lands. A wasted tap costs a little.",
+  });
+});
+
+test("every title from the rules has a name and a text", function () {
   assert.deepEqual(TITLES.map(({ id }) => id), TITLE_IDS);
+  assert.deepEqual(TITLES.map(({ name, text }) => name + ": " + text), [
+    "Mind-reading teammate: Fixes it when you pull apart",
+    "Ability abuser: Lands the most abilities",
+    "Tactical teammate: Almost never steers into a crash",
+    "Apple magnet: Steers the most apples home",
+    "Natural captain: Teammates follow their lead",
+    "Last-second hero: Scores in the final ten seconds",
+    "Wins with anyone: Won with the most different teammates",
+  ]);
 });

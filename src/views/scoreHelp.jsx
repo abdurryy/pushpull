@@ -35,8 +35,8 @@ export function ScoreHelp({ score, onClose }) {
       <h2 id={titleId} className="score-help-title" data-alone={!average}>{average ? "Your score" : "How the score works"}</h2>
       {average && <p className="points-total score-help-total">{average.total}</p>}
       <p>
-        {average ? "Your" : "Your score is your"} average per round, over your last {maxRounds} rounds. It can never go
-        above 1000. Playing more doesn't raise it, playing better does.
+        {average ? "Your" : "Your score is your"} average per round, over up to {maxRounds} of your latest rounds. It can
+        never go above 1000. Playing more doesn't raise it, playing better does.
       </p>
       <h3 className="score-help-heading">Where your points come from</h3>
       <PointsList points={average} parts={parts} reasons={partExplanations(parts)} />

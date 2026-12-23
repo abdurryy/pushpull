@@ -81,6 +81,8 @@ test("a tap that is refused, or loses its teammate, is not wasted", function () 
   const alone = { presses: [first], seats, round, inputs: [], livePresses: true, connectedSeats: { ...seats, a: ["a1"] } };
   const waiting = advanceRoundActions(started.state, { ...alone, tick: 2 });
   assert.deepEqual(advanceRoundActions(waiting.state, { ...alone, tick: 1 + CALL_WINDOW_TICKS }).taps, []);
+  // Also when the teammate leaves on the very tick the time runs out.
+  assert.deepEqual(advanceRoundActions(started.state, { ...alone, tick: 1 + CALL_WINDOW_TICKS }).taps, []);
 });
 
 test("a disconnect or cleared input cannot turn into a miss", function () {

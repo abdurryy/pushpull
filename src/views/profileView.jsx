@@ -48,6 +48,10 @@ export function ProfileView(props) {
     return <><span className="profile-head-name">{players[0].displayName}</span> is the head of the snake</>;
   }
 
+  function renderHelpButton() {
+    return <button className="button button-text" type="button" onClick={openHelpACB}>How the score works</button>;
+  }
+
   function renderLeaderboard() {
     const { status, ownRank } = props.leaderboard;
     if (status === "error") {
@@ -63,6 +67,7 @@ export function ProfileView(props) {
         <>
           <div className="profile-intro">
             {status === "loaded" ? <p>Nobody has a score yet. Be&nbsp;the&nbsp;first.</p> : <p role="status">Loading the leaderboard…</p>}
+            {status === "loaded" && renderHelpButton()}
           </div>
           <PaleSnake />
         </>
@@ -72,7 +77,7 @@ export function ProfileView(props) {
       <>
         <div className="profile-intro">
           <p>Average points per round, out&nbsp;of&nbsp;1000.</p>
-          <button className="button button-text" type="button" onClick={openHelpACB}>How the score works</button>
+          {renderHelpButton()}
         </div>
         <SnakeLeaderboard rows={players} ownId={props.user.uid} />
         {ownRank && !ownRank.place && (
