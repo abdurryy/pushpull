@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { END_PAUSE_MS, connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, SWITCHEROO, getRoundMode } from "../src/model/roundModes.js";
+import { TICK_MS } from "../src/model/doubleSnakeRules.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishWithTeamBLead(game) {
@@ -141,7 +142,7 @@ test("a crash that ends the round keeps the board up for 1.2 seconds before the 
   assert.equal(game.events.some(event => event.kind === "win"), false);
   assert.equal(game.events.find(event => event.kind === "crash").cause, "rival");
 
-  game.tick(1000 + END_PAUSE_MS - 1);
+  game.tick(1000 + END_PAUSE_MS - TICK_MS);
   assert.equal(game.roundResult, null);
   game.tick(1000 + END_PAUSE_MS);
   assert.equal(game.endPaused, false);
@@ -196,10 +197,10 @@ test("the fifth apple keeps the board up for 1.2 seconds before the winner scree
   assert.deepEqual(published, [], "The phones hear the result when the TV shows it");
   assert.deepEqual(game.events.slice(-3).map(event => event.kind), ["eat", "five", "win"], "The jingle plays with the count");
 
-  game.tick(1000 + END_PAUSE_MS - 1);
+  game.tick(1000 + END_PAUSE_MS - TICK_MS);
   assert.equal(game.roundResult, null);
-  game.tick(1000 + END_PAUSE_MS);
-  assert.equal(game.endPaused, false);
+  game.tick(1000 + END_PAUSE_MS - 5);
+  assert.equal(game.endPaused, false, "A tick that comes a few ms early still ends the pause");
   assert.equal(game.roundResult.winner, "a");
   assert.deepEqual(game.roundResult.score, { a: 1, b: 0 });
   assert.deepEqual(published, [["round", "a"]]);

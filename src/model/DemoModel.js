@@ -752,7 +752,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     // Ends the pause once its time is up, then opens the results or trivia as after any other round.
     tickEndPause(now) {
-      if (now < this.endPauseUntil) return;
+      // The pause is three ticks long. A real tick can come a few ms early, so the nearest tick ends it.
+      if (now < this.endPauseUntil - this.mode.tickMs / 2) return;
       this.endPauseUntil = 0;
       this.openRoundEnd(now);
       if (endedByCrash(this.round)) this.addEvents([outcomeEvent(this.round.outcome)]);
