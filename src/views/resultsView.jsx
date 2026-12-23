@@ -1,14 +1,10 @@
 // View: shows the TV result, or the trivia tie-break while a tied round waits for an answer.
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
-import { SoundToggle } from "./soundToggle.jsx";
-import { TeamChip } from "./teamChip.jsx";
 import { TriviaView } from "./triviaView.jsx";
-import "./resultsView.css";
 
 const teams = ["a", "b"];
 
@@ -89,16 +85,6 @@ function endCauseText(endCause, winner) {
   return reason + ".";
 }
 
-function ScoreStrip({ score, roundNumber }) {
-  return (
-    <div className="results-score">
-      <TeamChip team="a">Team A <span className="results-score-number numbers">{score.a}</span></TeamChip>
-      <span>Round <strong className="numbers">{roundNumber}</strong></span>
-      <TeamChip team="b">Team B <span className="results-score-number numbers">{score.b}</span></TeamChip>
-    </div>
-  );
-}
-
 export function ResultsView(props) {
   const heading = useRef(null);
   const keyboardTrivia = !props.roomCode && props.pendingTie;
@@ -153,23 +139,16 @@ export function ResultsView(props) {
     );
   }
 
+  // Between two rounds of a match: the snake race to the trophy (#633), with the trivia answer after a tie-break.
   return (
-    <main className="results" aria-labelledby="results-title">
+    <main aria-labelledby="results-title">
       <MusicTrack name="results" muted={!props.soundOn} />
-      <div className="results-tools">
-        <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
-        <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
-      </div>
-      <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
-      {props.result.winner && questionReady && (
-        <p className="results-cause" role="status">
-          {teamName(props.result.winner)} answered correctly. The answer was {props.triviaQuestion.correctAnswer}.
-        </p>
-      )}
-      <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
-        teams={props.teams} readyPlayerIds={props.readyPlayerIds} hosted={props.hosted}
+      <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber}
+        teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
         waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
-        onReplay={props.onReplay} headingRef={heading} />
+        onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
+        correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
+        soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
     </main>
   );
 }

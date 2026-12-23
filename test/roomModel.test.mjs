@@ -1396,6 +1396,8 @@ test("three rounds keep their distinct vote winners and launch once with the sam
       model.receiveRoom({ ...model.room, inputs: { ...threeReady, kim: { ...readyInput, readyRoundId: "old-round" } } });
       assert.deepEqual(model.readyPlayerIds, ["ada", "max", "bo"]);
       assert.equal(model.readyWait.names, "Kim");
+      assert.equal(model.readyWait.text, "Waiting for Kim to press Ready.");
+      assert.equal(model.startBlockedReason, model.readyWait.text);
       game.playNextRound();
       game.tick();
       assert.equal(model.voteRequest, null, "No vote is requested while Kim is waiting");

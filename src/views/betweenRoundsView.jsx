@@ -1,6 +1,8 @@
-// View: the TV scorecard between two rounds of a best-of match (#123).
-import { StatusMessage } from "./statusMessage.jsx";
+// View: the TV screen between two rounds of a best-of match, drawn as a snake race to the trophy (#123, #633).
+import { Link } from "react-router-dom";
 import { ScoreCell } from "./scoreCell.jsx";
+import { SeriesRace } from "./seriesRace.jsx";
+import { SoundToggle } from "./soundToggle.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
 
@@ -11,121 +13,105 @@ function headline(winner, roundNumber) {
   return "Round " + roundNumber + " is a draw";
 }
 
-// How far a team is from the match, in words next to its circles: "3 to win" before its first win,
-// then "2 more to win" and "1 more to win" (match point), as in the tested prototype (#307).
-function raceText(wins, winsNeeded) {
-  if (wins === 0) return winsNeeded + " to win";
-  return winsNeeded - wins + " more to win";
+// The one sentence under the heading: how close the match is to its end. The first matching line wins.
+function raceSentence(winner, score, winsNeeded) {
+  const needA = winsNeeded - score.a;
+  const needB = winsNeeded - score.b;
+  if (needA === 1 && needB === 1) return "The next win takes the match.";
+  if (winner && winsNeeded - score[winner] === 1) return "One more win takes the match.";
+  if (needA === 1) return "Team A needs one more win.";
+  if (needB === 1) return "Team B needs one more win.";
+  if (winner) return winsNeeded - score[winner] + " more wins take the match.";
+  return "Nobody gets a win this round.";
 }
 
-// One circle per round the team needs, filled for each round won. Screen readers get the count in words,
-// since the circles are only a picture of it.
-function RaceCircles({ team, wins, winsNeeded }) {
-  const circles = [];
-  for (let index = 0; index < winsNeeded; index++) {
-    circles.push(<span key={index} className={"between-circle" + (index < wins ? " between-circle-won" : "")} />);
+// What the TV is waiting for. The vote opens by itself once every phone has pressed Ready, so there is no
+// button, except Try again when the vote couldn't open. A missing player or a lost connection says so
+// instead of the count. The count only changes when someone presses Ready, so screen readers hear each change once.
+function Status({ players, readyPlayerIds, readyWait, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+  if (roomError) {
+    return (
+      <div className="between-status between-status-error">
+        <p className="between-status-text between-error" role="alert">
+          <span className="icon" translate="no" aria-hidden="true">error</span>
+          {roomError}
+        </p>
+        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled}>Try again</button>
+      </div>
+    );
   }
-  return (
-    <span className={"between-circles between-circles-" + team} role="img"
-      aria-label={teamName(team) + " has won " + wins + " of " + winsNeeded + " rounds needed"}>
-      {circles}
-    </span>
-  );
-}
-
-function RaceCard({ team, wins, winsNeeded, pop }) {
-  const matchPoint = winsNeeded - wins === 1;
-  return (
-    <div className={"between-team between-team-" + team}>
-      <div className="between-team-top">
-        <TeamChip team={team} />
-        <ScoreCell team={team} score={wins} pop={pop} />
-      </div>
-      <div className="between-team-race">
-        <RaceCircles team={team} wins={wins} winsNeeded={winsNeeded} />
-        <span className={"between-race-text" + (matchPoint ? " between-race-text-point" : "")}>{raceText(wins, winsNeeded)}</span>
-      </div>
-    </div>
-  );
-}
-
-// The race to the match win: each team's card, with the goal between them.
-function Race({ score, winner, winsNeeded }) {
-  return (
-    <div className="between-race">
-      {/* Only the team that just won the round pops. The other score did not change. */}
-      <RaceCard team="a" wins={score.a} winsNeeded={winsNeeded} pop={winner === "a"} />
-      <p className="between-goal">
-        <span className="icon" translate="no" aria-hidden="true">emoji_events</span>
-        First to {winsNeeded} wins
-      </p>
-      <RaceCard team="b" wins={score.b} winsNeeded={winsNeeded} pop={winner === "b"} />
-    </div>
-  );
-}
-
-// Who is ready for the next round, as on their phones: green with ✓ when ready, beige with … when not.
-// The keyboard demo has no room and no phones, so it shows no ready row.
-function ReadyRow({ teams, readyPlayerIds }) {
-  if (!teams || !readyPlayerIds) return null;
-  const players = [...teams.a, ...teams.b];
+  if (waitingForPlayers && waitingForPlayers !== readyWait?.text) {
+    return <p className="between-status between-status-text" role="status">{waitingForPlayers}</p>;
+  }
   if (!players.length) return null;
-  function isReadyCB(player) { return readyPlayerIds.includes(player.id); }
-  const readyCount = players.filter(isReadyCB).length;
+  const readyCount = players.filter(function isReadyCB(player) { return readyPlayerIds.includes(player.id); }).length;
   return (
-    <div className="between-ready">
-      <p><strong className="numbers">{readyCount} of {players.length}</strong> players ready</p>
-      <ul className="between-seats" aria-label="Players">
-        {players.map(function seatCB(player) {
-          const ready = isReadyCB(player);
-          return (
-            <li key={player.id} className={"between-seat" + (ready ? " between-seat-ready" : "")}>
-              <span aria-hidden="true">{ready ? "✓" : "…"}</span>
-              <span className="between-seat-name">{player.name}</span>
-              <span className="visually-hidden">{ready ? "ready" : "not ready yet"}</span>
-            </li>
-          );
-        })}
-      </ul>
+    <div className="between-status" role="status">
+      <p className="between-ready-count"><span className="numbers">{readyCount} of {players.length}</span> ready</p>
+      {readyWait && <p className="between-ready-names">{readyWait.text}</p>}
     </div>
   );
 }
 
-function Next({ seconds, hosted, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+// One chip per player, as on their phones: green with a check when ready, beige with … when not.
+function Players({ team, players, readyPlayerIds }) {
   return (
-    <div className="between-next">
-      {waitingForPlayers
-        ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
-        : hosted && !roomError
-          ? <StatusMessage kind="waiting">Opening the next vote…</StatusMessage>
-          : !roomError && <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
-      {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
-      {(!hosted || roomError) && (
-        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
-          {hosted ? "Try again" : "Continue now"}
-        </button>
-      )}
-    </div>
+    <ul className="between-seats" aria-label={teamName(team) + " players"}>
+      {players.map(function seatCB(player) {
+        const ready = readyPlayerIds.includes(player.id);
+        return (
+          <li key={player.id} className={"between-seat" + (ready ? " between-seat-ready" : "")}>
+            {ready ? <span className="icon" translate="no" aria-hidden="true">check</span> : <span aria-hidden="true">…</span>}
+            <span className="between-seat-name">{player.name}</span>
+            <span className="visually-hidden">{ready ? "ready" : "not ready yet"}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-// headingLevel lets a page that embeds the scorecard (the /components gallery) keep its heading order.
-export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, hosted, seconds, waitingForPlayers, roomError,
-  replayDisabled, onReplay, headingRef, headingLevel = 1 }) {
+// One team's end of the bottom row, from the outside in: its wins, its name and its players.
+// Team B's markup runs the other way, so both read from the screen's edge towards the middle.
+function TeamSide({ team, wins, pop, players, readyPlayerIds }) {
+  const parts = [
+    <span key="wins" className="between-wins"><ScoreCell team={team} score={wins} pop={pop} /></span>,
+    <TeamChip key="chip" team={team} />,
+    players && <Players key="players" team={team} players={players} readyPlayerIds={readyPlayerIds} />,
+  ];
+  return <div className={"between-side between-side-" + team}>{team === "a" ? parts : parts.reverse()}</div>;
+}
+
+// headingLevel lets a page that embeds the screen (the /components gallery) keep its heading order.
+export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds = [], readyWait, waitingForPlayers, roomError,
+  replayDisabled, onReplay, inRoom, correctAnswer, soundOn, onToggleSound, headingRef, headingLevel = 1 }) {
   const { winner } = result;
+  const players = teams ? [...teams.a, ...teams.b] : [];
   const Heading = "h" + headingLevel;
-  const score = series.score;
+  const { score, winsNeeded } = series;
   return (
     <section className="between" aria-labelledby="results-title">
-      <Heading id="results-title" className="between-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</Heading>
-      <p className="between-played">
-        Round {roundNumber} played · best of {series.bestOf}
-      </p>
-      <Race score={score} winner={winner} winsNeeded={series.winsNeeded} />
+      <div className="between-tools">
+        <Link to={inRoom ? "/tv" : "/"}>{inRoom ? "Back to lobby" : "Back to home"}</Link>
+        <SoundToggle muted={!soundOn} onToggle={onToggleSound} />
+      </div>
+      <div className="between-top">
+        <div className="between-heading">
+          <Heading id="results-title" className="between-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</Heading>
+          <p className="between-sentence">{raceSentence(winner, score, winsNeeded)}</p>
+          {winner && correctAnswer && (
+            <p className="between-trivia" role="status">{teamName(winner)} answered correctly. The answer was {correctAnswer}.</p>
+          )}
+        </div>
+        <Status players={players} readyPlayerIds={readyPlayerIds} readyWait={readyWait} waitingForPlayers={waitingForPlayers}
+          roomError={roomError} replayDisabled={replayDisabled} onReplay={onReplay} />
+      </div>
+      <SeriesRace score={score} winsNeeded={winsNeeded} winner={winner} />
       <div className="between-bottom">
-        <Next seconds={seconds} hosted={hosted} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
-          onReplay={onReplay} />
-        <ReadyRow teams={teams} readyPlayerIds={readyPlayerIds} />
+        {/* Only the team that just won the round pops. The other score did not change. */}
+        <TeamSide team="a" wins={score.a} pop={winner === "a"} players={teams?.a} readyPlayerIds={readyPlayerIds} />
+        <p className="between-goal">First to {winsNeeded} {winsNeeded === 1 ? "win" : "wins"}</p>
+        <TeamSide team="b" wins={score.b} pop={winner === "b"} players={teams?.b} readyPlayerIds={readyPlayerIds} />
       </div>
     </section>
   );
