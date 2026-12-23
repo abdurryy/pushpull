@@ -161,6 +161,14 @@
   overflow-x: auto;
 }
 
+/* The race fills its row on the TV. Here each sample gets the picture's own shape. */
+.gallery-races {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.gallery-races .race { aspect-ratio: 1770 / 600; }
+
 /* A screen that fills the TV is shown at its real size, from one edge of the window to the other. */
 .gallery-full-screen {
   width: 100vw;

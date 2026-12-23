@@ -14,6 +14,7 @@ import { ScoreBar } from "./scoreBar.jsx";
 import { TvScoreboard } from "./tvScoreboard.jsx";
 import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
+import { SeriesRace } from "./seriesRace.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
@@ -221,6 +222,18 @@ const SCORECARD_TEAMS = {
   a: [{ id: "ada", name: "Ada" }, { id: "max", name: "Maximiliana Oxenstierna" }],
   b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
 };
+
+// The snake race between rounds (#633) for every match length: first to 1, 2, 3 and 4 wins.
+const RACE_SAMPLES = [
+  { winsNeeded: 1, score: { a: 0, b: 0 }, winner: null },
+  { winsNeeded: 2, score: { a: 1, b: 0 }, winner: "a" },
+  { winsNeeded: 3, score: { a: 2, b: 2 }, winner: "b" },
+  { winsNeeded: 4, score: { a: 3, b: 1 }, winner: "a" },
+];
+
+function renderRaceCB(sample) {
+  return <SeriesRace key={sample.winsNeeded} {...sample} />;
+}
 
 // The room game's floating scoreboard (#616): each action state, a mode's line per team, and the red last seconds.
 const TV_SLOTS = {
@@ -805,6 +818,12 @@ export function GalleryView(props) {
           {Object.keys(SCOREBOARD_SAMPLES).map(renderScoreboardButtonCB)}
         </div>
         <ScoreBar key={scoreboardName} {...SCOREBOARD_SAMPLES[scoreboardName]} />
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-race">
+        <h3 id="gallery-race">Snake race</h3>
+        <p className="gallery-note">The match between rounds: each win moves a team's snake one step closer to the trophy. First to 1, 2, 3 and 4 wins. The round winner's snake slides in once.</p>
+        <div className="gallery-races">{RACE_SAMPLES.map(renderRaceCB)}</div>
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
