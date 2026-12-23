@@ -14,11 +14,6 @@ export function ProfileView(props) {
   // "unsaved" still has every game on screen, only the newest one isn't in Firebase yet.
   const historyLoaded = props.games.status === "loaded" || props.games.status === "unsaved";
 
-  function saveNameACB(event) {
-    event.preventDefault();
-    props.onSaveName(event.currentTarget.elements.displayName.value);
-  }
-
   function handednessChangeACB(event) {
     props.onChangeHandedness(event.currentTarget.checked);
   }
@@ -154,7 +149,7 @@ export function ProfileView(props) {
   }
 
   function renderSettings() {
-    const { loadStatus, displayName } = props.profile;
+    const { loadStatus } = props.profile;
     const { leftHanded, vibration, steeringStyle } = props.settings;
     if (loadStatus === "error") {
       return <StatusMessage kind="error" onRetry={props.onRetryProfile}>Couldn't load your profile.</StatusMessage>;
@@ -180,12 +175,6 @@ export function ProfileView(props) {
           </label>
         </fieldset>
         {renderSaveStatus()}
-        <form className="profile-form" onSubmit={saveNameACB}>
-          <label htmlFor="display-name">Display name</label>
-          <input id="display-name" name="displayName" type="text" defaultValue={displayName}
-            autoComplete="nickname" maxLength={80} required pattern={".*\\S.*"} />
-          <button className="button" type="submit">Save name</button>
-        </form>
         <Link className="button button-text profile-try-link" to="/play/controller">Try the controller</Link>
       </>
     );
@@ -210,6 +199,9 @@ export function ProfileView(props) {
             <p className="login-hint">Signed in with Google</p>
           </div>
         </div>
+        {loadStatus === "loaded" && (
+          <button className="button" type="button" onClick={props.onChangeSnake}>Change your snake</button>
+        )}
         <section className="login-card" aria-labelledby="profile-games-heading">
           <h2 className="profile-heading" id="profile-games-heading">Last game</h2>
           {renderLatest()}

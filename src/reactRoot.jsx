@@ -1,4 +1,5 @@
 // Root component: navigation. Maps each route to its presenter. Plain paths (/tv) work because Firebase Hosting serves index.html for every route.
+import { useEffect } from "react";
 import { createBrowserRouter, Navigate, Outlet, replace, RouterProvider, useLocation, useSearchParams } from "react-router-dom";
 import { reaction } from "mobx";
 import { observer } from "mobx-react-lite";
@@ -12,6 +13,7 @@ import { DemoPresenter } from "./presenters/demoPresenter.jsx";
 import { ControllerPresenter } from "./presenters/controllerPresenter.jsx";
 import { GalleryPresenter } from "./presenters/galleryPresenter.jsx";
 import { ProfilePresenter } from "./presenters/profilePresenter.jsx";
+import { SnakeMakerPresenter } from "./presenters/snakeMakerPresenter.jsx";
 import { NotificationPresenter } from "./presenters/notificationPresenter.jsx";
 import { NotFoundView } from "./views/notFoundView.jsx";
 import { TestSuitePresenter } from "./presenters/testSuitePresenter.jsx";
@@ -62,6 +64,13 @@ const JoinRoute = observer(function JoinRoute({ app, room }) {
   return <JoinPresenter app={app} room={room} />;
 });
 
+// The snake maker opens on top of the profile (#679). Leaving the page closes it.
+const ProfileRoute = observer(function ProfileRoute({ app }) {
+  useEffect(function closeOnLeaveACB() { return app.closeSnakeMaker; }, [app]);
+  if (app.snakeMakerOpen) return <SnakeMakerPresenter model={app} />;
+  return <ProfilePresenter model={app} />;
+});
+
 // The keyboard board plays Double Snake, or another mode named in the URL: /demo?mode=orchard-sprint (#83).
 function DemoRoute({ model }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -109,7 +118,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const redirectScreen = <></>;
   const routes = [
     { path: "/", element: <HomePresenter model={model} /> },
-    { path: "/profile", element: <ProfilePresenter model={model} /> },
+    { path: "/profile", element: <ProfileRoute app={model} /> },
     { path: "/demo", element: <DemoRoute model={model} /> },
     { path: "/room", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
     // The host signs in on the lobby's own card (#632), so the old host sign-in addresses open the lobby.

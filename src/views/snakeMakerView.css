@@ -1,0 +1,235 @@
+/* View styles: the snake maker fills a phone screen. The snake takes the height that the choices leave over. */
+.snake-maker {
+  --side: max(var(--space-4), env(safe-area-inset-left), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: var(--phone-max-width);
+  min-height: 100svh;
+  margin-inline: auto;
+  padding-block: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-bottom));
+}
+
+.snake-maker-header {
+  padding: 0 var(--side) var(--space-3);
+}
+
+.snake-maker h1 {
+  margin: 0;
+  font: var(--weight-display) var(--text-title) / 1.35 var(--font-display);
+}
+
+.button.snake-maker-back {
+  margin-block-start: calc(-1 * var(--space-2));
+  font-weight: var(--weight-regular);
+}
+
+.snake-maker-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: calc(2.5 * var(--space-8));
+  max-height: calc(5 * var(--space-8));
+}
+
+.snake-maker-picture {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  aspect-ratio: 120 / 146;
+  transform: translateX(-50%);
+}
+
+.button.snake-maker-shuffle {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-end: var(--side);
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.snake-maker-shuffle .icon {
+  font-size: var(--text-title);
+}
+
+.snake-maker-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--side) 0;
+}
+
+.snake-maker-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.snake-maker-name label {
+  flex: none;
+}
+
+.snake-maker-name input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit-min);
+  padding-inline: var(--space-3);
+  border: var(--focus-offset) solid var(--color-muted);
+  border-radius: var(--radius);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+}
+
+/* The maker's own small buttons: tabs, options, colours and patterns. :where lets the rules below win. */
+.snake-maker-form :where([role="group"]) button {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--hit-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.snake-maker-form :where([role="group"]) button:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.snake-maker-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: var(--space-1);
+  border-radius: var(--radius);
+  background: var(--color-sunken);
+}
+
+.snake-maker-form .snake-maker-tabs button {
+  border-radius: var(--radius-small);
+}
+
+.snake-maker-form .snake-maker-tabs button[aria-pressed="true"] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+/* Two rows that scroll sideways to the edges of the screen. The padding keeps room for the focus ring. */
+.snake-maker-tiles {
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: calc(var(--space-8) + var(--space-4));
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--side));
+  padding: var(--space-1) var(--side);
+  overflow-x: auto;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+}
+
+.snake-maker-tiles::-webkit-scrollbar { display: none; }
+
+.snake-maker-form .snake-maker-tile {
+  display: grid;
+  grid-template-rows: auto auto;
+  justify-items: center;
+  align-content: end;
+  padding: var(--space-1) 0 0;
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  line-height: 1.3;
+}
+
+.snake-maker-tile-picture {
+  width: 100%;
+  height: calc(var(--space-7) - 2px);
+}
+
+/* A tab without patterns has bigger pictures instead of that row. Both take the same height, so the tabs
+   stay under the player's finger. */
+.snake-maker-tiles[data-patterns="false"] .snake-maker-tile-picture {
+  height: calc(var(--space-7) - 2px + (var(--hit-min) + var(--space-3)) / 2);
+}
+
+.snake-maker-tiles[data-patterns="false"][data-slot="skin"] .snake-maker-tile-picture {
+  width: calc(var(--space-7) + var(--space-2));
+}
+
+.snake-maker-tile-name {
+  white-space: nowrap;
+}
+
+/* The chosen option and pattern have an ink border. The others have an invisible one, so nothing moves. */
+.snake-maker-form .snake-maker-tile,
+.snake-maker-form .snake-maker-patterns button {
+  border: 3px solid transparent;
+}
+
+.snake-maker-form .snake-maker-tile[aria-pressed="true"],
+.snake-maker-form .snake-maker-patterns button[aria-pressed="true"] {
+  border-color: var(--color-ink);
+}
+
+.snake-maker-form .snake-maker-tile[aria-pressed="true"] {
+  background: var(--color-surface);
+}
+
+.snake-maker-colors {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin-inline: calc(-1 * var(--space-2));
+}
+
+.snake-maker-form .snake-maker-colors button {
+  display: grid;
+  place-items: center;
+  background: none;
+}
+
+.snake-maker-colors span {
+  box-sizing: border-box;
+  width: calc(var(--space-6) - 2px);
+  aspect-ratio: 1;
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-round);
+}
+
+.snake-maker-colors button[aria-pressed="true"] span {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+.snake-maker-colors button:disabled span {
+  opacity: 0.35;
+}
+
+.snake-maker-patterns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* A short phone shows one row of options, so the button stays on the screen. */
+@media (max-height: 46rem) {
+  .snake-maker-tiles {
+    --one-row: calc(var(--space-8) + var(--space-3));
+    grid-template-rows: var(--one-row);
+  }
+
+  .snake-maker-tiles[data-patterns="false"] {
+    grid-template-rows: calc(var(--one-row) + var(--hit-min) + var(--space-2));
+  }
+
+  .snake-maker-form {
+    gap: var(--space-2);
+    padding-block-start: var(--space-3);
+  }
+}
