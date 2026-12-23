@@ -15,7 +15,7 @@ import { TvScoreboard } from "./tvScoreboard.jsx";
 import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
-import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -74,7 +74,11 @@ function teamStatus(props, score, team) {
   }
   // Closing Walls: the countdown stands on both sides, so the pill stays free for the calls made during it.
   if (props.round.wallWarning) return <span className="numbers">{wallText(props.round, props.tickMs)}</span>;
-  if (props.appleHold) return <span className="numbers">{heldText(props.appleHold.seconds[team])}</span>;
+  if (props.appleHold) {
+    const { seconds, team: carrier, lastDrop } = props.appleHold;
+    const target = (carrier ?? lastDrop?.team) === team ? appleTargetLabel(props.appleHold) : null;
+    return <span className="numbers">{heldText(seconds[team])}{target && " · " + target}</span>;
+  }
   const stopped = stopCopy[stopReason];
   return stopped ? <span role="status">{stopped}</span> : raceProgress(props, team);
 }

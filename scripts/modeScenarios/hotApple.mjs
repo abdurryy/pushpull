@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { callAction, replay, waitForDenial } from "./actionChecks.mjs";
 
-export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound, expectScore, voteForMode }) {
+export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound, expectScore, voteForMode, capture }) {
   const [caller, partner, chaser, chasePartner] = phones;
   const grip = caller.getByRole("button", { name: "Steady grip", exact: true });
   const teammateGrip = partner.getByRole("button", { name: "Steady grip", exact: true });
@@ -78,5 +78,116 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       { mode: "Hot Apple", score: [1, 0], labels: ["Steady grip", "Rattle"] });
     await host.getByLabel("Apple is up for grabs").waitFor();
   });
+  await step("Use the target from four controllers and measure the four-move allowance", async function checkTargetACB() {
+    await host.locator(".countdown").getByText("Go!", { exact: true }).waitFor({ state: "hidden" });
+    // Let Playwright send real phone inputs between ticks so an extra runner frame cannot spend a move.
+    await host.evaluate(async function installTargetFixtureACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      const pause = () => { demoModel.pausedAt = performance.now(); };
+      window.targetFixture = {
+        prepare() {
+          runInAction(() => {
+            pause();
+            demoModel.round = {
+              ...demoModel.round,
+              a: { heading: "right", body: [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
+              b: { heading: "up", body: [{ x: 13, y: 6 }, { x: 13, y: 7 }, { x: 13, y: 8 }] },
+              apple: { x: 6, y: 4 }, carrier: null, target: null, lastDrop: null, idleTicks: 0,
+            };
+          });
+        },
+        tick() {
+          const random = Math.random;
+          Math.random = () => 0;
+          try {
+            runInAction(() => {
+              demoModel.pausedAt = null;
+              demoModel.tick();
+              pause();
+            });
+          } finally {
+            Math.random = random;
+          }
+          const { target, apple, carrier, lastDrop, holds, a, b } = demoModel.round;
+          return { target, apple, carrier, lastDrop, holds, head: a.body[0], rival: b.body[0] };
+        },
+        finish() {
+          runInAction(() => {
+            demoModel.pausedAt = null;
+            demoModel.deadline = 0;
+            demoModel.tick();
+          });
+        },
+        resume() { runInAction(() => { demoModel.pausedAt = null; }); },
+      };
+    });
+
+    async function move(direction, rival = null) {
+      const inputs = [direction, direction, rival, rival];
+      try {
+        await Promise.all(phones.map((phone, index) => inputs[index] && holdStick(phone, inputs[index])));
+        await waitForRoomSticks(host, inputs);
+        return await host.evaluate(() => window.targetFixture.tick());
+      } finally {
+        await Promise.all(phones.map(phone => phone.mouse.up()));
+        await waitForRoomSticks(host, [null, null, null, null]);
+      }
+    }
+
+    async function pickup() {
+      await host.evaluate(() => window.targetFixture.prepare());
+      const state = await move("right", "up");
+      assert.deepEqual(state.rival, { x: 13, y: 5 });
+      assert.deepEqual(state.target, { quarter: "top-left", movesLeft: 5, reached: false });
+      await host.getByText(/Top left · 5 moves left/).waitFor();
+      await host.getByRole("img", { name: /Top left · 5 moves left/ }).waitFor();
+    }
+
+    try {
+      await pickup();
+      await capture(host, "target-1920");
+      await host.setViewportSize({ width: 1280, height: 720 });
+      await host.emulateMedia({ reducedMotion: "reduce" });
+      await capture(host, "target-1280-reduced-motion");
+      const direct = await move("up");
+      assert.equal(direct.target.reached, true);
+      await host.getByText(/Top left · Stay inside/).waitFor();
+      await capture(host, "target-reached");
+      await move("up");
+      await move("right");
+      await move("down");
+      const left = await move("down");
+      assert.equal(left.carrier, null);
+      assert.equal(left.lastDrop.reason, "exit");
+      await host.getByText(/Left the target · Apple dropped/).waitFor();
+
+      await pickup();
+      for (const [index, direction] of ["right", "right", "up", "up", "left"].entries()) {
+        const state = await move(direction);
+        assert.equal(state.target.movesLeft, 4 - index);
+        assert.equal(state.target.reached, index === 4);
+        if (index === 3) await host.getByText(/Top left · 1 move left/).waitFor();
+      }
+      console.log("Hot Apple allowance: a one-move direct route and a five-move detour both reached the target.");
+
+      await pickup();
+      for (const direction of ["right", "right", "right", "up"]) await move(direction);
+      const missed = await move("left");
+      assert.equal(missed.carrier, null);
+      assert.equal(missed.target, null);
+      assert.equal(missed.lastDrop.reason, "miss");
+      assert.ok(Math.abs(missed.head.x - missed.apple.x) + Math.abs(missed.head.y - missed.apple.y) >= 8);
+      await host.getByText(/Missed the target · Apple dropped/).waitFor();
+      await capture(host, "target-missed");
+
+      await pickup();
+      await host.evaluate(() => window.targetFixture.finish());
+      await host.getByRole("heading", { name: "Team A wins the match", exact: true }).waitFor();
+    } finally {
+      await host.evaluate(() => window.targetFixture.resume());
+    }
+  });
+
 
 }
