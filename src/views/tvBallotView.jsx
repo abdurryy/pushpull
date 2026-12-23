@@ -5,6 +5,7 @@ import { modeArt } from "./modeArt.js";
 import { modeResultCopy } from "./modeCopy.js";
 import { holdEffectsCB, useReducedMotion } from "./modeAbilityPlaylist.jsx";
 import { PREVIEW_TICK_MS, useSceneStep } from "./modePreviewBoard.jsx";
+import { ScreenChange } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TvVoteView } from "./tvVoteView.jsx";
 import { VoteProgressRing } from "./voteProgressRing.jsx";
@@ -99,14 +100,16 @@ function resultAnnouncement(winner, { votes, total, tied }) {
 export function TvBallotView({ ballot, error, soundToggle, teams, children }) {
   const { winner, winnerMode, outcome, timeLeft } = ballot;
   return (
-    <main className="tv-ballot" data-voting={!winnerMode} aria-labelledby="tv-ballot-title">
+    <main className="tv-ballot" aria-labelledby="tv-ballot-title">
       {children}
       {/* Always on the page, so screen readers hear the result once when it fills in. The timer stays out of it. */}
       <p className="visually-hidden" aria-live="polite">{winnerMode && resultAnnouncement(winner, outcome)}</p>
-      {winnerMode
-        ? <>{error && <StatusMessage kind="error">{error}</StatusMessage>}
-          <VoteResult key={winnerMode.id} mode={winnerMode} outcome={outcome} timeLeft={timeLeft} soundToggle={soundToggle} teams={teams} /></>
-        : <TvVoteView ballot={ballot} error={error} soundToggle={soundToggle} />}
+      <ScreenChange name={winnerMode ? "next" : "vote"}>
+        {winnerMode && error && <StatusMessage kind="error">{error}</StatusMessage>}
+        {winnerMode
+          ? <VoteResult key={winnerMode.id} mode={winnerMode} outcome={outcome} timeLeft={timeLeft} soundToggle={soundToggle} teams={teams} />
+          : <TvVoteView ballot={ballot} error={error} soundToggle={soundToggle} />}
+      </ScreenChange>
     </main>
   );
 }

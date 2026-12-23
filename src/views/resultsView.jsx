@@ -1,9 +1,10 @@
 // View: shows the TV result, or the trivia tie-break while a tied round waits for an answer.
-import { useEffect, useRef } from "react";
+import { useDeferredValue, useLayoutEffect, useRef } from "react";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
+import { ScreenChange } from "./screenChange.jsx";
 import { TriviaView } from "./triviaView.jsx";
 
 const teams = ["a", "b"];
@@ -85,13 +86,24 @@ function endCauseText(endCause, winner) {
   return reason + ".";
 }
 
+// Which screen the result needs. None for a moment when the next vote has cleared the result, and then the old one stays.
+function resultScreen({ pendingTie, summary, result, series, showsRoundWinner }) {
+  if (pendingTie) return "trivia";
+  if (summary) return "end";
+  if (!result) return "none";
+  return !series || showsRoundWinner ? "winner" : "race";
+}
+
 export function ResultsView(props) {
   const heading = useRef(null);
   const keyboardTrivia = !props.roomCode && props.pendingTie;
-  // Retry disappears as soon as the request starts. Restore focus for shared keyboard input.
   const questionReady = props.triviaStatus === "done";
-  // In a phone match the race replaces the winner screen, so focus moves to its heading and a screen reader reads it next.
-  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady, props.showsRoundWinner]);
+  const screenName = resultScreen(props);
+  // ScreenChange shows the old screen a moment longer, so the focus waits for the new heading too.
+  const shownScreen = useDeferredValue(screenName);
+  // Every new screen moves the focus to its heading, so a screen reader reads it next. Trivia does it again when the
+  // question is ready: Retry disappears as soon as the request starts, and the shared keyboard needs the focus.
+  useLayoutEffect(function focusResultsACB() { heading.current?.focus(); }, [shownScreen, questionReady]);
 
   function steerACB(event, down) {
     const gameKey = props.keyGroups.some(function matchesCB(group) { return group.codes.includes(event.code); });
@@ -103,7 +115,7 @@ export function ResultsView(props) {
   function keyUpACB(event) { steerACB(event, false); }
 
   // A tied round waits for the trivia tie-break, which has its own full screen (#634).
-  if (props.pendingTie) {
+  function renderTrivia() {
     return (
       <main aria-labelledby="trivia-title" onKeyDown={keyboardTrivia ? keyDownACB : undefined}
         onKeyUp={keyboardTrivia ? keyUpACB : undefined} onBlur={keyboardTrivia ? props.onClearKeys : undefined}>
@@ -114,7 +126,7 @@ export function ResultsView(props) {
     );
   }
 
-  if (props.summary) {
+  function renderMatchEnd() {
     return (
       <main aria-labelledby="results-title">
         <MusicTrack name="results" muted={!props.soundOn} />
@@ -128,7 +140,7 @@ export function ResultsView(props) {
 
   // Who won the round and why (#635). Keyboard play shows it until the next round. A phone match shows it
   // for five seconds before the race, unless every phone pressed Ready first and the vote already opened (#639).
-  if (!props.series || props.showsRoundWinner) {
+  function renderRoundWinner() {
     return (
       <main aria-labelledby="winner-title">
         <MusicTrack name="results" muted={!props.soundOn} />
@@ -142,15 +154,20 @@ export function ResultsView(props) {
   }
 
   // Then the snake race to the trophy (#633) until every phone is ready, with the trivia answer after a tie-break.
-  return (
-    <main aria-labelledby="results-title">
-      <MusicTrack name="results" muted={!props.soundOn} />
-      <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber}
-        teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
-        waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
-        onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
-        correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
-        soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
-    </main>
-  );
+  function renderRace() {
+    return (
+      <main aria-labelledby="results-title">
+        <MusicTrack name="results" muted={!props.soundOn} />
+        <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber}
+          teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
+          waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
+          onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
+          correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
+          soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
+      </main>
+    );
+  }
+
+  const screens = { trivia: renderTrivia, end: renderMatchEnd, winner: renderRoundWinner, race: renderRace };
+  return <ScreenChange name={screenName}>{screens[screenName]?.()}</ScreenChange>;
 }

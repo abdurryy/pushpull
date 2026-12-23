@@ -13,7 +13,7 @@ import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { ModePreviewBoard } from "./modePreviewBoard.jsx";
 import { previews } from "./homeScenes.js";
 import { ScoreBar } from "./scoreBar.jsx";
-import { ScreenChange, Stays } from "./screenChange.jsx";
+import { NoScreenNames, ScreenChange, Stays } from "./screenChange.jsx";
 import { TvScoreboard } from "./tvScoreboard.jsx";
 import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
@@ -504,12 +504,14 @@ function GalleryScreenChange({ mode }) {
         <button className="button button-secondary" type="button" onClick={changeScreenACB}>Change screen</button>
       </div>
       <div className="gallery-screens">
-        <ScreenChange name={big ? "round" : "vote"}>
-          <p>{big ? "The round" : "The vote"}</p>
-          <Stays name="gallery-board">
-            <div className={big ? "gallery-screen-board-big" : "gallery-screen-board"}><ModePreviewBoard mode={mode} /></div>
-          </Stays>
-        </ScreenChange>
+        <NoScreenNames value={false}>
+          <ScreenChange name={big ? "round" : "vote"}>
+            <p>{big ? "The round" : "The vote"}</p>
+            <Stays name="gallery-board">
+              <div className={big ? "gallery-screen-board-big" : "gallery-screen-board"}><ModePreviewBoard mode={mode} /></div>
+            </Stays>
+          </ScreenChange>
+        </NoScreenNames>
       </div>
     </section>
   );
@@ -1255,7 +1257,7 @@ export function GalleryView(props) {
           <h2 id={titleId}>{group.title}</h2>
           <p className="gallery-note">{group.note}</p>
         </div>
-        {groupSamples[group.id]}
+        <NoScreenNames value>{groupSamples[group.id]}</NoScreenNames>
       </section>
     );
   }

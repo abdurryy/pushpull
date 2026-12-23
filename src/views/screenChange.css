@@ -22,8 +22,9 @@
 
 .screen-change { transition: opacity calc(var(--duration-screen) * .48) linear calc(var(--duration-screen) * .22); }
 
+/* A screen inside a screen fades by itself, so only the innermost one does. */
 @starting-style {
-  :root:active-view-transition .screen-change { opacity: 0; }
+  :root:active-view-transition .screen-change:not(:has(.screen-change)) { opacity: 0; }
 }
 
 /* A part that stays fills its moving box. The box cuts off what doesn't fit. */

@@ -18,9 +18,12 @@
   height: 100%;
 }
 
+.controller > .screen-change { block-size: 100%; }
+
 .controller-live {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100%;
 }
 
 .controller-room-bar {

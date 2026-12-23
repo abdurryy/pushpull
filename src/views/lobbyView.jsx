@@ -1,6 +1,7 @@
 // View (TV): the lobby. A white card with the QR code and room code in the middle, a snake for each team on either
 // side, and a bottom row with the match length, who is still picking a side, the status and Start match.
 // Before a room exists the card is the setup steps instead. Design: issue #632.
+import { useDeferredValue } from "react";
 import { Link } from "react-router-dom";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { JoinQrCode } from "./joinQrCode.jsx";
@@ -10,6 +11,7 @@ import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
+import { ScreenChange } from "./screenChange.jsx";
 import { NextModeSound, SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -174,11 +176,18 @@ export function LobbyView(props) {
     </main>
   );
 
+  let screenName = props.hasRoom ? "lobby" : "setup";
+  if (props.ballot && props.connected) screenName = "ballot";
+  // A room that closes and a lost connection show at once.
+  const roomClosed = useDeferredValue(props.hasRoom) && !props.hasRoom;
+
   // The next-mode sound waits for the room, so a TV that opens on the Next mode screen doesn't play it late.
   return (
     <>
       {props.hasRoom && <NextModeSound ballot={props.ballot} />}
-      {props.ballot && props.connected ? renderBallot() : lobby}
+      <ScreenChange name={screenName} instant={!props.connected || roomClosed}>
+        {screenName === "ballot" ? renderBallot() : lobby}
+      </ScreenChange>
     </>
   );
 }

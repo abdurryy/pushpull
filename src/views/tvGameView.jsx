@@ -16,6 +16,7 @@ import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
 import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
+import { ScreenChange } from "./screenChange.jsx";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -218,11 +219,15 @@ export function TvGameView(props) {
       </header>
     </main>
   );
+  let screen = { name: "board", content: board };
+  if (props.results) screen = { name: "results", content: props.results };
+  if (props.ballot && !props.reconnecting) screen = { name: "ballot", content: renderBallot() };
+
   return (
     <>
       <NextModeSound ballot={props.ballot} />
       <SoundCues cues={props.events} />
-      {props.ballot && !props.reconnecting ? renderBallot() : props.results || board}
+      <ScreenChange name={screen.name} instant={props.reconnecting}>{screen.content}</ScreenChange>
     </>
   );
 }

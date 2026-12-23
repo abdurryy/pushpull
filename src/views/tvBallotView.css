@@ -9,6 +9,11 @@
   font-size: var(--tv-text);
 }
 
+.tv-ballot > .screen-change {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .tv-ballot h1 {
   margin: 0;
   font: var(--weight-display) var(--tv-title) / 1.15 var(--font-display);

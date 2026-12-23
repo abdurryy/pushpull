@@ -1,7 +1,10 @@
 // View component: changes from one screen to the next, so what you just looked at becomes part of the new screen
 // (design.md, Between screens). The browser's own view transitions draw it.
-import { useDeferredValue, ViewTransition } from "react";
+import { createContext, useContext, useDeferredValue, ViewTransition } from "react";
 import "./screenChange.css";
+
+// The gallery shows many screens at once, and only one part on a page can have a name. There the names are off.
+export const NoScreenNames = createContext(false);
 
 // Shows one screen at a time. The model changes at once, but React only animates changes that may wait, so the old
 // screen is drawn once more until React is ready to show the new one. An instant screen (a pause, an error) never waits.
@@ -17,8 +20,10 @@ export function ScreenChange({ name, instant = false, children }) {
   );
 }
 
-// A part that stays: it moves to the part with the same name on the next screen. Only one part on a page can have a
-// name. kind says how its content changes.
+// A part that stays: it moves to the part with the same name on the next screen. kind says how its content changes
+// (screenChange.css), and the new screen's kind counts.
 export function Stays({ name, kind = "picture", children }) {
+  const namesOff = useContext(NoScreenNames);
+  if (namesOff) return children;
   return <ViewTransition name={name} default="none" share={"screen-part screen-" + kind}>{children}</ViewTransition>;
 }
