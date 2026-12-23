@@ -213,12 +213,38 @@ async function openTestBallot(host, phones, button, draw = 0) {
   }
 }
 
+async function checkActionCards(phone, count) {
+  const group = phone.getByRole("group", { name: "Actions", exact: true });
+  const cards = group.getByRole("button");
+  await cards.nth(count - 1).waitFor();
+  assert.equal(await cards.count(), count);
+  const sizes = [];
+  for (const card of await cards.all()) {
+    const bounds = await card.boundingBox();
+    assert.ok(bounds.width >= 72 && bounds.height >= 72, "The whole card is a 72px touch target");
+    const viewport = phone.viewportSize();
+    assert.ok(bounds.x >= 0 && bounds.y >= 0
+      && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
+    const copy = await card.locator(".controller-action-face").boundingBox();
+    assert.ok(copy.width <= bounds.width && copy.height <= bounds.height, "The card copy fits its touch zone");
+    sizes.push(bounds);
+  }
+  if (count === 2) {
+    assert.equal(sizes[0].width, sizes[1].width);
+    assert.ok(Math.abs(sizes[0].height - sizes[1].height) < 1, "The two abilities share the panel evenly");
+  }
+}
+
 async function checkDoubleSnakeFeedback(host, phones) {
   const [caller, partner] = phones;
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const dash = actions.getByRole("button", { name: "Dash", exact: true });
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 3);
+  await Promise.all(phones.map(function checkCardsCB(phone) { return checkActionCards(phone, 3); }));
+  await caller.setViewportSize({ width: 640, height: 320 });
+  await checkActionCards(caller, 3);
+  await captureJoinScreen(caller, "action-cards-three-compact");
+  await caller.setViewportSize({ width: 844, height: 390 });
   await caller.evaluate(function recordVibrationACB() {
     window.actionVibrations = [];
     Object.defineProperty(navigator, "vibrate", {
@@ -227,8 +253,10 @@ async function checkDoubleSnakeFeedback(host, phones) {
     });
   });
   try {
+    await caller.emulateMedia({ reducedMotion: "reduce" });
     await dash.click();
     await dash.and(caller.locator('[data-action-state="pending"]')).waitFor();
+    await captureJoinScreen(caller, "action-cards-waiting");
     await Promise.all([caller, partner].map(async function checkMissCB(phone) {
       const button = phone.getByRole("button", { name: "Dash", exact: true });
       await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
@@ -249,6 +277,7 @@ async function checkDoubleSnakeFeedback(host, phones) {
     await captureJoinScreen(host, "dash-miss-tv-reduced-motion");
     await host.emulateMedia({ reducedMotion: "no-preference" });
   } finally {
+    await caller.emulateMedia({ reducedMotion: "no-preference" });
     await caller.evaluate(function restoreVibrationACB() { delete navigator.vibrate; delete window.actionVibrations; });
   }
 
@@ -285,7 +314,12 @@ async function checkOrchardFeedback(host, phones) {
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const sprint = actions.getByRole("button", { name: "Sprint", exact: true });
   await sprint.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 2);
+  await Promise.all(phones.map(function checkCardsCB(phone) { return checkActionCards(phone, 2); }));
+  await captureJoinScreen(caller, "action-cards-two");
+  await phones[2].setViewportSize({ width: 640, height: 320 });
+  await checkActionCards(phones[2], 2);
+  await captureJoinScreen(phones[2], "action-cards-two-compact");
+  await phones[2].setViewportSize({ width: 844, height: 390 });
   const reel = actions.getByRole("button", { name: "Reel apple", exact: true });
   await reel.press("Enter");
   await Promise.all([caller, partner].map(async function checkEmptyHookCB(phone) {
@@ -1192,6 +1226,15 @@ async function playRoom(browser, baseUrl, options) {
     await step("Confirm missed and successful Double Snake calls on the phones", async function doubleSnakeACB() {
       await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
       await voteForMode(phones, "Double Snake");
+      await Promise.all(phones.map(async function countdownACB(phone) {
+        const panel = phone.getByRole("group", { name: "Actions", exact: true });
+        await panel.getByText("Steer at Go!", { exact: true }).waitFor();
+        assert.equal(await panel.getByRole("button").count(), 0);
+      }));
+      await captureJoinScreen(phones[0], "action-cards-countdown");
+      await Promise.all(phones.map(function goCB(phone) {
+        return phone.locator(".controller-room-go").getByText("Go!", { exact: true }).waitFor();
+      }));
       await roundLabel(host, 1).waitFor();
       await checkDoubleSnakeFeedback(host, phones);
       await host.goto(new URL("/tv", baseUrl).href);
