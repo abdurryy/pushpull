@@ -202,7 +202,7 @@ test("a crate refills the first spent slot only, never scores and names the retu
   assert.deepEqual(next.actionGrants, [{ team: "a", slot: 0 }]);
   assert.deepEqual(next.spent.a, ["hook"]);
   const refill = next.stepEvents.find(({ kind }) => kind === CRATE_REFILL);
-  assert.deepEqual([refill.team, refill.actionId, refill.label], ["a", "dash", "Dash"]);
+  assert.deepEqual([refill.team, refill.actionId, refill.label, refill.icon], ["a", "dash", "Dash", "rocket_launch"]);
 
   // The shared action state gives the slot one charge back and leaves the other slot spent.
   const slots = startRoundActions("round-one", orchardCrates);
