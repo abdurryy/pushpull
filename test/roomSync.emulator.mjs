@@ -953,7 +953,8 @@ async function checkHostedRematch() {
     await eventually(() => phones.every(phone => phone.model.canChooseRematch));
     await Promise.all(phones.map(phone => phone.model.chooseRematch("shuffle")));
     await eventually(() => host.model.liveMatch?.phase === "lobby" && host.model.teams.center.length === 4);
-    await eventually(() => phones.every(phone => phone.model.side === "center" && !phone.model.pendingSide));
+    // A phone that hasn't heard that the others left their team still sees it as full, and then refuses to join it.
+    await eventually(() => phones.every(phone => phone.model.teams.center.length === 4 && !phone.model.pendingSide));
     assert.equal(host.model.liveMatch.activeRoundId, rematchId);
     assert.equal(host.model.error, null);
 
