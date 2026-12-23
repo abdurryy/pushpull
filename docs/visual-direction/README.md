@@ -155,7 +155,7 @@ When the countdown starts, the board becomes the stage:
 1. **Header:** the logo and the signed-in name, which ends in "…" when it's long. It's the same row as on the homepage.
 2. **Step line and title:** "Step 1 of 2" in small bold muted text, then the title in the display font.
 3. **Room code:** the shared `RoomCodeInput` with its visible label, then a full-width Join room button with the focus ring.
-4. **Pick a side:** two big toggles (the shared secondary button with `aria-pressed`), each with the team chip, "2 of 2" and who's on it. The TV lists all players, so the phone doesn't repeat the rosters. Both steps fit on a 360 × 640 phone without scrolling.
+4. **Pick a side:** the picture is the first draft. #641 made it the first screen of the [phone controller](#6-phone-controller), with a snake for each team.
 5. **Status and I'm ready:** the status says what we wait for, and the primary button is the last thing in the column, within thumb reach.
 
 ### 5. TV trivia tie-break
@@ -183,6 +183,41 @@ While the question loads, the lanes stay in place with pale arrows, and the word
 A 1280 × 720 laptop window gets the same layout with closer rows:
 
 ![Trivia tie-break at 1280 × 720](images/trivia-laptop.png)
+
+### 6. Phone controller
+
+#641 rebuilt every phone screen around one idea: during a round, the left part of the phone is your snake's head. The pictures are the real Views with sample data. The [rules](../design.md#controller-phone-landscape) are in design.md.
+
+![The phone during a round. The left part is the head of an orange snake with a stick held to the right and two big eyes that look right. On the right are two white cards, Dash and Hook](images/phone-play.png)
+
+**Loudest:** the head during a round, then the cards. **Primary action:** steering during a round, and one tap on a card before and after it.
+
+1. **Head:** the stick sits in it and the eyes look where you steer. "Drag to steer" shows until you touch the stick.
+2. **Actions:** one whole card each. The card itself says if the press waits for the teammate, counted, missed or has to rest.
+
+![Four phones: nobody touching the stick, steering up as Team B, steering left and steering down](images/phone-steering.png)
+
+![Six phones: a pressed action, waiting for the teammate, counted with a green ring, missed with a red ring, cooling down beside no charges left, and Go!](images/phone-actions.png)
+
+![Eight phones: the countdown, waiting for the actions, two Switcheroo messages, direction buttons with and without a message, left-handed, and left-handed with direction buttons](images/phone-play-other.png)
+
+![The play screen at 667 by 375, 640 by 320, 640 by 320 with direction buttons and 932 by 430](images/phone-play-sizes.png)
+
+Everything around the round is something to choose or something to read:
+
+![Four upright phones: picking a side, on a team, everyone in, and a long name](images/phone-pick-a-side.png)
+
+![Four upright phones: before your vote, after your vote as Team A and as Team B, and a vote with one mode](images/phone-vote.png)
+
+![Four upright phones: the next mode with a ring at 12 seconds, a request to turn the phone, the big I'm ready button, and the same button in green after the tap](images/phone-around-a-round.png)
+
+![Three upright phones: You won 3–1 before your vote and after it, and You lost 3–1 with a vote that wasn't saved](images/phone-play-again.png)
+
+![Eight upright phones: paused, TV disconnected, joined mid-round, room closed, seat not restored, restoring the seat, the controller preview and fullscreen on iPhone](images/phone-messages.png)
+
+The same screens sideways:
+
+![Eight phones sideways: pick a side, on a team, vote, after a round, play again, next mode, paused and the controller preview](images/phone-sideways.png)
 
 ## Token changes
 

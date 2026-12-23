@@ -43,7 +43,7 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 
 **Phone (`/play`)**:
 - Log in, Join a room, Welcome back, the snake maker and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred. Profile is the one that also has a laptop layout, see below.
-- The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
+- The Controller has three kinds of screen, see [Controller](#controller-phone-landscape). **Play** is landscape and full-screen, and upright it only shows "Turn your phone sideways". **Choice** and **Message** screens work both ways.
 - Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the player's face on the home page and the join screen.
 - **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the logo, the grid and the panel.
 - **Snake maker** (`snakeMakerView.jsx`, #679): every player makes a snake before the profile or the join form opens for the first time, and can change it from the profile. A player who is already in a room isn't asked. The snake stands on a piece of board at the top, with **Shuffle** beside it, then the name, five tabs (Hat, Eyes, Mouth, Skin, Extra) and the choices, colours and patterns of the open tab. It opens with a finished random snake, so one tap is enough. The choices are two rows that swipe sideways, or one row on a phone under 46rem high, and there the button always stays on screen. Colours or patterns that change nothing are disabled. A tab where no part can have a pattern has bigger pictures instead of that row, so nothing moves between tabs. A player with a saved profile or game sees **Welcome back** (`welcomeBackView.jsx`) first.
@@ -132,7 +132,7 @@ Rules:
 
 The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for the cream highlight. The highlight sweeps at `--duration-loading` while the image loads. Once the image is decoded, the sweep pauses and the placeholder fades over the image using `--duration-fast` (120ms) and `--ease-out`. Reduced motion reveals the image immediately.
 
-On the TV vote screen, the last avatar in Still voting wiggles once. With reduced motion, the name and avatar stay visible and still. The phone highlights the saved choice in the player's team colour and labels their avatar “You”.
+On the TV vote screen, the last avatar in Still voting wiggles once. With reduced motion, the name and avatar stay visible and still. On the phone the card you picked takes your team's colour, and your chip says "You".
 
 ### Animated push mark
 
@@ -161,7 +161,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round starts | The Push/Pull arrows spark at impact and recoil before "3", "2", "1", "Go!" in the middle of the board, one per second | `roundClash`: a strike with electrical crackle. `count`: a woodblock tick on each number. `go`: rising marimba notes into a major chord | Short buzz on "Go!" |
 | Last 10 seconds | The timer turns `--color-error` and pops each second | `tick` each second, and the music adds its last-10-seconds layer | None |
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
-| Vote decided, next mode shown (#622) | The whole TV changes to the chosen mode, with its name as the heading (see [Between modes](#between-modes)) | `nextMode` (#676): marimba D5, A5 and D6, with a soft chord under the last note. It starts with the mode's name and plays once per round, only on the TV. It sounds finished, because `go` comes 15 seconds later | None: each phone already shows the winning mode under the vote |
+| Vote decided, next mode shown (#622) | The whole TV changes to the chosen mode, with its name as the heading (see [Between modes](#between-modes)) | `nextMode` (#676): marimba D5, A5 and D6, with a soft chord under the last note. It starts with the mode's name and plays once per round, only on the TV. It sounds finished, because `go` comes 15 seconds later | None: each phone shows the mode's name, its rule and the same seconds as the TV |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
 | An ability goes through (Dash, Hook, Reach) | A short effect on the team's snake (#656). Each ability has its own picture (see [Ability effects](#ability-effects)), and the TV's event pill names the ability and the team | The ability's own cue, named by its ID (see [Ability sounds](#ability-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
 | A valid ability runs out of time | The ability's miss picture at the snake. The event pill names the attempt and team, and a badge on the snake's back shows the 1.2 second rest. See [Ability misses](#ability-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
@@ -369,6 +369,10 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `ScoreDialog` | `titleId` (the id of its heading), `onClose`, the content as children. It is open while it is rendered: from the bottom on a phone, in the middle on a laptop and a phone held sideways. The cross, Escape and a tap outside close it, and focus goes back to where it was | The modals about points (#680) |
 | `PointsList` | `points` (`{ reading, winning, scoring, abilities }`, or nothing to only say how it works), `parts` (`[{ id, most }]`), `reasons` (one sentence per part). `PointsChart` shows the same points as four small bars | The round modal, How the score works and Your games (#680) |
 | `RoundPointsCard` | `game` (a round with `points` and `counts`), `score` (from `scoreProps.js`) | The phone after a round (#680) |
+| `ControllerChoice` | `heading`, `line`, `options` (`[{ id, label, detail, icon, voters, selected, disabled }]`, or `content` for something drawn in the card), `team` and `voterId` (your team and ID), `status`, `error`, `action` (a link beside the status), `aside` (beside the heading), `onPick` | The phone's choices (#641) |
+| `ControllerMessage` | `icon`, `heading`, `text`, `note` (a bold sentence after the text), `team` (fills the screen with its colour), `button`, `link`, and more under the text as children | The phone's messages (#641) |
+| `ControllerHead` | `direction` (where the eyes look), `team`, `stick` (`{ x, y, dx, dy }` while a thumb is down), `message` (takes the team name's place), `failed`, `disabled`, `buttonHandlers` (shows the direction buttons), `pointerHandlers`, `padRef`. The parent needs the class `controller-inputs` | The phone during a round (#641) |
+| `ControllerActions` | `buttons` (`[{ id, label, icon, call, state, cooldownProgress, missReason }]`), `heldActions`, `feedback` (`{ confirmations, denial }`), `countdown` (`"3"`, `"2"` or `"1"`, takes the cards' place), `loading`, `practicing`, `disabled`, `links`, `handlers` | The phone during a round (#641) |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
 | `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Join (#25), the keyboard demo. The TV lobby uses `TeamSnake` since #632 |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |
@@ -397,20 +401,34 @@ Replay the round intro on `/components`. The Push/Pull arrows meet with a spark 
 
 ### Controller (phone, landscape)
 
-The "Open the controller" button uses click activation so a touch tap can grant the browser permission to enter fullscreen. During play, the four game actions start on pointerdown.
+A player looks at the phone for a second and then back at the TV, so there are only three kinds of screen (#641):
+
+| Kind | Component | Used for |
+|---|---|---|
+| **Choice** | `ControllerChoice` | Pick a side, vote for a mode, play again, "I'm ready". Whole cards to tap, and one status line under them |
+| **Message** | `ControllerMessage` | Next mode, turn your phone, paused, and every room or seat problem. One icon, a heading, a short text and at most one button and one link |
+| **Play** | `ControllerHead` and `ControllerActions` | The countdown and the round. The left 54% is the player's own snake, the rest is the actions |
+
+- **The head** has the team's colour and sits flat against the edge of the screen. The pupils look the way the TV reads the stick, so a player sees that it works. They move with `--duration-fast`, and jump with reduced motion.
+- **The card you picked** gets your team's colour and a check. Your own chip is first and says "You".
+- **The room bar** stays on Choice and Message screens. The Play screen has no bar: **Fullscreen** and **Leave room** sit above the actions.
+- **Left-handed** mirrors the whole Play screen.
+- See every state in [the pictures](visual-direction/README.md#6-phone-controller) and try them on `/components`.
+
+The "Open the controller" button uses click activation so a touch tap can grant the browser permission to enter fullscreen. During play, the actions start on pointerdown.
 
 Players watch the TV, not their phone. In remote-control party games, on-screen buttons often feel dead: nothing moves, nothing buzzes, and you can't tell whether a press counted. These rules make every press feel like it landed:
 
 1. **Act on press, not on release.** Start the action on `pointerdown`. A `click` only fires when the finger lifts, which feels slow.
-2. **Show the press instantly.** The pressed state appears with no transition: the button shrinks to `--press-scale` (0.92) and darkens. Only the release animates back (`--duration-fast`).
+2. **Show the press instantly.** The pressed state appears with no transition: the card darkens and what is in it shrinks to `--press-scale` (0.92). Only the release animates back (`--duration-fast`).
 3. **Buzz where the phone allows it.** Call `navigator.vibrate()` with `--press-vibration-ms` (20) on each press. It works in Chrome on Android, but **Safari on iPhone has no web vibration at all**. A known workaround toggles a hidden `<input type="checkbox" switch>` to trigger the iPhone's haptic engine, but it is undocumented, only works on some iOS versions and may stop working, so we treat it as a bonus, never something we depend on.
-4. **Confirm from the TV.** When the TV has handled the action, the phone flashes a ring around the button, and the TV plays the action's sound. This is the "it counted" signal on iPhones that can't vibrate.
-5. **Show cooldowns.** If an action can't be used again yet, the button shows a ring that fills up and is dimmed until it's ready. A press during cooldown gives a short "no" buzz and a shake, not silence. The words under the action say how to use it, or why it can't be used right now, never only "unavailable" (#537).
-6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into zones, one per action, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label. Every mode has two: Dash `rocket_launch`, then Hook `phishing`, or Reach `front_hand` in Checkpoint Chase.
-7. **Stick: drag anywhere on the left half.** Where the thumb lands becomes the centre, and a ring appears there. The drag direction is the input. A dead zone (`--stick-dead-zone`, 12% of the ring) in the middle means "idle", which lets the teammate steer. Releasing the thumb sends idle at once.
+4. **Confirm from the TV.** When the TV has handled the action, the card gets a green ring and "Counted" for a second, and the TV plays the action's sound. A miss gets a red ring and the reason. This is the "it counted" signal on iPhones that can't vibrate.
+5. **Show cooldowns.** If an action can't be used again yet, its icon becomes round with a ring that fills up, and the card is dimmed until it's ready. A press during cooldown gives a short "no" buzz and a shake, not silence. The words under the action say how to use it, or why it can't be used right now, never only "unavailable" (#537).
+6. **Big zones, not small buttons.** The actions share the space beside the head evenly, and **the whole card is the button**. A card is at least `--controller-button` (72px) high and wide, with `--controller-gap` (16px) between them. Each card has its Material Symbols icon, a name and how to use it. Every mode has two: Dash `rocket_launch`, then Hook `phishing`, or Reach `front_hand` in Checkpoint Chase.
+7. **Stick: drag anywhere on the left half.** Where the thumb lands becomes the centre, and the stick is drawn there. The drawing stays inside the head and beside the eyes, but the touch counts from where it landed. The drag direction is the input. With **Direction buttons** on, four buttons take the stick's place, and the held one is `--color-ink`. A dead zone (`--stick-dead-zone`, 12% of the ring) in the middle means "idle", which lets the teammate steer. Releasing the thumb sends idle at once.
 8. **Stick and buttons at the same time.** Track each finger by its `pointerId` and use `setPointerCapture`, so a thumb sliding off a zone keeps steering, and a `pointercancel` resets the stick to idle.
 9. **Stop the browser from interfering:** `touch-action: none` (no scrolling, zoom or tap delay), `user-select: none`, `-webkit-touch-callout: none`, and block the long-press menu (`contextmenu`).
-10. **Keep the screen on and sideways.** Request a screen wake lock during a round. iPhones can't lock the orientation from a web page, so in portrait the controller shows "Turn your phone sideways" instead.
+10. **Keep the screen on and sideways.** Request a screen wake lock during a round. iPhones can't lock the orientation from a web page, so an upright phone shows "Turn your phone sideways" in the team's colour during a round. "I'm ready" works both ways, and turning the phone keeps it.
 
 **Test it on two real phones, one iPhone and one Android,** during the first user test. Ask testers whether they could tell their press counted without looking.
 
