@@ -1,9 +1,7 @@
 // View copy: how a player's place on the leaderboard is said in words, on the profile and on the join screen (#679).
-const PLACES = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
+import { pointsText } from "./pointsCopy.js";
 
-export function pointsText(count) {
-  return count + (count === 1 ? " point" : " points");
-}
+const PLACES = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
 
 // rank is the model's ownRank: { place, score, rival, roundsPlayed, roundsNeeded }.
 export function rankTitle({ place, score, roundsNeeded }) {

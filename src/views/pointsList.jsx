@@ -2,7 +2,22 @@
 import { PART_NAMES } from "./pointsCopy.js";
 import "./points.css";
 
-// points: { reading, winning, scoring, abilities }. parts: [{ id, most }], in the order they are shown.
+// A snake as long as the player's share of the points.
+function PointsBar({ share }) {
+  return (
+    <div className="points-bar" aria-hidden="true">
+      <div className="points-snake" style={{ "--share": share }}>
+        <svg viewBox="0 0 10 20">
+          <circle cx="5" cy="5" r="4.4" /><circle cx="5" cy="15" r="4.4" />
+          <g className="points-pupils"><circle cx="6.6" cy="5" r="2.2" /><circle cx="6.6" cy="15" r="2.2" /></g>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+// points: { reading, winning, scoring, abilities }.
+// parts: [{ id, most }], in the order they are shown.
 export function PointsList({ points, parts, reasons }) {
   function renderPartCB({ id, most }) {
     return (
@@ -11,14 +26,7 @@ export function PointsList({ points, parts, reasons }) {
           <strong>{PART_NAMES[id]}</strong>
           <span className="points-amount"><strong>{points[id]}</strong> of {most}</span>
         </p>
-        <div className="points-bar" aria-hidden="true">
-          <div className="points-snake" style={{ "--share": points[id] / most }}>
-            <svg viewBox="0 0 10 20">
-              <circle cx="5" cy="5" r="4.4" /><circle cx="5" cy="15" r="4.4" />
-              <g className="points-pupils"><circle cx="6.6" cy="5" r="2.2" /><circle cx="6.6" cy="15" r="2.2" /></g>
-            </svg>
-          </div>
-        </div>
+        <PointsBar share={points[id] / most} />
         <p className="points-reason">{reasons[id]}</p>
       </li>
     );

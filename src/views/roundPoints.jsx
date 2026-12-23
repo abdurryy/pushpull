@@ -4,8 +4,8 @@ import { averageText, resultText, roundReasons } from "./pointsCopy.js";
 import { PointsList } from "./pointsList.jsx";
 import { ScoreDialog } from "./scoreDialog.jsx";
 
-// game: a round from the player's history, with its points and counts. average is null until the player has a score.
-export function RoundPoints({ game, parts, average, onClose }) {
+// game: a round from the player's history, with its points and counts. score: what scoreProps.js in the presenters returns.
+export function RoundPoints({ game, score, onClose }) {
   const titleId = useId();
   const team = game.team.toUpperCase();
 
@@ -20,9 +20,9 @@ export function RoundPoints({ game, parts, average, onClose }) {
       </header>
       <p className="round-points-total">
         <strong className="points-total">{game.points.total}</strong>
-        <span>points this round <strong>{averageText(game.points.total, average)}</strong></span>
+        <span>points this round <strong>{averageText(game.points, score.average)}</strong></span>
       </p>
-      <PointsList points={game.points} parts={parts} reasons={roundReasons(game)} />
+      <PointsList points={game.points} parts={score.parts} reasons={roundReasons(game)} />
     </ScoreDialog>
   );
 }

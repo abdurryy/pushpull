@@ -18,6 +18,7 @@ import "./profileView.css";
 const DIZZY_SNAKE = { eyes: { id: "dizzy", color: "ink" }, mouth: { id: "grumpy", color: "ink" } };
 
 export function ProfileView(props) {
+  const { players } = props.score;
   // The round whose points are open in the modal.
   const [openRoundId, setOpenRoundId] = useState(null);
   const openGame = props.games.recent.find(function isOpenCB({ id }) { return id === openRoundId; });
@@ -39,15 +40,14 @@ export function ProfileView(props) {
   }
 
   function renderHeading() {
-    const { status, rows } = props.leaderboard;
-    if (status !== "loaded") return "Leaderboard";
-    if (!rows.length) return "The snake needs a head";
-    if (rows[0].id === props.user.uid) return "You're the head of the snake";
-    return <><span className="profile-head-name">{rows[0].displayName}</span> is the head of the snake</>;
+    if (props.leaderboard.status !== "loaded") return "Leaderboard";
+    if (!players.length) return "The snake needs a head";
+    if (players[0].id === props.user.uid) return "You're the head of the snake";
+    return <><span className="profile-head-name">{players[0].displayName}</span> is the head of the snake</>;
   }
 
   function renderLeaderboard() {
-    const { status, rows, ownRank } = props.leaderboard;
+    const { status, ownRank } = props.leaderboard;
     if (status === "error") {
       return (
         <div className="profile-leaderboard-error">
@@ -56,11 +56,11 @@ export function ProfileView(props) {
         </div>
       );
     }
-    if (status !== "loaded" || !rows.length) {
+    if (status !== "loaded" || !players.length) {
       return (
         <>
           <div className="profile-intro">
-            {status === "loaded" ? <p>Nobody has a score yet. Be the first.</p> : <p role="status">Loading the leaderboard…</p>}
+            {status === "loaded" ? <p>Nobody has a score yet. Be&nbsp;the&nbsp;first.</p> : <p role="status">Loading the leaderboard…</p>}
           </div>
           <PaleSnake />
         </>
@@ -68,8 +68,10 @@ export function ProfileView(props) {
     }
     return (
       <>
-        <div className="profile-intro"><p>Average points per round, out of 1000.</p></div>
-        <SnakeLeaderboard rows={rows} ownId={props.user.uid} />
+        <div className="profile-intro">
+          <p>Average points per round, out&nbsp;of&nbsp;1000.</p>
+        </div>
+        <SnakeLeaderboard rows={players} ownId={props.user.uid} />
         {ownRank && !ownRank.place && (
           <SnakeFollower name={displayName} snake={props.profile.snake} score={ownRank.score ?? "No score yet"} />
         )}
@@ -230,9 +232,7 @@ export function ProfileView(props) {
         </button>
         {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
       </div>
-      {openGame && (
-        <RoundPoints game={openGame} parts={props.score.parts} average={props.score.average} onClose={closeRoundACB} />
-      )}
+      {openGame && <RoundPoints game={openGame} score={props.score} onClose={closeRoundACB} />}
     </main>
   );
 }

@@ -162,6 +162,17 @@ async function captureJoinScreen(phone, name) {
 }
 
 
+// #680: right after a round the phone shows its points, and "See why" adds up to the same number. Leaves the modal open.
+async function openRoundPoints(phone, result) {
+  const card = await phone.getByText(/^You got \d+ points?$/).innerText();
+  await phone.getByRole("button", { name: "See why", exact: true }).tap();
+  const modal = phone.getByRole("dialog");
+  await modal.getByText(result, { exact: true }).waitFor();
+  const parts = (await modal.locator(".points-amount strong").allInnerTexts()).map(Number);
+  assert.equal(parts.length, 4);
+  assert.equal(parts[0] + parts[1] + parts[2] + parts[3], Number(card.match(/\d+/)[0]));
+}
+
 async function holdStick(phone, direction) {
   const [dx, dy] = STICK_OFFSETS[direction];
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
@@ -1364,9 +1375,15 @@ async function playRoom(browser, baseUrl, options) {
     await phones[3].waitForFunction(() => window.roomModel.inputReady && window.roomModel.phoneBetweenRounds?.phase === "results");
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
     await captureJoinScreen(phones[3], "ready-phone-wait");
+    // Kim's points are still there after the reload. Ada leaves her modal open until the vote takes over.
+    await openRoundPoints(phones[3], "Your team won.");
+    await captureJoinScreen(phones[3], "round-points");
+    await phones[3].getByRole("button", { name: "Close", exact: true }).tap();
+    await openRoundPoints(phones[0], "Your team lost.");
     const latest = phones[3].getByRole("button", { name: "Ready", exact: true });
     await latest.evaluate(button => { button.click(); button.click(); });
     await Promise.all(phones.map(phone => phone.getByRole("region", { name: "Vote for a game mode" }).waitFor()));
+    assert.equal(await phones[0].getByRole("dialog").count(), 0);
     const nextId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await delay(750);
     assert.deepEqual(await host.evaluate(() => ({

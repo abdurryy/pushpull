@@ -5,6 +5,10 @@ export const PART_NAMES = {
 const RESULT_LABELS = { win: "Won", loss: "Lost", tie: "Tied" };
 const WINNING_REASONS = { win: "Your team won.", loss: "Your team lost.", tie: "It was a tie." };
 
+export function pointsText(count) {
+  return count + (count === 1 ? " point" : " points");
+}
+
 function times(count) {
   return count === 1 ? "once" : count + " times";
 }
@@ -37,11 +41,12 @@ export function roundReasons({ result, counts }) {
   };
 }
 
-// average is null until the player has a score.
+// Both are points from the model with a total. average is null until the player has a score.
 export function averageText(points, average) {
-  if (average === null) return null;
-  if (points === average) return "Same as your average";
-  return Math.abs(points - average) + (points > average ? " above" : " below") + " your average";
+  if (!average) return null;
+  const gap = points.total - average.total;
+  if (gap === 0) return "Same as your average";
+  return Math.abs(gap) + (gap > 0 ? " above" : " below") + " your average";
 }
 
 export function resultText({ result, finishedAt }) {

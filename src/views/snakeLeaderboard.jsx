@@ -1,6 +1,6 @@
 // View component: the top ten as one long snake. Number one's own face is the head, and the tail comes after the last row (#679).
 import { SnakePortrait } from "./snakePortrait.jsx";
-import { pointsText } from "./rankCopy.js";
+import { pointsText } from "./pointsCopy.js";
 import { titleName } from "./titleCopy.js";
 import "./snakeLeaderboard.css";
 

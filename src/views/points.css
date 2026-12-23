@@ -169,6 +169,30 @@
   background: var(--color-ink);
 }
 
+/* On the phone after a round: the chart, the points and the way into the modal on one line. */
+.points-card {
+  --chart-track: var(--color-sunken);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: start;
+}
+
+.points-card > .points-chart { height: var(--space-6); }
+
+.points-card > p {
+  display: grid;
+  margin: 0;
+}
+
+.points-card > p strong { font-size: var(--text-large); }
+
 /* On a laptop and on a phone held sideways the modal is in the middle. */
 @media (min-width: 40rem), (orientation: landscape) {
   .score-dialog {

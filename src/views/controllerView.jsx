@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { RoundPointsCard } from "./roundPointsCard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { VoteOptions } from "./voteOptions.jsx";
@@ -159,7 +160,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }
 
 // "Play again?" after a match (#308, #640): the same option cards as the mode vote. The chosen card takes the team colour
 // with a "You" avatar, and the others' avatars show who picked what. Tapping another card changes the choice.
-function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, onChoose }) {
+function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, pointsCard, onChoose }) {
   let status = hostStatus;
   if (rematch.savedChoice) status = "You picked " + rematch.savedChoice + ". " + hostStatus;
   if (rematch.pending) status = "Saving your choice…";
@@ -173,6 +174,7 @@ function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, o
       <VoteOptions choices={rematch.options} waiting={rematch.waiting} waitingTitle="Still deciding"
         savedMode={rematch.savedChoice} canVote={rematch.canChoose && !reconnecting} onVote={onChoose}
         voterId={voterId} team={team} />
+      {pointsCard}
     </section>
   );
 }
@@ -249,7 +251,7 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
   );
 }
 
-function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }) {
+function ControllerRoundBreak({ round, countdown, reconnecting, error, pointsCard, onReady }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
@@ -267,6 +269,7 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }
         {round.mode && <p className="controller-round-mode">Next mode <strong>{round.mode}</strong></p>}
         <p>{detail}</p>
       </div>
+      {pointsCard}
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
@@ -334,7 +337,7 @@ export function ControllerView({
   live, seatingOpen, openSeats, roster, matchFormat, practicing, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus, rematch, onChooseRematch,
-  ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady,
+  ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady, endedRound, score,
   leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
@@ -644,10 +647,13 @@ export function ControllerView({
     );
   }
 
+  // A round from an older TV has no counts, and then there are no points to show.
+  const pointsCard = endedRound?.points && <RoundPointsCard key={endedRound.id} game={endedRound} score={score} />;
+
   if (live && team && rematch && !practicing) {
     return roomController(
       <ControllerRematch rematch={rematch} team={team} voterId={voterId} hostStatus={rematchStatus}
-        reconnecting={reconnecting || hostAway} onChoose={onChooseRematch} />,
+        reconnecting={reconnecting || hostAway} pointsCard={pointsCard} onChoose={onChooseRematch} />,
     );
   }
 
@@ -674,7 +680,7 @@ export function ControllerView({
   if (betweenRounds) {
     return roomController(
       <ControllerRoundBreak round={betweenRounds} countdown={countdown}
-        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
+        reconnecting={reconnecting || hostAway} error={error} pointsCard={pointsCard} onReady={onReady} />,
     );
   }
 
