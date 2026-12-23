@@ -81,9 +81,20 @@ The [production workflow](.github/workflows/firebase-hosting.yml) publishes the 
 
 A deploy reaches everyone on their next page load. The `headers` in `firebase.json` set this: the page and the manifest are `no-cache`, so the browser asks for them every time and Hosting sends them, about 400 bytes compressed for the page. The files in `/assets/` are cached for a year instead, because Vite puts the content's hash in their names, and they answer `304 Not Modified` when a browser checks. Without these headers, Hosting's default of one hour meant a fix could take an hour to reach a phone or a teammate who had opened the site already.
 
-### Double Snake rules tests
+### Tests and other commands
 
-Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The tests use fixed boards and inputs to check steering, crashes, apple growth and timeouts with Node alone.
+| Command | What it does |
+|---|---|
+| `npm test` | Runs all unit tests with Node alone. For one file, use `node --test test/doubleSnakeRules.test.mjs` |
+| `npm run test:routes` | Opens the public pages in a browser and plays a keyboard round |
+| `npm run test:room` | Plays a room round with one TV and four phones in a browser. Needs the emulators. Add `-- --list-modes` to see the modes or `-- --mode all` to play them all |
+| `npm run test:room:rules` | Checks who can read and write room data. Needs the database emulator |
+| `npm run serve` | Serves the production build from `dist/` on your computer |
+| `npm run art` | Draws the still picture of each mode |
+| `npm run gifs` | Records the gameplay clip of each mode. Needs `npm run dev` running |
+| `npm run perf` | Measures how smoothly the board draws |
+
+The browser commands need Chromium, installed once with `npx playwright install chromium`. [CONTRIBUTING.md](CONTRIBUTING.md#one-time-setup-for-the-agent-check-scripts) has the full instructions and the commands for screenshots and sound files.
 
 ## Project structure
 
