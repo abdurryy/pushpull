@@ -1,13 +1,17 @@
-// View geometry: keep each initials badge and its outward chevron together on the board.
+// View geometry: keep each player's badge (their snake's face, or their initials) and its outward chevron
+// together on the board. All sizes are in board cells.
 export const steeringMark = {
-  radius: 0.29,
+  radius: 0.29,       // the team-coloured circle, which is the snake's head
   font: 0.278,
-  reach: 0.92,
-  gap: 0.48,
+  hat: 0.34,          // the tallest hat reaches this far above the circle (#678)
+  halfWidth: 0.43,    // and the widest one this far to each side of the face's centre
+  reach: 0.63,        // from the snake's head to the nearest edge of the badge's room
+  gap: 0.57,          // badge centre to chevron centre, so a wide hat never touches the chevron
+  gapAbove: 0.8,      // a chevron above the badge also clears the tallest hat
   depth: 0.16,
   span: 0.40,
   stroke: 0.098,
-  seatOffset: 0.37,
+  seatOffset: 0.57,   // teammates steering the same way: the lower hat never covers the upper face
 };
 
 const nearby = [];
@@ -28,20 +32,39 @@ function move(point, x, y) {
   return { x: point.x + x, y: point.y + y };
 }
 
+// How far the badge's room reaches from its centre towards the snake's head. The hat makes it reach
+// further on the top, so a badge below the head sits further down.
+function headSideOfBadge(step) {
+  if (step.x) return steeringMark.halfWidth;
+  return step.y > 0 ? steeringMark.radius + steeringMark.hat : steeringMark.radius;
+}
+
 function makeMark(head, aim, lane, cell) {
   const { step } = aim;
+  const out = steeringMark.reach + headSideOfBadge(step);
   // A fixed sideways axis keeps seat 1 above seat 2 (horizontal) or to its left (vertical).
-  const badge = move(head, cell * (step.x * steeringMark.reach + Math.abs(step.y) * lane),
-    cell * (step.y * steeringMark.reach + Math.abs(step.x) * lane));
-  const chevron = move(badge, step.x * cell * steeringMark.gap, step.y * cell * steeringMark.gap);
+  const badge = move(head, cell * (step.x * out + Math.abs(step.y) * lane),
+    cell * (step.y * out + Math.abs(step.x) * lane));
+  const gap = step.y < 0 ? steeringMark.gapAbove : steeringMark.gap;
+  const chevron = move(badge, step.x * cell * gap, step.y * cell * gap);
   return { ...aim, badge, chevron };
+}
+
+// The badge always stands upright, so its room is the circle plus the hat above it, whichever way the player steers.
+function badgeRoom({ x, y }, cell) {
+  return {
+    left: x - cell * steeringMark.halfWidth,
+    right: x + cell * steeringMark.halfWidth,
+    top: y - cell * (steeringMark.radius + steeringMark.hat),
+    bottom: y + cell * steeringMark.radius,
+  };
 }
 
 function footprints(mark, cell) {
   const depth = cell * (steeringMark.depth + steeringMark.stroke) / 2;
   const span = cell * (steeringMark.span + steeringMark.stroke) / 2;
   return [
-    box(mark.badge, cell * steeringMark.radius),
+    badgeRoom(mark.badge, cell),
     box(mark.chevron, mark.step.x ? depth : span, mark.step.x ? span : depth),
   ];
 }
