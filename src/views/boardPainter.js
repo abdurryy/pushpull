@@ -819,8 +819,9 @@ function cooldownKey(team, id) {
 function cooldownBadges(frame, memory, board) {
   const { now, calm } = frame;
   const current = new Set();
-  for (const [team, slots] of Object.entries(board.abilities ?? {})) {
-    (slots ?? []).forEach(function slotCB(slot, index) {
+  // The snapshot also holds its id, mode and events, so read only the two teams' slot lists.
+  for (const team of ["a", "b"]) {
+    (board.abilities?.[team] ?? []).forEach(function slotCB(slot, index) {
       const key = cooldownKey(team, slot.id);
       const seen = memory.cooldowns.get(key);
       if (slot.state !== "cooldown") {
