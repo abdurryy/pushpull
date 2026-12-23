@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COLUMNS, ROWS } from "../src/model/boardGrid.js";
-import { chooseHotAppleTarget, hotAppleQuarter } from "../src/model/hotAppleTargets.js";
+import { chooseHotAppleTarget, farthestAppleCell, hotAppleQuarter } from "../src/model/hotAppleTargets.js";
 
 const middleColumn = Math.floor(COLUMNS / 2);
 const middleRow = Math.floor(ROWS / 2);
@@ -40,4 +40,30 @@ test("a sealed quarter is excluded and a surrounded carrier has no target", () =
   assert.equal(chooseHotAppleTarget(round, head, lowest).quarter, "bottom-left");
   const surrounded = { ...round, b: { body: [{ x: 7, y: 2 }, { x: 7, y: 4 }, { x: 6, y: 3 }, { x: 8, y: 3 }] } };
   assert.equal(chooseHotAppleTarget(surrounded, head, lowest), null);
+});
+
+test("seeded drops vary only across the farthest quarter of a board", () => {
+  const origin = { x: 0, y: 0 };
+  const round = { a: { body: [origin] }, b: { body: [] } };
+  const outcomes = new Set();
+  for (let seed = 1; seed <= 30; seed += 1) {
+    const draw = ((Math.imul(seed, 2654435761) >>> 0) / 2 ** 32);
+    const cell = farthestAppleCell(round, origin, () => draw);
+    assert.ok(cell.x >= 0 && cell.x < COLUMNS && cell.y >= 0 && cell.y < ROWS);
+    assert.ok(cell.x + cell.y >= 16, "Only the farthest quarter can be picked on an open board");
+    outcomes.add(JSON.stringify(cell));
+  }
+  assert.ok(outcomes.size > 1, "The same drop origin does not always produce the same apple");
+});
+
+test("drop distance follows corridors around the bodies", () => {
+  const origin = { x: 0, y: 0 };
+  // The head is two cells below the origin geometrically, but at the far end of this corridor.
+  const exit = { x: 0, y: 2 };
+  const corridor = [...[0, 1, 2, 3].map(x => ({ x, y: 0 })), { x: 3, y: 1 },
+    ...[0, 1, 2, 3].map(x => ({ x, y: 2 }))];
+  const occupied = Array.from({ length: COLUMNS * ROWS }, (_, index) => ({ x: index % COLUMNS, y: Math.floor(index / COLUMNS) }))
+    .filter(cell => !corridor.some(open => cell.x === open.x && cell.y === open.y));
+  const round = { a: { body: [origin] }, b: { body: occupied } };
+  assert.deepEqual(farthestAppleCell(round, origin, lowest), exit);
 });

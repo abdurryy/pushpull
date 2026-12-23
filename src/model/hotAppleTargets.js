@@ -50,3 +50,28 @@ export function chooseHotAppleTarget(round, head, random) {
   const [quarter, distance] = picked;
   return { quarter, movesLeft: distance + extraMoves, reached: false };
 }
+
+// A final allowed move into the target counts. Once inside, leaving ends possession.
+export function advanceHotAppleTarget(target, head, moved) {
+  if (!target || !moved) return target;
+  if (hotAppleQuarter(head) === target.quarter) {
+    return target.reached ? target : { ...target, movesLeft: 0, reached: true };
+  }
+  if (target.reached || target.movesLeft === 1) return null;
+  return { ...target, movesLeft: target.movesLeft - 1 };
+}
+
+export function farthestAppleCell(round, origin, random) {
+  const free = freeCells(round, COLUMNS, ROWS);
+  const open = free.filter(cell => cellKey(cell) !== cellKey(origin));
+  if (!open.length) return free[0] ?? null;
+  const distances = routeDistances(origin, open);
+  const reachable = open.filter(cell => distances.has(cellKey(cell)));
+  // A crash can leave the old head surrounded. Use geometric distance only when no path remains.
+  const ranked = reachable.length
+    ? reachable.map(cell => ({ cell, distance: distances.get(cellKey(cell)) }))
+    : open.map(cell => ({ cell, distance: Math.abs(cell.x - origin.x) + Math.abs(cell.y - origin.y) }));
+  ranked.sort((a, b) => b.distance - a.distance);
+  const choices = ranked.slice(0, Math.ceil(ranked.length / 4));
+  return pickCell(choices, random)?.cell ?? null;
+}
