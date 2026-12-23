@@ -21,12 +21,26 @@
 ::view-transition-old(.screen-rest) { animation-name: screen-rest-out; }
 ::view-transition-new(.screen-rest) { animation-name: screen-rest-in; }
 
-.screen-change { transition: opacity calc(var(--duration-screen) * .48) linear calc(var(--duration-screen) * .22); }
+/* The fade only lasts as long as the change. If the browser stops it, because the phone turned, "none" ends the fade
+   too, and the new screen is there at once. */
+.screen-change { transition: none; }
+
+:root:active-view-transition .screen-change {
+  transition: opacity calc(var(--duration-screen) * .48) linear calc(var(--duration-screen) * .22);
+}
 
 /* A screen inside a screen fades by itself, so only the innermost one does. At 0 the browser wouldn't draw anything in
    the new screen yet, and the countdown number has to show from the first moment. */
 @starting-style {
-  :root:active-view-transition .screen-change:not(:has(.screen-change)) { opacity: .01; }
+  :root:active-view-transition .screen-change:not(:has(.screen-change), .screen-outside, .screen-under) { opacity: .01; }
+}
+
+/* Outside the match nothing moves: the old page fades out over the new one, which is already there. */
+::view-transition-old(.screen-outside),
+:root:has(.screen-outside)::view-transition-old(.screen-rest) {
+  background: var(--color-bg);
+  animation-name: screen-outside-out;
+  animation-duration: var(--duration);
 }
 
 /* A part that stays: the old look turns into the new one while its box moves. plus-lighter adds the two up, so what
@@ -120,6 +134,7 @@
 }
 
 @keyframes screen-rest-out { 30%, 100% { opacity: 0; } }
+@keyframes screen-outside-out { to { opacity: 0; } }
 @keyframes screen-rest-in { 0%, 22% { opacity: 0; } 70%, 100% { opacity: 1; } }
 @keyframes screen-part-out { 0%, 22% { opacity: 1; } 52%, 100% { opacity: 0; } }
 @keyframes screen-part-in { 0%, 22% { opacity: 0; } 52%, 100% { opacity: 1; } }

@@ -3,26 +3,50 @@
 import { createContext, useContext, useDeferredValue, useLayoutEffect, useState, ViewTransition } from "react";
 import "./screenChange.css";
 
-// The gallery shows many screens at once, and only one part on a page can have a name. There the names are off.
+// The gallery shows many screens at once, and only one part on a page can have a name. There the names are off, and also
+// on the pages outside the match, where nothing moves.
 export const NoScreenNames = createContext(false);
+
+// React lets the next change wait until the running one is over. Here the running one jumps to its end instead. React
+// reports an error for a change that is stopped before it has begun, so this waits for the start.
+export function endRunningChange() {
+  const running = document.activeViewTransition;
+  function jumpToEndACB() { running.skipTransition(); }
+  function neverBeganACB() {}
+  running?.ready.then(jumpToEndACB, neverBeganACB);
+}
+
+// An outside page is still up when its successor is drawn for the first time.
+function followsOutsidePage() { return Boolean(document.querySelector(".screen-outside")); }
 
 // Shows one screen at a time. The model changes at once, but React only animates changes that may wait, so the old
 // screen is drawn once more until React is ready to show the new one. An instant screen (a pause, an error) never waits.
-export function ScreenChange({ name, instant = false, children }) {
+// outside is for a page outside the match, such as the profile: to and from it, the whole page only fades.
+export function ScreenChange({ name, instant = false, outside = false, children }) {
   const shownName = useDeferredValue(name);
   const shownChildren = useDeferredValue(children);
   const wasInstant = useDeferredValue(instant);
   const showsOld = shownName !== name && !instant && !wasInstant;
   const screen = showsOld ? shownName : name;
 
+  useLayoutEffect(function makeWayACB() {
+    if (showsOld || instant) endRunningChange();
+  }, [showsOld, instant, name]);
+
   // React saves the effects of a new screen until the animation is over, and without them MobX can't tell the screen
   // that something changed. One more render makes React run them now, so the first letter or tap shows at once.
   const [, setListeningScreen] = useState(null);
   useLayoutEffect(function listenAtOnceACB() { setListeningScreen(screen); }, [screen]);
 
+  const [firstScreen] = useState(name);
+  const [followsOutside] = useState(followsOutsidePage);
+  let look = "screen-change";
+  if (followsOutside && screen === firstScreen) look += " screen-under";
+  if (outside) look += " screen-outside";
+
   return (
-    <ViewTransition key={screen} default="none" exit="screen-rest">
-      <div className="screen-change">{showsOld ? shownChildren : children}</div>
+    <ViewTransition key={screen} default="none" exit={outside ? "screen-outside" : "screen-rest"}>
+      <div className={look}>{showsOld ? shownChildren : children}</div>
     </ViewTransition>
   );
 }
