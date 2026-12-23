@@ -1,4 +1,5 @@
-// View: the screen after a round in keyboard play (#635): who won, why, both snakes side by side and the rounds won.
+// View: the screen after a round (#635): who won, why, both snakes side by side and the rounds won.
+// Keyboard play shows it for ten seconds with a countdown. A phone match shows it first, without a clock (#639).
 import { Link } from "react-router-dom";
 import { CountdownRing } from "./countdownRing.jsx";
 import { modeName } from "./modeCopy.js";
@@ -23,7 +24,8 @@ function NextRound({ seconds }) {
 }
 
 // What happens next: the countdown, or in a room what it waits for, or why the vote didn't open and a way to try again.
-function NextStep({ seconds, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+// A phone match has no clock. The race shows who is ready, so here only a missing player or a lost connection is said.
+function NextStep({ inRoom, seconds, waitingForPlayers, readyWait, roomError, replayDisabled, onReplay }) {
   if (roomError) {
     return (
       <div className="winner-error">
@@ -34,30 +36,33 @@ function NextStep({ seconds, waitingForPlayers, roomError, replayDisabled, onRep
       </div>
     );
   }
-  if (waitingForPlayers) return <p className="winner-message" role="status">{waitingForPlayers}</p>;
+  if (waitingForPlayers && waitingForPlayers !== readyWait?.text) {
+    return <p className="winner-message" role="status">{waitingForPlayers}</p>;
+  }
+  if (inRoom) return null;
   return <NextRound seconds={seconds} />;
 }
 
-// Only the winner's number pops. The other score did not change.
-function RoundsWon({ score, winner }) {
+// Only the winner's number pops. The other score did not change. A phone match pops it once, on the race after this.
+function RoundsWon({ score, winner, pop }) {
   return (
     <div className="winner-score">
       <div className="winner-team">
-        <ScoreCell team="a" score={score.a} pop={winner === "a"} />
+        <ScoreCell team="a" score={score.a} pop={pop && winner === "a"} />
         <TeamChip team="a" />
       </div>
       <p className="winner-label">Rounds won</p>
       <div className="winner-team winner-team-b">
         <TeamChip team="b" />
-        <ScoreCell team="b" score={score.b} pop={winner === "b"} />
+        <ScoreCell team="b" score={score.b} pop={pop && winner === "b"} />
       </div>
     </div>
   );
 }
 
 // headingLevel lets a page that embeds the screen (the /components gallery) keep its heading order.
-export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, correctAnswer, seconds, waitingForPlayers, roomError,
-  replayDisabled, onReplay, inRoom, soundOn, onToggleSound, headingRef, headingLevel = 1 }) {
+export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, correctAnswer, seconds, waitingForPlayers, readyWait,
+  roomError, replayDisabled, onReplay, inRoom, soundOn, onToggleSound, headingRef, headingLevel = 1 }) {
   const { winner, endCause, score } = result;
   const Heading = "h" + headingLevel;
   const reason = winnerReason(endCause, winner);
@@ -80,10 +85,11 @@ export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, cor
           {reason && <p id="winner-reason" className="winner-reason">{reason}</p>}
           {correctAnswer && <p id="winner-answer">{teamName(winner)} answered correctly. The answer was {correctAnswer}.</p>}
         </div>
-        <NextStep seconds={seconds} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled} onReplay={onReplay} />
+        <NextStep inRoom={inRoom} seconds={seconds} waitingForPlayers={waitingForPlayers} readyWait={readyWait} roomError={roomError}
+          replayDisabled={replayDisabled} onReplay={onReplay} />
       </div>
       <WinnerLanes winner={winner} compared={compared} beside={beside} />
-      <RoundsWon score={score} winner={winner} />
+      <RoundsWon score={score} winner={winner} pop={!inRoom} />
     </section>
   );
 }
