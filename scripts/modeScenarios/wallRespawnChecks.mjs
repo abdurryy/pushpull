@@ -31,6 +31,25 @@ export function releaseSnake(page, team) {
   return page.evaluate(side => { window.stopSnakeGame.round[side].frozenTicks = 0; }, team);
 }
 
+// A call normally runs out after a few ticks. This keeps every waiting call open, so a slow machine has time for
+// the other presses and sticks. Check an expired call before you use it, and stop it with stopKeepingCallsOpen.
+export async function keepCallsOpen(page) {
+  await page.evaluate(async () => {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    const { reaction } = await import("/node_modules/.vite/deps/mobx.js");
+    window.stopKeepingCallsOpen = reaction(() => demoModel.ticks, function extendCallsACB() {
+      if (!demoModel.roundActions) return;
+      for (const slot of [...demoModel.roundActions.a, ...demoModel.roundActions.b]) {
+        for (const press of slot.pending) press.until = demoModel.ticks + 3;
+      }
+    });
+  });
+}
+
+export function stopKeepingCallsOpen(page) {
+  return page.evaluate(() => window.stopKeepingCallsOpen());
+}
+
 export async function finishLengthRound(page, winner) {
   await page.evaluate(async side => {
     const { demoModel } = await import("/src/model/DemoModel.js");

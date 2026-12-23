@@ -1,6 +1,7 @@
 // Browser regression: four room controllers cross a seam, call both actions and replay Wraparound.
 import assert from "node:assert/strict";
 import { pressReady } from "./actionChecks.mjs";
+import { keepCallsOpen, stopKeepingCallsOpen, stopSnakeAt } from "./wallRespawnChecks.mjs";
 import { COLUMNS, ROWS } from "../../src/model/doubleSnakeRules.js";
 import { EDGE_HOOK, SLIPSTREAM } from "../../src/model/wraparoundRules.js";
 
@@ -10,6 +11,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
   const [first, second, third, fourth] = phones;
   const hook = first.getByRole("button", { name: "Edge hook", exact: true });
   const slipstream = third.getByRole("button", { name: "Slipstream", exact: true });
+  const pill = host.getByRole("status", { name: "Latest event" });
 
   // Both calls can land on different ticks, so the newest event decides which sentence the pill must show.
   function waitForNewestPill() {
@@ -85,10 +87,19 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
         }
         if (actionIds.every(id => Object.hasOwn(landings, id))) stop();
       });
+      // One stick alone would move Team B over the edge before the call, so it stays put until both point up.
+      const stopWaiting = reaction(() => demoModel.inputs[2] === "up" && demoModel.inputs[3] === "up", function letGoACB(bothUp) {
+        if (!bothUp) return;
+        demoModel.round.b.frozenTicks = 0;
+        stopWaiting();
+      });
     }, { columns: COLUMNS, actionIds: [EDGE_HOOK, SLIPSTREAM] });
 
+    await stopSnakeAt(host, "b");
+    await keepCallsOpen(host);
     try {
       await Promise.all([hook.press("Enter"), slipstream.press("Enter")]);
+      await Promise.all([waitForSlot("a", 0, "pending"), waitForSlot("b", 1, "pending")]);
       await Promise.all([
         holdStick(first, "up"), holdStick(second, "up"),
         holdStick(third, "up"), holdStick(fourth, "up"),
@@ -99,6 +110,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
     } finally {
       await release();
     }
+    await stopKeepingCallsOpen(host);
     await waitForRoomSticks(host, neutral);
     const events = await host.evaluate(function roomEventsACB() {
       return Object.values(window.roomModel.liveRoundActions.events ?? {}).filter(event => event?.kind && event.kind === event.actionId);
