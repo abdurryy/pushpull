@@ -18,7 +18,7 @@ test("Hook carries the apple three cells ahead and where it lands", function () 
 
 test("Reach grabs the flag beside the next cell, wrapping round the edge", function () {
   assert.deepEqual(actionEvent("reach", "b", body), {
-    kind: "reach", team: "b", x: 10, y: 5, direction: "right", side: "down", target: { x: 10, y: 6 },
+    kind: "reach", team: "b", x: 10, y: 5, direction: "right", side: "down", target: { x: 10, y: 6 }, label: "B1",
   });
   const crossing = [{ x: 0, y: 5 }, { x: COLUMNS - 1, y: 5 }];
   assert.deepEqual(actionEvent("hook", "a", crossing).apple, { x: 3, y: 5 });

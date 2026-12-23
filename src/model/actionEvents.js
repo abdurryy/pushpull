@@ -42,7 +42,7 @@ export function actionEvent(kind, team, body, columns = COLUMNS, rows = ROWS) {
   if (kind === "reach") {
     const next = cellAhead(head, direction, 1, columns, rows);
     const side = CLOCKWISE[direction];
-    return { kind, team, ...next, direction, side, target: cellAhead(next, side, 1, columns, rows) };
+    return { kind, team, ...next, direction, side, target: cellAhead(next, side, 1, columns, rows), label: team.toUpperCase() + "1" }; 
   }
   return { kind, team, ...head, direction };
 }

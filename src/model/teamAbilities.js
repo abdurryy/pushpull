@@ -93,7 +93,8 @@ function confirmReach({ round, team, inputs }) {
   const move = nextSnakeMove(snake, direction);
   if (!move || sameCell(move.head, flag)) return null;
   const side = SIDEWAYS[direction].find(function flagBesideCB(name) { return sameCell(cellAhead(move.head, name, 1), flag); });
-  return side ? { ...move.head, direction, side, target: flag } : null;
+  // The label ("A2") lets the TV draw the flag in the glove.
+  return side ? { ...move.head, direction, side, target: flag, label: team.toUpperCase() + (round.progress[team] + 1) } : null;
 }
 
 // The glove grabs at the side the flag is on, or the first side when the flag is straight ahead or behind.
