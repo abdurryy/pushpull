@@ -15,7 +15,7 @@ import { ScoreBar } from "./scoreBar.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TeamRoster } from "./teamRoster.jsx";
-import { appleHoldLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, appleTargetLabel, boardLabel, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
 import { formatWeatherPlace, WeatherPlaceResults } from "./weatherPlaceResults.jsx";
 import "./demoView.css";
 
@@ -282,7 +282,7 @@ export function DemoView(props) {
           checkpointProgress={props.checkpointProgress}
           checkpointGoal={props.checkpointGoal}
           holdSeconds={props.appleHold?.seconds}
-          status={holdLabel}
+          status={[holdLabel, appleTargetLabel(props.appleHold)].filter(Boolean).join(" · ")}
           winsNeeded={props.winsNeeded}
         />
         {props.crate && !props.interrupted && (roomMode || playing) && (
@@ -305,6 +305,7 @@ export function DemoView(props) {
               effects={props.events}
               inputs={playing ? props.inputs : {}}
               weather={playing ? weather : null}
+              weatherCues={playing ? props.weatherCues : null}
               safeArea={round?.safeArea}
               nextSafeArea={round?.wallWarning?.area}
               tickMs={props.tickMs}

@@ -15,7 +15,7 @@ import { TvScoreboard } from "./tvScoreboard.jsx";
 import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
-import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText } from "./roundCopy.js";
+import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -66,7 +66,11 @@ function teamStatus(props, score, team) {
   }
   // Closing Walls: the countdown stands on both sides, so the pill stays free for the calls made during it.
   if (props.round.wallWarning) return <span className="numbers">{wallText(props.round, props.tickMs)}</span>;
-  if (props.appleHold) return <span className="numbers">{heldText(props.appleHold.seconds[team])}</span>;
+  if (props.appleHold) {
+    const { seconds, team: carrier, lastDrop } = props.appleHold;
+    const target = (carrier ?? lastDrop?.team) === team ? appleTargetLabel(props.appleHold) : null;
+    return <span className="numbers">{heldText(seconds[team])}{target && " · " + target}</span>;
+  }
   return raceProgress(props, team);
 }
 
@@ -153,6 +157,7 @@ export function TvGameView(props) {
           inputs={playing ? props.inputs : {}}
           inputPlayers={props.teams}
           weather={playing ? props.weather : null}
+          weatherCues={playing ? props.weatherCues : null}
           safeArea={round?.safeArea}
           nextSafeArea={round?.wallWarning?.area}
           tickMs={props.tickMs}
@@ -188,6 +193,7 @@ export function TvGameView(props) {
             slots={scoreboardSlots(props)}
             status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
             title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
+            weather={playing ? weatherParts(props.weather).map(part => part.text).join(" · ") : null}
             seconds={seconds}
             warning={warning}
           />

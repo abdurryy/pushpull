@@ -801,14 +801,14 @@ function paintClosedCells(frame, safe) {
 }
 
 // Cells that close when the warning ends: sparse hatching the other way, inside the dashed warning line.
-function paintClosingCells(frame, safe, next) {
+function paintClosingCells(frame, safe, next, puddles) {
   const { context, cell, night, palette } = frame;
   context.save();
   clipBetween(frame, safe, next);
   context.globalAlpha = 0.28;
   context.strokeStyle = night ? palette.surface : palette.ink;
   context.lineWidth = cell * 0.04;
-  paintHatch(frame, -1, cell * 0.5);
+  if (!puddles) paintHatch(frame, -1, cell * 0.5);
   context.restore();
   context.setLineDash([cell * 0.36, cell * 0.22]);
   context.lineWidth = cell * 0.08;
@@ -827,7 +827,31 @@ function paintWalls(frame, board) {
   const [x, y, width, height] = safe;
   context.save();
   if (x || y || width < boardWidth || height < boardHeight) paintClosedCells(frame, safe);
-  if (nextSafeArea) paintClosingCells(frame, safe, wallRectangle(nextSafeArea, cell));
+  if (nextSafeArea) paintClosingCells(frame, safe, wallRectangle(nextSafeArea, cell), board.weatherCues?.puddles?.length);
+  context.restore();
+}
+
+// Dashed edges and hatching mark the goal even without team colours or animation.
+function paintAppleTarget(frame, hold) {
+  if (!hold?.target?.area || !hold.team) return;
+  const { context, cell, palette } = frame;
+  const [x, y, width, height] = wallRectangle(hold.target.area, cell);
+  context.save();
+  context.beginPath();
+  context.rect(x, y, width, height);
+  context.clip();
+  context.fillStyle = palette.teamSoft[hold.team];
+  context.globalAlpha = 0.6;
+  context.fillRect(x, y, width, height);
+  context.strokeStyle = palette.ink;
+  context.globalAlpha = 0.22;
+  context.lineWidth = cell * 0.045;
+  paintHatch(frame, 1, cell * 0.65);
+  context.globalAlpha = 1;
+  context.lineWidth = cell * 0.075;
+  context.setLineDash(hold.target.reached ? [] : [cell * 0.36, cell * 0.22]);
+  const inset = context.lineWidth / 2;
+  context.strokeRect(x + inset, y + inset, width - inset * 2, height - inset * 2);
   context.restore();
 }
 
@@ -1407,7 +1431,7 @@ function paintWind(frame, wind, ink) {
 
 // After sunset the floor dims, with a soft light around each snake head.
 // The dark layer is drawn on its own canvas, so the lights can cut holes in it without touching the board.
-function paintNight(frame, memory, snakes, box) {
+function paintNight(frame, memory, snakes, board) {
   const { context, cell, width, height, palette } = frame;
   if (!memory.nightLayer) memory.nightLayer = document.createElement("canvas");
   const layer = memory.nightLayer;
@@ -1423,16 +1447,38 @@ function paintNight(frame, memory, snakes, box) {
   night.fillRect(0, 0, width, height);
   night.globalAlpha = 1;
   night.globalCompositeOperation = "destination-out";
-  const lights = snakes.map(function headLightCB(snake) { return snake.points[0]; });
-  if (box) lights.push(toPixels(frame, box));
-  lights.forEach(function paintLightCB(point) {
-    const light = night.createRadialGradient(point.x, point.y, cell * 1.5, point.x, point.y, cell * 3.5);
+  const lights = snakes.map(function headLightCB(snake) {
+    return { point: snake.points[0], radius: board.weatherCues?.litHeads?.includes(snake.team) ? 5 : 3.5 };
+  });
+  if (board.box) lights.push({ point: toPixels(frame, board.box), radius: 3.5 });
+  for (const marker of board.weatherCues?.lightCells ?? []) {
+    lights.push({ point: toPixels(frame, marker), radius: 2.5 });
+  }
+  lights.forEach(function paintLightCB({ point, radius }) {
+    const light = night.createRadialGradient(point.x, point.y, cell * 1.5, point.x, point.y, cell * radius);
     light.addColorStop(0, "rgba(0, 0, 0, 1)");
     light.addColorStop(1, "rgba(0, 0, 0, 0)");
     night.fillStyle = light;
     night.fillRect(0, 0, width, height);
   });
   context.drawImage(layer, 0, 0);
+}
+
+// Keep the rain marks on the floor, underneath the snakes and objective symbols.
+function paintRainCues(frame, cues) {
+  if (!cues?.puddles?.length) return;
+  const { context, cell, palette } = frame;
+  context.save();
+  context.lineWidth = cell * 0.06;
+  for (const tile of cues.puddles) {
+    const { x, y } = toPixels(frame, tile);
+    context.strokeStyle = tile.team ? palette.team[tile.team] : palette.warning;
+    context.globalAlpha = tile.team ? 0.85 : 0.5;
+    context.beginPath();
+    context.ellipse(x, y, cell * 0.37, cell * 0.25, 0, 0, 2 * Math.PI);
+    context.stroke();
+  }
+  context.restore();
 }
 
 // --- One frame ---
@@ -1471,12 +1517,14 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintFloor(frame, board);
   // Weather belongs to the floor. Pickups, snakes and other gameplay marks stay at full contrast above it.
   context.save();
-  if (frame.night) paintNight(frame, memory, snakes, board.box);
+  if (frame.night) paintNight(frame, memory, snakes, board);
   const weatherInk = frame.night ? palette.surface : palette.ink;
   if (board.weather?.wet) paintRain(frame, board.weather.wind, weatherInk);
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   context.restore();
   paintWalls(frame, board);
+  paintAppleTarget(frame, board.appleHold);
+  paintRainCues(frame, board.weatherCues);
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.

@@ -64,7 +64,7 @@ export const previews = [
   { id: "orchard-sprint", still: 4, rule: "Race to five apples. Crash and you go back to the start." },
   { id: "wraparound", still: 5, rule: "Leave one edge and come back on the opposite side." },
   { id: "checkpoint-chase", rule: "Race through your three checkpoints in order." },
-  { id: "hot-apple", still: 7, rule: "Grab the apple and keep moving. Stop and you drop it." },
+  { id: "hot-apple", still: 7, rule: "Carry the apple to the marked quarter and keep moving inside it." },
   { id: "closing-walls", rule: "Get inside the dashed line before the walls close in." },
   { id: "switcheroo", rule: "One player’s controls reverse. Steer together to move." },
 ];
@@ -165,7 +165,10 @@ export function previewBoard(mode, step) {
       board.apples = [{ x: 7, y: 3, kind: "hot" }];
       if (step >= 4) {
         board.apples = [];
-        board.appleHold = { team: "a", ticksLeft: 16, limit: 16 };
+        const reached = step >= 7;
+        board.appleHold = { team: "a", ticksLeft: 16, limit: 16,
+          target: { quarter: "top-right", movesLeft: reached ? 0 : 11 - step, reached,
+            area: { left: 8, right: 15, top: 0, bottom: 3 } } };
       }
       break;
     case "closing-walls": {

@@ -7,7 +7,7 @@ import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { makeRoomSync, playerRoomStatus } from "../src/persistence/roomSync.js";
 import { connectRoomProgress, makeDemoModel } from "../src/model/DemoModel.js";
 import { buildPlaylist } from "../src/model/playlist.js";
-import { MODE_INTRO_MS, READY_WINDOW_MS } from "../src/model/roomVoting.js";
+import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES } from "../src/model/roundModes.js";
 
 // A stand-in for roomSync.js: always online, and the test hands the model room data itself.
@@ -665,16 +665,44 @@ test("older database rules can still open the vote without the optional match le
   assert.equal(game.matchSettingsFor(model.code).bestOf, 1);
 });
 
+test("retrying a failed next-round write still requires every seat to be ready", async function (t) {
+  const id = "finished-round";
+  const epoch = COUNTDOWN_ROOM.hostInputEpoch;
+  const { model, sync, writes } = await hostWithMatch(t, {
+    hostInputEpoch: epoch, phase: "results", activeRoundId: id,
+    rounds: { [id]: { number: 1, awaitingReady: true, voteResult: { modeId: DOUBLE_SNAKE } } },
+  });
+  const ready = { stick: "idle", hostInputEpoch: epoch, readyRoundId: id };
+  const three = { ada: ready, max: ready, bo: ready };
+  model.receiveRoom({ ...model.room, inputs: { ...three, kim: ready } });
+  const originalUpdate = sync.updateMatch;
+  sync.updateMatch = async function unavailableACB() { throw new Error("Vote write unavailable."); };
+  assert.equal(await model.openRoundVote(null), false);
+  assert.equal(model.error, "Vote write unavailable.");
+  assert.equal(writes.length, 0);
+  assert.equal(model.liveMatch.phase, "results");
+
+  sync.updateMatch = originalUpdate;
+  model.receiveRoom({ ...model.room, inputs: { ...three, kim: { ...ready, hostInputEpoch: "old-tv" } } });
+  assert.equal(await model.openRoundVote(null), false);
+  model.receiveRoom({ ...model.room, inputs: { ...three, kim: ready } });
+  const retry = model.openRoundVote(null);
+  assert.equal(await model.openRoundVote(null), false);
+  assert.equal(await retry, true);
+  assert.equal(writes.length, 1);
+  assert.equal(model.votedRound.readyAfter, id);
+});
+
 function hostAfterMatch(t) {
   return hostWithMatch(t, {
     hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch,
     phase: "results",
     activeRoundId: "completed-match",
-    rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" } } },
+    rounds: { "completed-match": { number: 2, matchComplete: true, voteResult: { modeId: "orchard-sprint" }, countdownEndsAt: 1_000 } },
   });
 }
 
-test("a double rematch request opens one ballot in the same room and mode with the same seats", async function (t) {
+test("a double rematch request opens one fresh three-mode vote in the same room with the same seats", async function (t) {
   const { model, writes, seats } = await hostAfterMatch(t);
   const first = model.rematch(null);
   assert.equal(model.rematch(null), false);
@@ -689,8 +717,16 @@ test("a double rematch request opens one ballot in the same room and mode with t
   assert.equal(model.liveMatch.phase, "voting");
   assert.notEqual(model.liveMatch.activeRoundId, "completed-match");
   assert.equal(model.votedRound.rematchOf, "completed-match");
-  assert.deepEqual({ ...model.votedRound.choices }, { first: "orchard-sprint" });
+  const offered = Object.values(model.votedRound.choices);
+  assert.equal(new Set(offered).size, 3);
+  assert.ok(!offered.includes("orchard-sprint"), "The mode they just played is left out");
   assert.equal(model.votedRound.voteResult, undefined);
+  assert.equal(model.voteDisplay.choices.length, 3);
+  assert.equal(model.voteDisplay.waiting.length, 4);
+
+  // Nothing is picked while nobody votes.
+  assert.equal(await model.advanceRoundVote(), false);
+  assert.equal(model.liveMatch.phase, "voting");
 });
 
 test("a missing seat pauses rematch and a replacement can restart the same completed match", async function (t) {
@@ -722,7 +758,32 @@ test("a missing seat pauses rematch and a replacement can restart the same compl
   assert.equal(await model.rematch(null), true);
   assert.notEqual(model.liveMatch.activeRoundId, cancelledId);
   assert.equal(model.votedRound.eligible.s4.uid, "sam");
-  assert.equal(model.votedRound.choices.first, "orchard-sprint");
+  assert.ok(!Object.values(model.votedRound.choices).includes("orchard-sprint"));
+});
+
+test("a rematch cancelled after its vote still leaves out the last played mode, not the voted one", async function (t) {
+  const { model } = await hostAfterMatch(t);
+  const fullRoom = model.room;
+  assert.equal(await model.rematch(null), true);
+  const { activeRoundId: id } = model.liveMatch;
+  const ballots = { [id]: Object.fromEntries(["ada", "max", "bo", "kim"].map(uid => [uid, { choice: "first" }])) };
+  model.receiveRoom({ ...model.room, ballots });
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(model.liveMatch.phase, "modeIntro");
+
+  model.receiveRoom({ ...model.room, players: withoutPlayer("kim") });
+  assert.equal(await model.advanceRoundVote(), true);
+  assert.equal(model.liveMatch.activeRoundId, "completed-match");
+  model.receiveRoom({ ...model.room, players: fullRoom.players });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal(await model.rematch(null), true);
+    assert.ok(!Object.values(model.votedRound.choices).includes("orchard-sprint"));
+    assert.deepEqual({ ...model.currentBallots }, {}, "Old votes don't count");
+    model.receiveRoom({ ...model.room, players: withoutPlayer("kim") });
+    await model.advanceRoundVote();
+    model.receiveRoom({ ...model.room, players: fullRoom.players });
+  }
 });
 
 // #308: a seated phone on the podium. The fake sync writes each choice straight back into the room, like Firebase would.
@@ -1185,12 +1246,10 @@ test("three rounds keep their distinct vote winners and launch once with the sam
       assert.equal(model.voteRequest, null, "No vote is requested while Kim is waiting");
       assert.equal(model.liveMatch.phase, "results");
 
-      if (index === 1) {
-        model.receiveRoom({ ...model.room, inputs: { ...threeReady, kim: readyInput } });
-      } else {
-        t.mock.timers.tick(READY_WINDOW_MS);
-        model.updateCountdownTime();
-      }
+      t.mock.timers.tick(31_000);
+      game.tick();
+      assert.equal(model.liveMatch.phase, "results");
+      model.receiveRoom({ ...model.room, inputs: { ...threeReady, kim: readyInput } });
       game.tick();
       game.tick();
       await when(() => model.liveMatch.phase === "voting", { timeout: 1000 });
@@ -1325,8 +1384,11 @@ test("the hosted playlist advances and survives TV and phone reloads", async fun
   assert.equal(phone.steeringRoundId, resumedId);
   assert.equal(phone.votedRound.voteResult.modeId, playlist[1]);
   finishRound(duringRound.game);
-  t.mock.timers.tick(READY_WINDOW_MS);
-  duringRound.room.updateCountdownTime();
+  const lastId = duringRound.room.liveMatch.activeRoundId;
+  const ready = Object.fromEntries(Object.keys(FULL_TEAMS).map(uid => [uid, {
+    stick: "idle", hostInputEpoch: duringRound.room.actionHostEpoch, readyRoundId: lastId,
+  }]));
+  duringRound.room.receiveRoom({ ...duringRound.room.room, inputs: ready });
   await startScheduledRound(duringRound.room, duringRound.game, playlist[0]);
   assert.equal(duringRound.game.roundNumber, 3);
   assert.deepEqual({ ...duringRound.game.round.score }, { a: 0, b: 2 });

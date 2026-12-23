@@ -1,0 +1,154 @@
+/* View styles: stacked team cards upright and a side-by-side choice in landscape. */
+.controller-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  block-size: 100%;
+  max-inline-size: var(--phone-max-width);
+  margin-inline: auto;
+  overflow: auto;
+  padding: var(--space-5) max(var(--space-4), var(--controller-safe-right))
+    max(var(--space-5), var(--controller-safe-bottom)) max(var(--space-4), var(--controller-safe-left));
+}
+
+.controller-choice-heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.controller-choice-heading h1 {
+  margin: 0;
+  font: var(--weight-display) var(--text-hero) / 1.15 var(--font-display);
+  text-wrap: balance;
+}
+
+.controller-choice-heading p {
+  margin: 0;
+  font-size: var(--text-large);
+}
+
+.controller-choice-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  user-select: none;
+}
+
+.controller-choice-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: var(--controller-button);
+  block-size: min(calc(5 * var(--hit-min)), 27svh);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  /* Keep a contact that slides between cards, including between stacked cards. */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.controller-choice-card[data-team="a"] { --choice-selected-bg: var(--color-team-a-soft); }
+.controller-choice-card[data-team="b"] { --choice-selected-bg: var(--color-team-b-soft); }
+
+.controller-choice-card[aria-pressed="true"] { background: var(--choice-selected-bg, var(--color-sunken)); }
+
+.controller-choice-card:disabled { cursor: not-allowed; }
+
+.controller-choice-card[data-full="true"] {
+  background: var(--color-sunken);
+  color: var(--color-muted);
+}
+
+.controller-choice-card:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.controller-choice-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  font: var(--weight-display) var(--text-title) / 1.2 var(--font-display);
+}
+
+.controller-choice-card-heading .icon { font-size: var(--text-title); }
+.controller-choice-card-detail { font: var(--weight-regular) var(--text-body) / 1.2 var(--font-text); }
+
+.controller-choice-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.controller-choice-summary {
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: var(--weight-bold);
+}
+
+@media (orientation: landscape) {
+  .controller-choice {
+    max-inline-size: none;
+    padding-block: var(--space-3) max(var(--space-3), var(--controller-safe-bottom));
+  }
+
+  .controller-choice-heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .controller-choice-heading h1 { font-size: var(--text-title); }
+  .controller-choice-cards {
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .controller-choice-card {
+    block-size: auto;
+    min-block-size: calc(3 * var(--hit-min));
+    padding: var(--space-4);
+  }
+
+  .controller-choice-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 44rem) {
+  .controller-choice {
+    padding-block: var(--space-3) max(var(--space-3), var(--controller-safe-bottom));
+  }
+
+  .controller-choice-card { block-size: 25svh; }
+  .controller-choice-summary { font-size: var(--text-body); }
+}
+
+@media (orientation: landscape) and (max-height: 22rem) {
+  .controller-choice { gap: var(--space-2); }
+
+  .controller-choice-card {
+    min-block-size: calc(2 * var(--hit-min) + var(--space-5));
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .controller-choice-summary { font-size: var(--text-body); }
+}

@@ -3,6 +3,7 @@
 // the two, and when effects and apples appeared. That is UI-only state, which the course allows in a View.
 import { useEffect, useRef } from "react";
 import { paintBoard, readPalette } from "./boardPainter.js";
+import { appleTargetLabel } from "./roundCopy.js";
 import { playerInitials } from "./playerInitials.js";
 import "./gameBoard.css";
 
@@ -61,6 +62,7 @@ export function GameBoard(props) {
       flipCues: props.flipCues ?? [],
       playerAims,
       weather: props.weather || null,
+      weatherCues: props.weatherCues,
       safeArea: props.safeArea,
       nextSafeArea: props.nextSafeArea,
       inputs: props.inputs || {},
@@ -115,13 +117,20 @@ export function GameBoard(props) {
   const { weather } = props;
   const weatherLabel = [weather?.wet && "Rain", weather?.wind && "Wind " + weather.wind,
     weather?.night && "Night"].filter(Boolean);
+  const cues = props.weatherCues;
+  if (cues?.puddles?.some(cell => !cell.team)) weatherLabel.push("Puddles mark the closing wall cells");
+  for (const cell of cues?.puddles?.filter(cell => cell.team) ?? []) {
+    weatherLabel.push("Team " + cell.team.toUpperCase() + " wraps to column " + (cell.x + 1) + ", row " + (cell.y + 1));
+  }
+  if (cues?.lightCells?.length) weatherLabel.push("The next checkpoints are lit");
+  for (const team of cues?.litHeads ?? []) weatherLabel.push("Team " + team.toUpperCase() + " is about to switch");
   const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, label, active, x, y }) {
     const which = active ? " next checkpoint " : " later checkpoint ";
     return "Team " + team.toUpperCase() + which + label + " at column " + (x + 1) + ", row " + (y + 1);
   });
   const inputLabels = Object.entries(playerAims).flatMap(([team, aims]) => aims.map(aim =>
     "Team " + team.toUpperCase() + " " + aim.name + " aims " + aim.direction));
-  const boardLabel = [props.label || "Game board", ...weatherLabel, ...checkpointLabels, ...inputLabels].join(". ");
+  const boardLabel = [props.label || "Game board", appleTargetLabel(props.appleHold), ...weatherLabel, ...checkpointLabels, ...inputLabels].filter(Boolean).join(". ");
 
   return (
     <div className="game-board" style={{ "--columns": props.columns, "--rows": props.rows }}>

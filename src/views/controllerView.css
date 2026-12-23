@@ -80,28 +80,6 @@
 
 .controller-room-bar .controller-fullscreen { display: none; }
 
-.controller-seat-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  touch-action: pan-y;
-  user-select: none;
-}
-
-.controller-seat-choices .button-secondary {
-  flex-direction: column;
-  min-block-size: var(--controller-button);
-  padding: var(--space-3);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.controller-seat-choices .button-secondary span[id],
-.controller-seat-choices .button-secondary span[id] span { display: block; }
-.controller-seat-choices .button[aria-pressed="true"] { text-decoration: none; }
-.controller-seat-choices .button[data-full="true"] .team-chip { background: transparent; color: inherit; }
-.controller-unseat { grid-column: 1 / -1; }
-
 .controller-ballot {
   display: grid;
   align-content: safe center;

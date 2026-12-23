@@ -24,7 +24,7 @@ Allow about 30 minutes. Use the first 5 minutes for the introduction and joining
 | 2. Play the first round. When it ends, tell us who is ahead and work out how to play something different next. | The score changes once, players find the next vote, and the mode that wins the vote starts on the TV. |
 | 3. Between rounds, have one player reload their phone page and find their way back into the match. | The phone shows the current phase and returns to the same team and seat. The match advances once, with the score intact and no movement from a held direction. |
 | 4. Finish the match with three distinct modes played. Repeat one handoff with game sound off and reduced motion enabled on the display. | Players can still tell when voting ends, which mode won, and when they can steer. Track mode and score after each round. If the normal ballots or match length prevent three different modes, record the gap and repeat on the same hosted build. |
-| 5. Play again with the same teams. | The host finds Rematch. The room and seats carry over, the last mode starts again and the score resets to 0-0. |
+| 5. Play again with the same teams. | The host finds Rematch. The room and seats carry over, everyone votes for a new mode and the score resets to 0-0. |
 
 ## Technical rehearsal, 20 December 2026
 
