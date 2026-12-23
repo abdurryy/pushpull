@@ -15,6 +15,21 @@
   text-wrap: balance;
 }
 
+/* The badge on the left and the sound button on the right, on the vote and the result. */
+.tv-ballot-top {
+  display: flex;
+  justify-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+/* The button is taller than the badge. The margin takes that back, so the row stays as high as the badge. */
+.tv-ballot-top .sound-toggle {
+  flex: none;
+  margin-block: calc(-1 * var(--space-2));
+}
+
 /* The result: words on the left, the live board on the right and the actions below both. */
 .tv-result {
   display: grid;

@@ -10,7 +10,7 @@ import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
-import { SoundCues } from "./soundCues.jsx";
+import { NextModeSound, SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamSnake } from "./teamSnake.jsx";
@@ -18,20 +18,15 @@ import { TvBallotView } from "./tvBallotView.jsx";
 import "./lobbyView.css";
 
 export function LobbyView(props) {
-  if (props.ballot && props.connected) {
-    return (
-      <TvBallotView ballot={props.ballot} error={props.roomError}>
-        <MusicTrack name="lobby" muted={!props.soundOn} />
-      </TvBallotView>
-    );
-  }
-
   function startRoundACB() {
     props.onStartRound();
   }
 
   // The host can't remove anyone while the room is closing, offline, starting a round or already removing someone.
   const removeDisabled = props.closing || !props.connected || props.roundStarting || Boolean(props.removingId);
+
+  // One sound button for the lobby and the vote.
+  const soundToggle = <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />;
 
   // The loudest thing: the QR code, with the address and the room code for typing it in by hand.
   function renderJoinCard() {
@@ -142,7 +137,16 @@ export function LobbyView(props) {
     );
   }
 
-  return (
+  // The shared vote and the winning mode take the lobby's place on the whole TV.
+  function renderBallot() {
+    return (
+      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle}>
+        <MusicTrack name="lobby" muted={!props.soundOn} />
+      </TvBallotView>
+    );
+  }
+
+  const lobby = (
     <main className="lobby">
       {/* The relaxed lobby track plays while friends join an open room (design.md, Sound). */}
       <MusicTrack name={props.hasRoom ? "lobby" : null} muted={!props.soundOn} />
@@ -156,7 +160,7 @@ export function LobbyView(props) {
             weatherPlaceRequiresSelection={props.weatherPlaceRequiresSelection} selectedWeatherPlaceId={props.selectedWeatherPlaceId}
             onCityChange={props.onCityChange} onSearchWeather={props.onSearchWeather} onChoosePlace={props.onChoosePlace}
             onRetryLocalWeather={props.onRetryLocalWeather} />
-          {props.hasRoom && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
+          {props.hasRoom && soundToggle}
           {props.hasRoom && <CloseRoomButton disabled={props.closing || !props.connected} onCloseRoom={props.onCloseRoom} />}
         </div>
       </header>
@@ -168,5 +172,13 @@ export function LobbyView(props) {
       </div>
       {props.hasRoom && renderBottomRow()}
     </main>
+  );
+
+  // The next-mode sound waits for the room, so a TV that opens on the Next mode screen doesn't play it late.
+  return (
+    <>
+      {props.hasRoom && <NextModeSound ballot={props.ballot} />}
+      {props.ballot && props.connected ? renderBallot() : lobby}
+    </>
   );
 }
