@@ -269,12 +269,19 @@ async function checkBrowseModes(page, baseUrl) {
 
   await menu.getByRole("button", { name: "Orchard Sprint" }).click();
   await page.getByText("A normal round. Dash is next.").waitFor();
+  // Overview moves on to Dash by itself (sixteen ticks of 350 ms).
+  await page.getByRole("button", { name: /^Dash/, pressed: true }).waitFor({ timeout: 10_000 });
   const hook = page.getByRole("button", { name: /^Hook/ });
   await hook.click();
   await page.getByRole("button", { name: /^Hook/, pressed: true }).waitFor();
   await page.getByText("Tap Hook to pull it in.", { exact: false }).waitFor();
   await page.getByRole("img", { name: /hooks an apple/ }).waitFor();
+  // While paused, the bar of the playing clip stays where it was.
+  const bar = page.locator(".mode-picker-clip[aria-pressed=true] .mode-picker-clip-bar span");
   await page.getByRole("button", { name: "Pause" }).click();
+  const pausedAt = await bar.getAttribute("style");
+  await page.waitForTimeout(1000);
+  assert.equal(await bar.getAttribute("style"), pausedAt);
   await page.getByRole("button", { name: "Play" }).press("Enter");
   await page.getByRole("button", { name: "Pause" }).waitFor();
   // Keyboard: the Dash clip replays from its setup.

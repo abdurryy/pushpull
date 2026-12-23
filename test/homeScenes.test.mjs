@@ -59,6 +59,12 @@ function roundFromClip(board, modeId) {
 
 const playable = modeCatalogue().filter(mode => mode.playable);
 
+// Switcheroo flips P1 (seat 0) in the clip, and Dash and Hook read the flipped steering, as switcherooSteering does.
+const REVERSED = { up: "down", down: "up", left: "right", right: "left" };
+function steeringInClip(modeId, sticks) {
+  return modeId === "switcheroo" ? [REVERSED[sticks[0]], sticks[1]] : sticks;
+}
+
 test("Every playable mode lists two abilities, the same as its rules", function () {
   assert.ok(playable.length > 0);
   for (const mode of playable) {
@@ -75,12 +81,20 @@ for (const mode of playable) {
       const setup = abilityBoard(mode.id, ability.id, ACTION_STEP - 1);
       const hit = abilityBoard(mode.id, ability.id, ACTION_STEP);
       const effect = hit.effects.find(candidate => candidate.kind === ability.id);
-      const confirmed = action.confirm({ team: "a", round: roundFromClip(setup, mode.id), inputs: setup.inputs.a });
+      const inputs = steeringInClip(mode.id, setup.inputs.a);
+      const confirmed = action.confirm({ team: "a", round: roundFromClip(setup, mode.id), inputs });
 
       assert.ok(confirmed, "The game would miss this press");
-      assert.deepEqual({ x: effect.x, y: effect.y }, { x: confirmed.x, y: confirmed.y });
-      if (ability.id === "hook") assert.deepEqual(effect.apple, { x: confirmed.apple.x, y: confirmed.apple.y });
-      if (ability.id === "reach") assert.deepEqual(effect.target, { x: confirmed.target.x, y: confirmed.target.y });
+      assert.deepEqual({ x: effect.x, y: effect.y, direction: effect.direction },
+        { x: confirmed.x, y: confirmed.y, direction: confirmed.direction });
+      if (ability.id === "hook") {
+        assert.deepEqual(effect.apple, { x: confirmed.apple.x, y: confirmed.apple.y });
+        assert.deepEqual(effect.to, confirmed.to);
+      }
+      if (ability.id === "reach") {
+        assert.deepEqual(effect.target, { x: confirmed.target.x, y: confirmed.target.y });
+        assert.deepEqual([effect.side, effect.label], [confirmed.side, confirmed.label]);
+      }
       assert.ok(clipResult(mode.id, ability.id).length > 0);
     });
 
@@ -123,5 +137,21 @@ test("Each ability's still picture holds its effect inside the small board", fun
 test("Closing Walls: the Dash clip's tail is inside the new safe area when the wall moves in", function () {
   const closed = abilityBoard("closing-walls", "dash", ACTION_STEP + 1);
   const tail = closed.snakes[0].body.at(-1);
-  assert.ok(tail.x >= closed.safeArea.left);
+  const area = closed.safeArea;
+  assert.ok(tail.x >= area.left && tail.x <= area.right && tail.y >= area.top && tail.y <= area.bottom);
+});
+
+test("Switcheroo: the flipped player pushes the other way, and only the flipped steering agrees", function () {
+  for (const ability of ["dash", "hook"]) {
+    const sticks = abilityBoard("switcheroo", ability, ACTION_STEP - 1).inputs.a;
+    assert.notEqual(sticks[0], sticks[1]);
+    assert.deepEqual(steeringInClip("switcheroo", sticks), ["right", "right"]);
+  }
+});
+
+test("Hot Apple: hooking the apple makes Team A the carrier without growing it", function () {
+  const [before, after] = [abilityBoard("hot-apple", "hook", ACTION_STEP - 1), abilityBoard("hot-apple", "hook", ACTION_STEP)];
+  assert.equal(after.snakes[0].body.length, before.snakes[0].body.length);
+  assert.equal(after.appleHold.team, "a");
+  assert.ok(!after.effects.some(effect => effect.kind === "eat"));
 });
