@@ -16,6 +16,7 @@ import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
+import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
 import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -536,10 +537,11 @@ export function GalleryView(props) {
   function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5, amount: 1 }); }
   function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 8, amount: 1 }); }
   // The effect goes where Team B's head is now, which moves after Step snakes.
+  // A crash into itself, so the "?!" bubble shows. The Crash effects section below has every kind of crash.
   function crashACB() {
-    const head = snakes.find(isTeamBCB).body[0];
+    const snake = snakes.find(isTeamBCB);
     setSnakes(snakes.map(crashTeamBCB));
-    addEvent({ kind: "crash", team: "b", x: head.x, y: head.y });
+    addEvent({ kind: "crash", team: "b", ...snake.body[0], cause: "self", heading: snake.heading, body: snake.body, endsRound: true });
   }
   // The shared steering moments (#149) at the heads, along the sample sticks: Team A pushes down together, Team B pulls apart.
   function teamASyncACB() {
@@ -1029,6 +1031,8 @@ export function GalleryView(props) {
           {lastBoardAction.count > 0 && lastBoardAction.text + " Preview " + lastBoardAction.count + "."}
         </p>
       </section>
+
+      <GalleryCrashSamples columns={props.columns} rows={props.rows} tickMs={props.tickMs} />
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
         <h3 id="gallery-objectives">Mode objectives on the board</h3>

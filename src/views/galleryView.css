@@ -174,6 +174,17 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   position: relative;
 }
 
+/* One crash sample: its board, what it shows and a replay button (#664). */
+.gallery-crash {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.gallery-crash > .button {
+  justify-self: start;
+}
+
 .gallery-pickup-preview {
   display: grid;
   gap: var(--space-3);

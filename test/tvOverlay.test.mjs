@@ -21,6 +21,14 @@ test("the scoreboard stays at the top until a head is one cell away or something
   assert.equal(place({ box: { x: 7, y: 0 } }), "bottom");
 });
 
+test("the scoreboard keeps clear of a wall crash while its snake is already back at its start", () => {
+  const crash = { kind: "crash", team: "a", x: 7, y: 0, cause: "wall" };
+  const atStart = { team: "a", body: [{ x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }] };
+  assert.equal(place({ snakes: [{ ...atStart, crashed: true }], events: [crash] }), "bottom");
+  assert.equal(place({ snakes: [atStart], events: [crash] }), "top", "Once the next tick comes the crash is over");
+  assert.equal(place({ snakes: [{ ...atStart, crashed: true }], events: [{ ...crash, y: 2 }] }), "bottom", "BONK and the crack reach two cells");
+});
+
 test("with something at both edges the scoreboard stays at the top and lets the board show through", () => {
   assert.equal(place({ apples: [{ x: 5, y: 0 }], box: { x: 5, y: ROWS - 1 } }), "faded");
 });

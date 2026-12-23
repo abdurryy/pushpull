@@ -1,6 +1,7 @@
 // Game model rules for Orchard Sprint (#83): the first team to eat five apples wins, and a crash sends a snake back to its start.
-import { COLUMNS, ROWS, combineSticks, headsCollide, nextSnakeMove, startingSnakes } from "./doubleSnakeRules.js";
-import { freeCells, hasCell, pickCell, sameCell, spawnBox, thaw } from "./luckyBoxRules.js";
+import { COLUMNS, ROWS, combineSticks, crashCause, headsCollide, nextSnakeMove, startingSnakes } from "./doubleSnakeRules.js";
+import { crashEvent } from "./crashEvents.js";
+import { freeCells, pickCell, sameCell, spawnBox, thaw } from "./luckyBoxRules.js";
 import { orchardSprintActions } from "./orchardSprintActions.js";
 import { findSafeSpawn } from "./safeSpawn.js";
 import { placeWaitingSnakes, queueWallRespawns, RESPAWN_TICKS } from "./wallRespawn.js";
@@ -16,10 +17,6 @@ const TEAMS = ["a", "b"];
 
 function otherTeam(team) {
   return team === "a" ? "b" : "a";
-}
-
-function onBoard({ x, y }) {
-  return x >= 0 && x < COLUMNS && y >= 0 && y < ROWS;
 }
 
 // Keep the current fallback while the modes still require a body on every tick.
@@ -66,13 +63,6 @@ function moveSnake(snake, heading, apple) {
   return { snake: { ...snake, heading, body }, ate, moved: true };
 }
 
-// True when this move ends on a wall, the snake's own body or the other snake.
-function crashes(move, rival) {
-  if (!move.moved) return false;
-  const [head, ...body] = move.snake.body;
-  return !onBoard(head) || hasCell(body, head) || hasCell(rival.snake.body, head);
-}
-
 function finishRound(round, outcome, endCause) {
   return {
     ...round,
@@ -109,14 +99,17 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
   };
 
   // Check both proposed positions before either team can collect the apple.
+  // What each snake hit: "wall", "self", "rival", "headOn", or null when its move is safe.
   const headOn = headsCollide(round, moves.a, moves.b);
-  const crashed = TEAMS.filter(function crashedCB(team) {
-    return headOn || crashes(moves[team], moves[otherTeam(team)]);
-  });
+  const causes = {
+    a: headOn ? "headOn" : crashCause(moves.a, moves.b),
+    b: headOn ? "headOn" : crashCause(moves.b, moves.a),
+  };
+  const crashed = TEAMS.filter(function crashedCB(team) { return causes[team]; });
 
-  const walls = wallRespawn ? crashed.filter(team => !onBoard(moves[team].snake.body[0])) : [];
+  const walls = wallRespawn ? crashed.filter(team => causes[team] === "wall") : [];
   const next = queueWallRespawns(
-    { ...round, a: moves.a.snake, b: moves.b.snake, pickups: { ...round.pickups }, stepEvents: [] }, round, walls,
+    { ...round, a: moves.a.snake, b: moves.b.snake, pickups: { ...round.pickups }, stepEvents: [] }, round, walls, moves,
   );
   // A crash never scores: the crashed snake goes back to its start and the apple stays where it is.
   // Its team also loses the apples it had this round (#428), so a crash costs progress towards the goal.
@@ -124,7 +117,7 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
   for (const team of crashed) {
     next.pickups[team] = 0;
     if (walls.includes(team)) continue;
-    next.stepEvents.push({ kind: "crash", team, ...round[team].body[0] });
+    next.stepEvents.push(crashEvent(team, round[team], causes[team], moves[team].snake.heading));
     next[team] = round[team];
   }
   for (const team of crashed) {

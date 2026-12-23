@@ -63,7 +63,9 @@ test("hitting the wall gives the other team exactly one point", () => {
 
   assert.equal(next.outcome, "b");
   assert.deepEqual(next.score, { a: 2, b: 4 });
-  assert.deepEqual(next.stepEvents, [{ kind: "crash", team: "a", x: COLUMNS - 1, y: 6 }]);
+  assert.deepEqual(next.stepEvents, [{
+    kind: "crash", team: "a", x: COLUMNS - 1, y: 6, cause: "wall", heading: "right", body: round.a.body, endsRound: true,
+  }]);
   assert.deepEqual(next.endCause, { kind: "crash", teams: { a: "wall", b: null } });
 });
 

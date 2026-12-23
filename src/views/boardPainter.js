@@ -26,6 +26,8 @@ export function readPalette(element) {
     surface: token("--color-surface"),
     numbers: token("--font-numbers"),
     bold: token("--weight-bold"),
+    display: token("--font-display"),
+    displayWeight: token("--weight-display"),
     pickup: Object.fromEntries(Object.entries(pickupColors).map(function readColorCB([name, property]) {
       return [name, token(property)];
     })),
@@ -206,19 +208,18 @@ function shakeOffset(frame, effects) {
   return Math.sin(crash.age / 25) * frame.palette.shake * frame.pixelRatio * left;
 }
 
-// A ring and flying dots: team colour for eating, ink for a crash. Fully visible for the first half, then fading.
+// A ring and flying dots in the team colour, for eating and crate openings. Fully visible for the first half, then fading.
 function paintBurst(frame, effect) {
   const { context, palette, cell } = frame;
   const progress = effect.age / palette.effectMs;
   const lucky = Boolean(effect.outcome);
-  const crash = effect.kind === "crash";
-  if (progress >= 1 || (!lucky && !crash && effect.kind !== "eat")) return;
+  if (progress >= 1 || (!lucky && effect.kind !== "eat")) return;
   const centre = toPixels(frame, effect);
-  const colour = crash ? palette.ink : palette.team[effect.team];
-  const dots = lucky ? 0 : (crash ? 8 : 6);
-  // Crashes and crate openings start outside the face so the eyes stay visible.
-  const ringStart = crash || lucky ? 0.52 : 0.25;
-  const dotStart = crash ? 0.52 : 0.3;
+  const colour = palette.team[effect.team];
+  const dots = lucky ? 0 : 6;
+  // Crate openings start outside the face so the eyes stay visible.
+  const ringStart = lucky ? 0.52 : 0.25;
+  const dotStart = 0.3;
   context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
   context.strokeStyle = colour;
   context.lineWidth = cell * 0.1;
@@ -1093,7 +1094,7 @@ function paintFlipCues(frame, cues, snakes, occupied) {
   context.restore();
 }
 
-// Everything about one snake that this frame needs: where its parts are, swallowed apples, and whether it flashes.
+// Everything about one snake that this frame needs: where its parts are and the apples it is swallowing.
 function prepareSnake(frame, memory, snake, progress, effects) {
   const before = memory.previousBoard && memory.previousBoard.snakes.find(function sameTeamCB(other) {
     return other.team === snake.team;
@@ -1106,10 +1107,7 @@ function prepareSnake(frame, memory, snake, progress, effects) {
     .filter(function isEatCB(effect) { return effect.kind === "eat"; })
     .map(function progressCB(effect) { return effect.age / frame.palette.effectMs; })
     .filter(function isTravellingCB(fraction) { return fraction < 1; });
-  const crash = ownEffects.find(function isCrashCB(effect) { return effect.kind === "crash"; });
-  // Two flashes during the crash effect, well under three a second (design.md, Game feel rule 5).
-  const flashing = Boolean(crash) && Math.floor(crash.age / (frame.palette.effectMs / 4)) % 2 === 0;
-  return { ...snake, points, swallows, flashing, face: turnFace(frame, memory, snake) };
+  return { ...snake, points, swallows, face: turnFace(frame, memory, snake) };
 }
 
 // The head faces where the snake travels, and the pupils look where its team is steering. Both turn smoothly
@@ -1219,7 +1217,7 @@ function addBendScaleRow(frame, centre, incoming, outgoing, t, offsets, spread) 
 // The two team colours look almost the same in grayscale, so the scales tell the snakes apart (#583):
 // dark on Team A and white on Team B, the same ink colours as the team chips.
 function paintScales(frame, snake) {
-  if (snake.flashing || snake.points.length < 2) return;
+  if (snake.points.length < 2) return;
   const { context, cell, palette } = frame;
   const points = snake.points;
   const wideRow = [-0.23, 0, 0.23];
@@ -1250,7 +1248,7 @@ function paintScales(frame, snake) {
 
 function paintSnake(frame, snake) {
   const { context, cell, palette } = frame;
-  const colour = snake.flashing ? palette.ink : palette.team[snake.team];
+  const colour = palette.team[snake.team];
   strokeBody(frame, snake.points, cell * palette.bodyWidth, colour);
   snake.swallows.forEach(function paintSwallowCB(fraction) {
     const point = pointAlong(frame, snake.points, fraction);
@@ -1481,6 +1479,312 @@ function paintRainCues(frame, cues) {
   context.restore();
 }
 
+// --- Crash effects (#664): a cracked wall, a BONK star or a "?!" bubble, picked by what the snake hit ---
+// Shapes are in cells, from the chosen designs in the issue. Each painter gets the crash with its age and progress,
+// fully visible at first. With reduced motion every crash shows its still picture for one tick instead.
+
+// Where the crack lines run from the hit (angle, length) and the chips that fly off (angle, distance, size).
+const CRACKS = [[-1.42, 1.5], [-0.95, 1.25], [-0.62, 0.8], [0.62, 0.85], [0.98, 1.35], [1.44, 1.6]];
+const CHIPS = [[-0.9, 1.5, 0.2], [-0.35, 1.9, 0.15], [0.45, 1.75, 0.18], [1.05, 1.4, 0.13]];
+const CRASH_SHRINK_MS = 110;  // the crashed snake shrinks away at the end of the effect
+
+function clamp(value) {
+  return Math.min(1, Math.max(0, value));
+}
+
+function easeOut(progress) {
+  return 1 - (1 - clamp(progress)) ** 3;
+}
+
+function crashDuration(frame, board) {
+  return frame.palette.effectMs || board.tickMs;
+}
+
+// The crashes this frame draws. A crash that ended the round keeps its last picture until the results open.
+// Any other crash plays once, and then its snake pops up at its start (--duration).
+function crashEffects(frame, memory, board) {
+  const duration = crashDuration(frame, board);
+  return board.effects
+    .filter(function isCrashCB(effect) { return effect.kind === "crash" && effect.cause; })
+    .map(function addAgeCB(effect) {
+      const age = frame.now - (memory.effectStarts.get(effect.id) ?? frame.now);
+      return { ...effect, age, duration, progress: clamp(age / duration), still: frame.calm };
+    })
+    .filter(function isShowingCB(crash) {
+      return crash.age >= 0 && (crash.endsRound || crash.age < crash.duration + frame.palette.popMs);
+    });
+}
+
+// True while the crash is drawn where it happened, so the snake that is already back at its start waits.
+function playsAtCrash(crash) {
+  return !crash.endsRound && crash.age < crash.duration;
+}
+
+// The wall the head hit, as a point on the wall and the direction into it. When a closing wall caught the body,
+// it is where the wall crosses the body, as close to the head as possible.
+function wallContact(frame, board, crash) {
+  const area = board.safeArea ?? { left: 0, top: 0, right: board.columns - 1, bottom: board.rows - 1 };
+  const outside = ({ x, y }) => x < area.left || x > area.right || y < area.top || y > area.bottom;
+  const head = crash.body[0];
+  const step = DIRECTIONS[crash.heading];
+  if (outside(head)) {
+    // The whole snake is outside: crack the new wall beside the head, facing the way the snake looks if it can.
+    const inside = { x: Math.min(area.right, Math.max(area.left, head.x)), y: Math.min(area.bottom, Math.max(area.top, head.y)) };
+    const across = { x: Math.sign(head.x - inside.x), y: Math.sign(head.y - inside.y) };
+    const into = across.x && across.y ? (step.x === across.x ? { x: across.x, y: 0 } : { x: 0, y: across.y }) : across;
+    return wallPoint(frame, inside, into);
+  }
+  const caught = crash.body.findIndex(outside);
+  if (caught < 1) return wallPoint(frame, head, step);
+  const before = crash.body[caught - 1];
+  return wallPoint(frame, before, { x: crash.body[caught].x - before.x, y: crash.body[caught].y - before.y });
+}
+
+function wallPoint(frame, cell, step) {
+  const centre = toPixels(frame, cell);
+  return { x: centre.x + step.x * frame.cell / 2, y: centre.y + step.y * frame.cell / 2, angle: Math.atan2(step.y, step.x) };
+}
+
+// Ink outline first and the fill on top, so the outline shows only outside the shape.
+function outline(context, fill, ink, width) {
+  context.strokeStyle = ink;
+  context.lineWidth = width * 2;
+  context.stroke();
+  context.fillStyle = fill;
+  context.fill();
+}
+
+// 1. The wall: the wall shows for a moment, cracks where the head hit and drops a few chips into the board.
+function paintWallCrack(frame, board, crash) {
+  const { context, cell, palette } = frame;
+  const contact = wallContact(frame, board, crash);
+  const grow = crash.still ? 1 : easeOut(crash.progress / 0.35);
+  const fly = crash.still ? 0.7 : easeOut(crash.progress);
+  context.save();
+  context.translate(contact.x, contact.y);
+  context.rotate(contact.angle);
+  context.scale(cell, cell);
+  // A crash that ended the round keeps its crack. Otherwise it fades in the last fifth.
+  context.globalAlpha = crash.still || crash.endsRound ? 1 : clamp((1 - crash.progress) / 0.2);
+  context.strokeStyle = palette.ink;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  // x points into the wall, so the cracks run back along minus x, into the board.
+  CRACKS.forEach(function paintCrackCB([angle, length], index) {
+    const reach = length * grow;
+    const along = { x: -Math.cos(angle), y: Math.sin(angle) };
+    const across = { x: -along.y, y: along.x };
+    context.lineWidth = 0.1;
+    context.beginPath();
+    context.moveTo(0, 0);
+    for (let step = 1; step <= 4; step += 1) {
+      const bend = step < 4 ? (step % 2 ? 0.13 : -0.1) * (index % 2 ? 1 : -1) : 0;
+      context.lineTo(along.x * reach * step / 4 + across.x * bend, along.y * reach * step / 4 + across.y * bend);
+    }
+    context.stroke();
+    // A short branch from the middle of each crack.
+    context.lineWidth = 0.07;
+    context.beginPath();
+    context.moveTo(along.x * reach * 0.55, along.y * reach * 0.55);
+    context.lineTo(-Math.cos(angle + 0.55) * reach * 0.82, Math.sin(angle + 0.55) * reach * 0.82);
+    context.stroke();
+  });
+  CHIPS.forEach(function paintChipCB([angle, distance, size], index) {
+    context.save();
+    context.translate(-Math.cos(angle) * distance * fly, Math.sin(angle) * distance * fly);
+    context.rotate(index + fly * 3);
+    context.beginPath();
+    context.moveTo(-size, size * 0.7);
+    context.lineTo(size, size * 0.5);
+    context.lineTo(0, -size);
+    context.closePath();
+    outline(context, palette.surface, palette.ink, 0.05);
+    context.restore();
+  });
+  // The wall itself, along the edge the head hit.
+  context.lineWidth = 0.2;
+  context.beginPath();
+  context.moveTo(-0.04, -1.1 * grow);
+  context.lineTo(-0.04, 1.1 * grow);
+  context.stroke();
+  context.restore();
+}
+
+function starPath(context, points, outer, inner) {
+  context.beginPath();
+  for (let index = 0; index < points * 2; index += 1) {
+    const radius = index % 2 ? inner : outer;
+    const angle = index * Math.PI / points - Math.PI / 2;
+    context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+  }
+  context.closePath();
+}
+
+// Where two snakes met: in front of the crashed head, or right between both heads after a head-on crash.
+function bonkContact(frame, crash, crashes) {
+  const head = toPixels(frame, crash);
+  const other = crash.cause === "headOn" && crashes.find(item => item.cause === "headOn" && item.team !== crash.team);
+  if (other) {
+    const otherHead = toPixels(frame, other);
+    return { x: (head.x + otherHead.x) / 2, y: (head.y + otherHead.y) / 2 };
+  }
+  const step = DIRECTIONS[crash.heading];
+  return { x: head.x + step.x * frame.cell * 0.54, y: head.y + step.y * frame.cell * 0.54 };
+}
+
+// A head-on crash has two events but one star, drawn for Team A.
+function drawsBonk(crash) {
+  return crash.cause === "rival" || (crash.cause === "headOn" && crash.team === "a");
+}
+
+// 2. The other snake: a comic book star in the crashed team's colour, dark after a head-on crash. Under the snakes.
+function paintBonkStar(frame, crash, crashes) {
+  const { context, cell, palette } = frame;
+  const pop = crash.still ? 1 : popIn(clamp(crash.age / 130)) * lerp(1, 0.92, crash.progress);
+  if (pop <= 0) return;
+  const contact = bonkContact(frame, crash, crashes);
+  context.save();
+  context.translate(contact.x, contact.y);
+  context.rotate(0.12);
+  context.scale(cell * pop, cell * pop);
+  context.lineJoin = "round";
+  starPath(context, 11, 1.65, 1.02);
+  outline(context, palette.surface, palette.ink, 0.08);
+  starPath(context, 11, 1.2, 0.74);
+  context.fillStyle = crash.cause === "headOn" ? palette.ink : palette.team[crash.team];
+  context.fill();
+  context.restore();
+}
+
+// The word BONK above the star, kept on the board. It is drawn over the snakes, beside the heads.
+function paintBonkWord(frame, crash, crashes) {
+  const { context, cell, palette, boardWidth } = frame;
+  const pop = crash.still ? 1 : popIn(clamp((crash.age - 40) / 140));
+  if (pop <= 0) return;
+  const contact = bonkContact(frame, crash, crashes);
+  const step = DIRECTIONS[crash.heading];
+  const headOn = crash.cause === "headOn";
+  const above = contact.y - cell * (headOn ? 1.75 : 1.4);
+  const x = contact.x - step.x * cell * (headOn ? 0 : 1.75);
+  context.save();
+  context.translate(Math.min(boardWidth - cell * 1.3, Math.max(cell * 1.3, x)), above < cell * 0.5 ? contact.y + cell * 1.6 : above);
+  context.rotate(-0.1);
+  context.scale(pop, pop);
+  context.font = palette.displayWeight + " " + cell * 0.72 + "px " + palette.display;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.lineJoin = "round";
+  context.strokeStyle = palette.surface;
+  context.lineWidth = cell * 0.26;
+  context.strokeText("BONK", 0, 0);
+  context.fillStyle = palette.ink;
+  context.fillText("BONK", 0, 0);
+  context.restore();
+}
+
+// The bubble's corner beside the head, up and left first. It picks the corner that covers the fewest snake
+// cells and stays on the board, so it never hides the loop the snake just closed.
+const BUBBLE_SIDES = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 }];
+
+function bubbleSide(board, crash) {
+  const taken = [...crash.body, ...board.snakes.flatMap(function bodyCB(snake) { return snake.body; })];
+  function costCB(side) {
+    // The bubble covers about two cells beside the head, one row up or down.
+    const cells = [{ x: crash.x + side.x, y: crash.y + side.y }, { x: crash.x + side.x * 2, y: crash.y + side.y }];
+    return cells.reduce(function addCostCB(cost, cell) {
+      const offBoard = cell.x < 0 || cell.x >= board.columns || cell.y < 0 || cell.y >= board.rows;
+      const onSnake = taken.some(function sameCellCB(part) { return part.x === cell.x && part.y === cell.y; });
+      return cost + (offBoard ? 2 : 0) + (onSnake ? 1 : 0);
+    }, 0);
+  }
+  return BUBBLE_SIDES.reduce(function bestCB(best, side) { return costCB(side) < costCB(best) ? side : best; });
+}
+
+// 3. Yourself: a speech bubble with "?!" pops up beside the head, on the side with room.
+function paintOops(frame, board, crash) {
+  const { context, cell, palette } = frame;
+  const pop = crash.still ? 1 : popIn(clamp((crash.age - 40) / 170));
+  if (pop <= 0) return;
+  const head = toPixels(frame, crash);
+  const { x, y } = bubbleSide(board, crash);
+  context.save();
+  context.translate(head.x + x * cell * 0.45, head.y + y * cell * 0.1);
+  context.scale(pop * cell, pop * cell);
+  context.lineJoin = "round";
+  // The tail of the bubble points at the head.
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(x * 0.85, y * 0.2);
+  context.lineTo(x * 0.6, y * 0.62);
+  context.closePath();
+  outline(context, palette.surface, palette.ink, 0.07);
+  context.beginPath();
+  context.roundRect(x < 0 ? -2.3 : 0.5, y < 0 ? -1.45 : 0.25, 1.8, 1.2, 0.4);
+  outline(context, palette.surface, palette.ink, 0.07);
+  // Cover the outline where the tail joins the bubble.
+  context.beginPath();
+  context.moveTo(x * 0.12, y * 0.06);
+  context.lineTo(x * 0.85, y * 0.27);
+  context.lineTo(x * 0.66, y * 0.56);
+  context.closePath();
+  context.fillStyle = palette.surface;
+  context.fill();
+  context.fillStyle = palette.ink;
+  context.font = palette.displayWeight + " 0.8px " + palette.display;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("?!", x * 1.4, y < 0 ? -0.82 : 0.88);
+  context.restore();
+}
+
+// Under apples, checkpoints and snakes: the crack and the star.
+function paintCrashFloor(frame, board, crashes) {
+  crashes.forEach(function paintFloorCB(crash) {
+    if (!crash.endsRound && crash.age >= crash.duration) return;
+    if (crash.cause === "wall") paintWallCrack(frame, board, crash);
+    if (drawsBonk(crash)) paintBonkStar(frame, crash, crashes);
+  });
+}
+
+// Over everything: the word BONK and the speech bubble.
+function paintCrashTop(frame, board, crashes) {
+  crashes.forEach(function paintTopCB(crash) {
+    if (!crash.endsRound && crash.age >= crash.duration) return;
+    if (drawsBonk(crash)) paintBonkWord(frame, crash, crashes);
+    if (crash.cause === "self") paintOops(frame, board, crash);
+  });
+}
+
+// The snake where it crashed, with crossed eyes, shrinking away at the end. Its team's real snake is already at its start.
+function paintCrashedSnake(frame, crash) {
+  const { context } = frame;
+  const size = crash.still ? 1 : clamp((crash.duration - crash.age) / CRASH_SHRINK_MS);
+  if (size <= 0) return;
+  const facing = ANGLES[crash.heading] ?? 0;
+  const points = crash.body.map(function pixelsCB(cell) { return toPixels(frame, cell); });
+  const head = points[0];
+  context.save();
+  context.translate(head.x, head.y);
+  context.scale(size, size);
+  context.translate(-head.x, -head.y);
+  paintSnake(frame, { team: crash.team, heading: crash.heading, crashed: true, points, swallows: [], face: { facing, looking: facing } });
+  context.restore();
+}
+
+// After the effect the snake pops up at its start, growing from its middle.
+function paintRespawnedSnake(frame, snake, crash) {
+  const { context, palette } = frame;
+  const grow = !crash || !palette.popMs ? 1 : popIn((crash.age - crash.duration) / palette.popMs);
+  if (grow <= 0) return;
+  const middle = snake.points[Math.floor(snake.points.length / 2)];
+  context.save();
+  context.translate(middle.x, middle.y);
+  context.scale(grow, grow);
+  context.translate(-middle.x, -middle.y);
+  paintSnake(frame, snake);
+  context.restore();
+}
+
 // --- One frame ---
 
 // memory comes from GameBoard: the newest board, the one before it, when it arrived, and when each effect and apple began.
@@ -1507,8 +1811,14 @@ export function paintBoard(context, memory, palette, now, calm) {
   memory.lastPaintAt = now;
   const progress = calm ? 1 : Math.min(1, (now - memory.changedAt) / board.tickMs);
   const effects = runningEffects(memory, now, palette, calm);
+  const crashes = crashEffects(frame, memory, board);
   const snakes = board.snakes.map(function prepareCB(snake) {
     return prepareSnake(frame, memory, snake, progress, effects);
+  });
+  // A snake whose crash is still playing is drawn where it crashed, never also at its start.
+  const waiting = crashes.filter(playsAtCrash);
+  const shown = snakes.filter(function notWaitingCB(snake) {
+    return !waiting.some(function sameTeamCB(crash) { return crash.team === snake.team; });
   });
 
   context.save();
@@ -1526,6 +1836,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintAppleTarget(frame, board.appleHold);
   paintRainCues(frame, board.weatherCues);
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
+  paintCrashFloor(frame, board, crashes);
   paintCheckpoints(frame, board.checkpoints);
   // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.
   const slides = reelSlides(frame, effects, board.tickMs);
@@ -1538,9 +1849,14 @@ export function paintBoard(context, memory, palette, now, calm) {
     paintPickup(frame, apple, bornAt, APPLE_ART, bob);
   });
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
-  snakes.forEach(function paintSnakeCB(snake) { paintSnake(frame, snake); });
-  paintAppleHold(frame, board.appleHold, snakes);
-  paintSteering(frame, board, snakes);
+  waiting.forEach(function paintCrashedCB(crash) { paintCrashedSnake(frame, crash); });
+  shown.forEach(function paintSnakeCB(snake) {
+    const respawn = crashes.find(crash => crash.team === snake.team && !crash.endsRound);
+    paintRespawnedSnake(frame, snake, respawn);
+  });
+  paintAppleHold(frame, board.appleHold, shown);
+  paintSteering(frame, board, shown);
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
+  paintCrashTop(frame, board, crashes);
   context.restore();
 }

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
-import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
+import { CRASH_PAUSE_MS, connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
 import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
@@ -106,9 +106,74 @@ test("a crash keeps both snakes' lengths, with growth that hasn't shown on the b
   });
   game.changeKey("KeyA", true);
   game.changeKey("KeyF", true);
-  game.tick();
+  game.tick(1000);
+  game.tick(1000 + CRASH_PAUSE_MS);
   assert.deepEqual(game.roundResult.endCause, { kind: "crash", teams: { a: "self", b: null } });
   assert.deepEqual(game.snakeLengths, { a: 6, b: 5 });
+});
+
+// Starts a Double Snake round whose snakes are about to crash, with the clock at 1000 ms.
+function startCrashRound(game, room, a, b) {
+  game.startRound(DOUBLE_SNAKE, null, room, null, room ? "round" : null);
+  runInAction(function placeSnakesACB() {
+    game.deadline = 60_000;
+    game.round = { ...game.round, apple: { x: 0, y: 8 }, box: null, a, b };
+  });
+}
+
+test("a crash that ends the round keeps the board up for 1.2 seconds before the winner screen", function () {
+  const published = [];
+  const room = makeAutoObservable({
+    code: "PLAY", canStart: true, steering: ["up", "up", null, null],
+    publishRoundResult(id, result) { published.push([id, result.outcome]); },
+  });
+  const game = makeDemoModel();
+  // Rooms respawn after a wall crash, so team A runs into team B's body to end the round.
+  startCrashRound(game, room,
+    { heading: "right", body: [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
+    { heading: "up", body: [{ x: 6, y: 2 }, { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 }] });
+  runInAction(function steerRightACB() { room.steering = ["right", "right", null, null]; });
+  game.tick(1000);
+  assert.equal(game.round.outcome, "b");
+  assert.equal(game.crashPaused, true);
+  assert.equal(game.roundResult, null, "The board stays up while the crash plays");
+  assert.deepEqual(published, []);
+  assert.equal(game.events.some(event => event.kind === "win"), false);
+  assert.equal(game.events.find(event => event.kind === "crash").cause, "rival");
+
+  game.tick(1000 + CRASH_PAUSE_MS - 1);
+  assert.equal(game.roundResult, null);
+  game.tick(1000 + CRASH_PAUSE_MS);
+  assert.equal(game.crashPaused, false);
+  assert.equal(game.roundResult.winner, "b");
+  assert.deepEqual(published, [["round", "b"]]);
+  assert.equal(game.events.at(-1).kind, "win");
+});
+
+test("a head-on crash keeps the board up for 1.2 seconds before trivia opens", function () {
+  const game = makeDemoModel(getRoundMode, async function noTriviaACB() { return null; });
+  startCrashRound(game, null,
+    { heading: "right", body: [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
+    { heading: "left", body: [{ x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 }] });
+  game.changeKey("KeyD", true);
+  game.changeKey("KeyH", true);
+  game.changeKey("KeyJ", true);
+  game.changeKey("ArrowLeft", true);
+  game.tick(1000);
+  assert.equal(game.round.outcome, "tie");
+  assert.equal(game.pendingTie, false);
+  assert.equal(game.triviaPromiseState.promise, null);
+  game.tick(1000 + CRASH_PAUSE_MS);
+  assert.equal(game.pendingTie, true);
+  assert.ok(game.triviaPromiseState.promise, "Trivia starts once the pause is over");
+});
+
+test("a round that ends on time opens the winner screen at once", function () {
+  const game = makeDemoModel();
+  game.startRound(DOUBLE_SNAKE, null);
+  finishWithTeamBLead(game);
+  assert.equal(game.crashPaused, false);
+  assert.equal(game.roundResult.winner, "b");
 });
 
 test("host loss discards the round and the lobby can start it again", function () {

@@ -2,6 +2,7 @@
 import { COLUMNS, ROWS, directions, startingSnakes } from "./boardGrid.js";
 import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
+import { crashEvent } from "./crashEvents.js";
 
 export { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X, directions, startingSnakes } from "./boardGrid.js";
 
@@ -93,13 +94,14 @@ export function finishRound(round, outcome, endCause) {
   };
 }
 
-function finishCrash(round, crashed, endCause) {
+// causes says what each crashed snake hit, and moves says which way each one was going.
+function finishCrash(round, crashed, endCause, causes, moves) {
   let outcome = "tie";
   if (crashed.length === 1) outcome = crashed[0] === "a" ? "b" : "a";
   return {
     ...finishRound(round, outcome, endCause),
     stepEvents: crashed.map(function crashEventCB(team) {
-      return { kind: "crash", team, ...round[team].body[0] };
+      return crashEvent(team, round[team], causes[team], moves[team].snake.heading, true);
     }),
   };
 }
@@ -132,14 +134,16 @@ export function stepSnakeMovement(round, [moveA, moveB], random, wallRespawn = f
   const b = applySnakeMove(round.b, moveB, round.apple);
 
   // Check both proposed positions before either team can collect a pickup.
-  if (headsCollide(round, a, b)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
+  if (headsCollide(round, a, b)) {
+    return finishCrash(round, ["a", "b"], { kind: "headOn" }, { a: "headOn", b: "headOn" }, { a, b });
+  }
   const causes = { a: crashCause(a, b, round.safeArea), b: crashCause(b, a, round.safeArea) };
   const crashed = ["a", "b"].filter(function crashedCB(team) { return causes[team]; });
   if (crashed.length && (!wallRespawn || crashed.some(team => causes[team] !== "wall"))) {
-    return finishCrash(round, crashed, { kind: "crash", teams: causes });
+    return finishCrash(round, crashed, { kind: "crash", teams: causes }, causes, { a, b });
   }
 
-  let next = queueWallRespawns({ ...round, a: a.snake, b: b.snake, stepEvents: [] }, round, crashed);
+  let next = queueWallRespawns({ ...round, a: a.snake, b: b.snake, stepEvents: [] }, round, crashed, { a, b });
   if ((a.ate && !causes.a) || (b.ate && !causes.b)) {
     const team = a.ate && !causes.a ? "a" : "b";
     next.apple = spawnApple(next, random);

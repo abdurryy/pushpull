@@ -76,6 +76,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       roundNumber={newMatchIntro ? 1 : demoModel.roundNumber}
       seconds={newMatchIntro ? mode.seconds : demoModel.seconds}
       playing={demoModel.playing}
+      crashPaused={demoModel.crashPaused}
       canPause={demoModel.canPauseMatch}
       matchPaused={demoModel.matchPaused}
       pauseRequest={room?.pauseRequest}
