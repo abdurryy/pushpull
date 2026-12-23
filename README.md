@@ -244,7 +244,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── galleryController.jsx  # /components: the phone controller's head, cards, message and vote
 │   │   ├── galleryCrashSamples.jsx, galleryScoreSamples.jsx  # /components: small boards for each kind of crash and scoring effect
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
-│   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
+│   │   ├── accountAvatar.jsx     # a player's snake face (or initials), for the votes and the lobby
 │   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
 │   │   ├── recoveryMessage.jsx/.css  # explains a recovery state and its next action
 │   │   ├── luckyBoxNotice.jsx/.css   # shows a Lucky Box pickup and its outcome
