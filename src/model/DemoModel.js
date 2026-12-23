@@ -594,12 +594,22 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         || typeof progress.score?.b !== "number") return;
       const saved = { code: progress.code, score: { a: progress.score.a, b: progress.score.b }, roundNumber: progress.roundNumber };
       if (Array.isArray(progress.series?.results) && MATCH_LENGTHS.includes(progress.series.bestOf)) {
-        // A playlist saved before a mode was removed continues with the modes that are left.
-        const playlist = Array.isArray(progress.series.playlist)
-          ? progress.series.playlist.filter(function availableModeCB(id) { return findMode(id); }) : undefined;
-        let series = createMatchSeries(progress.series.bestOf, playlist, progress.series.playlistFormat);
+        let series = createMatchSeries(progress.series.bestOf);
         if (getMatchPreset(progress.series.presetId)) series.presetId = progress.series.presetId;
         for (const result of progress.series.results) series = recordMatchRound(series, result?.id, result?.outcome, result?.modeId);
+        const playlist = progress.series.playlist;
+        if (Array.isArray(playlist) && playlist.length) {
+          const played = series.nextRoundIndex - 1;
+          const start = played % playlist.length;
+          // Walk the original queue from the next round before skipping unavailable modes.
+          const available = [...playlist.slice(start), ...playlist.slice(0, start)].filter(findMode);
+          if (available.length) {
+            // Keep the first available mode at the current round index in the filtered queue.
+            const offset = (available.length - played % available.length) % available.length;
+            series.playlist = [...available.slice(offset), ...available.slice(0, offset)];
+            series.playlistFormat = progress.series.playlistFormat;
+          }
+        }
         if (progress.interrupted) series = recordMatchRound(series, progress.activeRoundId, "interrupted");
         saved.series = series;
       }

@@ -45,6 +45,7 @@ test("the home guide, the names and the pictures cover exactly the released mode
 
 test("a saved round from a removed mode is never named after another mode", function () {
   assert.equal(modeName("removed-mode"), "Unavailable mode");
+  assert.equal(modeName("constructor"), "Unavailable mode");
   assert.equal(modeName(CHECKPOINT_CHASE), "Checkpoint Chase");
 });
 

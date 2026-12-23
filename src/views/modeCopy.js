@@ -36,5 +36,5 @@ export function modeResultCopy(mode) {
 
 // A saved round can come from a mode the game no longer has. Naming another mode would give it the wrong result.
 export function modeName(modeId) {
-  return modeCopy[modeId]?.name ?? "Unavailable mode";
+  return Object.hasOwn(modeCopy, modeId) ? modeCopy[modeId].name : "Unavailable mode";
 }

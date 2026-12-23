@@ -513,11 +513,21 @@ test("a saved playlist with a removed mode continues with the modes that are lef
   const progress = {
     code: "S4VE", roundNumber: 1, score: { a: 1, b: 0 },
     series: { bestOf: 5, playlistFormat: "mixed", playlist: [DOUBLE_SNAKE, "removed-mode", HOT_APPLE],
-      results: [{ id: "first-round", outcome: "a", modeId: "removed-mode" }] },
+      results: [{ id: "first-round", outcome: "a", modeId: DOUBLE_SNAKE }] },
   };
   const game = makeDemoModel();
   game.restoreRoomProgress(progress);
-  assert.deepEqual(game.playlistSettingsFor("S4VE").nextModeLabel, "Hot Apple");
+  assert.equal(game.playlistSettingsFor("S4VE").nextModeLabel, "Hot Apple");
+
+  const playedRemoved = makeDemoModel();
+  playedRemoved.restoreRoomProgress({ ...progress, series: {
+    ...progress.series,
+    playlist: ["removed-mode", DOUBLE_SNAKE, HOT_APPLE],
+    results: [{ id: "first-round", outcome: "a", modeId: "removed-mode" }],
+  } });
+  assert.equal(playedRemoved.playlistSettingsFor("S4VE").nextModeLabel, "Double Snake");
+  assert.equal(playedRemoved.restoredRoomRound.series.nextRoundIndex, 2);
+  assert.equal(playedRemoved.restoredRoomRound.series.results[0].modeId, "removed-mode");
 
   // With no mode left to play, the players vote as usual.
   const onlyRemoved = makeDemoModel();
