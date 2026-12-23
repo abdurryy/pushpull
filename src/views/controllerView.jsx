@@ -1,6 +1,7 @@
 // View: a landscape controller with drag or button steering and independent action touch zones.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { ControllerHead } from "./controllerHead.jsx";
 import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -709,7 +710,7 @@ export function ControllerView({
           {entry}
         </div>
       ) : (
-        <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
+        <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} data-steering={buttonSteering ? "buttons" : "drag"} onContextMenu={contextMenuACB}>
           {buttonSteering ? (
             <div className="controller-directions" role="group" aria-label="Direction buttons" aria-disabled={directionsDisabled}>
               {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
@@ -727,26 +728,13 @@ export function ControllerView({
               })}
             </div>
           ) : (
-            <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
-              aria-disabled={inputPaused} data-dragging={Boolean(stick)}
-              onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
-              onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
-              <div className="controller-stick-pad" ref={stickPad}>
-                {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-                <span className="controller-stick-guide" aria-hidden="true">
-                  <span className="icon" translate="no">keyboard_arrow_up</span>
-                  <span className="icon" translate="no">keyboard_arrow_left</span>
-                  <span className="icon" translate="no">keyboard_arrow_right</span>
-                  <span className="icon" translate="no">keyboard_arrow_down</span>
-                </span>
-                <span className="controller-stick-label">Drag to steer</span>
-                <span className="controller-stick-ring" aria-hidden="true"
-                  style={stick ? { "--stick-x": stick.x + "px", "--stick-y": stick.y + "px" } : undefined}>
-                  <span className="controller-stick-thumb"
-                    style={stick ? { transform: "translate(" + stick.dx + "px, " + stick.dy + "px)" } : undefined} />
-                </span>
-              </div>
-            </div>
+            <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad} disabled={inputPaused}
+              pointerHandlers={{
+                onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
+                onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
+              }}>
+              {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
+            </ControllerHead>
           )}
           <div className="controller-actions" data-count={buttons.length} role="group" aria-label="Actions">
             {!buttons.length && !practicing && !roundPaused && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
