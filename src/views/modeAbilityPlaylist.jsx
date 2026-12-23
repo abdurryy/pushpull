@@ -5,12 +5,10 @@
 import { useEffect, useState } from "react";
 import { GameBoard } from "./gameBoard.jsx";
 import { HomeModeArt } from "./homeModeArt.jsx";
-import { ACTION_STEP, CLIP_STEPS, abilityBoard, abilityThumbnail, clipResult, previewBoard } from "./homeScenes.js";
+import { ACTION_STEP, CLIP_STEPS, OVERVIEW_STEPS, abilityBoard, abilityThumbnail, clipResult, previewBoard } from "./homeScenes.js";
 import { PREVIEW_TICK_MS } from "./modePreviewBoard.jsx";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-// The usual preview: twelve moves, then a short hold, as on Home (ModePreviewBoard).
-const OVERVIEW_STEPS = 16;
 // Team A's two players, so the board shows both of them aiming the same way.
 const TEAMMATES = { a: [{ name: "Ada" }, { name: "Max" }] };
 // What to do, for each ability (#657). An ability without a line here uses its own short call.
