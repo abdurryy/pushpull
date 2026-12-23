@@ -1092,6 +1092,33 @@ async function checkRoomDisplayName() {
   console.log("Room display names passed: profile name, Google fallback, and stable existing seats.");
 }
 
+async function checkRoomSnake() {
+  const host = client("room-snake-host");
+  const withSnake = client("room-snake-made", "Ada");
+  const withoutSnake = client("room-snake-none", "Bo");
+  await eventually(() => host.model.connected && withSnake.model.connected && withoutSnake.model.connected);
+  await host.model.createRoom();
+  const { code } = host.model;
+  await eventually(() => host.model.actionHostEpoch);
+  const snake = "cowboy.brown.plain,normal.ink,smile.ink,plain,none";
+  runInAction(() => { withSnake.session.profile = { displayName: "Ada", snake }; });
+  await withSnake.model.joinRoom(code);
+  await withoutSnake.model.joinRoom(code);
+  await eventually(() => host.model.teams.center.length === 2);
+  const playerPath = "rooms/" + code + "/players/" + withSnake.session.user.uid;
+  assert.equal((await get(ref(host.db, playerPath))).val().snake, snake);
+  // A player without a snake joins as before, with no snake saved.
+  const otherPath = "rooms/" + code + "/players/" + withoutSnake.session.user.uid;
+  assert.equal((await get(ref(host.db, otherPath))).val().snake, undefined);
+
+  // The snake must be short text.
+  await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), 42), /permission.denied/i);
+  await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), "x".repeat(121)), /permission.denied/i);
+  await set(ref(withSnake.db, playerPath + "/snake"), "x".repeat(120));
+  await host.model.departRoom();
+  console.log("Room snakes passed: a saved snake joins with the player, no snake still joins, long or non-text snakes are refused.");
+}
+
 async function checkMatchFormat() {
   const host = client("format-host", "format-host");
   const phone = client("format-phone", "format-phone");
@@ -1132,6 +1159,7 @@ async function checkMatchFormat() {
 try {
   await checkMatchFormat();
   await checkRoomDisplayName();
+  await checkRoomSnake();
   await checkPracticeSession();
   await check();
   await checkRoundActions();

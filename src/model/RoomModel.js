@@ -1392,7 +1392,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     try {
       const selected = role === "host"
         ? await sync.createRoom(user.uid)
-        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || playerName(user.name) });
+        : await sync.joinRoom(code, {
+          ...user, name: appModel.profile?.displayName || playerName(user.name), snake: appModel.profile?.snake,
+        });
       if (model.requestId === request && model.user?.uid === user.uid) model.openRoom(selected, role);
     } catch (error) {
       if (model.requestId === request) model.setError(error);

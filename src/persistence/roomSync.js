@@ -91,6 +91,9 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       if (meta.expiresAt <= Date.now() + offset) throw new Error("That room has expired.");
       const room = roomRef(code);
       const name = user.name?.trim().slice(0, 80) || "Player";
+      const player = { name, side: "center" };
+      // The player's own snake as text (#678), so the TV can draw their face. Without one they join as before.
+      if (typeof user.snake === "string") player.snake = user.snake;
       for (const seat of SEATS) {
         const current = (await get(room)).val();
         if (current?.players?.[user.uid]) return code;
@@ -100,7 +103,7 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
           // Commit the seat and the player together. The rules reject an occupied seat.
           await update(room, {
             ["seats/" + seat]: user.uid,
-            ["players/" + user.uid]: { name, side: "center", seat },
+            ["players/" + user.uid]: { ...player, seat },
           });
           return code;
         } catch (error) {
