@@ -193,7 +193,7 @@
   }
 
   .controller-choice-aside .points-chart { block-size: var(--space-5); }
-  .controller-choice-aside .points-reason { display: none; }
+  .controller-choice-aside .points-card > p .points-reason { display: none; }
 
   .controller-choice-cards {
     flex: 1;

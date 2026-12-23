@@ -94,13 +94,13 @@
 }
 
 /* Pressed, and waiting for the teammate to press too. */
-.controller-action:is([data-held="true"]:enabled, [data-look="pending"]) {
+.controller-action:is([data-held="true"][data-look="ready"], [data-look="pending"]) {
   --action-card: var(--color-sunken);
   --action-tile-color: var(--color-ink);
   --action-tile-ink: var(--color-surface);
 }
 
-.controller-action:is([data-held="true"]:enabled, [data-look="pending"]) .controller-action-face {
+.controller-action:is([data-held="true"][data-look="ready"], [data-look="pending"]) .controller-action-face {
   transform: scale(var(--press-scale));
   transition: none;
 }

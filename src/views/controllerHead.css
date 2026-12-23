@@ -203,6 +203,7 @@
 
 @media (width < 640px) {
   .controller-head[data-buttons="true"] .controller-eyes { display: none; }
+  .controller-head[data-buttons="true"] .controller-head-message { max-inline-size: calc(var(--head-width) - var(--space-7)); }
 }
 
 /* Left-handed: the same drawing, mirrored. */

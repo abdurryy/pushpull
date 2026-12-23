@@ -254,7 +254,7 @@ function ControllerNextMode({ mode, error }) {
     <>
       <div className="controller-next-start">
         <span aria-hidden="true"><CountdownRing seconds={seconds} share={share} /></span>
-        <strong className="numbers">Starts in {seconds} seconds</strong>
+        <strong className="numbers">Starts in {seconds} {seconds === 1 ? "second" : "seconds"}</strong>
       </div>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
     </>
