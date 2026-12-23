@@ -1616,7 +1616,7 @@ async function playRoom(browser, baseUrl, options) {
       return { id: window.roomModel.liveMatch.activeRoundId, seats: { ...window.roomModel.room.seats } };
     });
     await phones[0].getByRole("button", { name: "Rematch", exact: true }).click();
-    await host.getByText("Vote on your phone. Waiting for Max, Bo, and Kim…", { exact: true }).waitFor();
+    await host.getByText("Vote on your phone. Waiting for Max, Bo and Kim…", { exact: true }).waitFor();
     await host.getByRole("timer", { name: /^Vote ends in/ }).waitFor();
     await phones[1].getByRole("button", { name: "New teams", exact: true }).click();
     await captureJoinScreen(host, "match-end-vote-tv");

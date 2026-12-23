@@ -987,7 +987,7 @@ test("the first vote after a match starts a 15 second clock and four votes for R
   assert.equal(model.rematchDecision, null);
 
   setVotes(model, { ada: "rematch" });
-  assert.deepEqual({ ...model.rematchWait }, { names: "Max, Bo, and Kim", seconds: 15 });
+  assert.deepEqual({ ...model.rematchWait }, { names: "Max, Bo and Kim", seconds: 15 });
   setVotes(model, { ada: "rematch", max: "rematch", bo: "shuffle" });
   assert.equal(model.rematchDecision, null);
   setVotes(model, {});
@@ -1301,7 +1301,7 @@ test("the phone knows which round is over and who it waits for (#641)", async fu
   match.rounds["second-round"].awaitingReady = true;
   phone.receiveRoom({ ...COUNTDOWN_ROOM, match });
   assert.equal(phone.phoneBetweenRounds.number, 2);
-  assert.equal(phone.phoneBetweenRounds.waiting, "Ada, Max, Bo, and Kim");
+  assert.equal(phone.phoneBetweenRounds.waiting, "Ada, Max, Bo and Kim");
 
   const inputs = Object.fromEntries(["ada", "max", "bo"].map(function readyInputCB(uid) {
     return [uid, { hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch, readyRoundId: "second-round" }];

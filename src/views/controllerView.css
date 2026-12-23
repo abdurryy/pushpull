@@ -68,122 +68,50 @@
 
 .controller-room-bar .controller-fullscreen { display: none; }
 
-.controller-ballot {
-  display: grid;
-  align-content: safe center;
-  gap: var(--space-3);
-  box-sizing: border-box;
-  height: 100%;
-  max-inline-size: var(--phone-max-width);
-  margin-inline: auto;
-  overflow-y: auto;
-  padding: max(var(--space-4), var(--controller-safe-top))
-    max(var(--space-4), var(--controller-safe-right))
-    max(var(--space-4), var(--controller-safe-bottom))
-    max(var(--space-4), var(--controller-safe-left));
-}
-
-.controller-ballot h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  text-wrap: balance;
-}
-
-.controller-match-format {
-  margin: 0;
-  color: var(--color-muted);
-}
-
-/* The vote title with the match length under it. */
-.controller-ballot-heading {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.controller-round-break {
-  justify-items: center;
-  text-align: center;
-}
-
-.controller-round-copy {
-  display: grid;
-  gap: var(--space-2);
-  overflow-wrap: anywhere;
-}
-
-.controller-round-copy p,
-.controller-round-count,
-.controller-round-turn,
-.controller-round-entry p {
-  margin: 0;
-}
-
-.controller-round-mode strong {
-  display: block;
-  font-size: var(--text-large);
-  color: var(--color-ink);
-}
-
-.controller-round-mode,
-.controller-round-turn {
-  color: var(--color-muted);
-}
-
-.controller-round-break[data-round-state="ready"] h1 {
-  color: var(--color-success);
-}
-
-.controller-round-count {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  font-weight: var(--weight-bold);
-}
-
-.controller-round-count strong {
-  font-size: var(--text-title);
-}
-
-.controller-round-turn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-
 .controller-portrait { block-size: 100%; }
 .controller-landscape { display: none; }
+
+/* "I'm ready" fills the space between the heading and the status line. */
+.controller-ready {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--controller-button);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font: var(--weight-display) var(--text-hero) / 1.15 var(--font-display);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.controller-ready .icon { font-size: calc(2 * var(--space-7)); }
+.controller-ready[data-ready="true"] { background: var(--color-success); }
+.controller-ready:disabled { cursor: default; }
+
+.controller-ready:active:enabled {
+  transform: scale(var(--press-scale));
+  transition: none;
+}
+
 
 @media (orientation: landscape) {
   .controller-room-bar .controller-fullscreen { display: inline-flex; }
 
-  .controller-live .controller-ballot {
-    padding-block-start: var(--space-4);
+  .controller-portrait { display: none; }
+
+  .controller-ready {
+    flex-direction: row;
+    gap: var(--space-4);
   }
 
-  .controller-vote { max-inline-size: calc(2 * var(--phone-max-width)); }
-
-  /* A sideways phone is short: the match length sits on the title's line, so the players still voting stay in view. */
-  .controller-ballot-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--space-3);
-  }
-
-  /* "Play again?" (#308): the two choices side by side. */
-  .controller-rematch { max-inline-size: calc(2 * var(--phone-max-width)); }
-  .controller-rematch .vote-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
-  .controller-portrait,
-  .controller-round-turn { display: none; }
-
-  .controller-round-entry {
-    display: grid;
-    gap: var(--space-2);
-    justify-items: center;
-  }
+  .controller-ready .icon { font-size: var(--controller-button); }
 
   .controller-inputs {
     display: grid;
@@ -228,18 +156,5 @@
 .controller-room-steering-status[role="alert"] { color: var(--color-error); }
 
 @media (prefers-reduced-motion: reduce) {
-  .controller .button:active:not(:disabled) { transform: none; }
-}
-
-.controller-vote .vote-options { grid-template-columns: minmax(0, 1fr); }
-
-@media (orientation: landscape) {
-  .controller-vote .vote-options[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .controller-vote .vote-options[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
-  .controller-vote .vote-waiting {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-3);
-  }
+  .controller :is(.button, .controller-ready):active:not(:disabled) { transform: none; }
 }

@@ -8,7 +8,6 @@ import { Countdown } from "./countdown.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
-import { VoteOptions } from "./voteOptions.jsx";
 import { ControllerChoice } from "./controllerChoice.jsx";
 import { ControllerSeatSnake } from "./controllerSeatSnake.jsx";
 import "./controllerView.css";
@@ -19,6 +18,7 @@ const previewButtons = [
 ];
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
+const rematchIcons = { rematch: "replay", shuffle: "shuffle" };
 // What the phone says when a saved seat can't be used. "retry" has its own button, so it isn't here.
 const lostSeats = {
   closed: { icon: "meeting_room", heading: "Room closed", text: "Your last room is no longer available." },
@@ -124,61 +124,53 @@ function MissingSeat({ authChecked, seatRestore, roomCode, removedRoomCode, clos
   return <ControllerMessage {...message} button={<Link className="button" to="/play/join">{action}</Link>} />;
 }
 
-function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }) {
-  const closed = ballot.winner || ballot.counting;
-  const title = round ? (round.ready ? "Ready" : "Waiting for the next round")
-    : ballot.winner ? ballot.winner + " won the vote." : ballot.counting ? "Counting votes…" : "Vote for a game mode";
-  let status = "Choose one mode.";
-  if (ballot.savedMode) status = "You voted for " + ballot.savedMode + ".";
+// The vote for a mode. A playlist has only one, and then a tap says that you're in.
+function ControllerBallot({ ballot, voterId, team, leaving, disabled, error, onVote }) {
+  const single = ballot.choices.length === 1;
+  let status = single ? "Tap the card." : "Tap one.";
+  if (ballot.savedMode) status = "Waiting for " + ballot.waitingNames + "…";
   if (ballot.pending) status = "Saving your vote…";
-  if (closed) status = ballot.winner ? "Get ready to steer at Go." : null;
-  if (reconnecting) status = "Reconnecting…";
+  if (ballot.counting || (ballot.savedMode && !ballot.waitingNames)) status = "Counting votes…";
+  if (leaving) status = "Leaving room…";
+  const options = ballot.choices.map(function modeCB(choice) {
+    return { ...choice, selected: choice.label === ballot.savedMode, disabled: disabled || !ballot.canVote };
+  });
+  function voteACB(event) { onVote(event.currentTarget.value); }
 
   return (
-    <section className="controller-ballot controller-vote" aria-labelledby="controller-ballot-title">
-      <div className="controller-ballot-heading">
-        <h1 id="controller-ballot-title" aria-live="polite">{title}</h1>
-        {ballot.bestOf && <p className="controller-match-format">Best of {ballot.bestOf}</p>}
-      </div>
-      {round && ballot.winner && <StatusMessage kind="success">{ballot.winner} won the vote.</StatusMessage>}
-      {status && <StatusMessage kind="waiting">{status}</StatusMessage>}
-      {ballot.error && <StatusMessage kind="error">{ballot.error}</StatusMessage>}
-      <VoteOptions {...ballot} voterId={voterId} team={team} onVote={closed ? undefined : onVote} />
-      {round && <p className="controller-round-turn">
-        <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
-        <span>Turn your phone sideways</span>
-      </p>}
-    </section>
+    <ControllerChoice heading={single ? "Next up" : "Pick a mode"} line={single ? "Tap it to say you're in." : "Most votes wins."}
+      options={options} team={team} voterId={voterId} status={status} error={error ?? ballot.error} onPick={voteACB} />
   );
 }
 
-// "Play again?" after a match (#308, #640): the same option cards as the mode vote. The chosen card takes the team colour
-// with a "You" avatar, and the others' avatars show who picked what. Tapping another card changes the choice.
-function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, pointsCard, onChoose }) {
+function scoreHeading(score) {
+  if (score?.own > score?.other) return "You won " + score.own + "–" + score.other + "!";
+  if (score?.own < score?.other) return "You lost " + score.other + "–" + score.own;
+  return "Match over";
+}
+
+// "Play again?" after a match (#308, #640): the same cards as the vote for a mode. Tapping another card changes the choice.
+function ControllerRematch({ rematch, matchScore, team, voterId, hostStatus, leaving, disabled, error, pointsCard, onChoose }) {
   let status = hostStatus;
-  if (rematch.savedChoice) status = "You picked " + rematch.savedChoice + ". " + hostStatus;
-  if (rematch.pending) status = "Saving your choice…";
-  if (reconnecting) status = "Reconnecting…";
+  if (rematch.pending) status = "Saving your vote…";
+  if (leaving) status = "Leaving room…";
+  const options = rematch.options.map(function optionCB(option) {
+    return {
+      ...option, icon: rematchIcons[option.id],
+      selected: option.label === rematch.savedChoice, disabled: disabled || !rematch.canChoose,
+    };
+  });
+  function chooseACB(event) { onChoose(event.currentTarget.value); }
 
   return (
-    <section className="controller-ballot controller-rematch" aria-labelledby="controller-rematch-title">
-      <h1 id="controller-rematch-title">Play again?</h1>
-      <StatusMessage kind="waiting">{status}</StatusMessage>
-      {rematch.error && <StatusMessage kind="error">{rematch.error}</StatusMessage>}
-      {/* Above the choices, or the points for the last round would be off the screen. */}
-      {pointsCard}
-      <VoteOptions choices={rematch.options} waiting={rematch.waiting} waitingTitle="Still deciding"
-        savedMode={rematch.savedChoice} canVote={rematch.canChoose && !reconnecting} onVote={onChoose}
-        voterId={voterId} team={team} />
-    </section>
+    <ControllerChoice heading={scoreHeading(matchScore)} line="Play again?" options={options} team={team} voterId={voterId}
+      status={status} error={error ?? rematch.error} aside={pointsCard} onPick={chooseACB} />
   );
 }
 
-function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, busy, reconnecting, hostAway, error,
-  rematchStatus, playerId, onPickSide }) {
+function ControllerSeats({ team, openSeats, roster, matchFormat, busy, disabled, error, playerId, onPickSide }) {
   const drag = useRef(null);
   const skipClick = useRef(false);
-  const disconnected = reconnecting || hostAway;
 
   function startSlideACB(event) {
     skipClick.current = false;
@@ -201,84 +193,56 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
     if (event.detail === 0 || !skipClick.current) onPickSide(event.currentTarget.value);
   }
 
-  const heading = team ? "You're in!" : "Pick a side";
-  const detail = matchFormat && `Best of ${matchFormat.bestOf}, first to ${matchFormat.winsNeeded} wins`;
   const missing = openSeats.a + openSeats.b;
-  let summary = "Tap a team to join it.";
-  if (team && missing === 0) summary = "Everyone's in. The host starts the match on the TV.";
+  let status = "Tap a team to join it.";
+  if (team && missing === 0) status = "Everyone's in. The host starts the match on the TV.";
   if (team && missing > 0) {
     const teamName = openSeats.a && openSeats.b ? "" : ` on Team ${openSeats.a ? "A" : "B"}`;
-    summary = `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}${teamName}…`;
+    status = `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}${teamName}…`;
   }
+  if (busy) status = busy === "leave" ? "Leaving room…" : "Picking side…";
 
-  const options = seatingOpen ? teams.map(function sideCB(side) {
+  const options = teams.map(function sideCB(side) {
     const selected = team === side;
     const seats = openSeats[side];
-    const label = "Team " + side.toUpperCase();
     const names = roster[side].map(function nameCB(player) { return player.id === playerId ? "You" : player.name; });
     const full = seats === 0 && !selected;
-    const detail = seats ? seats + (seats === 1 ? " open seat" : " open seats") : "Full";
+    const note = seats ? seats + (seats === 1 ? " open seat" : " open seats") : "Full";
     return {
-      id: side, label, detail, selected, full, team: side,
-      disabled: disconnected || Boolean(busy) || full,
-      description: [...names, detail].join(", "),
+      id: side, label: "Team " + side.toUpperCase(), note, selected, full,
+      disabled: disabled || Boolean(busy) || full,
+      description: [...names, note].join(", "),
       content: <ControllerSeatSnake team={side} names={names} />,
     };
-  }) : [];
+  });
+  const leaveTeam = team && (
+    <button type="button" value="center" className="button button-text"
+      disabled={disabled || Boolean(busy)} onClick={pickACB}>Leave the team</button>
+  );
 
   return (
-    <ControllerChoice heading={heading} detail={detail} options={options} onPick={pickACB}
-      slideHandlers={{ onPointerDown: startSlideACB, onPointerUp: finishSlideACB, onPointerCancel: cancelSlideACB }}>
-      {hostAway && <StatusMessage kind="waiting">TV disconnected. Stay here to reconnect.</StatusMessage>}
-      {!hostAway && reconnecting && <StatusMessage kind="waiting">Reconnecting… Your seat is saved.</StatusMessage>}
-      {busy && !disconnected && <StatusMessage>{busy === "leave" ? "Leaving room…" : "Picking side…"}</StatusMessage>}
-      {rematchStatus && <StatusMessage kind="waiting">{rematchStatus}</StatusMessage>}
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {!seatingOpen && <StatusMessage kind="waiting">A round is underway. Pick a team when seating opens again.</StatusMessage>}
-      {seatingOpen && !disconnected && !busy && !rematchStatus && !error && (
-        <p className="controller-choice-summary" role="status">{summary}</p>
-      )}
-      {seatingOpen && team && (
-        <button type="button" value="center" className="button button-text"
-          disabled={disconnected || Boolean(busy)} onClick={pickACB}>Leave the team</button>
-      )}
-    </ControllerChoice>
+    <ControllerChoice heading={team ? "You're in!" : "Pick a side"}
+      line={matchFormat && `Best of ${matchFormat.bestOf}, first to ${matchFormat.winsNeeded} wins`}
+      options={options} status={status} error={error} action={leaveTeam} onPick={pickACB}
+      slideHandlers={{ onPointerDown: startSlideACB, onPointerUp: finishSlideACB, onPointerCancel: cancelSlideACB }} />
   );
 }
 
-function ControllerRoundBreak({ round, countdown, reconnecting, error, pointsCard, onReady }) {
-  const title = round.ready ? "Ready" : "Waiting for the next round";
-  let detail = "Watch the TV for the scoreboard.";
-  if (reconnecting) detail = "Reconnecting to the TV…";
-  else if (round.phase === "results" && round.ready) detail = "Waiting for the other players.";
-  else if (round.phase === "results") detail = "Press Ready when you’re set for the next round.";
-  else if (round.mode && round.ready) detail = "Steer at Go.";
-  else if (round.mode) detail = "Getting your controller ready…";
+// After a round: one button that fills the screen. It works with the phone upright and sideways.
+function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onReady }) {
+  let status = "The next vote opens when everyone is ready.";
+  if (round.ready) status = round.waiting ? "Waiting for " + round.waiting + "…" : "Everyone is ready. Look at the TV.";
+  if (leaving) status = "Leaving room…";
   function readyACB() { onReady(true); }
 
   return (
-    <section className="controller-ballot controller-round-break" data-round-state={round.ready ? "ready" : "waiting"}
-      aria-labelledby="controller-round-break-title">
-      <div className="controller-round-copy" role="status">
-        <h1 id="controller-round-break-title">{title}</h1>
-        {round.mode && <p className="controller-round-mode">Next mode <strong>{round.mode}</strong></p>}
-        <p>{detail}</p>
-      </div>
-      {pointsCard}
-      {round.phase === "countdown" && countdown && (
-        <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
-      )}
-      <p className="controller-round-turn">
-        <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
-        <span>Turn your phone sideways</span>
-      </p>
-      {error && <StatusMessage kind="error">{error}</StatusMessage>}
-      {round.phase === "results" && !round.ready && !reconnecting && (
-        <div className="controller-landscape controller-round-entry">
-          <button className="button" type="button" onClick={readyACB}>Ready</button>
-        </div>
-      )}
-    </section>
+    <ControllerChoice heading={"Round " + round.number + " is over"} line="The score is on the TV." aside={pointsCard}
+      status={status} error={error}>
+      <button className="controller-ready" type="button" data-ready={round.ready} disabled={disabled || round.ready} onClick={readyACB}>
+        <span className="icon" translate="no" aria-hidden="true">{round.ready ? "check" : "thumb_up"}</span>
+        {round.ready ? "You're ready" : "I'm ready"}
+      </button>
+    </ControllerChoice>
   );
 }
 
@@ -629,28 +593,30 @@ export function ControllerView({
 
   if (live && team && rematch && !practicing) {
     return roomController(
-      <ControllerRematch rematch={rematch} team={team} voterId={voterId} hostStatus={rematchStatus}
-        reconnecting={reconnecting || hostAway} pointsCard={pointsCard} onChoose={onChooseRematch} />,
+      <ControllerRematch rematch={rematch} matchScore={matchScore} team={team} voterId={voterId} hostStatus={rematchStatus}
+        leaving={leaving} disabled={connectionPaused} error={error} pointsCard={pointsCard} onChoose={onChooseRematch} />,
     );
   }
 
   if (live && (!team || (seatingOpen && !practicing))) {
     return roomController(
-      <ControllerSeats team={team} openSeats={openSeats} roster={roster} seatingOpen={seatingOpen} matchFormat={matchFormat}
-        busy={leaving ? "leave" : changingSide} reconnecting={reconnecting} hostAway={hostAway} error={error}
-        rematchStatus={rematchStatus} playerId={voterId} onPickSide={onPickSide} />,
+      <ControllerSeats team={team} openSeats={openSeats} roster={roster} matchFormat={matchFormat}
+        busy={leaving ? "leave" : changingSide} disabled={connectionPaused} error={error}
+        playerId={voterId} onPickSide={onPickSide} />,
     );
   }
 
   if (ballot) {
-    return roomController(<ControllerBallot ballot={ballot} round={betweenRounds} voterId={voterId} team={team}
-      reconnecting={reconnecting || hostAway} onVote={onVote} />);
+    return roomController(
+      <ControllerBallot ballot={ballot} voterId={voterId} team={team} leaving={leaving} disabled={connectionPaused}
+        error={error} onVote={onVote} />,
+    );
   }
 
-  if (betweenRounds) {
+  if (betweenRounds?.phase === "results") {
     return roomController(
-      <ControllerRoundBreak round={betweenRounds} countdown={countdown}
-        reconnecting={reconnecting || hostAway} error={error} pointsCard={pointsCard} onReady={onReady} />,
+      <ControllerRoundOver round={betweenRounds} leaving={leaving} disabled={connectionPaused} error={error}
+        pointsCard={pointsCard} onReady={onReady} />,
     );
   }
 

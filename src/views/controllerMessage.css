@@ -88,6 +88,6 @@
 
   .controller-message-copy { max-inline-size: 28ch; }
   .controller-message h1 { font-size: var(--text-title); }
-  .controller-message p strong { display: inline; }
+  .controller-message p strong { display: inline-block; }
   .controller-message-actions { justify-items: center; }
 }

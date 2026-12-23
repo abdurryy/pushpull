@@ -41,6 +41,9 @@ function morePlayers(count) {
   return count + (count === 1 ? " more player" : " more players");
 }
 
+// "Max, Bo and Kim", for every line that says who the room is waiting for.
+function nameList(names) { return new Intl.ListFormat("en-GB").format(names); }
+
 // Most recent lobby events kept for the TV's sounds. The View plays each new id once, so a short list is enough.
 const LOBBY_EVENT_LIMIT = 8;
 
@@ -264,7 +267,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         .map(player => player.name);
       if (!waiting.length) return null;
       // The names as a list, and the sentence the TV shows under the ready count (#633).
-      const names = new Intl.ListFormat("en").format(waiting);
+      const names = nameList(waiting);
       return { names, text: "Waiting for " + names + " to press Ready." };
     },
 
@@ -374,6 +377,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         ...display,
         bestOf: this.votedRound.bestOf,
+        waitingNames: nameList(display.waiting.map(function nameCB(player) { return player.name; })),
         savedMode: display.choices.find(option => option.id === this.playerVote)?.label,
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
         counting: phase === "resolving",
@@ -545,7 +549,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get rematchWaitingNames() {
       const names = (this.rematchDisplay?.waiting ?? []).map(function nameCB(player) { return player.name; });
-      return new Intl.ListFormat("en").format(names);
+      return nameList(names);
     },
 
     // Nobody has voted yet ("none"), someone has ("voting"), or everyone in a seat has ("done").
