@@ -19,7 +19,7 @@ const HOW_TO = {
 };
 
 // True while the player asks for reduced motion, and follows the setting if it changes.
-function useReducedMotion() {
+export function useReducedMotion() {
   const [reduced, setReduced] = useState(function readMotionACB() { return window.matchMedia(REDUCED_MOTION).matches; });
   useEffect(function followMotionACB() {
     const media = window.matchMedia(REDUCED_MOTION);
@@ -31,7 +31,7 @@ function useReducedMotion() {
 }
 
 // With reduced motion the board shows one still picture of the ability, which stays (boardPainter.js, "hold").
-function holdEffectsCB(effect) {
+export function holdEffectsCB(effect) {
   return { ...effect, hold: true };
 }
 
