@@ -1,6 +1,5 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
 import { chooseBallotModes } from "./ballot.js";
-import { checkpointChaseActions } from "./checkpointChaseActions.js";
 import {
   createHotAppleRound, HOT_APPLE_IDLE_TICKS, HOT_APPLE_SECONDS, stepHotAppleRound, timeOutHotAppleRound,
 } from "./hotAppleRules.js";
@@ -12,7 +11,7 @@ import {
 } from "./doubleSnakeRules.js";
 import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
-import { APPLE_ABILITIES } from "./teamAbilities.js";
+import { APPLE_ABILITIES, CHECKPOINT_ABILITIES } from "./teamAbilities.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase, switcherooSteering } from "./switcherooRules.js";
@@ -145,7 +144,7 @@ const checkpointChase = {
     return stepCheckpointRound(round, inputs, actions, wallRespawn);
   },
   timeout: timeOutCheckpointRound,
-  actions: checkpointChaseActions,
+  actions: CHECKPOINT_ABILITIES,
   checkpointGoal: CHECKPOINT_COUNT,
   // The board's checkpoint symbols, with their labels and which one is next (#148).
   checkpointMarkers,

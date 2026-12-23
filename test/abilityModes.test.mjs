@@ -34,7 +34,7 @@ function collectedByA(round) {
 }
 
 test("every playable mode offers exactly Dash and Hook, or Dash and Reach in Checkpoint Chase", () => {
-  for (const mode of listRoundModes({ includePilots: true }).filter(mode => mode.id !== "checkpoint-chase")) {
+  for (const mode of listRoundModes({ includePilots: true })) {
     const expected = mode.id === "checkpoint-chase" ? ["dash", "reach"] : ["dash", "hook"];
     assert.deepEqual(mode.actions.map(action => action.id), expected, mode.id);
     assert.deepEqual(mode.actions.map(action => action.icon), expected.map(id => ({ dash: "rocket_launch", hook: "phishing", reach: "front_hand" })[id]), mode.id);

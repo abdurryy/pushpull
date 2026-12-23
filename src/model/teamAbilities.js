@@ -1,7 +1,11 @@
 // Game model: the two abilities every team has (#656). Dash in every mode, then Hook in the apple modes
 // or Reach in Checkpoint Chase. Each confirm runs on the board at the start of the tick.
-import { COLUMNS, ROWS, directions } from "./doubleSnakeRules.js";
+import { COLUMNS, ROWS, directions, nextSnakeMove } from "./doubleSnakeRules.js";
+import { nextCheckpoint } from "./checkpointChaseRules.js";
 import { hasCell, sameCell } from "./luckyBoxRules.js";
+
+// Left and right of the way the snake is going.
+const SIDEWAYS = { up: ["left", "right"], down: ["left", "right"], left: ["up", "down"], right: ["up", "down"] };
 
 // Hook reaches this far: an apple one cell ahead needs no Hook, the snake just eats it.
 const HOOK_MIN_CELLS = 2;
@@ -79,6 +83,33 @@ function sameApple(first, second) {
   return sameCell(first.apple, second.apple);
 }
 
+// Reach: both keep steering together, and after this move the team's next checkpoint is right beside the head,
+// on its left or right. Driving onto the flag is a normal pickup, so Reach waits for that instead.
+function confirmReach({ round, team, inputs }) {
+  const snake = round[team];
+  const direction = agreedDirection(inputs);
+  const flag = nextCheckpoint(round, team);
+  if (!direction || snake.frozenTicks || !flag) return null;
+  const move = nextSnakeMove(snake, direction);
+  if (!move || sameCell(move.head, flag)) return null;
+  const side = SIDEWAYS[direction].find(function flagBesideCB(name) { return sameCell(cellAhead(move.head, name, 1), flag); });
+  return side ? { ...move.head, direction, side, target: flag } : null;
+}
+
+// The glove grabs at the side the flag is on, or the first side when the flag is straight ahead or behind.
+function missedReach({ round, team, inputs }) {
+  const snake = round[team];
+  if (snake.frozenTicks) return { reason: "frozen" };
+  const direction = agreedDirection(inputs);
+  if (!direction) return { reason: "aim-together" };
+  const head = cellAhead(snake.body[0], direction, 1);
+  const flag = nextCheckpoint(round, team) ?? head;
+  const [first, second] = SIDEWAYS[direction];
+  const step = directions[second];
+  const side = (flag.x - head.x) * step.x + (flag.y - head.y) * step.y > 0 ? second : first;
+  return { reason: "no-flag", side, target: cellAhead(head, side, 1) };
+}
+
 // "call" is what the pair agrees on, on the TV and the phones. "when" finishes the sentence on the TV rules card (#104).
 export const DASH = {
   id: "dash", label: "Dash", icon: "rocket_launch", call: "Move one extra tile",
@@ -89,5 +120,11 @@ export const HOOK = {
   when: "when it is two to five cells ahead.", confirm: confirmHook, miss: missedHook, contests: sameApple,
 };
 
-// The same two buttons, in the same order, in every apple mode.
+export const REACH = {
+  id: "reach", label: "Reach", icon: "front_hand", call: "Collect the next flag beside you",
+  when: "when it is right beside your head.", confirm: confirmReach, miss: missedReach,
+};
+
+// The same two buttons, in the same order, in every apple mode. Checkpoint Chase has no apples, so Reach replaces Hook.
 export const APPLE_ABILITIES = [DASH, HOOK];
+export const CHECKPOINT_ABILITIES = [DASH, REACH];
