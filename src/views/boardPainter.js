@@ -1721,14 +1721,31 @@ function paintBonkWord(frame, crash, crashes) {
   context.restore();
 }
 
-// 3. Yourself: a speech bubble with "?!" pops up beside the head. Near an edge it switches to the other side.
+// The bubble's corner beside the head, up and left first. It picks the corner that covers the fewest snake
+// cells and stays on the board, so it never hides the loop the snake just closed.
+const BUBBLE_SIDES = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: -1, y: 1 }, { x: 1, y: 1 }];
+
+function bubbleSide(board, crash) {
+  const taken = [...crash.body, ...board.snakes.flatMap(function bodyCB(snake) { return snake.body; })];
+  function costCB(side) {
+    // The bubble covers about two cells beside the head, one row up or down.
+    const cells = [{ x: crash.x + side.x, y: crash.y + side.y }, { x: crash.x + side.x * 2, y: crash.y + side.y }];
+    return cells.reduce(function addCostCB(cost, cell) {
+      const offBoard = cell.x < 0 || cell.x >= board.columns || cell.y < 0 || cell.y >= board.rows;
+      const onSnake = taken.some(function sameCellCB(part) { return part.x === cell.x && part.y === cell.y; });
+      return cost + (offBoard ? 2 : 0) + (onSnake ? 1 : 0);
+    }, 0);
+  }
+  return BUBBLE_SIDES.reduce(function bestCB(best, side) { return costCB(side) < costCB(best) ? side : best; });
+}
+
+// 3. Yourself: a speech bubble with "?!" pops up beside the head, on the side with room.
 function paintOops(frame, board, crash) {
   const { context, cell, palette } = frame;
   const pop = crash.still ? 1 : popIn(clamp((crash.age - 40) / 170));
   if (pop <= 0) return;
   const head = toPixels(frame, crash);
-  const x = crash.x < 3 ? 1 : -1;
-  const y = crash.y < 2 ? 1 : -1;
+  const { x, y } = bubbleSide(board, crash);
   context.save();
   context.translate(head.x + x * cell * 0.45, head.y + y * cell * 0.1);
   context.scale(pop * cell, pop * cell);
