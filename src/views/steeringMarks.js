@@ -14,6 +14,10 @@ export const steeringMark = {
   seatOffset: 0.57,   // teammates steering the same way: the lower hat never covers the upper face
 };
 
+// Where the head sits in the snake drawing (snakeArt.jsx, 100 units wide): its circle, and the crop that holds
+// the tallest and widest hats above it. The badge's circle is drawn at the size of this head circle.
+export const faceArt = { x: 50, y: 74, radius: 34, view: { x: 0, y: -2, width: 100, height: 112 } };
+
 const nearby = [];
 for (let y = -10; y <= 10; y += 1) {
   for (let x = -10; x <= 10; x += 1) nearby.push({ x: x / 4, y: y / 4 });

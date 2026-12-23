@@ -3,7 +3,7 @@
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
 import { APPLE_ART, CRATE_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
-import { placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
+import { faceArt, placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
 
 const pickupPaths = new WeakMap();
 const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -1441,15 +1441,38 @@ function paintPlainInputs(frame, snake, directions) {
   context.globalAlpha = 1;
 }
 
-function paintSteeringMark(frame, team, mark, head) {
+// The player's own face on the team-coloured head (#678). Like the round profile picture, it shows the circle and
+// everything above the circle's middle, so the hat sticks out on top and a beard stops at the chin.
+function paintFace(frame, face, badge) {
+  const { context, cell } = frame;
+  const { view } = faceArt;
+  const scale = cell * steeringMark.radius / faceArt.radius;
+  context.save();
+  context.beginPath();
+  context.arc(badge.x, badge.y, cell * steeringMark.radius, 0, Math.PI * 2);
+  context.rect(badge.x - cell, badge.y - cell, cell * 2, cell);
+  context.clip();
+  context.drawImage(face, badge.x + (view.x - faceArt.x) * scale, badge.y + (view.y - faceArt.y) * scale,
+    view.width * scale, view.height * scale);
+  context.restore();
+}
+
+function paintInitials(frame, team, mark) {
   const { context, cell, palette } = frame;
-  const { badge, chevron, step } = mark;
-  circle(context, badge.x, badge.y, cell * steeringMark.radius, palette.team[team]);
   context.font = palette.bold + " " + cell * steeringMark.font + "px " + palette.numbers;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = palette.teamInk[team];
-  context.fillText(mark.initials, badge.x, badge.y, cell * steeringMark.radius * 1.8);
+  context.fillText(mark.initials, mark.badge.x, mark.badge.y, cell * steeringMark.radius * 1.8);
+}
+
+function paintSteeringMark(frame, team, mark, head) {
+  const { context, cell, palette } = frame;
+  const { badge, chevron, step } = mark;
+  circle(context, badge.x, badge.y, cell * steeringMark.radius, palette.team[team]);
+  // Until the face's image has loaded, and for players without a snake, the initials show instead.
+  if (mark.face?.complete && mark.face.naturalWidth > 0) paintFace(frame, mark.face, badge);
+  else paintInitials(frame, team, mark);
 
   const side = { x: -step.y, y: step.x };
   const depth = cell * steeringMark.depth / 2;
@@ -1492,7 +1515,7 @@ function steeringObstacles(frame, board, snakes) {
   return occupied;
 }
 
-// The acting team's initials hide while its ability effect plays, so they don't cover the lane.
+// The acting team's badges hide while its ability effect plays, so they don't cover the lane.
 function paintSteering(frame, board, snakes, effects) {
   if (!snakes.some(snake => board.inputs[snake.team]?.some(direction => DIRECTIONS[direction])) && !board.flipCues?.length) return;
   const { context, cell } = frame;
