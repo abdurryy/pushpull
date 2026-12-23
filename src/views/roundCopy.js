@@ -12,6 +12,25 @@ export function appleHoldLabel(hold) {
   return "Team " + hold.team.toUpperCase() + " holds the apple";
 }
 
+const dropReasons = {
+  crash: "Crashed",
+  idle: "Stopped",
+  exit: "Left the target",
+  miss: "Missed the target",
+};
+
+export function appleTargetLabel(hold) {
+  if (hold?.target) {
+    const { quarter, movesLeft, reached } = hold.target;
+    const name = quarter[0].toUpperCase() + quarter.slice(1).replace("-", " ");
+    const instruction = reached ? "Stay inside" : movesLeft + (movesLeft === 1 ? " move left" : " moves left");
+    return name + " · " + instruction;
+  }
+  if (hold?.waitingForApple) return "Waiting for a free cell";
+  if (hold?.lastDrop) return dropReasons[hold.lastDrop.reason] + " · Apple dropped";
+  return null;
+}
+
 // A team's total hold time in Hot Apple. Tenths, so two close totals never look the same.
 export function heldText(seconds) {
   return "Held " + seconds.toFixed(1) + "s";

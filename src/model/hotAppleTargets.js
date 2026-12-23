@@ -12,6 +12,18 @@ export function hotAppleQuarter({ x, y }) {
   return row + "-" + column;
 }
 
+export function hotAppleQuarterArea(quarter) {
+  const [row, column] = quarter.split("-");
+  const middleX = Math.floor(COLUMNS / 2);
+  const middleY = Math.floor(ROWS / 2);
+  return {
+    left: column === "left" ? 0 : middleX,
+    right: column === "left" ? middleX - 1 : COLUMNS - 1,
+    top: row === "top" ? 0 : middleY,
+    bottom: row === "top" ? middleY - 1 : ROWS - 1,
+  };
+}
+
 function cellKey({ x, y }) { return y * COLUMNS + x; }
 
 // Count shortest paths on this board snapshot. Body cells, including the neck, are blocked.

@@ -28,6 +28,7 @@ export function createHotAppleRound(score = { a: 0, b: 0 }, random = Math.random
     carrier: null,
     target: null,
     dropPending: null,
+    lastDrop: null,
     holds: { a: 0, b: 0 },
     idleTicks: 0,
     outcome: null,
@@ -91,9 +92,12 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
   const crashed = carrier && movement.crashed[carrier];
   const target = carrier && !crashed
     ? advanceHotAppleTarget(round.target, movement[carrier].snake.body[0], movement[carrier].moved) : null;
-  const drops = carrier && (crashed || idleTicks >= HOT_APPLE_IDLE_TICKS || (round.target && !target));
+  let dropReason = null;
+  if (crashed) dropReason = "crash";
+  else if (carrier && idleTicks >= HOT_APPLE_IDLE_TICKS) dropReason = "idle";
+  else if (carrier && round.target && !target) dropReason = round.target.reached ? "exit" : "miss";
   // On a crash use the last valid head. On an exit use the cell it actually reached.
-  const dropOrigin = drops ? (crashed ? round[carrier] : movement[carrier].snake).body[0] : null;
+  const dropOrigin = dropReason ? (crashed ? round[carrier] : movement[carrier].snake).body[0] : null;
   const walls = wallRespawn ? TEAMS.filter(team =>
     movement.crashed[team] && crashCause(movement[team], movement[otherTeam(team)]) === "wall") : [];
   const next = applyMovement(round, movement, dropOrigin, walls);
@@ -106,7 +110,7 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
 
   // The drop stays neutral for this tick and only a wall crash clears a team's hold total.
   if (dropOrigin) {
-    return placeWaitingSnakes(placeDroppedApple(next, dropOrigin, random));
+    return placeWaitingSnakes(placeDroppedApple({ ...next, lastDrop: { team: carrier, reason: dropReason } }, dropOrigin, random));
   }
   if (round.dropPending) {
     return placeWaitingSnakes(placeDroppedApple(next, round.dropPending, random));
@@ -117,7 +121,7 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
       return round.apple && movement[team].moved && !movement.crashed[team] && sameCell(next[team].body[0], round.apple);
     });
     if (collector) {
-      const carried = placeWaitingSnakes({ ...next, apple: null, carrier: collector });
+      const carried = placeWaitingSnakes({ ...next, apple: null, carrier: collector, lastDrop: null });
       return { ...carried, target: chooseHotAppleTarget(carried, carried[collector].body[0], random) };
     }
     return placeWaitingSnakes(driftApple(next, wind, tick));

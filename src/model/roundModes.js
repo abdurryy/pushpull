@@ -184,7 +184,7 @@ const checkpointChase = {
 const hotApple = {
   id: HOT_APPLE,
   label: "Hot Apple",
-  rule: "Grab the apple and keep moving. Crash or stand still and you drop it.",
+  rule: "Carry the apple to the marked quarter. Keep moving inside it to hold on.",
   goal: "Hold the apple longer in total than the other team before time runs out.",
   columns: COLUMNS,
   rows: ROWS,

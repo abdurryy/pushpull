@@ -859,6 +859,30 @@ function paintWalls(frame, board) {
   context.restore();
 }
 
+// Dashed edges and hatching mark the goal even without team colours or animation.
+function paintAppleTarget(frame, hold) {
+  if (!hold?.target?.area || !hold.team) return;
+  const { context, cell, palette } = frame;
+  const [x, y, width, height] = wallRectangle(hold.target.area, cell);
+  context.save();
+  context.beginPath();
+  context.rect(x, y, width, height);
+  context.clip();
+  context.fillStyle = palette.teamSoft[hold.team];
+  context.globalAlpha = 0.6;
+  context.fillRect(x, y, width, height);
+  context.strokeStyle = palette.ink;
+  context.globalAlpha = 0.22;
+  context.lineWidth = cell * 0.045;
+  paintHatch(frame, 1, cell * 0.65);
+  context.globalAlpha = 1;
+  context.lineWidth = cell * 0.075;
+  context.setLineDash(hold.target.reached ? [] : [cell * 0.36, cell * 0.22]);
+  const inset = context.lineWidth / 2;
+  context.strokeRect(x + inset, y + inset, width - inset * 2, height - inset * 2);
+  context.restore();
+}
+
 function paintFloor(frame, board) {
   const { context, cell, palette } = frame;
   context.fillStyle = palette.board;
@@ -1538,6 +1562,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   if (board.weather?.wind) paintWind(frame, board.weather.wind, weatherInk);
   context.restore();
   paintWalls(frame, board);
+  paintAppleTarget(frame, board.appleHold);
   paintRainCues(frame, board.weatherCues, snakes);
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);

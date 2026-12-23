@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COLUMNS, ROWS } from "../src/model/boardGrid.js";
-import { chooseHotAppleTarget, farthestAppleCell, hotAppleQuarter } from "../src/model/hotAppleTargets.js";
+import { chooseHotAppleTarget, farthestAppleCell, hotAppleQuarter, hotAppleQuarterArea } from "../src/model/hotAppleTargets.js";
 
 const middleColumn = Math.floor(COLUMNS / 2);
 const middleRow = Math.floor(ROWS / 2);
@@ -13,6 +13,19 @@ test("the centre seams split the board into four distinct quarters", () => {
   assert.equal(hotAppleQuarter({ x: middleColumn, y: middleRow - 1 }), "top-right");
   assert.equal(hotAppleQuarter({ x: middleColumn - 1, y: middleRow }), "bottom-left");
   assert.equal(hotAppleQuarter({ x: middleColumn, y: middleRow }), "bottom-right");
+});
+
+test("the painted bounds contain exactly the model cells in each quarter", () => {
+  const quarters = ["top-left", "top-right", "bottom-left", "bottom-right"];
+  for (let y = 0; y < ROWS; y += 1) {
+    for (let x = 0; x < COLUMNS; x += 1) {
+      const covered = quarters.filter(quarter => {
+        const { left, right, top, bottom } = hotAppleQuarterArea(quarter);
+        return x >= left && x <= right && y >= top && y <= bottom;
+      });
+      assert.deepEqual(covered, [hotAppleQuarter({ x, y })]);
+    }
+  }
 });
 
 test("every other quarter can be selected for either team", () => {
