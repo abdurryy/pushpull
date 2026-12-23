@@ -370,6 +370,27 @@ async function checkLeaderboard(browser, url, captures) {
   }
   const leaderboard = first.getByRole("region", { name: "Leaderboard" });
   await leaderboard.screenshot({ path: join(captures, "profile-leaderboard.png") });
+  await checkRoundPoints(first);
+}
+
+// #680: a round opens its points in a modal. The cross, Escape and a tap outside close it, and focus goes back.
+async function checkRoundPoints(phone) {
+  const round = phone.getByRole("button", { name: "525 points in Double Snake, see why" }).first();
+  const modal = phone.getByRole("dialog", { name: "Double Snake" });
+  await round.focus();
+  for (const close of [
+    () => modal.getByRole("button", { name: "Close" }).tap(),
+    () => phone.keyboard.press("Escape"),
+    () => phone.touchscreen.tap(195, 20),
+  ]) {
+    await phone.keyboard.press("Enter");
+    await modal.getByText("Your team never scored, so you get half.").waitFor();
+    const parts = await modal.locator(".points-amount strong").allInnerTexts();
+    assert.equal(parts.reduce(function addCB(sum, points) { return sum + Number(points); }, 0), 525);
+    await close();
+    await modal.waitFor({ state: "hidden" });
+    assert.equal(await round.evaluate(button => button === document.activeElement), true);
+  }
 }
 
 process.env.VITE_USE_FIREBASE_EMULATORS = "true";

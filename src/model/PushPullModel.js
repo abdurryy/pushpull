@@ -1,7 +1,7 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
-import { ROUNDS_FOR_SCORE, averagePoints, scoreRounds } from "./playerScore.js";
+import { ROUNDS_FOR_SCORE, averagePoints, roundPoints, scoreRounds } from "./playerScore.js";
 import { pickTitles } from "./playerTitles.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode, roundModeLabel } from "./roundModes.js";
@@ -262,7 +262,7 @@ export const model = {
     return stats;
   },
 
-  // The latest games first, with the mode's name and the result from this player's side.
+  // The latest games first, with the mode's name, the result from this player's side and their points (#680).
   get recentMatches() {
     function newestFirstCB(first, second) { return second.finishedAt - first.finishedAt; }
     function describeCB(match) {
@@ -271,6 +271,7 @@ export const model = {
         ...match,
         modeLabel: roundModeLabel(getRoundMode(match.modeId)),
         result: match.outcome === "tie" ? "tie" : lostOrWon,
+        points: roundPoints(match),
       };
     }
     return this.matchHistory.slice().sort(newestFirstCB).slice(0, RECENT_MATCHES).map(describeCB);

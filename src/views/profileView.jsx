@@ -1,9 +1,13 @@
 // View: the leaderboard as one long snake, the player's place on it, their games, their controller settings and signing out.
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FaceButton } from "./faceButton.jsx";
 import { LoginView } from "./loginView.jsx";
+import { resultText } from "./pointsCopy.js";
+import { PointsChart } from "./pointsList.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { rankDetail, rankTitle } from "./rankCopy.js";
+import { RoundPoints } from "./roundPoints.jsx";
 import { SlowSaveStatus } from "./slowSaveStatus.jsx";
 import { PaleSnake, SnakeFollower, SnakeLeaderboard } from "./snakeLeaderboard.jsx";
 import { SnakePortrait } from "./snakePortrait.jsx";
@@ -11,10 +15,12 @@ import { StatusMessage } from "./statusMessage.jsx";
 import "./boardBackdrop.css";
 import "./profileView.css";
 
-const RESULT_LABELS = { win: "Won", loss: "Lost", tie: "Tied" };
 const DIZZY_SNAKE = { eyes: { id: "dizzy", color: "ink" }, mouth: { id: "grumpy", color: "ink" } };
 
 export function ProfileView(props) {
+  // The round whose points are open in the modal.
+  const [openRoundId, setOpenRoundId] = useState(null);
+  const openGame = props.games.recent.find(function isOpenCB({ id }) { return id === openRoundId; });
   // "unsaved" still has every game on screen, only the newest one isn't in Firebase yet.
   const historyLoaded = props.games.status === "loaded" || props.games.status === "unsaved";
   const profileLoaded = props.profile.loadStatus === "loaded";
@@ -101,19 +107,27 @@ export function ProfileView(props) {
     );
   }
 
+  function closeRoundACB() { setOpenRoundId(null); }
+
+  // A round from before the points existed has no button.
   function renderGameCB(game) {
-    // The no-break space keeps "23 Dec" together on a narrow phone.
-    const date = new Date(game.finishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0");
-    const apples = game.teamApples + (game.teamApples === 1 ? " apple" : " apples");
+    const { points } = game;
     const team = game.team.toUpperCase();
+    function openRoundACB() { setOpenRoundId(game.id); }
     return (
       <li className="profile-game" key={game.id}>
-        <span className="profile-game-team" data-team={game.team} aria-hidden="true">{team}</span>
+        <span className="team-square" data-team={game.team} aria-hidden="true">{team}</span>
         <div>
           <p className="profile-game-mode">{game.modeLabel}</p>
-          <p className="profile-hint">{"Team " + team + ", " + apples + ", " + date}</p>
+          <p className="profile-hint"><span className="visually-hidden">Team {team}, </span>{resultText(game)}</p>
         </div>
-        <p className="profile-game-result">{RESULT_LABELS[game.result]}</p>
+        {points && (
+          <button className="button button-secondary profile-game-points" type="button" onClick={openRoundACB}
+            aria-label={points.total + " points in " + game.modeLabel + ", see why"}>
+            <PointsChart points={points} parts={props.score.parts} />
+            {points.total}
+          </button>
+        )}
       </li>
     );
   }
@@ -132,6 +146,7 @@ export function ProfileView(props) {
           {renderStat("Apples", stats.apples)}
           {renderStat("Cancels", stats.cancels)}
         </dl>
+        {recent.some(function hasPointsCB({ points }) { return points; }) && <p>Tap a round to see how you got your points.</p>}
         <ul className="profile-games">{recent.map(renderGameCB)}</ul>
         {status === "unsaved" && (
           <StatusMessage kind="error" onRetry={props.onRetryHistory}>Couldn't save your latest game.</StatusMessage>
@@ -215,6 +230,9 @@ export function ProfileView(props) {
         </button>
         {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
       </div>
+      {openGame && (
+        <RoundPoints game={openGame} parts={props.score.parts} average={props.score.average} onClose={closeRoundACB} />
+      )}
     </main>
   );
 }

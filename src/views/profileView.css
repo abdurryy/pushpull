@@ -191,31 +191,30 @@
 }
 
 .profile-game {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
 }
 
-.profile-game-team {
-  display: grid;
-  place-items: center;
-  width: calc(var(--space-6) + var(--space-2));
-  aspect-ratio: 1;
-  border-radius: var(--radius);
-  background: var(--color-team-a);
-  color: var(--color-team-a-ink);
-  font-weight: var(--weight-bold);
+.profile-game-mode { font-weight: var(--weight-bold); }
+
+.profile-game .profile-game-points {
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
 }
 
-.profile-game-team[data-team="b"] {
-  background: var(--color-team-b);
-  color: var(--color-team-b-ink);
-}
+/* A tap anywhere on the round opens its points. The button doesn't shrink when pressed, because the area for the
+   tap would shrink with it. */
+.profile-game .profile-game-points:active { transform: none; }
 
-.profile-game-mode,
-.profile-game-result {
-  font-weight: var(--weight-bold);
+.profile-game-points::before {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .profile-settings {

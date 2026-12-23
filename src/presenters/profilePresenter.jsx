@@ -1,5 +1,6 @@
 // Presenter for the profile: passes on the leaderboard, the player's place, games and controller settings, and shares the account controls with the login presenter.
 import { observer } from "mobx-react-lite";
+import { SCORE_PARTS } from "../model/playerScore.js";
 import { snakeFromText } from "../model/snakeParts.js";
 import { ProfileView } from "../views/profileView.jsx";
 import { LoginPresenter } from "./loginPresenter.jsx";
@@ -25,6 +26,7 @@ export const ProfilePresenter = observer(function ProfilePresenter({ model, from
     },
     games: { status: model.matchHistoryStatus, stats: model.matchStats, recent: model.recentMatches },
     leaderboard: { status: model.leaderboardStatus, rows: model.leaderboard.map(toRowCB), ownRank: model.ownRank },
+    score: { parts: SCORE_PARTS, average: model.ownPoints?.total ?? null },
     onRetryLeaderboard: model.retryLeaderboard,
     onChangeSnake: model.openSnakeMaker,
     onChangeHandedness: model.setLeftHanded,
