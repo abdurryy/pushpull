@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { createCheckpointRound, stepCheckpointRound } from "../src/model/checkpointChaseRules.js";
 import { combineSticks } from "../src/model/doubleSnakeRules.js";
 import { createHotAppleRound, stepHotAppleRound } from "../src/model/hotAppleRules.js";
+import { DOUBLE_SNAKE, getRoundMode } from "../src/model/roundModes.js";
+import { REACH } from "../src/model/teamAbilities.js";
 import { PLAYER_COUNTS, countScores, playerCounts, startTeammateStats, teammateStats } from "../src/model/teammateStats.js";
 import { startTeamwork, teamworkEvents } from "../src/model/teamworkEvents.js";
 
@@ -97,13 +99,23 @@ test("a cleared checkpoint is a score, and losing progress in a crash is not", f
   assert.equal(play([{ a: ["right", "right"], before, round: cleared }]).ada.scored, 1);
 });
 
-test("a checkpoint tagged from the next cell counts for both, although the snake stands still", function () {
-  const before = { ...createCheckpointRound(undefined, () => 0.4) };
-  const marker = before.course.a[0];
-  before.a = { heading: "right", body: [{ x: marker.x, y: marker.y + 1 }] };
-  const tagged = stepCheckpointRound(before, ["up", "up", null, null], [{ team: "a", tag: marker }]);
-  const { ada, max } = play([{ a: ["up", "up"], before, round: tagged }]);
-  assert.deepEqual([ada.scored, max.scored], [1, 1]);
+test("a flag taken with Reach counts for both, although the snake drives past it", function () {
+  const before = createCheckpointRound(undefined, () => 0.4);
+  const flag = before.course.a[0];
+  before.a = snakeAt(flag.x - 1, flag.y + 1);
+  const inputs = ["right", "right", null, null];
+  const reach = { ...REACH.confirm({ round: before, team: "a", inputs: ["right", "right"] }), kind: "reach", team: "a" };
+  const { ada, max } = play([{ a: ["right", "right"], before, round: stepCheckpointRound(before, inputs, [reach]) }]);
+  assert.deepEqual([ada.scored, max.scored, ada.teamScores], [1, 1, 1]);
+});
+
+test("an apple eaten with a Dash counts for both, also when the Dash ends in the wall", function () {
+  const mode = getRoundMode(DOUBLE_SNAKE);
+  const before = { ...mode.setup(undefined, () => 0.4), a: { heading: "up", body: [{ x: 5, y: 1 }, { x: 5, y: 2 }, { x: 5, y: 3 }] }, apple: { x: 5, y: 0 } };
+  const round = mode.step(before, { inputs: ["up", "up", null, null], actions: [{ kind: "dash", team: "a" }], random: () => 0.4, wallRespawn: true });
+  assert.deepEqual(round.stepEvents.map(({ kind }) => kind), ["eat", "crash"]);
+  const { ada, max } = play([{ a: ["up", "up"], before, round }]);
+  assert.deepEqual([ada.scored, max.scored, ada.crashes, max.crashes], [1, 1, 1, 1]);
 });
 
 test("in Hot Apple the pickup and reaching the target are scores, and holding on is not", function () {

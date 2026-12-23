@@ -31,13 +31,6 @@ export function countScores(before, round, team) {
   return eaten + cleared + Number(pickedUp) + Number(reachedTarget);
 }
 
-// The snake can score without moving, by tagging a checkpoint. Both teammates have to aim at it for that.
-function steeredRight(stick, before, snake) {
-  const [head, lastHead] = [snake.body[0], before.body[0]];
-  const moved = head?.x !== lastHead?.x || head?.y !== lastHead?.y;
-  return moved ? stick === snake.heading : Boolean(stick);
-}
-
 // A turn is a way neither teammate was steering. It is followed when the teammate picks it soon after.
 function countTurn(player, stick, teammateStick, changed, teammateChanged) {
   if (player.turn && teammateChanged && !changed && teammateStick === player.turn.direction) {
@@ -69,6 +62,8 @@ export function teammateStats(stats, { seats, inputs, taps, before, round, teamw
     // A frozen or crashed snake stops the pulling too, but then nobody fixed it.
     const stoppedPulling = wasPulling && !isPulling && !snake.frozenTicks && !crash;
     const scores = countScores(before, round, team);
+    // A Dash can score and then crash. The snake is then already back at its start, facing another way.
+    const drove = crash ? crash.heading : snake.heading;
 
     players.forEach(function countPlayerCB(player, index) {
       const stick = sticks[index];
@@ -76,7 +71,7 @@ export function teammateStats(stats, { seats, inputs, taps, before, round, teamw
       if (didIt && isPulling && !wasPulling) player.pulls += 1;
       if (didIt && stoppedPulling) player.fixes += 1;
       player.teamScores += scores;
-      if (scores && steeredRight(stick, before[team], snake)) {
+      if (scores && stick === drove) {
         player.scored += scores;
         if (seconds <= LATE_SECONDS) player.lateScores += scores;
       }
