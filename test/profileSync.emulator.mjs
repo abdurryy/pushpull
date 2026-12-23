@@ -297,6 +297,14 @@ async function checkMatchHistory() {
   await eventually(() => reloaded.model.matchHistoryStatus === "loaded" && reloaded.model.matchHistory.length === 2);
   assert.equal(first.model.matchHistoryStatus, "loaded");
 
+  // #680: the counts are whole numbers from 0, each with a known name.
+  const counts = { pulls: 1, fixes: 2, scored: 3, teamScores: 4, landed: 2, wasted: 1, crashes: 0, lateScores: 1, turns: 5, followed: 4 };
+  const counted = { ...row, counts, teammate: "max" };
+  for (const wrong of [{ pulls: -1 }, { pulls: 0.5 }, { pulls: null }, { luck: 3 }]) {
+    await assert.rejects(set(ref(first.db, path + "/" + crypto.randomUUID()), { ...counted, counts: { ...counts, ...wrong } }), /permission.denied/i);
+  }
+  await assert.rejects(set(ref(first.db, path + "/" + crypto.randomUUID()), { ...counted, teammate: 7 }), /permission.denied/i);
+
   // The rules refuse a round from the future, so the model says it isn't saved.
   first.model.addMatch({ ...row, id: crypto.randomUUID(), finishedAt: Date.now() + 60_000 });
   await eventually(() => first.model.matchHistoryStatus === "unsaved");

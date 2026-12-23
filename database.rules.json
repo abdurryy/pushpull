@@ -24,6 +24,11 @@
             "finishedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
             "teamApples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
             "teamCancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+            "teammate": { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "counts": {
+              ".validate": "newData.hasChildren(['pulls', 'fixes', 'scored', 'teamScores', 'landed', 'wasted', 'crashes', 'lateScores', 'turns', 'followed'])",
+              "$count": { ".validate": "$count.matches(/^(pulls|fixes|scored|teamScores|landed|wasted|crashes|lateScores|turns|followed)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 == 0" }
+            },
             "$other": { ".validate": false }
           }
         }
@@ -339,6 +344,12 @@
                 "apples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
                 "cancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
                 "$other": { ".validate": false }
+              }
+            },
+            "players": {
+              "$uid": {
+                ".validate": "newData.hasChildren(['pulls', 'fixes', 'scored', 'teamScores', 'landed', 'wasted', 'crashes', 'lateScores', 'turns', 'followed'])",
+                "$count": { ".validate": "$count.matches(/^(pulls|fixes|scored|teamScores|landed|wasted|crashes|lateScores|turns|followed)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 == 0" }
               }
             },
             "$other": { ".validate": false }

@@ -760,7 +760,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = { ...this.round, score: this.matchSeries.score };
       }
       this.regularScore = this.round.score;
-      const result = sharedRoundResult(this.round.outcome, this.appleCounts, this.teamwork);
+      const result = sharedRoundResult(this.round.outcome, this.appleCounts, this.teamwork, this.playerStats);
       this.remoteRoom?.publishRoundResult?.(this.roundActions.id, result);
       this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner), true);
       if (this.matchSeries?.winner) return;

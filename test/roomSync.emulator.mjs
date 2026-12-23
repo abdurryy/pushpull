@@ -15,6 +15,7 @@ import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, roundVoteChoices, WRAPAROUN
 import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { openVote } from "../src/model/roomVoting.js";
 import { finishedRoundsFor } from "../src/model/matchHistory.js";
+import { playerCounts } from "../src/model/teammateStats.js";
 import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
 
 const apps = [];
@@ -806,6 +807,16 @@ async function checkHostedRematch() {
   const completedId = host.model.liveMatch.activeRoundId;
   game.setMatchLength(1);
   assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, completedId), true);
+  game.tick();
+  // #680: a player's counts are whole numbers from 0, each with a known name.
+  const noScore = { apples: 0, cancellations: 0 };
+  const counts = playerCounts(game.playerStats)[phones[0].session.user.uid];
+  for (const wrong of [{ pulls: -1 }, { pulls: 0.5 }, { pulls: "1" }, { pulls: null }, { luck: 3 }]) {
+    await assert.rejects(set(ref(host.db, "rooms/" + code + "/roundResults/" + completedId), {
+      outcome: "a", finishedAt: serverTimestamp(), teams: { a: noScore, b: noScore },
+      players: { [phones[0].session.user.uid]: { ...counts, ...wrong } },
+    }), /permission.denied/i);
+  }
   runInAction(function bLeadsACB() {
     game.round = { ...game.round, pickups: { a: 0, b: 2 } };
     game.deadline = 0;
@@ -834,6 +845,8 @@ async function checkHostedRematch() {
   const rows = phones.map(phone => finishedRoundsFor(phone.model.room, phone.session.user.uid));
   assert.deepEqual(rows.map(([row]) => [row.modeId, row.team, row.outcome]),
     ["a", "a", "b", "b"].map(team => [ORCHARD_SPRINT, team, "b"]));
+  assert.deepEqual(rows.map(([row]) => row.teammate), [1, 0, 3, 2].map(index => phones[index].session.user.uid));
+  assert.ok(rows.every(([row]) => row.counts.pulls === 0));
   const resultPath = "rooms/" + code + "/roundResults/";
   const result = { outcome: "a", finishedAt: serverTimestamp(), teams: { a: { apples: 1, cancellations: 0 }, b: { apples: 0, cancellations: 0 } } };
   await assert.rejects(set(ref(host.db, resultPath + completedId), result), /permission.denied/i);

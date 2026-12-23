@@ -548,6 +548,7 @@ test("a finished room round shares its outcome, apples and cancels with the phon
     code: "SHRE",
     canStart: true,
     steering: ["left", "right", "up", null],
+    roundActionSeats: { a: ["s1:ada", "s2:max"], b: ["s3:bo", "s4:kim"] },
     publishRoundResult(id, result) { shared.push([id, result]); },
   };
   game.startRound(DOUBLE_SNAKE, null, room, null, "shared-round");
@@ -557,10 +558,16 @@ test("a finished room round shares its outcome, apples and cancels with the phon
   runInAction(function aLeadsACB() { game.appleCounts = { a: 3, b: 1 }; });
   room.steering = ["left", null, null, null];
   finishWithTeamBLead(game);
-  assert.deepEqual(shared, [["shared-round", {
+  assert.equal(shared.length, 1);
+  const [[id, { players, ...result }]] = shared;
+  assert.equal(id, "shared-round");
+  assert.deepEqual(result, {
     outcome: "b",
     teams: { a: { apples: 3, cancellations: 1 }, b: { apples: 1, cancellations: 0 } },
-  }]]);
+  });
+  // The counts belong to the players' accounts, so their phones can find them.
+  assert.deepEqual(Object.keys(players), ["ada", "max", "bo", "kim"]);
+  assert.equal(players.bo.turns, 1);
 });
 
 test("the lobby's match settings follow the host's choice and lock once the match starts", function () {

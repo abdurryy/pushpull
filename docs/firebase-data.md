@@ -14,7 +14,7 @@ Any authenticated user who knows a code can read `rooms/{code}` and its children
 | `seats/{seat}` | `s1` through `s4` map to UIDs. The map starts absent. A claim must match the player's seat in the same write. | Each player claims an unoccupied seat and can release their own along with their player record. |
 | `players/{uid}` | `name` is 1–80 characters, set from the profile display name when claiming the seat, or from the Auth name if the profile is unavailable. An empty name falls back to `Player`. `side` starts at `center` and can be `a` or `b`, at most two on each team. `seat` must match the reserved seat and stays fixed. | Each signed-in player writes their own record. Joining and leaving update the seat and player together. |
 | `inputs/{uid}` | `stick` is `idle` or a cardinal direction. Optional `button` is `dash`, `ping`, `shed` or `hold`. Optional `buttonAt` is a timestamp at or before server time. Optional `heldAt` is the server time of the last signal that a direction is still held, sent every second. An absent record is neutral. | Only the player can publish their input. The client clears it on disconnect, reconnect and leave. Closing the room removes all input records. |
-| `roundResults/{roundId}` | `outcome` is `a`, `b` or `tie`. `finishedAt` is the server time. `teams.a` and `teams.b` hold nonnegative integer `apples` and `cancellations`. Absent for an interrupted round. | The host creates it once when the round ends, and nobody can change it. It ends with the room. It has its own path so that a TV running against older rules can still finish the round. |
+| `roundResults/{roundId}` | `outcome` is `a`, `b` or `tie`. `finishedAt` is the server time. `teams.a` and `teams.b` hold nonnegative integer `apples` and `cancellations`. `players/{uid}` holds what each player did ([#680](https://github.com/abdurryy/pushpull/issues/680)), as ten whole numbers from 0 to 1000: `pulls`, `fixes`, `scored`, `teamScores`, `landed`, `wasted`, `crashes`, `lateScores`, `turns` and `followed`. `teammateStats.js` says when each one goes up. Absent for an interrupted round. | The host creates it once when the round ends, and nobody can change it. It ends with the room. It has its own path so that a TV running against older rules can still finish the round. |
 
 The current game board, clock and score are local to the TV's game model. The room model and persistence code are coordinated by Abdurrahman, with Faraz proposed for room sync and Firebase. Aryan owns the game model. [Room model](../src/model/RoomModel.js) · [Game model](../src/model/DemoModel.js) · [Team ownership](../README.md#team)
 
@@ -31,7 +31,7 @@ Only the account owner can read `users/{uid}` and write `users/{uid}/profile`. T
 | Path under `users/{uid}` | Fields, defaults and validation | Write owner and lifetime |
 | --- | --- | --- |
 | `profile` | `displayName` is a trimmed 1–80 character string, initially the Auth name or `Player`. `avatar` is an optional HTTPS image URL up to 512 characters, initially the Auth photo or absent. `leftHanded` and `vibration` are booleans, default `false` and `true`. `snake` is an optional text up to 120 characters, absent until the player has made one: hat, eyes, mouth, skin and extra, each as part.colour.pattern ([#679](https://github.com/abdurryy/pushpull/issues/679)). It is copied to `leaderboard/{uid}/snake`, which everyone can read. | The signed-in owner updates their profile through model actions and the persistence reaction in #22. Values survive sign-out and other devices. |
-| `matchHistory/{roundId}` | Starts absent. A completed round records `modeId`, `team` (`a` or `b`), `outcome` (`a`, `b` or `tie`), `finishedAt` (Unix ms), and nonnegative integer `teamApples` and `teamCancellations`. Count a cancellation once when the team's two sticks first oppose each other. Derive wins and totals from these records. | The signed-in player's phone creates its own entry from `roundResults` if its UID was in the round. A stable round key makes a repeated delivery a no-op. Entries survive the room. The TV writes the shared result and each phone saves its own private history. |
+| `matchHistory/{roundId}` | Starts absent. A completed round records `modeId`, `team` (`a` or `b`), `outcome` (`a`, `b` or `tie`), `finishedAt` (Unix ms), and nonnegative integer `teamApples` and `teamCancellations`. Since #680 it also has the player's own `counts`, copied from `roundResults/{roundId}/players/{uid}`, and the UID of their `teammate`. A round without them has no points. Count a cancellation once when the team's two sticks first oppose each other. Derive wins and totals from these records. | The signed-in player's phone creates its own entry from `roundResults` if its UID was in the round. A stable round key makes a repeated delivery a no-op. Entries survive the room. The TV writes the shared result and each phone saves its own private history. |
 
 Example value at `users/player-ada` after a completed round
 
@@ -51,7 +51,9 @@ Example value at `users/player-ada` after a completed round
       "outcome": "a",
       "finishedAt": 1795800075000,
       "teamApples": 3,
-      "teamCancellations": 2
+      "teamCancellations": 2,
+      "teammate": "player-max",
+      "counts": { "pulls": 1, "fixes": 4, "scored": 3, "teamScores": 4, "landed": 2, "wasted": 1, "crashes": 0, "lateScores": 1, "turns": 9, "followed": 6 }
     }
   }
 }
@@ -147,6 +149,9 @@ Example value at `rooms/K7M4` with the first round completed and a vote open for
       "teams": {
         "a": { "apples": 3, "cancellations": 2 },
         "b": { "apples": 1, "cancellations": 0 }
+      },
+      "players": {
+        "player-ada": { "pulls": 1, "fixes": 4, "scored": 3, "teamScores": 4, "landed": 2, "wasted": 1, "crashes": 0, "lateScores": 1, "turns": 9, "followed": 6 }
       }
     }
   },

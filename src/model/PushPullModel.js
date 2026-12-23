@@ -51,7 +51,7 @@ export const model = {
   leaderboardRetry: 0,
 
   // The player's finished room rounds, one row per round: { id, modeId, team, outcome, finishedAt, teamApples,
-  // teamCancellations }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
+  // teamCancellations }, and since #680 also { counts, teammate }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
   matchHistory: [],
   matchHistoryStatus: "idle",
   matchHistoryRetry: 0,
