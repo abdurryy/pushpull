@@ -140,7 +140,8 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
     next.stepEvents.push({ kind: "eat", team: eater, ...next[eater].body[0], amount: 1 });
     if (next.pickups[eater] >= WINNING_PICKUPS) {
       next.stepEvents.push(scoreEvent("five", eater, next[eater].body[0]));
-      return finishRound(next, eater, { kind: "orchardFive", pickups: next.pickups });
+      // The board stays up for a moment, so the eaten apple must not lie under the winner's head.
+      return finishRound({ ...next, apple: null }, eater, { kind: "orchardFive", pickups: next.pickups });
     }
     next.apple = spawnApple(next, random, wet);
   }
