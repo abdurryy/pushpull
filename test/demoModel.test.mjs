@@ -490,6 +490,7 @@ test("a phone match shows the round winner for five seconds, then the race, and 
   assert.equal(game.showsRoundWinner, true);
   game.tick(shownAt + 4_900);
   assert.equal(game.showsRoundWinner, true, "The winner and the reason stay up for five seconds");
+  assert.ok(game.roundResult.endCause, "The reason for the win is still there to show");
   game.tick(shownAt + 5_000);
   assert.equal(game.showsRoundWinner, false, "Then the race to the trophy");
   game.tick(shownAt + 30_000);
