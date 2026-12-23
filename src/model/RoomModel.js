@@ -340,6 +340,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
+        roundId: this.liveMatch.activeRoundId,
         choices: BALLOT_SLOTS.filter(slot => round.choices[slot]).map(function modeOptionCB(slot) {
           const id = round.choices[slot];
           const mode = findMode(id);

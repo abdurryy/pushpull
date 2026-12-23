@@ -721,6 +721,7 @@ test("a double rematch request opens one fresh three-mode vote in the same room 
   assert.equal(new Set(offered).size, 3);
   assert.ok(!offered.includes("orchard-sprint"), "The mode they just played is left out");
   assert.equal(model.votedRound.voteResult, undefined);
+  assert.equal(model.voteDisplay.roundId, model.liveMatch.activeRoundId, "Each vote has its own round ID");
   assert.equal(model.voteDisplay.choices.length, 3);
   assert.equal(model.voteDisplay.waiting.length, 4);
 
@@ -1684,6 +1685,7 @@ test("the TV shows the saved vote result and counts down with the room's clock",
     const { model } = await hostWithMatch(t, match);
     model.setVoteClockOffset(2_000);
     assert.equal(model.voteDisplay.winnerId, choices[tieBreakChoice]);
+    assert.equal(model.voteDisplay.roundId, "tied-round");
     assert.deepEqual(model.voteDisplay.outcome, { votes: 2, total: 4, tied: true });
     assert.equal(model.voteDisplay.timeLeft.seconds, 12);
     t.mock.timers.tick(1_000);
