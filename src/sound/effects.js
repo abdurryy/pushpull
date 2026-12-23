@@ -108,7 +108,7 @@ export const soundEffects = {
     melody(instruments.marimba, output, time, pitchFor(team, pitch), 0.35, [["D6", 0], ["G5", 0.09]]);
   },
 
-  // Mode actions (Dash, Sprint, Edge hook...), named by action ID.
+  // Abilities (Dash, Hook, Reach), named by action ID.
   "action-miss"(output, time, pitch, team) {
     melody(instruments.pluck, output, time, pitchFor(team, pitch), 0.3, [["G5", 0], ["E5", 0.06]]);
   },

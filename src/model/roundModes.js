@@ -1,7 +1,5 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
 import { chooseBallotModes } from "./ballot.js";
-import { checkpointChaseActions } from "./checkpointChaseActions.js";
-import { hotAppleActions } from "./hotAppleActions.js";
 import {
   createHotAppleRound, HOT_APPLE_IDLE_TICKS, HOT_APPLE_SECONDS, stepHotAppleRound, timeOutHotAppleRound,
 } from "./hotAppleRules.js";
@@ -11,18 +9,14 @@ import {
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
-import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
-import { closingWallsActions } from "./closingWallsActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
-import { orchardSprintActions } from "./orchardSprintActions.js";
+import { APPLE_ABILITIES, CHECKPOINT_ABILITIES } from "./teamAbilities.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase, switcherooSteering } from "./switcherooRules.js";
-import { switcherooActions } from "./switcherooActions.js";
 
 import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
-import { wraparoundActions } from "./wraparoundActions.js";
 import { checkpointNight, closingRain, switcherooNight, wrapRain } from "./modeWeatherCues.js";
 
 export const SWITCHEROO = "switcheroo";
@@ -51,7 +45,7 @@ const closingWalls = {
     return stepClosingWallsRound(round, inputs, tick, random, actions, wallRespawn);
   },
   timeout: timeOutRound,
-  actions: closingWallsActions,
+  actions: APPLE_ABILITIES,
   crate: null,
 };
 
@@ -72,7 +66,7 @@ const doubleSnake = {
     return weatherStep(round, inputs, weather, tick, random, actions, wallRespawn);
   },
   timeout: timeOutRound,
-  actions: doubleSnakeActions,
+  actions: APPLE_ABILITIES,
   crate: "lucky",
 };
 
@@ -93,7 +87,7 @@ const orchardSprint = {
     return stepOrchardRound(round, inputs, random, actions, { weather, wallRespawn });
   },
   timeout: timeOutOrchardRound,
-  actions: orchardSprintActions,
+  actions: APPLE_ABILITIES,
   // The score bar counts apples toward this goal. No crate in the default version.
   pickupGoal: WINNING_PICKUPS,
   crate: null,
@@ -122,12 +116,14 @@ const switcheroo = {
   weather: ["night"],
   weatherCues: switcherooNight,
   combineSticks,
+  // Dash and Hook read the flipped steering, the same sticks the snake moves by.
+  actionInputs: switcherooSteering,
   setup: createSwitcherooRound,
   step(round, { wallRespawn = true, ...context }) {
     return stepSwitcherooRound(round, { ...context, wallRespawn });
   },
   timeout: timeOutRound,
-  actions: switcherooActions,
+  actions: APPLE_ABILITIES,
   switcherooPhase,
   steeringInputs: switcherooSteering,
   crate: "lucky",
@@ -150,7 +146,7 @@ const checkpointChase = {
     return stepCheckpointRound(round, inputs, actions, wallRespawn);
   },
   timeout: timeOutCheckpointRound,
-  actions: checkpointChaseActions,
+  actions: CHECKPOINT_ABILITIES,
   checkpointGoal: CHECKPOINT_COUNT,
   // The board's checkpoint symbols, with their labels and which one is next (#148).
   checkpointMarkers,
@@ -173,7 +169,7 @@ const hotApple = {
     return stepHotAppleRound(round, inputs, random, actions, { wind: weather?.wind, tick, wallRespawn });
   },
   timeout: timeOutHotAppleRound,
-  actions: hotAppleActions,
+  actions: APPLE_ABILITIES,
   idleDropTicks: HOT_APPLE_IDLE_TICKS,
   // The loose apple is the one to grab and hold, so the board marks it as hot (#148).
   appleKind: "hot",
@@ -197,7 +193,7 @@ const wraparound = {
     return stepWraparoundRound(round, inputs, random, actions);
   },
   timeout: timeOutRound,
-  actions: wraparoundActions,
+  actions: APPLE_ABILITIES,
   crate: null,
 };
 

@@ -16,10 +16,6 @@ const resultCopy = {
   "wraparound": {
     goal: "Outlast the other team.",
     rule: "Exit one side and reappear on the other. Keep your exit clear.",
-    actions: {
-      "wrap-edge-hook": "At the edge, turn both sticks the same way.",
-      "wrap-slipstream": "Push straight across together to go one extra cell.",
-    },
   },
 };
 
@@ -29,7 +25,7 @@ export function modeResultCopy(mode) {
     goal: short?.goal ?? mode.goal,
     rule: short?.rule ?? mode.rule,
     actions: mode.actions.map(function actionCopyCB({ id, label, icon, call, when }) {
-      return { id, label, icon, text: short?.actions[id] ?? call + " " + when };
+      return { id, label, icon, text: call + " " + when };
     }),
   };
 }

@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture }) {
   const [first, second] = phones;
   const dash = first.getByRole("button", { name: "Dash", exact: true });
-  const labels = ["Dash", "Shed", "Hold up"];
+  const labels = ["Dash", "Hook"];
 
   async function checkControls() {
     await Promise.all(phones.map(async function phoneActionsCB(phone) {
@@ -31,7 +31,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     await startRound();
     await expectScore(host, 0, 0);
     await checkControls();
-    await Promise.all(phones.map((phone, index) => capture(phone, "three-actions-phone-" + (index + 1))));
+    await Promise.all(phones.map((phone, index) => capture(phone, "two-actions-phone-" + (index + 1))));
     await dash.tap();
     await slot("pending");
     await slot("cooldown");
@@ -86,10 +86,24 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     assert.equal(await eventCount(), 2);
   });
 
-  await step("Use Shed and Hold up through the phones", async function otherCallsACB() {
+  await step("Hook an apple four cells ahead through the phones", async function hookACB() {
+    // Put Team A on a clear row with the apple four cells ahead, inside the Hook range of two to five.
+    await host.evaluate(async function placeHookAppleACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      runInAction(() => {
+        demoModel.round = {
+          ...demoModel.round,
+          a: { ...demoModel.round.a, heading: "right", body: [3, 2, 1].map(x => ({ x, y: 1 })) },
+          apple: { x: 7, y: 1 },
+        };
+      });
+    });
     const room = { host, phones, holdStick, waitForRoomSticks };
-    await callAction(room, { label: "Shed", sticks: ["up", "up", null, null], pressFirst: true });
-    await callAction(room, { label: "Hold up", sticks: [null, null, "left", null], team: "b", callers: [2] });
+    await callAction(room, { label: "Hook", sticks: ["right", "right", null, null] });
+    const hooks = await host.evaluate(() => Object.values(window.roomModel.liveRoundActions?.events ?? {})
+      .filter(event => event?.kind === "hook").length);
+    assert.equal(hooks, 1);
   });
 
   await step("Wait through the scorecard and restore fresh controls at the next Go", async function replayACB() {

@@ -159,8 +159,8 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Vote decided, next mode shown (#622) | The whole TV changes to the chosen mode, with its name as the heading (see [Between modes](#between-modes)) | `nextMode` (#676): marimba D5, A5 and D6, with a soft chord under the last note. It starts with the mode's name and plays once per round, only on the TV. It sounds finished, because `go` comes 15 seconds later | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
-| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event pill names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
-| A valid mode action runs out of time | A short team-coloured effect at the snake or intended target. The event pill names the attempt and team. See [Mode action misses](#mode-action-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
+| An ability goes through (Dash, Hook, Reach) | A short effect on the team's snake (#656). Each ability has its own picture (see [Ability effects](#ability-effects)), and the TV's event pill names the ability and the team | The ability's own cue, named by its ID (see [Ability sounds](#ability-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| A valid ability runs out of time | The ability's miss picture at the snake. The event pill names the attempt and team, and a badge on the snake's back shows the 1.2 second rest. See [Ability misses](#ability-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
 | A press is refused or cannot be sent | No board effect | None | Keep the local feedback from Controller rule 5 |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
@@ -194,71 +194,42 @@ On the round winner screen, length means the number that decided the round: tile
 
 The next mode's name is the heading of the Next mode screen, and screen readers also hear it as the board's heading. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
 
-### Mode action effects
+### Ability effects
 
-Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event pill names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers still show.
+Every mode has two abilities (#656): **Dash** first, then **Hook** in the apple modes or **Reach** in Checkpoint Chase. Each hit plays for 420 ms on the acting team's snake, and the TV's event pill names the ability and the team, so a muted TV still says what happened. While it plays, that team's steering initials hide. With reduced motion each effect is one still picture held for one tick (400 ms).
 
-| Mode | Action | On the TV board |
+| Ability | Icon | On the TV board |
 |---|---|---|
-| Double Snake | Dash | Two streaks trail back along both sides of the body |
-| Double Snake | Shed | The released tail piece drifts away, leaving a gap |
-| Double Snake | Hold up | A stop bracket pops up in front of the head |
-| Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
-| Orchard Sprint | Reel apple | The apple slides along the lane to the cell in front of the head, over a pull line from where it was with an arrow towards the head |
-| Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
-| Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
-| Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
-| Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
-| Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
-| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total under the scoreboard jumps |
-| Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
-| Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
-| Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
-| Switcheroo | Steady stick | A straight arrow ahead of the head |
-| Switcheroo | Pass the flip | Two crossing arrows above the head, with both seats labelled (A1 and A2) |
+| Dash | `rocket_launch` | Rocket tail: a rocket clips onto the tail, fires once and leaves white puffs where the snake took off |
+| Hook | `phishing` | Fishing line: a hook on a wavy line flies out, catches the apple two to five tiles ahead and reels it to the tile in front of the head |
+| Reach | `front_hand` | Glove: an arm with a white cartoon glove pops out sideways, grabs the next flag beside the head and pulls it in, with the flag's label (A2) in the glove |
+| Both teams hook one apple | `phishing` | Clash: both hooks fly out, tug the apple sideways and let go. The apple stays and neither team loses its charge |
+| Action crate (Orchard Sprint) | — | The crate cell's ring and the Lucky Box notice with the ability's name (Lucky Box opened above) |
 
-Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
+Both teams can act on the same tick: each effect sits at its own team's snake.
 
-An action whose result lasts past its tick also gets a word or two in the line under that team's side of the TV scoreboard. "Flip passed" stays until the flip it moved lands.
+### Ability misses
 
-### Mode action misses
+A valid attempt that uses its full confirmation window keeps its charge and rests for 1.2 seconds (three ticks). A hit has no rest. The phones show the reason: "Missed. Aim together.", "Missed. Out of reach.", "Missed. Path blocked." or "Missed. No flag beside you."
 
-Keep the attempt visible for at most `--duration-effect`. Draw under the apples and snakes. The TV's event pill and phone text show the result with reduced motion. A valid attempt that uses its full confirmation window keeps its charge and starts a short cooldown on that team's action slot. If both teams try to pull the same apple, show a clash and keep both charges.
-
-| Mode | Miss effect |
+| Ability | Miss effect |
 | --- | --- |
-| Double Snake | Dash gives a puff at the head. Shed outlines the last segment. Hold up leaves short brake marks. |
-| Orchard Sprint | Sprint shows short streaks that fade. Reel apple sends an empty hook out and back along the attempted lane, up to five cells or the first obstacle. Without shared aim, it drops at the head. |
-| Wraparound | Edge hook uncurls. Slipstream shows a trail that breaks at the edge. |
-| Closing Walls | Tuck tail outlines the last segment. Hold wall shows a brace that folds away. |
-| Switcheroo | Steady stick shows an unsteady arrow. Pass the flip sends a swap arrow that turns back. |
-| Checkpoint Chase | Tag from here draws a dashed line that falls short. Corner cut shows a bend that straightens. |
-| Hot Apple | Steady grip shows a grip opening. Rattle shows a short wave that fades before it reaches the carrier. |
+| Dash | The rocket coughs once, sags and drops a black puff |
+| Hook | The hook flies out to five tiles or the first thing in the way, swings round empty and comes back on a slack line |
+| Reach | The glove shoots out and makes a fist round nothing |
 
-### Mode action sounds
+**Cooldown: Back badge.** While a missed ability rests, a white badge with its icon and a filling ring rides on the snake's back. Two resting abilities show two badges, the first one nearer the tail. When the ability is ready again the badge pops once and is gone. With reduced motion the ring fills once per tick and nothing pops.
 
-The model adds an action event only when the host confirms the action, with the action ID as its `kind`: `{ id, kind: "orchard-sprint", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The action ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Each cue has its own rhythm or attack, and every one can be played for both teams on `/components` (Sound tests, Mode actions).
+### Ability sounds
 
-| Mode | Action (ID) | TV sound |
-|---|---|---|
-| Double Snake | Dash (`dash`) | A quick flick of air sweeping up |
-| Double Snake | Shed (`shed`) | Two dry snips |
-| Double Snake | Hold up (`hold`) | One muted wooden block with a soft kick |
-| Orchard Sprint | Sprint (`orchard-sprint`) | Two quick wooden footfalls |
-| Orchard Sprint | Reel apple (`orchard-reel`) | A pluck that drops, then pulls back up |
-| Orchard Sprint | Quick turn (`orchard-quick-turn`) | A short left-right pair of plucks |
-| Orchard Sprint | Action crate refill (`orchard-crate-refill`) | A latch and one quiet chime |
-| Orchard Sprint | Action crate replacement (`orchard-crate-replace`) | The refill with a second, higher note |
-| Wraparound | Edge hook (`wrap-edge-hook`) | A call, a tiny swoosh and a higher reply |
-| Wraparound | Slipstream (`wrap-slipstream`) | A soft whoosh ending on a sharp pluck |
-| Checkpoint Chase | Tag from here (`checkpoint-tag`) | One stamp with a ringing tail |
-| Checkpoint Chase | Corner cut (`checkpoint-corner-cut`) | Two staggered knocks at different pitches |
-| Hot Apple | Steady grip (`hot-apple-steady-grip`) | Two close plucks that settle |
-| Hot Apple | Rattle (`hot-apple-rattle`) | Three fast wooden taps |
-| Closing Walls | Tuck tail (`walls-tuck-tail`) | A soft snip and a tap |
-| Closing Walls | Hold wall (`walls-hold-wall`) | A block hit with a short held pluck |
-| Switcheroo | Steady stick (`switch-steady-stick`) | A small wobble that settles on one clear note |
-| Switcheroo | Pass the flip (`switch-pass-flip`) | Two plucks sliding up and down past each other |
+The model adds an ability event only when the host confirms it, with the ability ID as its `kind`: `{ id, kind: "hook", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Every cue can be played for both teams on `/components` (Sound tests, Mode actions).
+
+| Ability (ID) | TV sound |
+|---|---|
+| Dash (`dash`) | A quick flick of air sweeping up |
+| Hook (`hook`) | A pluck that drops, then pulls back up |
+| Reach (`reach`) | One stamp with a ringing tail |
+| Action crate refill (`orchard-crate-refill`) | A latch and one quiet chime |
 
 ## Sound
 
@@ -402,7 +373,7 @@ Players watch the TV, not their phone. In remote-control party games, on-screen 
 3. **Buzz where the phone allows it.** Call `navigator.vibrate()` with `--press-vibration-ms` (20) on each press. It works in Chrome on Android, but **Safari on iPhone has no web vibration at all**. A known workaround toggles a hidden `<input type="checkbox" switch>` to trigger the iPhone's haptic engine, but it is undocumented, only works on some iOS versions and may stop working, so we treat it as a bonus, never something we depend on.
 4. **Confirm from the TV.** When the TV has handled the action, the phone flashes a ring around the button, and the TV plays the action's sound. This is the "it counted" signal on iPhones that can't vibrate.
 5. **Show cooldowns.** If an action can't be used again yet, the button shows a ring that fills up and is dimmed until it's ready. A press during cooldown gives a short "no" buzz and a shake, not silence. The words under the action say how to use it, or why it can't be used right now, never only "unavailable" (#537).
-6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into zones, one per action, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label. Double Snake uses Dash `bolt`, Shed `content_cut` and Hold up `front_hand`.
+6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into zones, one per action, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label. Every mode has two: Dash `rocket_launch`, then Hook `phishing`, or Reach `front_hand` in Checkpoint Chase.
 7. **Stick: drag anywhere on the left half.** Where the thumb lands becomes the centre, and a ring appears there. The drag direction is the input. A dead zone (`--stick-dead-zone`, 12% of the ring) in the middle means "idle", which lets the teammate steer. Releasing the thumb sends idle at once.
 8. **Stick and buttons at the same time.** Track each finger by its `pointerId` and use `setPointerCapture`, so a thumb sliding off a zone keeps steering, and a `pointercancel` resets the stick to idle.
 9. **Stop the browser from interfering:** `touch-action: none` (no scrolling, zoom or tap delay), `user-select: none`, `-webkit-touch-callout: none`, and block the long-press menu (`contextmenu`).

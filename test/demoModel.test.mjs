@@ -262,7 +262,7 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
   assert.notEqual(model.actionSnapshot.id, firstRound);
   assert.equal(model.mode.id, DOUBLE_SNAKE);
-  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "shed", "hold"]);
+  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "hook"]);
   assert.deepEqual(model.actionSnapshot.events, {});
   model.leaveDemo();
 });
@@ -702,5 +702,5 @@ test("a call that eats an apple on the same tick is the newest event, so the TV 
   runInAction(function placeAppleACB() { game.round = { ...game.round, apple: { x: x + 2, y } }; });
   for (const key of ["KeyD", "KeyH", "Digit1"]) game.changeKey(key, true);
   game.tick();
-  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "orchard-sprint"]);
+  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "dash"]);
 });

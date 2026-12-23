@@ -112,7 +112,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
 │   │   ├── snakeParts.js         # the parts a player's snake is made of, and the short text it is saved as
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
-│   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Shed and Hold up
+│   │   ├── teamAbilities.js      # Dash, Hook and Reach: when each goes through and why it missed
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
 │   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
@@ -261,8 +261,8 @@ _Required in the mid-project review._
 - Own snake: every player picks a hat, eyes, a mouth, a skin and an extra, with colours and patterns, the first time they open the profile or join a room. **Change your snake** on the profile changes it and the display name later.
 - Account profile (`/profile`): choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
-- Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
-- Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
+- Two team abilities in every mode, in the keyboard demo and hosted game: Dash, plus Hook (apple modes) or Reach (Checkpoint Chase), each with its own hit, miss and cooldown picture on the TV
+- Wraparound on the keyboard and hosted boards: cross all four edges, with Dash and Hook. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in: one screen with one button for signed-out players, on `/play/join` and `/profile`. Signing in opens the join form (with the scanned room code filled in) or the profile on the same address, and signed-in players skip the screen.
 - Global leaderboard on the profile: the ten highest win totals as one long snake with everyone's own face, and your place with the distance to the player above. The join screen shows your place too.
 - Per-account profile persistence for display name, own snake, steering style, handedness and vibration in Firebase
@@ -278,14 +278,14 @@ _Required in the mid-project review._
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
-- A TV sound cue for every mode action in the release roster, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
+- A TV sound cue for each ability, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
 - Mode art: an original still board picture for each of the seven modes, drawn in the token colours by `npm run art` and shown on `/components` ([mode-kit.md](docs/visual-direction/mode-kit.md))
 - TV lobby (`/tv`), rebuilt around the QR code: a setup card walks the host through signing in and creating a room, then a join card shows the rounded QR code and the room code. Each team is a snake that fills in live, head then tail, with a round × to remove a player. The weather button opens a city search, and Start match stays disabled (and says why) until each team has two players. Nothing scrolls at 1920 × 1080, 1536 × 864, 1366 × 635 or 1280 × 720.
 - Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7, and the phones vote on each mode. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
-- Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
+- Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Dash and Hook. [Mode guide](docs/round-modes.md#closing-walls)
 - The TV lobby can use weather near the host. A manual search in the lobby's weather panel or the keyboard demo lets players choose between cities with the same name by region or country.
 - Player initials show whose stick is aiming where on the TV board
 - In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
