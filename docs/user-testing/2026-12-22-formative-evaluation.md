@@ -49,7 +49,7 @@ They played a match to the end and then pressed Rematch. No phone lost its conne
 
 We first tested the changes above with simulated phones. On 23 December the four of us in the project group played on [pushpull.live](https://pushpull.live) with four real phones, both iPhone and Android. This shows that the changes work on real phones. It does not show whether a new player understands them, because we already know the game.
 
-We did not write down the exact version, the phone models or the browsers. We played before 17:28, so the scoring change in [PR #709](https://github.com/abdurryy/pushpull/pull/709) and everything after it was not part of this test.
+The exact version, the phone models and the browsers are not recorded. We played before 17:28, so the scoring change in [PR #709](https://github.com/abdurryy/pushpull/pull/709) and everything after it was not part of this test.
 
 | What we did | What we looked for | Result |
 | --- | --- | --- |
