@@ -10,7 +10,10 @@ import { TeamRoster } from "./teamRoster.jsx";
 import { TeamSnake } from "./teamSnake.jsx";
 import { RoomCode } from "./roomCode.jsx";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
+import { ModePreviewBoard } from "./modePreviewBoard.jsx";
+import { previews } from "./homeScenes.js";
 import { ScoreBar } from "./scoreBar.jsx";
+import { NoScreenNames, ScreenChange, Stays } from "./screenChange.jsx";
 import { TvScoreboard } from "./tvScoreboard.jsx";
 import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
@@ -489,6 +492,31 @@ const WINNER_SAMPLES = {
     room: { roomError: "Couldn't open the vote. Check your internet." },
   },
 };
+
+// Two small screens that share one board, to try the change between screens.
+function GalleryScreenChange({ mode }) {
+  const [big, setBig] = useState(false);
+  function changeScreenACB() { setBig(!big); }
+  return (
+    <section className="gallery-section" aria-labelledby="gallery-screen-change">
+      <h3 id="gallery-screen-change">ScreenChange</h3>
+      <p className="gallery-note">The board has the same name on both screens, so it grows or shrinks into its new place while the rest fades. With reduced motion the new screen shows at once.</p>
+      <div className="gallery-row">
+        <button className="button button-secondary" type="button" onClick={changeScreenACB}>Change screen</button>
+      </div>
+      <div className="gallery-screens">
+        <NoScreenNames value={false}>
+          <ScreenChange name={big ? "round" : "vote"}>
+            <p>{big ? "The round" : "The vote"}</p>
+            <Stays name="gallery-board">
+              <div className={big ? "gallery-screen-board-big" : "gallery-screen-board"}><ModePreviewBoard mode={mode} /></div>
+            </Stays>
+          </ScreenChange>
+        </NoScreenNames>
+      </div>
+    </section>
+  );
+}
 
 export function GalleryView(props) {
   const lastEventId = useRef(0);
@@ -1154,6 +1182,8 @@ export function GalleryView(props) {
   const introMode = props.modes.find(isIntroModeCB);
   const transitionSamples = (
     <>
+      <GalleryScreenChange mode={previews[0]} />
+
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-mode-intro">
         <h3 id="gallery-mode-intro">ModeIntro and ModeTransition</h3>
         <p className="gallery-note">The rules card before each round, with each mode's own goal, rule and actions. Show the next-mode reveal to see the card between two modes. The board above also replays the countdown.</p>
@@ -1230,7 +1260,7 @@ export function GalleryView(props) {
           <h2 id={titleId}>{group.title}</h2>
           <p className="gallery-note">{group.note}</p>
         </div>
-        {groupSamples[group.id]}
+        <NoScreenNames value>{groupSamples[group.id]}</NoScreenNames>
       </section>
     );
   }

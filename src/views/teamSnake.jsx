@@ -4,6 +4,7 @@
 // match went: a trophy, or a smaller snake that looks at the ground (#640). A snake has two seats: the lobby lists a third or fourth player on the team in its bottom row.
 import { useId } from "react";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
+import { Stays } from "./screenChange.jsx";
 import "./teamSnake.css";
 
 const SEATS = 2;
@@ -105,19 +106,23 @@ export function TeamSnake(props) {
 
   return (
     <section className={"team-snake team-snake-" + props.team + (props.outcome ? " team-snake-" + props.outcome : "")} aria-labelledby={titleId}>
-      <h2 id={titleId} className="team-snake-title">
-        {props.outcome === "won" && <span className="icon" translate="no" aria-hidden="true">emoji_events</span>}
-        {teamName}
-      </h2>
+      <Stays name={"team-title-" + props.team} kind="fit">
+        <h2 id={titleId} className="team-snake-title">
+          {props.outcome === "won" && <span className="icon" translate="no" aria-hidden="true">emoji_events</span>}
+          {teamName}
+        </h2>
+      </Stays>
       {/* Screen readers and the room test count the seats; on screen the snake shows them. */}
       <p className="visually-hidden numbers">{players.length} of {SEATS}</p>
-      <div className="team-snake-body">
-        {renderDrawing()}
-        <ul className="team-snake-seats">
-          {renderSeat(head, "head")}
-          {renderSeat(tail, "tail")}
-        </ul>
-      </div>
+      <Stays name={"team-" + props.team} kind="fit">
+        <div className="team-snake-body">
+          {renderDrawing()}
+          <ul className="team-snake-seats">
+            {renderSeat(head, "head")}
+            {renderSeat(tail, "tail")}
+          </ul>
+        </div>
+      </Stays>
     </section>
   );
 }

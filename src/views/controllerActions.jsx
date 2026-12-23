@@ -1,5 +1,6 @@
 // View: the action cards on the phone, with how each action works and whether the last press counted.
 import { Countdown } from "./countdown.jsx";
+import { Stays } from "./screenChange.jsx";
 import "./controllerActions.css";
 
 const denialText = {
@@ -28,26 +29,31 @@ function actionText({ call, missReason }, look, denial) {
   return look === "pending" ? "Waiting… " + call : call;
 }
 
-function ActionCard({ button, textId, held, disabled, confirmation, denial, handlers }) {
+// name: after the match the first card becomes Rematch and the last one New teams.
+function ActionCard({ name, button, textId, held, disabled, confirmation, denial, handlers }) {
   const look = actionLook(button, confirmation, denial);
   const unavailable = button.state === "spent" || button.state === "cooldown";
   return (
-    <button type="button" className="controller-action" value={button.id} aria-label={button.label}
-      aria-describedby={textId} aria-disabled={unavailable || undefined} disabled={disabled}
-      data-action-state={button.state} data-look={look} data-held={held} data-refused={Boolean(denial)} {...handlers}>
-      <span className="controller-action-face">
-        <span className="controller-action-tile" aria-hidden="true">
-          <span className="icon" translate="no">{button.icon}</span>
-          {look === "cooldown" && <span className="controller-action-meter"
-            style={{ "--cooldown-progress": (button.cooldownProgress ?? 0) * 100 + "%" }} />}
-        </span>
-        <span className="controller-action-copy">
-          <span className="controller-action-name">{button.label}</span>
-          <span id={textId}>{actionText(button, look, denial)}</span>
-        </span>
-      </span>
-      {look === "counted" && <span className="controller-action-counted" aria-hidden="true">Counted</span>}
-    </button>
+    <Stays name={name}>
+      <button type="button" className="controller-action" value={button.id} aria-label={button.label}
+        aria-describedby={textId} aria-disabled={unavailable || undefined} disabled={disabled}
+        data-action-state={button.state} data-look={look} data-held={held} data-refused={Boolean(denial)} {...handlers}>
+        <Stays name={name + "-words"} kind="words">
+          <span className="controller-action-face">
+            <span className="controller-action-tile" aria-hidden="true">
+              <span className="icon" translate="no">{button.icon}</span>
+              {look === "cooldown" && <span className="controller-action-meter"
+                style={{ "--cooldown-progress": (button.cooldownProgress ?? 0) * 100 + "%" }} />}
+            </span>
+            <span className="controller-action-copy">
+              <span className="controller-action-name">{button.label}</span>
+              <span id={textId}>{actionText(button, look, denial)}</span>
+            </span>
+          </span>
+        </Stays>
+        {look === "counted" && <span className="controller-action-counted" aria-hidden="true">Counted</span>}
+      </button>
+    </Stays>
   );
 }
 
@@ -59,7 +65,8 @@ export function ControllerActions({ buttons, heldActions, feedback, disabled, lo
 
   function renderCardCB(button, index) {
     return (
-      <ActionCard key={button.slot ?? index} button={button} textId={"controller-action-text-" + index}
+      <ActionCard key={button.slot ?? index} name={index === 0 ? "card-first" : "card-last"}
+        button={button} textId={"controller-action-text-" + index}
         held={Boolean(heldActions[button.id])} disabled={disabled} handlers={handlers}
         confirmation={confirmations.find(function hasCountedCB({ actionId }) { return actionId === button.id; })}
         denial={denial?.actionId === button.id ? denial : null} />
@@ -78,7 +85,7 @@ export function ControllerActions({ buttons, heldActions, feedback, disabled, lo
   return (
     <div className="controller-side">
       <div className="controller-side-links">{links}</div>
-      <div className="controller-actions" role="group" aria-label="Actions">{renderPanel()}</div>
+      <Stays name="cards"><div className="controller-actions" role="group" aria-label="Actions">{renderPanel()}</div></Stays>
       <p className="visually-hidden" role="status">
         {latestAction && <span key={latest.id}>
           {latestAction.label + (denial ? ". " + actionText(latestAction, actionLook(latestAction, null, denial), denial) : " counted")}

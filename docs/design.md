@@ -151,6 +151,14 @@ What you just looked at becomes part of the next screen, so nobody on the sofa l
 - **A crash comes first.** Its effect plays to the end before the board leaves.
 - **Reduced motion** shows the new screen at once.
 
+To add a screen, use the three parts in `src/views/screenChange.jsx`. There is a sample on `/components`.
+
+| Part | Use |
+|---|---|
+| `ScreenChange` | Around the screens a view chooses between, with a name for each. `instant` is for a pause or an error, and `outside` for a page outside the match |
+| `Stays` | Around a part that moves to the part with the same name on the next screen. Only one part on a screen can have each name. `kind` says how its content changes, and `screenChange.css` explains every kind |
+| `StaysFace` | Inside a button that turns into another one. The browser gives no taps to a part that moves, so the look moves and the button itself stays |
+
 ### Animated push mark
 
 Use `PushMark` from `src/views/pushMark.jsx` in the app wordmark and at round start. The SVG is decorative, and the two arrows and round-start traces use `--color-ink`. With reduced motion, the mark stays static.

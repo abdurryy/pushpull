@@ -108,6 +108,27 @@
   max-width: none;
 }
 
+/* The colour is on the face, because that's the part that becomes a team card (screenChange.jsx). */
+.join-form .join-button {
+  align-items: stretch;
+  padding: 0;
+  background: transparent;
+}
+
+.join-button-face {
+  display: grid;
+  flex: 1;
+  border-radius: var(--radius);
+  background: var(--color-ink);
+}
+
+.join-button:disabled .join-button-face { background: var(--color-sunken); }
+
+.join-button-face-words {
+  display: grid;
+  place-items: center;
+}
+
 /* A smaller snake keeps the whole card on a short phone. */
 @media (max-height: 46rem) {
   .join-card-snake { width: calc(var(--space-8) * 1.5); }

@@ -22,17 +22,28 @@
   font-size: calc(var(--tv-score) * 2);
   font-weight: var(--weight-display);
   line-height: 1;
-  animation: countdown-in var(--duration-effect) var(--ease-out) both;
+  transition-property: opacity, transform;
+  transition-duration: var(--duration-effect);
+  transition-timing-function: var(--ease-out);
 }
 
 .countdown-compact .countdown-value {
   font-size: var(--space-7);
 }
 
-@keyframes countdown-in {
-  from {
+/* Each number starts here and grows into place. */
+@starting-style {
+  .countdown-value {
     opacity: 0;
     transform: scale(calc(var(--pop-scale) * 1.5));
+  }
+
+  .countdown-with-intro .countdown-value { transform: scale(var(--press-scale)); }
+
+  /* A new screen shows its first number at full size at once (design.md, Between screens). */
+  :root:active-view-transition .countdown-value {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -114,10 +125,6 @@
   animation: countdown-wordmark var(--intro-duration) both;
 }
 
-.countdown-with-intro .countdown-value {
-  animation-name: countdown-first-in;
-}
-
 @keyframes countdown-arrows {
   0% { opacity: 0; transform: translateX(calc(var(--side) * 145%)) scaleX(1.23); }
   9% { opacity: 1; }
@@ -158,13 +165,6 @@
 @keyframes countdown-backdrop {
   0%, 73% { opacity: .92; }
   100% { opacity: 0; }
-}
-
-@keyframes countdown-first-in {
-  from {
-    opacity: 0;
-    transform: scale(var(--press-scale));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

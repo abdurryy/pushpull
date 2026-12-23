@@ -1,6 +1,7 @@
 // View component: the round countdown for the TV board and phone controller.
 import { useState } from "react";
 import { PushMark } from "./pushMark.jsx";
+import { Stays } from "./screenChange.jsx";
 import { SoundCues } from "./soundCues.jsx";
 import "./countdown.css";
 
@@ -47,7 +48,7 @@ export function Countdown({ value, introKey, compact }) {
     <div className={"countdown" + layout + (showIntro ? " countdown-with-intro" : "")} role="status">
       {showIntro && <RoundIntro key={introKey} />}
       {/* A new key for each step replays the entry animation. */}
-      {value && <span key={value} className="countdown-value">{value}</span>}
+      {value && <Stays key={value} name="clock" kind="clock"><span className="countdown-value">{value}</span></Stays>}
     </div>
   );
 }

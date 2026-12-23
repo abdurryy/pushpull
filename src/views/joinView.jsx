@@ -5,6 +5,7 @@ import { PushMark } from "./pushMark.jsx";
 import { rankDetail, rankTitle } from "./rankCopy.js";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { StaysFace } from "./screenChange.jsx";
 import { SnakePortrait } from "./snakePortrait.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./joinView.css";
@@ -42,12 +43,14 @@ export function JoinView(props) {
           {!props.connected && <StatusMessage kind="waiting">Connection lost. Reconnecting…</StatusMessage>}
           {props.loading && props.connected && <StatusMessage>Joining room…</StatusMessage>}
           <button
-            className="button"
+            className="button join-button"
             type="submit"
             disabled={!props.connected || props.loading || props.codeInput.length !== 4}
             aria-busy={props.loading}
           >
-            {props.error ? "Try again" : "Join room"}
+            <StaysFace name="card-last" className="join-button-face" wordsKind="words-center">
+              {props.error ? "Try again" : "Join room"}
+            </StaysFace>
           </button>
         </form>
       </>

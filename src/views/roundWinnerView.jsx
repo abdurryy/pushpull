@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { CountdownRing } from "./countdownRing.jsx";
 import { modeName } from "./modeCopy.js";
 import { ScoreCell } from "./scoreCell.jsx";
+import { Stays } from "./screenChange.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { besideSnake, comparedInRound, teamName, winnerReason, winnerTitle } from "./winnerCopy.js";
@@ -47,15 +48,19 @@ function NextStep({ inRoom, seconds, waitingForPlayers, readyWait, roomError, re
 function RoundsWon({ score, winner, pop }) {
   return (
     <div className="winner-score">
-      <div className="winner-team">
-        <ScoreCell team="a" score={score.a} pop={pop && winner === "a"} />
-        <TeamChip team="a" />
-      </div>
+      <Stays name="score-a" kind="fit-left">
+        <div className="winner-team">
+          <ScoreCell team="a" score={score.a} pop={pop && winner === "a"} />
+          <TeamChip team="a" />
+        </div>
+      </Stays>
       <p className="winner-label">Rounds won</p>
-      <div className="winner-team winner-team-b">
-        <TeamChip team="b" />
-        <ScoreCell team="b" score={score.b} pop={pop && winner === "b"} />
-      </div>
+      <Stays name="score-b" kind="fit-right">
+        <div className="winner-team winner-team-b">
+          <TeamChip team="b" />
+          <ScoreCell team="b" score={score.b} pop={pop && winner === "b"} />
+        </div>
+      </Stays>
     </div>
   );
 }
@@ -72,23 +77,25 @@ export function RoundWinnerView({ result, snakeLengths, modeId, roundNumber, cor
   return (
     <section className="winner" aria-labelledby="winner-title">
       <div className="winner-tools">
-        <Link to={inRoom ? "/tv" : "/"}>{inRoom ? "Back to lobby" : "Back to home"}</Link>
+        <Stays name="back" kind="fit"><Link to={inRoom ? "/tv" : "/"}>{inRoom ? "Back to lobby" : "Back to home"}</Link></Stays>
         <p className="winner-mode">{modeName(modeId)}</p>
         <SoundToggle muted={!soundOn} onToggle={onToggleSound} />
       </div>
       <div className="winner-heading">
         <div className="winner-words">
           {/* The heading gets focus when the screen opens, so a screen reader reads it first and then what describes it. */}
-          <Heading id="winner-title" className="winner-title" tabIndex={-1} ref={headingRef} aria-describedby="winner-reason winner-answer">
-            {winnerTitle(winner, roundNumber)}
-          </Heading>
+          <Stays name="title" kind="text">
+            <Heading id="winner-title" className="winner-title" tabIndex={-1} ref={headingRef} aria-describedby="winner-reason winner-answer">
+              {winnerTitle(winner, roundNumber)}
+            </Heading>
+          </Stays>
           {reason && <p id="winner-reason" className="winner-reason">{reason}</p>}
           {correctAnswer && <p id="winner-answer">{teamName(winner)} answered correctly. The answer was {correctAnswer}.</p>}
         </div>
         <NextStep inRoom={inRoom} seconds={seconds} waitingForPlayers={waitingForPlayers} readyWait={readyWait} roomError={roomError}
           replayDisabled={replayDisabled} onReplay={onReplay} />
       </div>
-      <WinnerLanes winner={winner} compared={compared} beside={beside} />
+      <Stays name="main"><WinnerLanes winner={winner} compared={compared} beside={beside} /></Stays>
       <RoundsWon score={score} winner={winner} pop={!inRoom} />
     </section>
   );
