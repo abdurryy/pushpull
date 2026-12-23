@@ -34,7 +34,7 @@ function ModeVoteCard({ choice }) {
   );
 }
 
-export function TvVoteView({ ballot, error }) {
+export function TvVoteView({ ballot, error, soundToggle }) {
   const { choices, waiting, counting } = ballot;
   const votes = choices.reduce((count, choice) => count + choice.voters.length, 0);
   const total = votes + waiting.length;
@@ -42,10 +42,13 @@ export function TvVoteView({ ballot, error }) {
   return (
     <div className="tv-vote">
       <div className="tv-vote-status">
-        <span className="tv-vote-badge" data-complete={allVoted}>
-          <span className="icon" translate="no" aria-hidden="true">{allVoted ? "check" : "how_to_vote"}</span>
-          {allVoted ? "All votes in" : "Vote now"}
-        </span>
+        <div className="tv-ballot-top">
+          <span className="tv-vote-badge" data-complete={allVoted}>
+            <span className="icon" translate="no" aria-hidden="true">{allVoted ? "check" : "how_to_vote"}</span>
+            {allVoted ? "All votes in" : "Vote now"}
+          </span>
+          {soundToggle}
+        </div>
         <h1 id="tv-ballot-title" aria-live="polite">
           {counting || allVoted ? "Counting votes…" : choices.length === 1 ? "Confirm the next mode" : "Pick the next mode"}
         </h1>

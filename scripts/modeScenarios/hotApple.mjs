@@ -183,7 +183,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
 
       await pickup();
       await host.evaluate(() => window.targetFixture.finish());
-      await host.getByRole("heading", { name: "Team A wins the match", exact: true }).waitFor();
+      await host.getByRole("heading", { name: "Team A wins!", exact: true }).waitFor();
     } finally {
       await host.evaluate(() => window.targetFixture.resume());
     }

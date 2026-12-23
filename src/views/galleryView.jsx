@@ -14,6 +14,7 @@ import { ScoreBar } from "./scoreBar.jsx";
 import { TvScoreboard } from "./tvScoreboard.jsx";
 import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
+import { SeriesRace } from "./seriesRace.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
@@ -215,13 +216,26 @@ const LONG_NAME = { id: "u3", name: "Maximiliana Oxenstierna" };
 const NAME_80 = { id: "u4", name: "Maximiliana Oxenstierna af Södermanland och Wisborg, grevinna på Rosersberg gård" };
 const IMAGE_PREVIEW_DELAY_MS = 350;
 
-// The between-rounds scorecard in the states a seated player must read at a glance (#126).
-function sampleRound(index, outcome) { return { id: "r" + index, index, outcome }; }
-// Four seated players for the scorecard's ready row, with one long name to test the seat width.
-const SCORECARD_TEAMS = {
-  a: [{ id: "ada", name: "Ada" }, { id: "max", name: "Maximiliana Oxenstierna" }],
-  b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
+// The between-rounds snake race (#633) in the states of the approved pictures. Ada and Sam have pressed Ready.
+const RACE_TEAMS = {
+  a: [{ id: "ada", name: "Ada" }, { id: "max", name: "Max" }],
+  b: [{ id: "bo", name: "Bo" }, { id: "sam", name: "Sam" }],
 };
+const READY_WAIT = { names: "Max and Bo", text: "Waiting for Max and Bo to press Ready." };
+
+function raceSeries(bestOf, a, b) { return { bestOf, winsNeeded: (bestOf + 1) / 2, score: { a, b } }; }
+
+// The snake race between rounds (#633) for every match length: first to 1, 2, 3 and 4 wins.
+const RACE_SAMPLES = [
+  { winsNeeded: 1, score: { a: 0, b: 0 }, winner: null },
+  { winsNeeded: 2, score: { a: 1, b: 0 }, winner: "a" },
+  { winsNeeded: 3, score: { a: 2, b: 2 }, winner: "b" },
+  { winsNeeded: 4, score: { a: 3, b: 1 }, winner: "a" },
+];
+
+function renderRaceCB(sample) {
+  return <SeriesRace key={sample.winsNeeded} {...sample} />;
+}
 
 // The room game's floating scoreboard (#616): each action state, a mode's line per team, and the red last seconds.
 const TV_SLOTS = {
@@ -262,32 +276,23 @@ const SCOREBOARD_SAMPLES = {
 };
 
 const SCORECARD_SAMPLES = {
-  Leading: {
-    roundNumber: 1, winner: "a", readyPlayerIds: [],
-    series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 0 }, results: [sampleRound(1, "a")] },
+  "One win away": { roundNumber: 1, winner: "a", series: raceSeries(3, 1, 0) },
+  // A drawn round gives no win, so both snakes stay where they were.
+  Draw: { roundNumber: 2, winner: null, series: raceSeries(3, 1, 0) },
+  "Next win decides": { roundNumber: 4, winner: "b", series: raceSeries(5, 2, 2) },
+  // The 80-character name ends in "…" on its chip.
+  "First to 4, long name": {
+    roundNumber: 3, winner: "b", series: raceSeries(7, 1, 2),
+    teams: { a: [NAME_80, RACE_TEAMS.a[1]], b: RACE_TEAMS.b }, readyPlayerIds: [NAME_80.id, "sam"],
   },
-  Tied: {
-    roundNumber: 2, winner: "b", readyPlayerIds: ["ada"],
-    series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
+  "After trivia": { roundNumber: 2, winner: "b", series: raceSeries(3, 1, 1), correctAnswer: "Mercury" },
+  // Sam left the room, so the vote waits for a fourth player instead of counting who is ready.
+  "Player left": {
+    roundNumber: 1, winner: "a", series: raceSeries(3, 1, 0), teams: { a: RACE_TEAMS.a, b: [RACE_TEAMS.b[0]] },
+    readyPlayerIds: ["ada"], readyWait: null, waitingForPlayers: "Waiting for 1 more player on Team B…",
   },
-  "Match point": {
-    roundNumber: 4, winner: "a", readyPlayerIds: ["ada", "bo", "cy"],
-    series: {
-      bestOf: 5, winsNeeded: 3, score: { a: 2, b: 1 },
-      results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie"), sampleRound(4, "a")],
-    },
-  },
-  "Both on match point": {
-    roundNumber: 2, winner: "b", readyPlayerIds: ["ada", "max", "bo", "cy"],
-    series: { bestOf: 3, winsNeeded: 2, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
-  },
-  // A drawn round gives no point, so the score stays and the headline says so.
-  "Round drawn": {
-    roundNumber: 3, winner: null, readyPlayerIds: ["bo"],
-    series: {
-      bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 },
-      results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie")],
-    },
+  "Vote error": {
+    roundNumber: 1, winner: "a", series: raceSeries(3, 1, 0), roomError: "Couldn’t open the vote. Check the TV’s connection.",
   },
 };
 
@@ -472,7 +477,7 @@ export function GalleryView(props) {
   const [score, setScore] = useState({ a: 2, b: 1 });
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [scoreboardName, setScoreboardName] = useState("Tied");
-  const [scorecardName, setScorecardName] = useState("Match point");
+  const [scorecardName, setScorecardName] = useState("One win away");
   const [matchName, setMatchName] = useState("Voting");
   const [winnerName, setWinnerName] = useState("Longest snake");
   const [triviaName, setTriviaName] = useState("Locking in");
@@ -655,11 +660,14 @@ export function GalleryView(props) {
   }
 
   function renderResultSample() {
-    const sample = SCORECARD_SAMPLES[scorecardName];
+    // Every sample starts from the first picture: Ada and Sam ready, waiting for Max and Bo.
+    const { teams = RACE_TEAMS, readyPlayerIds = ["ada", "sam"], readyWait = READY_WAIT, ...sample } = SCORECARD_SAMPLES[scorecardName];
     return (
       <BetweenRoundsView key={scorecardName} result={{ winner: sample.winner }} series={sample.series} roundNumber={sample.roundNumber}
-        teams={SCORECARD_TEAMS} readyPlayerIds={sample.readyPlayerIds} seconds={8} headingLevel={4}
-        onReplay={function noReplayACB() {}} />
+        teams={teams} readyPlayerIds={readyPlayerIds} readyWait={readyWait}
+        waitingForPlayers={sample.waitingForPlayers ?? readyWait?.text} roomError={sample.roomError}
+        correctAnswer={sample.correctAnswer} inRoom headingLevel={4}
+        soundOn={!soundOff} onToggleSound={toggleSoundACB} onReplay={function noReplayACB() {}} />
     );
   }
 
@@ -808,13 +816,19 @@ export function GalleryView(props) {
         <ScoreBar key={scoreboardName} {...SCOREBOARD_SAMPLES[scoreboardName]} />
       </section>
 
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-race">
+        <h3 id="gallery-race">Snake race</h3>
+        <p className="gallery-note">The match between rounds: each win moves a team's snake one step closer to the trophy. First to 1, 2, 3 and 4 wins. The round winner's snake slides in once.</p>
+        <div className="gallery-races">{RACE_SAMPLES.map(renderRaceCB)}</div>
+      </section>
+
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
         <h3 id="gallery-scorecard">Between rounds</h3>
-        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles, and who is ready.</p>
+        <p className="gallery-note">The match as a snake race to the trophy, with who is ready for the vote. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
         <div className="gallery-row" role="group" aria-label="Result state">
           {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
         </div>
-        {renderResultSample()}
+        <div className="gallery-full-screen">{renderResultSample()}</div>
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-match">

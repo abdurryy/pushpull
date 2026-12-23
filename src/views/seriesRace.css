@@ -1,0 +1,87 @@
+/* View component styles: the snake race to the trophy (#633). Tokens only; sizes inside the picture are SVG units. */
+
+/* The board fills its row and clips the picture, so the grid and the snakes run off every edge. */
+.race {
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-board);
+}
+
+.race-picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.race-grid-line {
+  fill: none;
+  stroke: var(--color-line);
+  stroke-opacity: 0.6;
+  stroke-width: 2;
+}
+
+.race-grid-dot { fill: var(--color-board-dot); }
+
+.race-trophy { fill: var(--color-ink); }
+
+.race-trophy-icon {
+  fill: var(--color-surface);
+  font-family: var(--font-icons);
+  font-feature-settings: "liga";
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* A win still to get: a dashed box with its number. */
+.race-win-box {
+  fill: none;
+  stroke: var(--color-muted);
+  stroke-width: 6;
+  stroke-dasharray: 20 16;
+}
+
+.race-win-text {
+  fill: var(--color-muted);
+  font-family: var(--font-text);
+  font-weight: var(--weight-bold);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.race-snake-a .race-snake-body { fill: var(--color-team-a); }
+.race-snake-b .race-snake-body { fill: var(--color-team-b); }
+
+.race-scales {
+  fill: none;
+  stroke: var(--color-surface);
+  stroke-opacity: 0.35;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.race-letter {
+  font-family: var(--font-text);
+  font-weight: var(--weight-bold);
+  text-anchor: middle;
+}
+
+.race-snake-a .race-letter { fill: var(--color-team-a-ink); }
+.race-snake-b .race-letter { fill: var(--color-team-b-ink); }
+
+.race-eye { fill: var(--color-surface); }
+.race-pupil { fill: var(--color-ink); }
+
+/* The round winner's snake slides one step forward when the screen opens, so the sofa sees who just moved. */
+.race-snake-slide { animation: race-slide var(--duration-effect) var(--ease-out) both; }
+
+@keyframes race-slide {
+  from { transform: translateX(var(--race-slide-from)); }
+}
+
+/* Reduced motion sets --duration-effect to 0. Turning the animation off as well puts the snake in place at once. */
+@media (prefers-reduced-motion: reduce) {
+  .race-snake-slide { animation: none; }
+}
