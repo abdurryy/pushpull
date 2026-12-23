@@ -1,7 +1,5 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
 import { chooseBallotModes } from "./ballot.js";
-import { inSyncActions } from "./inSyncActions.js";
-import { combineInSyncSticks, createInSyncRound, IN_SYNC, inSyncStopReason, stepInSyncRound } from "./inSyncRules.js";
 import { checkpointChaseActions } from "./checkpointChaseActions.js";
 import { hotAppleActions } from "./hotAppleActions.js";
 import {
@@ -25,7 +23,7 @@ import { switcherooActions } from "./switcherooActions.js";
 
 import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
 import { wraparoundActions } from "./wraparoundActions.js";
-import { checkpointNight, closingRain, inSyncRain, switcherooNight, wrapRain } from "./modeWeatherCues.js";
+import { checkpointNight, closingRain, switcherooNight, wrapRain } from "./modeWeatherCues.js";
 
 export const SWITCHEROO = "switcheroo";
 export const DOUBLE_SNAKE = "double-snake";
@@ -75,28 +73,6 @@ const doubleSnake = {
   },
   timeout: timeOutRound,
   actions: doubleSnakeActions,
-  crate: "lucky",
-};
-
-const inSync = {
-  id: IN_SYNC,
-  label: "In Sync",
-  rule: "Both teammates must push in the same direction to move their snake.",
-  goal: "Move together and outlast the other team.",
-  columns: COLUMNS,
-  rows: ROWS,
-  seconds: ROUND_SECONDS,
-  tickMs: TICK_MS,
-  weather: ["wet"],
-  weatherCues: inSyncRain,
-  combineSticks: combineInSyncSticks,
-  stopReason: inSyncStopReason,
-  setup: createInSyncRound,
-  step(round, { inputs, random, actions, wallRespawn = true }) {
-    return stepInSyncRound(round, inputs, random, actions, wallRespawn);
-  },
-  timeout: timeOutRound,
-  actions: inSyncActions,
   crate: "lucky",
 };
 
@@ -231,7 +207,6 @@ const modes = new Map([
   [closingWalls.id, closingWalls],
   [orchardSprintCrates.id, orchardSprintCrates],
   [switcheroo.id, switcheroo],
-  [inSync.id, inSync],
   [checkpointChase.id, checkpointChase],
   [hotApple.id, hotApple],
   [wraparound.id, wraparound],
@@ -239,6 +214,11 @@ const modes = new Map([
 
 export function getRoundMode(id) {
   return modes.get(id);
+}
+
+// Saved rounds and open votes can name a mode the game no longer has.
+export function roundModeLabel(mode) {
+  return mode?.label ?? "Unavailable mode";
 }
 
 // Every registered mode, so tests can check each one has its TV rules card (#104).
@@ -249,7 +229,6 @@ export function allRoundModes() {
 // The approved modes that have no rules yet (#81). Their one-line rules come from each mode's issue (#84–#89).
 const plannedModes = [
   { id: "wraparound", label: "Wraparound", rule: "Cross an edge to come back on the opposite side." },
-  { id: "in-sync", label: "In Sync", rule: "Your snake moves only when both sticks agree." },
   { id: "closing-walls", label: "Closing Walls", rule: "The board shrinks. Escape before the wall closes in." },
   { id: "switcheroo", label: "Switcheroo", rule: "Now and then all four directions reverse for one teammate." },
 ];

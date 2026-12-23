@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getRoundMode, listRoundModes } from "../src/model/roundModes.js";
-import { checkpointNight, closingRain, inSyncRain, switcherooNight, wrapRain } from "../src/model/modeWeatherCues.js";
+import { checkpointNight, closingRain, switcherooNight, wrapRain } from "../src/model/modeWeatherCues.js";
 
 const wet = { wet: true };
 const night = { night: true };
@@ -38,13 +38,6 @@ test("only active checkpoints and the warned Switcheroo heads gain a light", () 
   assert.deepEqual(checkpointNight({ weather: night, checkpoints: [active, later] }), { lightCells: [active] });
   assert.equal(checkpointNight({ weather: {}, checkpoints: [active] }), undefined);
   assert.deepEqual(switcherooNight({ weather: night, switcheroo: { a: { warningSeat: 0 }, b: { warningSeat: null } } }), { litHeads: ["a"] });
-});
-
-test("rain shows agreement for either In Sync team but skips frozen snakes", () => {
-  const a = { body: [{ x: 4, y: 2 }] };
-  const round = { a, b: { ...a, frozenTicks: 1 } };
-  assert.deepEqual(inSyncRain({ weather: wet, round, inputs: { a: ["right", "right"], b: ["left", "left"] } }), { ripples: ["a"] });
-  assert.deepEqual(inSyncRain({ weather: wet, round, inputs: { a: ["right", "up"], b: [null, null] } }), { ripples: [] });
 });
 
 test("the catalogue covers every voting mode and visual cues leave game steps identical", () => {

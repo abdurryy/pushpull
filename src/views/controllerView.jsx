@@ -38,7 +38,6 @@ const conditionHint = {
   "wrap-edge-hook": "Turn sideways at the edge.",
   "wrap-slipstream": "Push together across the edge.",
   "walls-tuck-tail": "Aim inward during the wall warning.",
-  "sync-echo-step": "Hold your last shared direction.",
   "switch-steady-stick": "Tap while steering is flipped.",
   "switch-pass-flip": "Both tap during the flip warning.",
   "checkpoint-tag": "Aim from one cell away.",

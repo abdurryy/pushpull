@@ -63,13 +63,13 @@ async function holdSticks(page, held, sticks) {
   }
 }
 
-// The part of the page to film: the score bar, the board and the status row under it (In Sync's waiting
-// reasons, Switcheroo's flips), without the notices and key help. topPad is the background to add above it.
+// The part of the page to film: the score bar, the board and the status row under it (Switcheroo's
+// flips), without the notices and key help. topPad is the background to add above it.
 async function cropBox(page) {
   const bar = await page.locator(".demo-playfield > .score-bar").boundingBox();
   const board = await page.locator(".demo-arena").boundingBox();
   const space = await page.locator(".demo-board-space").boundingBox();
-  // Only In Sync has the waiting reasons, so check first instead of waiting for the row to appear.
+  // This row only shows while a snake waits to come back, so check first instead of waiting for it to appear.
   const stopsRow = page.locator(".demo-stops");
   const stops = await stopsRow.count() ? await stopsRow.boundingBox() : null;
   const top = Math.floor(bar.y);

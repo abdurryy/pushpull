@@ -47,8 +47,6 @@ function roomScoreTitle(interrupted, roundNumber, playing, weather, modeId, wall
 // A long name is shortened on its own, so the direction after it always shows.
 const stopCopy = {
   "waiting-for-spawn": "Waiting for a clear start.",
-  "one-idle": "One player is idle.",
-  "different-directions": "Sticks point different ways.",
 };
 
 function renderStopMarker(team, stopped, players, directions, reason) {

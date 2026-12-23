@@ -124,7 +124,6 @@ export function GameBoard(props) {
   }
   if (cues?.lightCells?.length) weatherLabel.push("The next checkpoints are lit");
   for (const team of cues?.litHeads ?? []) weatherLabel.push("Team " + team.toUpperCase() + " is about to switch");
-  for (const team of cues?.ripples ?? []) weatherLabel.push("Team " + team.toUpperCase() + " is steering together");
   const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, label, active, x, y }) {
     const which = active ? " next checkpoint " : " later checkpoint ";
     return "Team " + team.toUpperCase() + which + label + " at column " + (x + 1) + ", row " + (y + 1);

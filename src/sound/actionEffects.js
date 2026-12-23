@@ -94,24 +94,6 @@ export const actionEffects = {
     instruments.woodblock(output, time + 0.14, teamNote("C6", tuned), 0.25);
   },
 
-  // In Sync (#85)
-
-  // Echo step: one soft note and its quieter echo.
-  "sync-echo-step"(output, time, pitch, team) {
-    const tuned = pitchFor(team, pitch);
-    instruments.pluck(output, time, teamNote("G5", tuned), 1.07);
-    instruments.pluck(output, time + 0.13, teamNote("G5", tuned), 0.5);
-  },
-
-  // Unison: two voices slide towards each other from below and above, and land together as a chord.
-  "sync-unison"(output, time, pitch, team) {
-    const tuned = pitchFor(team, pitch);
-    tone(output, time, { type: "triangle", frequency: teamNote("G4", tuned), slideTo: teamNote("C5", tuned), slideTime: 0.07, volume: 0.3, decay: 0.12 });
-    tone(output, time, { type: "triangle", frequency: teamNote("C6", tuned), slideTo: teamNote("G5", tuned), slideTime: 0.07, volume: 0.3, decay: 0.12 });
-    instruments.marimba(output, time + 0.08, teamNote("C5", tuned), 0.3);
-    instruments.marimba(output, time + 0.08, teamNote("G5", tuned), 0.3);
-  },
-
   // Checkpoint Chase (#86)
 
   // Tag from here: one stamp (a dull thump and a knock) with a ringing note after it.

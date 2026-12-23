@@ -367,7 +367,7 @@ async function checkAccountSwitch() {
   // Bo's unsent edit and round must not end up in Ada's account.
   goOffline(db);
   model.setDisplayName("Bo Offline");
-  model.addMatch(round("in-sync"));
+  model.addMatch(round("wraparound"));
   await signIn(shared, ada);
   goOnline(db);
   await accountLoaded(model);
@@ -403,7 +403,7 @@ async function checkAccountSwitch() {
   stopWatching();
   for (const { uid, text } of shown) {
     if (uid !== adaUid) assert.doesNotMatch(text, /Ada|double-snake/);
-    if (uid !== boUid) assert.doesNotMatch(text, /Bo|hot-apple|in-sync/);
+    if (uid !== boUid) assert.doesNotMatch(text, /Bo|hot-apple|wraparound/);
   }
 }
 

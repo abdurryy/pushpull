@@ -19,7 +19,7 @@ test("the released catalogue plays every mode once before refilling, with no adj
   const released = listRoundModes().map(function modeIdCB(mode) { return mode.id; });
   const playlist = buildPlaylist({ seed: 0, roundCount: released.length * 2 });
 
-  assert.equal(released.length, 8);
+  assert.equal(released.length, 7);
   assert.deepEqual(new Set(playlist.slice(0, released.length)), new Set(released));
   assert.deepEqual(new Set(playlist.slice(released.length)), new Set(released));
   for (let index = 1; index < playlist.length; index += 1) {

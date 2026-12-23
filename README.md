@@ -19,7 +19,7 @@ If the lookup is unavailable, the demo shows a status message and you can still 
 
 ## Course submission
 
-See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md) and the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the eight released modes and their controls.
+See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md) and the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the seven released modes and their controls.
 
 ## About
 
@@ -38,7 +38,7 @@ The first game mode is **Double Snake**: eat apples to grow and make the other t
 |---|---|---|---|
 | Abdurrahman Giumale | [@abdurryy](https://github.com/abdurryy) | [abdurrahman@pushpull.live](mailto:abdurrahman@pushpull.live) | **Lead & review** · Set up the project, CI, deployment, design system and agent guides, and built the first sign-in, join, phone controller, room sync and sound. Now reviews pull requests and coordinates the plan. |
 | Casper Waller | [@CasperWaller](https://github.com/CasperWaller) | [casper@pushpull.live](mailto:casper@pushpull.live) | **TV, game art & sound** · Home, lobby and QR code, board, scores, mode picker and vote display, countdown, rematch, pause and resume, art, effects, TV audio cues and handoffs, gallery, and user tests.<br>**Mode:** Orchard Sprint |
-| Aryan Masiul | [@aryanmasiul007](https://github.com/aryanmasiul007) | [aryan@pushpull.live](mailto:aryan@pushpull.live) | **Game rules & APIs** · Double Snake, shared mode interface, keyboard demo, weather, trivia, best-of match rules, the mode vote and round handoff, playlists, round results, and the regression suite for every mode.<br>**Modes:** Wraparound, Closing Walls, In Sync, Switcheroo |
+| Aryan Masiul | [@aryanmasiul007](https://github.com/aryanmasiul007) | [aryan@pushpull.live](mailto:aryan@pushpull.live) | **Game rules & APIs** · Double Snake, shared mode interface, keyboard demo, weather, trivia, best-of match rules, the mode vote and round handoff, playlists, round results, and the regression suite for every mode.<br>**Modes:** Wraparound, Closing Walls, Switcheroo |
 | Faraz Ahmad | [@faraz539](https://github.com/faraz539) | [faraz@pushpull.live](mailto:faraz@pushpull.live) | **Profiles, Firebase & phone flow** · Player settings, data design and rules, room and vote sync, input lag and countdown sync, phone ready screens and controller feedback, and the final submission.<br>**Modes:** Checkpoint Chase, Hot Apple |
 
 Screen owners maintain both the Presenter and the View. Aryan coordinates the game model, Faraz the shared app model, the room model and persistence, and Casper the routes and the room Presenter. Abdurrahman reviews changes across all of them. See [the contribution guide](CONTRIBUTING.md#who-owns-what).
@@ -248,7 +248,7 @@ _Required in the mid-project review._
 - Design system: [docs/design.md](docs/design.md) and the CSS tokens
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
-- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The eight mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
+- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The seven mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
 - Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
@@ -268,12 +268,11 @@ _Required in the mid-project review._
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
-- In Sync rules for keyboard and hosted boards: two matching sticks move the snake, with Echo step and Unison in the shared action model. [Mode guide](docs/round-modes.md#in-sync)
 - A TV sound cue for every mode action in the release roster, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
-- Mode art: an original still board picture for each of the eight modes, drawn in the token colours by `npm run art` and shown on `/components` ([mode-kit.md](docs/visual-direction/mode-kit.md))
+- Mode art: an original still board picture for each of the seven modes, drawn in the token colours by `npm run art` and shown on `/components` ([mode-kit.md](docs/visual-direction/mode-kit.md))
 - TV lobby (`/tv`), rebuilt around the QR code: a setup card walks the host through signing in and creating a room, then a join card shows the rounded QR code and the room code. Each team is a snake that fills in live, head then tail, with a round × to remove a player. The weather button opens a city search, and Start match stays disabled (and says why) until each team has two players. Nothing scrolls at 1920 × 1080, 1536 × 864, 1366 × 635 or 1280 × 720.
 - Match settings in the TV lobby: the host chooses Best of 1, 3, 5 or 7, and the phones vote on each mode. Joined phones show the chosen length on the waiting screen (such as "Best of 5 · First to 3") and during the vote. The length stays locked until a team wins.
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Tuck tail and Hold wall. [Mode guide](docs/round-modes.md#closing-walls)
@@ -287,10 +286,10 @@ _Required in the mid-project review._
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV scoreboard shows each team's race to the match win and names the players who still need to press Ready. The next vote opens after all four Ready presses or after ten seconds.
 - A rematch keeps the room, teams and match length, starts at 0–0 and opens a new vote between three modes, without the one just played. The TV and phones show which team is short a player if a seat opens.
 - When a match ends, the phones vote on **Rematch** or **New teams**. The TV shows the two team snakes, the score and who picked what. The first vote starts a 15 second clock, and the winning choice starts by itself: a rematch at 0–0 with a new mode vote, or the lobby where everyone picks a side again. With an open seat the TV shows the room code and the rematch starts when the seat is filled.
-- Orchard Sprint, Switcheroo, In Sync, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
+- Orchard Sprint, Switcheroo, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
 
 **Release checks**
-- The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for all eight modes.
+- The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for the released modes.
 - The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. [#108](https://github.com/abdurryy/pushpull/issues/108) tracks follow-up checks.
 - The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 

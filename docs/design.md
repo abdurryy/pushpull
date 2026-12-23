@@ -201,8 +201,6 @@ Each confirmed action draws one short mark in the acting team's colour, in `--du
 | Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
 | Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
 | Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
-| In Sync | Echo step | A faint outline of the extra step's cell that grows a little and fades |
-| In Sync | Unison | Two chevrons slide in from both sides and meet ahead of the head |
 | Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
 | Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
 | Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total under the scoreboard jumps |
@@ -226,7 +224,6 @@ Keep the attempt visible for at most `--duration-effect`. Draw under the apples 
 | Orchard Sprint | Sprint shows short streaks that fade. Reel apple sends an empty hook out and back along the attempted lane, up to five cells or the first obstacle. Without shared aim, it drops at the head. |
 | Wraparound | Edge hook uncurls. Slipstream shows a trail that breaks at the edge. |
 | Closing Walls | Tuck tail outlines the last segment. Hold wall shows a brace that folds away. |
-| In Sync | Echo step leaves a footprint. Unison shows two arrows that fall apart. |
 | Switcheroo | Steady stick shows an unsteady arrow. Pass the flip sends a swap arrow that turns back. |
 | Checkpoint Chase | Tag from here draws a dashed line that falls short. Corner cut shows a bend that straightens. |
 | Hot Apple | Steady grip shows a grip opening. Rattle shows a short wave that fades before it reaches the carrier. |
@@ -247,8 +244,6 @@ The model adds an action event only when the host confirms the action, with the 
 | Orchard Sprint | Action crate replacement (`orchard-crate-replace`) | The refill with a second, higher note |
 | Wraparound | Edge hook (`wrap-edge-hook`) | A call, a tiny swoosh and a higher reply |
 | Wraparound | Slipstream (`wrap-slipstream`) | A soft whoosh ending on a sharp pluck |
-| In Sync | Echo step (`sync-echo-step`) | One soft note and its quieter echo |
-| In Sync | Unison (`sync-unison`) | Two voices slide together and land as one chord |
 | Checkpoint Chase | Tag from here (`checkpoint-tag`) | One stamp with a ringing tail |
 | Checkpoint Chase | Corner cut (`checkpoint-corner-cut`) | Two staggered knocks at different pitches |
 | Hot Apple | Steady grip (`hot-apple-steady-grip`) | Two close plucks that settle |

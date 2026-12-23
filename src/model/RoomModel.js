@@ -3,7 +3,7 @@ import { makeAutoObservable, reaction, runInAction, when } from "mobx";
 import { activeRoomTest, normalizeRoomCode, playerRoomStatus, validRoomCode } from "../persistence/roomSync.js";
 import { TEST_TEAMS } from "./roomTestScenario.js";
 import { BALLOT_SLOTS, shuffleBallot } from "./ballot.js";
-import { DOUBLE_SNAKE, roundVoteChoices, getRoundMode } from "./roundModes.js";
+import { DOUBLE_SNAKE, getRoundMode, roundModeLabel, roundVoteChoices } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 import {
@@ -343,7 +343,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         choices: BALLOT_SLOTS.filter(slot => round.choices[slot]).map(function modeOptionCB(slot) {
           const id = round.choices[slot];
           const mode = findMode(id);
-          return { id, label: mode?.label ?? id, detail: mode?.rule, voters: voters.filter(player => player.mode === id) };
+          return { id, label: roundModeLabel(mode), detail: mode?.rule, voters: voters.filter(player => player.mode === id) };
         }),
         waiting: voters.filter(player => !player.mode),
         winner: winnerMode?.label ?? null,

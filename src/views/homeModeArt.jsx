@@ -1,4 +1,4 @@
-// View artwork: close-ups of the eight rules for the Home guide, drawn at menu size.
+// View artwork: close-ups of each mode's rule for the Home guide, drawn at menu size.
 import { APPLE_ART, pickupColors } from "./pickupArt.js";
 
 export function AppleArt() {
@@ -65,16 +65,6 @@ const pictures = {
       <path d="M11 20h15a8 8 0 0 1 0 16H11ZM53 20h-6a8 8 0 0 0 0 16h6Z" fill={orange} />
       <path d="M11 8a7 20 0 0 0 0 40M53 8a7 20 0 0 1 0 40" stroke={blue} strokeWidth="4" />
       <Eyes x="28" y="28" />
-    </>
-  ),
-  "in-sync": (
-    <>
-      <path d="M12 16h15" stroke={orange} strokeWidth="16" />
-      <path d="M12 40h15" stroke={blue} strokeWidth="16" />
-      <Eyes x="29" y="16" />
-      <Eyes x="29" y="40" />
-      <path d="M43 10l6 6-6 6m10-12 6 6-6 6" stroke={orange} strokeWidth="4" />
-      <path d="M43 34l6 6-6 6m10-12 6 6-6 6" stroke={blue} strokeWidth="4" />
     </>
   ),
   "checkpoint-chase": (

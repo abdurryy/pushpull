@@ -2,7 +2,7 @@
 
 The host runs the game clock. Keyboard and room input enter the same model. Each round starts with an explicit mode ID. Both teammates must steer in the same board direction to move their snake. In Switcheroo, the game applies the selected player’s direction flip before checking agreement.
 
-All eight released modes and the Orchard Sprint crate pilot use a shared 400 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
+All seven released modes and the Orchard Sprint crate pilot use a shared 400 ms tick. A normal move advances one cell. Tick-based warnings, action windows and effects count these ticks, and round deadlines still use each mode's duration in seconds.
 
 ## Best-of matches
 
@@ -60,10 +60,9 @@ At round start the model filters the host's local or selected city forecast thro
 | Wraparound | Rain outlines the opposite-edge tile for a snake that is about to cross an edge under normal steering. |
 | Checkpoint Chase | At night the next checkpoint for each team is lit. The checkpoint order and positions stay the same. |
 | Switcheroo | At night the light around the warned team's head widens during the pre-flip warning. |
-| In Sync | Rain adds a ripple under a snake's head when both teammates hold the same direction and the snake can move. |
 | Orchard Sprint with crates (opt-in pilot) | Rain uses the same centre-first placement as Orchard Sprint and leaves the crate's cell free of apples. |
 
-These effects keep the 400 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Puddles, ripples and extra light are visible with reduced motion. The TV scoreboard lists the active weather during play.
+These effects keep the 400 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Puddles and extra light are visible with reduced motion. The TV scoreboard lists the active weather during play.
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 
@@ -74,7 +73,6 @@ A wall crash clears the affected team's progress for the round without awarding 
 | Mode | Wall-crash reset | Result at timeout |
 | --- | --- | --- |
 | Double Snake | Return to three cells and clear pending growth and any unused Lucky Box apple bonus. | Longer snake wins. |
-| In Sync | Apply the Double Snake reset and clear the last agreed direction. | Longer snake wins. |
 | Switcheroo | Apply the Double Snake reset. The current flip and schedule continue. | Longer snake wins. |
 | Closing Walls | Return to three cells inside the current safe area, including after a wall catches only the tail. The next contraction stays on schedule. | Longer snake wins. |
 | Orchard Sprint, including the crate pilot | Return to three cells and zero apples for that team. The crate and action charges continue normally. | More apples wins. |
@@ -91,17 +89,6 @@ Orchard Sprint can still end when a team picks up its fifth apple, and Checkpoin
 ## Double Snake
 
 The keyboard demo and hosted room both offer three team actions. **Dash** moves an extra step when both teammates aim the same way. **Shed** trims the tail before an agreed turn. **Hold up** brakes for one tick when the caller steers and their teammate lets go.
-
-## In Sync
-
-In Sync ([#85](https://github.com/abdurryy/pushpull/issues/85)) moves a team one cell when both sticks point in the same direction. If one teammate lets go or the sticks disagree, the team waits. The board distinguishes these two cases. Apples, Lucky Boxes, crashes and timeout scoring use the familiar Double Snake rules, with calm weather.
-
-- **Echo step** (`sync-echo-step`). After an agreed move, call the action while both sticks keep holding the same direction. The snake takes one extra straight step.
-- **Unison** (`sync-unison`). Both teammates tap within the same six-tick window and push in the same direction. The snake takes two steps, each checked for pickups and collisions. Two taps from the same player count as one seat.
-
-**Try it.** Open `/demo?mode=in-sync` on the keyboard. In a hosted room, open the vote and choose In Sync on the phones when it appears on the ballot. On the keyboard, Echo step uses `1 2 3 4` and Unison uses `5 6 7 8`, in player order. Both phones on each team show In Sync’s two actions and their live states.
-
-Run `node --test test/inSyncRules.test.mjs test/inSyncActions.test.mjs` for stick combinations and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated authenticated players and `npm run test:room -- --mode in-sync --seed 42` checks solo and conflicting inputs, both actions, and a voted handoff to Double Snake with four browser controllers. The handoff keeps the teams and score and loads fresh Double Snake controls.
 
 ## Orchard Sprint
 

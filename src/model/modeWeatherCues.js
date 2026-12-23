@@ -35,9 +35,3 @@ export function switcherooNight({ weather, switcheroo }) {
   if (!weather.night) return;
   return { litHeads: teams.filter(team => switcheroo?.[team]?.warningSeat != null) };
 }
-
-export function inSyncRain({ weather, round, inputs }) {
-  if (!weather.wet) return;
-  const ripples = teams.filter(team => round[team].body.length && !round[team].frozenTicks && combineSticks(...inputs[team]));
-  return { ripples };
-}

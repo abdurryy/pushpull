@@ -448,31 +448,6 @@ function paintSlipstream(frame, mark) {
   });
 }
 
-// --- In Sync (#85): both actions add a second step. The marks follow the head, wherever that step took it ---
-
-// Echo step: a faint outline round the head's cell, the extra step it took, growing a little as it fades.
-function paintEchoStep(frame, mark) {
-  const { context, cell } = frame;
-  const centre = mark.snake.points[0];
-  const size = cell * lerp(0.95, 1.2, mark.progress);
-  context.globalAlpha *= 0.6;
-  context.beginPath();
-  context.roundRect(centre.x - size / 2, centre.y - size / 2, size, size, cell * 0.2);
-  context.stroke();
-}
-
-// Unison: one chevron from each side slides in across the path and they meet just ahead of the head.
-function paintUnison(frame, mark) {
-  const { context, cell } = frame;
-  const join = Math.min(mark.progress * 2.5, 1);
-  const meet = cellsAway(frame, mark.snake.points[0], mark.step, 1.25);
-  [1, -1].forEach(function paintTeammateCB(sign) {
-    const inward = { x: -mark.side.x * sign, y: -mark.side.y * sign };
-    const tip = cellsAway(frame, meet, inward, -lerp(0.9, 0.3, join));
-    strokeChevron(context, tip, inward, mark.step, cell * 0.24);
-  });
-}
-
 // --- Checkpoint Chase (#86): the event's cell is the checkpoint the team claimed ---
 
 // Tag from here: a square stamp drops onto the claimed checkpoint and settles round it.
@@ -663,7 +638,6 @@ const ACTION_PAINTERS = {
   dash: paintDash, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
   "orchard-sprint": paintSprint, "orchard-reel": paintReel,
   "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
-  "sync-echo-step": paintEchoStep, "sync-unison": paintUnison,
   "checkpoint-tag": paintTag, "checkpoint-corner-cut": paintCornerCut,
   "hot-apple-steady-grip": paintSteadyGrip, "hot-apple-rattle": paintRattle,
   "walls-tuck-tail": paintTuckTail, "walls-hold-wall": paintHoldWall,
@@ -689,8 +663,6 @@ const MISS_STROKES = {
   "wrap-slipstream": [[[0.1, -0.46], [0.62, -0.35]], [[0.86, -0.2], [1.13, 0]], [[0.06, 0.26], [0.58, 0.29]]],
   "walls-tuck-tail": [[[-0.49, -0.45], [0.03, -0.57], [0.52, -0.12]], [[0.52, 0.12], [0.03, 0.57], [-0.49, 0.45]]],
   "walls-hold-wall": [[[0.78, -0.6], [0.36, -0.36], [0.36, 0.36], [0.78, 0.6]], [[0.36, 0], [0.08, 0.32]]],
-  "sync-echo-step": [[[-1.1, 0.55], [-0.89, 0.46], [-0.57, 0.51], [-0.45, 0.72], [-0.76, 0.87], [-1.05, 0.76], [-1.1, 0.55]]],
-  "sync-unison": [[[0.13, -0.18], [0.7, -0.49], [0.42, -0.57]], [[0.1, 0.18], [0.72, 0.51], [0.39, 0.57]]],
   "switch-steady-stick": [[[0.1, -0.25], [0.31, 0.15], [0.52, -0.29], [0.69, 0], [1.02, -0.1]], [[0.85, 0.16], [1.02, -0.1], [0.8, -0.35]]],
   "switch-pass-flip": [[[0.16, -0.32], [0.84, -0.32], [1.03, -0.04], [0.73, 0.3], [0.32, 0.3]], [[0.53, 0.1], [0.32, 0.3], [0.53, 0.51]]],
   "checkpoint-tag": [[[0.21, 0], [0.42, 0]], [[0.58, 0], [0.79, 0]], [[0.96, -0.2], [0.96, 0.2]]],
@@ -1493,29 +1465,18 @@ function paintNight(frame, memory, snakes, board) {
 }
 
 // Keep the rain marks on the floor, underneath the snakes and objective symbols.
-function paintRainCues(frame, cues, snakes) {
-  if (!cues?.puddles?.length && !cues?.ripples?.length) return;
+function paintRainCues(frame, cues) {
+  if (!cues?.puddles?.length) return;
   const { context, cell, palette } = frame;
   context.save();
   context.lineWidth = cell * 0.06;
-  for (const tile of cues.puddles ?? []) {
+  for (const tile of cues.puddles) {
     const { x, y } = toPixels(frame, tile);
     context.strokeStyle = tile.team ? palette.team[tile.team] : palette.warning;
     context.globalAlpha = tile.team ? 0.85 : 0.5;
     context.beginPath();
     context.ellipse(x, y, cell * 0.37, cell * 0.25, 0, 0, 2 * Math.PI);
     context.stroke();
-  }
-  context.strokeStyle = palette.ink;
-  context.globalAlpha = 0.45;
-  for (const snake of snakes) {
-    if (!cues.ripples?.includes(snake.team)) continue;
-    const { x, y } = snake.points[0];
-    for (const radius of [0.55, 0.68]) {
-      context.beginPath();
-      context.ellipse(x, y, cell * radius, cell * radius * 0.78, 0, 0, 2 * Math.PI);
-      context.stroke();
-    }
   }
   context.restore();
 }
@@ -1563,7 +1524,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   context.restore();
   paintWalls(frame, board);
   paintAppleTarget(frame, board.appleHold);
-  paintRainCues(frame, board.weatherCues, snakes);
+  paintRainCues(frame, board.weatherCues);
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
   paintCheckpoints(frame, board.checkpoints);
   // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.

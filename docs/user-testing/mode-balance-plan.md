@@ -17,7 +17,6 @@ Record the date, build or URL, devices, pairs and actual duration. Use pair labe
 | Double Snake | | | |
 | Orchard Sprint | | | |
 | Wraparound | | | |
-| In Sync | | | |
 | Checkpoint Chase | | | |
 | Hot Apple | | | |
 | Closing Walls | | | |
@@ -30,7 +29,6 @@ Fill in one line per action, even when two actions are grouped below. Use the la
 | Double Snake | Dash, Ping, Shed, Hold up |
 | Orchard Sprint | Sprint, Reel apple |
 | Wraparound | Edge hook, Slipstream |
-| In Sync | Echo step, Unison |
 | Checkpoint Chase | Tag from here, Corner cut |
 | Hot Apple | Steady grip, Rattle |
 | Closing Walls | Tuck tail, Hold wall |
@@ -74,7 +72,7 @@ Use the Quick turn answers to assess whether the changed slot and move make sens
 
 ## Existing observations
 
-- The [four-phone #105 report](mode-matrix.md#results-reported-from-real-phones) confirms that the eight modes could finish and replay. It does not record early use, coordinated use or side swaps per action.
+- The [four-phone #105 report](mode-matrix.md#results-reported-from-real-phones) confirms that the eight modes released at the time could finish and replay. It does not record early use, coordinated use or side swaps per action.
 - The [formative session](2026-12-21-formative-evaluation.md#what-we-observed) found that players did not always understand why an action was unavailable. [#537](https://github.com/abdurryy/pushpull/issues/537) tracks that feedback.
 
 ## Technical check

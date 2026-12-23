@@ -63,7 +63,6 @@ export const previews = [
   { id: "double-snake", rule: "Eat apples to grow. Outlast the other team." },
   { id: "orchard-sprint", still: 4, rule: "Race to five apples. Crash and you go back to the start." },
   { id: "wraparound", still: 5, rule: "Leave one edge and come back on the opposite side." },
-  { id: "in-sync", rule: "Your snake only moves when both of you steer the same way." },
   { id: "checkpoint-chase", rule: "Race through your three checkpoints in order." },
   { id: "hot-apple", still: 7, rule: "Carry the apple to the marked quarter and keep moving inside it." },
   { id: "closing-walls", rule: "Get inside the dashed line before the walls close in." },
@@ -150,13 +149,12 @@ export function previewBoard(mode, step) {
       a = pose("a", wrap, step);
       b = pose("b", wrap.map(oppositeCB), step);
       break;
-    case "in-sync":
     case "switcheroo": {
       const waiting = step < 5;
       a = pose("a", race, Math.max(0, step - 5));
       a.torn = waiting;
       board.apples = [{ x: 10, y: 1 }];
-      if (mode.id === "switcheroo") board.flipCues = [{ team: "a", text: "P1 flipped" }];
+      board.flipCues = [{ team: "a", text: "P1 flipped" }];
       break;
     }
     case "checkpoint-chase":
@@ -184,9 +182,8 @@ export function previewBoard(mode, step) {
     }
   }
 
-  const disagreement = mode.id === "switcheroo" ? ["left", "right"] : ["up", "down"];
   return {
     ...board, snakes: [a, b],
-    inputs: { a: a.torn ? disagreement : [a.heading, a.heading], b: [b.heading, b.heading] },
+    inputs: { a: a.torn ? ["left", "right"] : [a.heading, a.heading], b: [b.heading, b.heading] },
   };
 }

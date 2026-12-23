@@ -24,13 +24,6 @@ const SCOREBOARD_AREA = { left: 2, right: 13, row: 0 };
 const CONTROLS_AREA = { left: 14, right: 15, row: 0 };
 const NEWS_AREA = { left: 5, right: 10, row: 1 };
 
-// Why a team's snake is missing after a wall crash (#550) or standing still in In Sync (#87), in words the room can read.
-const stopCopy = {
-  "waiting-for-spawn": "Waiting for a clear start.",
-  "one-idle": "One player is idle.",
-  "different-directions": "Different directions.",
-};
-
 function raceProgress(props, team) {
   const counts = props.checkpointProgress ?? props.pickups;
   const goal = props.checkpointGoal ?? props.pickupGoal;
@@ -66,9 +59,8 @@ function flipText(props, team) {
 // The one line under a team's side of the scoreboard: the match state between rounds, the mode's own count during play.
 function teamStatus(props, score, team) {
   if (!props.playing) return scoreState(score, team, props.winsNeeded);
-  const stopReason = props.teamStopReasons?.[team];
   // A team without a snake on the board needs to know why before anything the mode counts.
-  if (stopReason === "waiting-for-spawn") return <span role="status">{stopCopy[stopReason]}</span>;
+  if (props.teamStopReasons?.[team] === "waiting-for-spawn") return <span role="status">Waiting for a clear start.</span>;
   if (props.switcherooCue) {
     return <span role="group" aria-label={"Team " + team.toUpperCase() + " Switcheroo"}>{flipText(props, team)}</span>;
   }
@@ -79,8 +71,7 @@ function teamStatus(props, score, team) {
     const target = (carrier ?? lastDrop?.team) === team ? appleTargetLabel(props.appleHold) : null;
     return <span className="numbers">{heldText(seconds[team])}{target && " · " + target}</span>;
   }
-  const stopped = stopCopy[stopReason];
-  return stopped ? <span role="status">{stopped}</span> : raceProgress(props, team);
+  return raceProgress(props, team);
 }
 
 function roundText(roundNumber, bestOf) {

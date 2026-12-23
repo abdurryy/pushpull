@@ -1,6 +1,8 @@
-# Release test matrix for the eight modes
+# Release test matrix for the modes
 
 Track keyboard play and a hosted TV room with four phones for [#105](https://github.com/abdurryy/pushpull/issues/105). Use the released roster from [#81](https://github.com/abdurryy/pushpull/issues/81). Orchard Sprint is the released version without a refill crate.
+
+The results below are from December 2026, when the game had eight modes. One of them was removed later ([#649](https://github.com/abdurryy/pushpull/issues/649)), so the tables list the seven that are left.
 
 ## Checks for each mode
 
@@ -13,7 +15,6 @@ Track keyboard play and a hosted TV room with four phones for [#105](https://git
 | Double Snake | Collect an apple, then win by length at timeout. | Pass. Team A grew by one and won at timeout. | Pass. Expired and used Dash, used the other three calls, and checked the scorecard and fresh controls at Go. |
 | Orchard Sprint | Pick up an apple and win on apple count at timeout. | Pass. Team A led 1 to 0 in apples and won at timeout. | Pass. A crash gave no point. Apples decided the timeout and both calls reset on replay. |
 | Wraparound | Cross a seam and confirm the snake appears at the opposite edge. | Pass. Team A crossed the top seam, collected an apple and won at timeout. | Pass. Crossed the seam, used both calls, and replayed after a timeout win. |
-| In Sync | Try one stick alone, then move with matching sticks. | Pass. One stick left the snake still. The pair collected an apple and won at timeout. | Pass. Conflicting sticks held the team still. The same four seats and score carried into Double Snake. |
 | Checkpoint Chase | Clear the checkpoints in order and see the next marker change. | Pass. The next markers were A1, A2 and A3. The last marker won the round. | Pass. Cleared all checkpoints and reset the markers. A tied timeout left the score unchanged. |
 | Hot Apple | Pick up the hot apple and hold it longer than the other team by timeout. Results are from before the [#551](https://github.com/abdurryy/pushpull/issues/551) rules. | Pass. Team A won after holding the apple for 16 ticks. | Pass. A contested hold awarded one point. Both calls reset on replay. |
 | Closing Walls | See the warning and smaller safe area. Cross the new boundary to end the round. | Pass. The wall moved in by one cell. Team B crossed it and Team A won. | Pass. Showed the warning and reached the new boundary. Replay restored the full board and action charges. |
@@ -48,7 +49,6 @@ The group reported completing the checks above with four phones across all eight
 | Double Snake | Pass. |
 | Orchard Sprint | Pass. |
 | Wraparound | Pass. |
-| In Sync | Pass. |
 | Checkpoint Chase | Pass. |
 | Hot Apple | Pass. |
 | Closing Walls | Pass. |

@@ -3,12 +3,12 @@ import { directions } from "./doubleSnakeRules.js";
 import { MIN_LENGTH } from "./luckyBoxRules.js";
 
 const AIM_TOGETHER = [
-  "dash", "shed", "orchard-sprint", "wrap-slipstream", "sync-echo-step", "sync-unison",
+  "dash", "shed", "orchard-sprint", "wrap-slipstream",
   "checkpoint-tag", "checkpoint-corner-cut", "wrap-edge-hook", "hot-apple-steady-grip", "hot-apple-rattle", "walls-tuck-tail", "switch-steady-stick",
 ];
-const TAP_TOGETHER = ["sync-unison", "switch-pass-flip"];
+const TAP_TOGETHER = ["switch-pass-flip"];
 const TAIL_ACTIONS = ["shed", "walls-tuck-tail"];
-const BLOCKED_WHILE_FROZEN = ["dash", "shed", "hold", "orchard-sprint", "sync-echo-step", "sync-unison", "switch-steady-stick"];
+const BLOCKED_WHILE_FROZEN = ["dash", "shed", "hold", "orchard-sprint", "switch-steady-stick"];
 
 export function missedAction(action, context) {
   const { team, round, inputs, presses } = context;
