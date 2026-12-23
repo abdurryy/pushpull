@@ -36,12 +36,17 @@
     },
     "leaderboard": {
       ".read": true,
-      ".indexOn": ["wins"],
+      ".indexOn": ["score"],
       "$uid": {
         ".write": "auth != null && auth.uid == $uid",
-        ".validate": "newData.hasChildren(['displayName', 'wins'])",
+        ".validate": "newData.hasChildren(['displayName', 'wins']) && newData.hasChild('score') == newData.hasChild('titleNumbers')",
         "displayName": { ".validate": "newData.isString() && newData.val().length <= 80 && newData.val().matches(/^[^ ](.*[^ ])?$/)" },
         "wins": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+        "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 == 0" },
+        "titleNumbers": {
+          ".validate": "newData.hasChildren(['fixed', 'landed', 'crashes', 'scored', 'followed', 'late', 'teammates'])",
+          "$title": { ".validate": "$title.matches(/^(fixed|landed|crashes|scored|followed|late|teammates)$/) && newData.isNumber() && newData.val() >= 0" }
+        },
         "snake": { ".validate": "newData.isString() && newData.val().length <= 120" },
         "$other": { ".validate": false }
       }

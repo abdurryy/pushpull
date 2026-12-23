@@ -54,7 +54,7 @@ export function ProfileView(props) {
       return (
         <>
           <div className="profile-intro">
-            {status === "loaded" ? <p>Nobody has won yet. Be the first.</p> : <p role="status">Loading the leaderboard…</p>}
+            {status === "loaded" ? <p>Nobody has a score yet. Be the first.</p> : <p role="status">Loading the leaderboard…</p>}
           </div>
           <PaleSnake />
         </>
@@ -62,10 +62,10 @@ export function ProfileView(props) {
     }
     return (
       <>
-        <div className="profile-intro"><p>The most wins of everyone.</p></div>
+        <div className="profile-intro"><p>Average points per round, out of 1000.</p></div>
         <SnakeLeaderboard rows={rows} ownId={props.user.uid} />
         {ownRank && !ownRank.place && (
-          <SnakeFollower name={displayName} snake={props.profile.snake} score={ownRank.score ?? "No games yet"} />
+          <SnakeFollower name={displayName} snake={props.profile.snake} score={ownRank.score ?? "No score yet"} />
         )}
       </>
     );

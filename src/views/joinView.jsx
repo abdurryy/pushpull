@@ -78,7 +78,7 @@ export function JoinView(props) {
         <span className="join-card-snake"><SnakePortrait snake={props.snake} viewBox="-10 -10 120 117" /></span>
         <span className="join-card-text">
           {rank && <span className="join-card-title">{rankTitle(rank)}</span>}
-          {rank?.rival && <span>{rankDetail(rank)}</span>}
+          {rank && rankDetail(rank) && <span>{rankDetail(rank)}</span>}
           <span className="join-card-link">See the leaderboard and your rounds</span>
         </span>
       </Link>

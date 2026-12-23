@@ -1,6 +1,7 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
+import { ROUNDS_FOR_SCORE, averagePoints, scoreRounds } from "./playerScore.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode, roundModeLabel } from "./roundModes.js";
 import { makeSnakePart, randomSnake, snakeFromText, snakeToText } from "./snakeParts.js";
@@ -46,6 +47,7 @@ export const model = {
   snakeMakerOpen: false,
   // The latest one-off message, shown as a pill on top of the screen: { text, leaving }, or null.
   notification: null,
+  // The ten best players, one row each: { id, displayName, snake, score, titleNumbers }.
   leaderboard: [],
   leaderboardStatus: "idle",
   leaderboardRetry: 0,
@@ -103,26 +105,34 @@ export const model = {
     this.leaderboard = rows;
   },
 
-  // Where the player stands: { place, score, rival }. The place is null outside the top ten, and the score is null
-  // before the first game. The rival is the player right above, or right below for number one, with the gap in score.
-  // The whole answer is null while the leaderboard or the player's own games aren't there to answer from.
+  // The player's own score and the points in each part of it, or null before they have played enough rounds (#680).
+  get ownPoints() {
+    return averagePoints(this.matchHistory);
+  },
+
+  // Where the player stands: { place, score, rival, roundsPlayed, roundsNeeded }. The place is null outside the top
+  // ten, and the score is null before enough rounds. The rival is the player right above, or right below for number
+  // one, with the gap in points. The whole answer is null while the leaderboard or the player's own games aren't
+  // there to answer from.
   get ownRank() {
     const uid = this.user?.uid;
     const index = this.leaderboard.findIndex(function isOwnRowCB(row) { return row.id === uid; });
     const onBoard = index !== -1;
     const gamesKnown = this.matchHistoryStatus === "loaded" || this.matchHistoryStatus === "unsaved";
     if (this.leaderboardStatus !== "loaded" || (!onBoard && !gamesKnown)) return null;
-    if (!onBoard && !this.matchHistory.length) return { place: null, score: null, rival: null };
+    const rounds = { roundsPlayed: scoreRounds(this.matchHistory).length, roundsNeeded: ROUNDS_FOR_SCORE };
+    if (!onBoard && !this.ownPoints) return { place: null, score: null, rival: null, ...rounds };
 
     const place = onBoard ? index + 1 : null;
-    const score = onBoard ? this.leaderboard[index].wins : this.matchStats.wins;
+    const score = onBoard ? this.leaderboard[index].score : this.ownPoints.total;
     const above = onBoard ? index - 1 : this.leaderboard.length - 1;
     const rivalIndex = place === 1 ? 1 : above;
     const rival = this.leaderboard[rivalIndex];
     return {
       place,
       score,
-      rival: rival ? { displayName: rival.displayName, place: rivalIndex + 1, gap: Math.abs(rival.wins - score) } : null,
+      rival: rival ? { displayName: rival.displayName, place: rivalIndex + 1, gap: Math.abs(rival.score - score) } : null,
+      ...rounds,
     };
   },
 

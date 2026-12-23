@@ -1,44 +1,67 @@
-// Model test: the player's place on the leaderboard and the distance to the player above (#679).
+// Model test: the player's place on the leaderboard and the distance to the player above (#679, #680).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeAutoObservable } from "mobx";
 import { model as appModel } from "../src/model/PushPullModel.js";
 
-function rankedModel(rows, wins) {
+const COUNTS = {
+  pulls: 0, fixes: 0, scored: 0, teamScores: 0, landed: 0, wasted: 0, crashes: 0, lateScores: 0, turns: 0, followed: 0,
+};
+// A won round where nothing else happened: 150 for reading, 250 for winning and 125 for scoring.
+const ROUND = { team: "a", outcome: "a", finishedAt: 1, teamApples: 0, teamCancellations: 0, teammate: "max", counts: COUNTS };
+
+function rankedModel(rows, roundCount, round = ROUND) {
   const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(appModel));
   const model = makeAutoObservable(copy, {}, { autoBind: true });
   model.setUser({ uid: "ada", name: "Ada" });
-  model.setLeaderboard("loaded", rows.map(function rowCB([id, count]) { return { id, displayName: id.toUpperCase(), wins: count }; }));
-  if (wins === undefined) return model;
+  model.setLeaderboard("loaded", rows.map(function rowCB([id, score]) { return { id, displayName: id.toUpperCase(), score }; }));
+  if (roundCount === undefined) return model;
   const games = {};
-  for (let game = 0; game < wins + 1; game += 1) {
-    games["g" + game] = { team: "a", outcome: game < wins ? "a" : "b", teamApples: 0, teamCancellations: 0 };
-  }
+  for (let game = 0; game < roundCount; game += 1) games["g" + game] = round;
   model.receiveMatchHistory(games);
   return model;
 }
 
+function placed(model) {
+  const { place, score, rival } = model.ownRank;
+  return { place, score, rival };
+}
+
 test("inside the top ten the rival is the player above", function () {
-  const { ownRank } = rankedModel([["noor", 31], ["max", 27], ["ada", 22]]);
-  assert.deepEqual(ownRank, { place: 3, score: 22, rival: { displayName: "MAX", place: 2, gap: 5 } });
+  assert.deepEqual(placed(rankedModel([["noor", 712], ["max", 655], ["ada", 641]])),
+    { place: 3, score: 641, rival: { displayName: "MAX", place: 2, gap: 14 } });
 });
 
 test("number one sees how far behind number two is", function () {
-  assert.deepEqual(rankedModel([["ada", 31], ["max", 27]]).ownRank,
-    { place: 1, score: 31, rival: { displayName: "MAX", place: 2, gap: 4 } });
-  assert.deepEqual(rankedModel([["ada", 1]]).ownRank, { place: 1, score: 1, rival: null });
+  assert.deepEqual(placed(rankedModel([["ada", 712], ["max", 688]])),
+    { place: 1, score: 712, rival: { displayName: "MAX", place: 2, gap: 24 } });
+  assert.deepEqual(placed(rankedModel([["ada", 712]])), { place: 1, score: 712, rival: null });
 });
 
 test("outside the top ten the rival is the last player on the snake", function () {
-  const { ownRank } = rankedModel([["noor", 31], ["max", 27]], 3);
-  assert.deepEqual(ownRank, { place: null, score: 3, rival: { displayName: "MAX", place: 2, gap: 24 } });
+  assert.deepEqual(placed(rankedModel([["noor", 712], ["max", 598]], 10)),
+    { place: null, score: 525, rival: { displayName: "MAX", place: 2, gap: 73 } });
 });
 
-test("without games there is no score, and without an answer from Firebase there is no rank", function () {
-  const model = rankedModel([["noor", 31]]);
+test("without enough rounds there is no score, only how many are played", function () {
+  const { ownRank } = rankedModel([["noor", 712]], 9);
+  assert.deepEqual(ownRank, { place: null, score: null, rival: null, roundsPlayed: 9, roundsNeeded: 10 });
+  assert.equal(rankedModel([], 0).ownRank.roundsPlayed, 0);
+});
+
+test("old games without counts are kept, but don't give a score", function () {
+  const { counts, teammate, ...oldRound } = ROUND;
+  const model = rankedModel([["noor", 712]], 30, oldRound);
+  assert.equal(model.matchStats.wins, 30);
+  assert.equal(model.ownPoints, null);
+  assert.equal(model.ownRank.roundsPlayed, 0);
+});
+
+test("without an answer from Firebase there is no rank", function () {
+  const model = rankedModel([["noor", 712]]);
   assert.equal(model.ownRank, null);
   model.receiveMatchHistory({});
-  assert.deepEqual(model.ownRank, { place: null, score: null, rival: null });
+  assert.equal(model.ownRank.score, null);
   model.setLeaderboard("error");
   assert.equal(model.ownRank, null);
 });

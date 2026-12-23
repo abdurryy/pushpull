@@ -59,7 +59,20 @@ Example value at `users/player-ada` after a completed round
 }
 ```
 
-### Account switch check
+### Leaderboard
+
+Everyone can read `leaderboard/{uid}`, and only the signed-in player can write their own row. It has no private data.
+
+| Field | Meaning and validation |
+| --- | --- |
+| `displayName`, `snake` | Copied from the profile. |
+| `wins` | Whole number from 0, counted from all saved rounds. |
+| `score` | The average points of the player's last 50 rounds ([#680](https://github.com/abdurryy/pushpull/issues/680)). Whole number from 0 to 1000. Absent before ten rounds. The app reads the ten highest, so a row without it is left out. |
+| `titleNumbers` | The seven numbers behind the titles, from the same rounds: `fixed`, `landed`, `crashes`, `scored`, `followed`, `late` and `teammates`. Numbers from 0. Absent exactly when `score` is. |
+
+The phone works these out from its own saved rounds, so the rules can only check that the numbers are possible.
+
+## Account switch check
 
 Checked on 15 December 2026 for [#100](https://github.com/abdurryy/pushpull/issues/100) with two test accounts, Ada and Bo, in one browser on the local Auth and Realtime Database emulators.
 

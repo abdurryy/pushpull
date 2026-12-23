@@ -343,27 +343,30 @@ async function checkFirstSnake(browser, url) {
 async function checkLeaderboard(browser, url, captures) {
   const first = await openPhone(browser);
   const second = await openPhone(browser);
-  const players = [[first, "Ada Racer", 2], [second, "Bo Racer", 1]];
-  for (const [phone, name, wins] of players) {
+  // Ten rounds give a score (#680). Ada wins all of them and Bo none, and nothing else tells the two apart.
+  const players = [[first, "Ada Racer", "a"], [second, "Bo Racer", "b"]];
+  for (const [phone, name, outcome] of players) {
     await phone.goto(url + "profile");
     await signIn(phone, randomUUID() + "@example.test", name);
     await useFirstSnake(phone);
-    await phone.evaluate(function recordWinsACB(count) {
-      for (let win = 0; win < count; win += 1) {
+    await phone.getByRole("heading", { name: "Play 10 rounds to get a score" }).waitFor();
+    await phone.evaluate(function recordRoundsACB(result) {
+      for (let round = 0; round < 10; round += 1) {
         window.myModel.addMatch({
-          id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome: "a",
-          finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0,
+          id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome: result,
+          finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0, teammate: "max",
+          counts: { pulls: 0, fixes: 0, scored: 0, teamScores: 0, landed: 0, wasted: 0, crashes: 0, lateScores: 0, turns: 0, followed: 0 },
         });
       }
-    }, wins);
+    }, outcome);
   }
   for (const [phone, name] of players) {
     const leaderboard = phone.getByRole("region", { name: "Leaderboard" });
     const racers = leaderboard.getByRole("listitem").filter({ hasText: /Ada Racer|Bo Racer/ });
     await leaderboard.getByText(name + " (you)", { exact: true }).waitFor();
     await leaderboard.getByText(name === "Ada Racer" ? "Bo Racer" : "Ada Racer", { exact: true }).waitFor();
-    assert.match(await racers.first().innerText(), /Ada Racer[\s\S]+2\s+wins/);
-    assert.match(await racers.last().innerText(), /Bo Racer[\s\S]+1\s+win/);
+    assert.match(await racers.first().innerText(), /Ada Racer[\s\S]+525\s+points/);
+    assert.match(await racers.last().innerText(), /Bo Racer[\s\S]+275\s+points/);
   }
   const leaderboard = first.getByRole("region", { name: "Leaderboard" });
   await leaderboard.screenshot({ path: join(captures, "profile-leaderboard.png") });
