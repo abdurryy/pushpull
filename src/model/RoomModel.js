@@ -7,6 +7,7 @@ import { DOUBLE_SNAKE, getRoundMode, roundModeLabel, roundVoteChoices } from "./
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 import { playerName } from "./playerName.js";
+import { snakeFromText } from "./snakeParts.js";
 import {
   acceptVote, activeVote, cancelVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
   voteOutcome,
@@ -139,12 +140,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     get activeTest() { return activeRoomTest(this.room, this.testTime); },
 
     // The room's players grouped by the side they picked, in seat order: { a, b, center }.
+    // Each has the parts of their own snake, or null when they joined without one (#678).
     get teams() {
       if (this.activeTest) return TEST_TEAMS;
       const teams = { a: [], b: [], center: [] };
       const players = this.room?.players || {};
       function toPlayerCB(uid) {
-        return { id: uid, name: players[uid].name, side: players[uid].side, seat: players[uid].seat };
+        const { name, side, seat, snake } = players[uid];
+        return { id: uid, name, side, seat, snake: typeof snake === "string" ? snakeFromText(snake) : null };
       }
       function addToTeamCB(player) {
         teams[player.side]?.push(player);
@@ -1392,7 +1395,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     try {
       const selected = role === "host"
         ? await sync.createRoom(user.uid)
-        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || playerName(user.name) });
+        : await sync.joinRoom(code, {
+          ...user, name: appModel.profile?.displayName || playerName(user.name), snake: appModel.profile?.snake,
+        });
       if (model.requestId === request && model.user?.uid === user.uid) model.openRoom(selected, role);
     } catch (error) {
       if (model.requestId === request) model.setError(error);
