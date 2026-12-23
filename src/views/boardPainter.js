@@ -1314,10 +1314,7 @@ function paintHead(frame, snake, colour) {
   const { context, cell, palette } = frame;
   const [head, neck] = snake.points;
   const link = neck && scaleLink(frame, head, neck);
-  // Edge hook joins the neck diagonally across the seam, but the new head faces its exit turn.
-  const hooked = link && Math.abs(link.x) > cell / 2 && Math.abs(link.y) > cell / 2
-    && (Math.abs(head.x - neck.x) > frame.boardWidth / 2 || Math.abs(head.y - neck.y) > frame.boardHeight / 2);
-  const angle = link && !hooked ? Math.atan2(-link.y, -link.x) : snake.face.facing;
+  const angle = link ? Math.atan2(-link.y, -link.x) : snake.face.facing;
   atWrappedPoint(frame, head, cell * 0.5, function paintHeadAtEdgeCB() {
     context.fillStyle = colour;
     context.beginPath();

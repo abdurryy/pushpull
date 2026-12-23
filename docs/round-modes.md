@@ -35,7 +35,8 @@ Add the definition to the list in [roundModes.js](../src/model/roundModes.js). D
 | `setup(score, random)` | Create the first board with the match score. The random function is optional in live play. Orchard Sprint also reads the filtered forecast from a third argument, `{ weather }`. |
 | `step(round, { inputs, weather, tick, random, actions })` | Advance the board once using four stick directions, optional weather and the accepted team actions. Use the supplied random function in deterministic tests. |
 | `timeout(round)` | Return the finished board when the clock runs out. |
-| `actions` | A list in display order. Each action needs an ID, label, icon and short spoken call. The default is one charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.4 seconds). Where applicable, set `charges`, `cooldown` or `windowTicks`. |
+| `actions` | `APPLE_ABILITIES` (Dash, Hook) or `CHECKPOINT_ABILITIES` (Dash, Reach) from `teamAbilities.js`. Each ability has an ID, label, icon, call, `confirm` and `miss`. One charge and a six-tick request window (`CALL_WINDOW_TICKS`, 2.4 seconds). |
+| `actionInputs(round, inputs, tick)` | Optional. The sticks the abilities read, when the mode changes steering (Switcheroo). |
 | `crate` | Which crate notice the board shows: `"lucky"` for the Lucky Box, `"refill"` for a crate that gives a used action back, or `null` for none. |
 | `pickupGoal` | Optional. In an apple race, the apple count that wins. The score bar then shows each team's apples toward it. |
 | `checkpointGoal` | Optional. In Checkpoint Chase, the number of ordered markers each team needs to clear. |
@@ -86,56 +87,59 @@ A team with no safe row waits off the board and retries each tick. It cannot ste
 
 Orchard Sprint can still end when a team picks up its fifth apple, and Checkpoint Chase can still end when a team completes its course. Equal progress at timeout uses the existing tie rules.
 
+## Abilities
+
+Every mode gives each team the same two abilities (#656), defined in [teamAbilities.js](../src/model/teamAbilities.js). **Dash** is always the first button. The second is **Hook** in the apple modes and **Reach** in Checkpoint Chase. Each starts with one charge. Both teammates must steer the same way, and either one presses. A request stays open for six ticks.
+
+- **Dash** (`dash`, `rocket_launch`): the snake moves one extra tile that tick. Both steps check for apples, flags and crashes.
+- **Hook** (`hook`, `phishing`): the loose apple two to five tiles straight ahead is pulled to the tile in front of the head, so the snake eats it as it moves. Every tile between must be free. When both teams hook the same apple on one tick, it stays put and both keep the charge.
+- **Reach** (`reach`, `front_hand`): when the team's next flag is right beside the tile the snake moves into, the snake collects it on the way past. A normal pickup on the same move comes first.
+
+A hit spends the charge. A request that runs out keeps the charge and rests for 1.2 seconds (three ticks). The phones say why: "Missed. Aim together.", "Missed. Out of reach.", "Missed. Path blocked." or "Missed. No flag beside you." In Switcheroo the abilities read the flipped steering, the same sticks the snake moves by. Replay restores both charges. On the keyboard, Dash uses `1 2 3 4` and the second ability `5 6 7 8`, in player order A1, A2, B1, B2. Run `node --test test/abilityModes.test.mjs test/checkpointAbilities.test.mjs test/teamAbilities.test.mjs` for every mode. The board effects are in [design.md](design.md#ability-effects).
+
 ## Double Snake
 
-The keyboard demo and hosted room both offer three team actions. **Dash** moves an extra step when both teammates aim the same way. **Shed** trims the tail before an agreed turn. **Hold up** brakes for one tick when the caller steers and their teammate lets go.
+Double Snake uses Dash and Hook.
 
 ## Orchard Sprint
 
-Orchard Sprint (`orchard-sprint`, #83) is a race to five apples. Rain changes where apples appear, while ordinary movement stays one cell per 400 ms tick. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js) and the actions in [orchardSprintActions.js](../src/model/orchardSprintActions.js).
+Orchard Sprint (`orchard-sprint`, #83) is a race to five apples. Rain changes where apples appear, while ordinary movement stays one cell per 400 ms tick. The rules are in [orchardSprintRules.js](../src/model/orchardSprintRules.js). It uses Dash and Hook (see [Abilities](#abilities)).
 
 - Each apple counts toward the team's total. Eating it also grows the snake by one cell. The first team to five wins the round. When the clock runs out, the team with more apples wins. Equal counts are a tie.
 - A crash never scores and never ends the round. The crashed snake waits three ticks after spawning. A wall crash uses the nearest safe start row and can wait off the board when every start row is blocked. The crash itself leaves the apple in place. The crashed team's apple count resets to zero, and the other team can still collect the apple.
-- **Sprint** (`orchard-sprint`): both sticks in the same lane take one extra step that tick. Both steps check for apples and crashes.
-- **Reel apple** (`orchard-reel`): both sticks aimed at an apple two to five cells ahead pull it to the cell in front of the head, so the snake eats it as it moves. On the TV the apple slides along the lane to the head. With reduced motion there is no slide: the apple disappears as the snake eats it, the score goes up and a new apple appears. Every cell between the head and the apple must be free: a blocked pull keeps waiting and spends nothing. When both teams reel the same apple on one tick, it stays put and both keep the charge.
+**Crate pilot.** `orchard-sprint-crates` is the same race with one neutral crate per round. It drops 40 ticks in, at the Lucky Box spot. A team with a spent ability that steers into it gets the first spent slot back, in button order, and the TV names the action. A team with both abilities ready leaves it on the board. A crash on the crate grants nothing. No default mode list picks the pilot until #106 records the decision.
 
-**Crate pilot.** `orchard-sprint-crates` is the same race with one neutral crate per round. It drops 40 ticks in, at the Lucky Box spot. A team with a spent action that steers into it gets the first spent slot back, in button order, and the TV names the action. A team with both actions ready leaves it on the board. A crash on the crate grants nothing. No default mode list picks the pilot until #106 records the decision. The Quick turn replacement fixture from the issue is not built yet.
-
-**Try it.** Open `/demo?mode=orchard-sprint` (or `?mode=orchard-sprint-crates`) for the keyboard board. In a room, the host opens `/room/game?mode=orchard-sprint` and starts the round there. Both teammates get two full touch zones for Sprint and Reel apple. Run `node --test test/orchardSprintRules.test.mjs test/orchardSprintActions.test.mjs test/luckyBox.test.mjs` for the pickups, crashes, timeouts, both actions and the crate. By hand:
+**Try it.** Open `/demo?mode=orchard-sprint` (or `?mode=orchard-sprint-crates`) for the keyboard board. In a room, the host opens `/room/game?mode=orchard-sprint` and starts the round there. Both teammates get two full touch zones for Dash and Hook. Run `node --test test/orchardSprintRules.test.mjs test/abilityModes.test.mjs test/luckyBox.test.mjs` for the pickups, crashes, timeouts, both abilities and the crate. By hand:
 
 1. Eat an apple, crash one snake into a wall, crash both head-on and let the clock run out on equal counts. A respawned snake never lands on the other snake.
 2. Start Double Snake afterwards and check that its board and scoring are unchanged.
-3. Call Sprint once down a clear lane and once just before a wall. Reel an apple four or five cells ahead (once with reduced motion on), try a pull across a snake, and have both teams reel the same apple.
-4. In the crate pilot, cross the crate with both actions ready, then again after using one.
+3. Dash once down a clear lane and once just before a wall. Hook an apple four or five cells ahead (once with reduced motion on), try a pull across a snake, and have both teams hook the same apple.
+4. In the crate pilot, cross the crate with both abilities ready, then again after using one.
 
 ## Wraparound
 
 In Wraparound ([#84](https://github.com/abdurryy/pushpull/issues/84)), crossing any edge carries the snake to the opposite side in the same direction. Apples grow the snake. A crash gives the other team a point, two simultaneous crashes tie, and the longer snake wins when time runs out. The mode uses a calm board without a crate.
 
-- **Edge hook** (`wrap-edge-hook`). With the head facing out at the edge, both teammates hold the same sideways direction and one calls the action. The snake lands one cell to that side of the usual exit and faces the turn. At a corner the offset can cross the second edge. Only the actual landing can collect an apple or hit a body.
-- **Slipstream** (`wrap-slipstream`). Both teammates push out across an edge. The snake crosses and takes one more straight step during the same tick. Both cells are checked separately for apples and crashes.
+Wraparound uses Dash and Hook (see [Abilities](#abilities)). A Dash can cross an edge: both steps wrap. A Hook looks straight ahead on the board and does not reach across an edge.
 
-**Try it.** Open `/demo?mode=wraparound` for the keyboard board. In a hosted room, open the vote and choose Wraparound on the phones when it appears on the ballot. On the keyboard, Edge hook uses `1 2 3 4` and Slipstream uses `5 6 7 8`, in player order. Both phones on each team show Wraparound’s two actions and their live states.
+**Try it.** Open `/demo?mode=wraparound` for the keyboard board. In a hosted room, open the vote and choose Wraparound on the phones when it appears on the ballot. Both phones on each team show Dash and Hook and their live states.
 
-Run `node --test test/wraparoundRules.test.mjs test/wraparoundActions.test.mjs` for crossings, occupied exits and action timing. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks both actions with four simulated players and `npm run test:room -- --mode wraparound --seed 42` checks seam movement, both phone actions, a timeout win and replay in a four-controller room.
+Run `node --test test/wraparoundRules.test.mjs test/abilityModes.test.mjs` for crossings, occupied exits and a Dash across an edge. `npm run test:routes` checks keyboard play and replay. With the local Firebase emulators running, `npm run test:room:rules` checks a Dash across the edges with four simulated players and `npm run test:room -- --mode wraparound --seed 42` checks seam movement, a missed and two confirmed Dashes, a timeout win and replay in a four-controller room.
 
 ## Checkpoint Chase
 
 Each team has five checkpoints on a mirrored course. Each new round picks a fresh route within each team's half. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall crashes reset the team's checkpoint progress and let the round continue. Body collisions use the same rules as Double Snake.
 
-- **Tag from here.** When the next marker is one cell away, both teammates aim at it and one calls Tag. The team clears it while the snake stays in place. A future marker never counts.
-- **Corner cut.** When the next marker is directly ahead, both teammates hold the same perpendicular exit direction and one calls Corner cut. The snake enters the marker and then turns in the same tick. Both steps check for collisions, so a blocked exit costs the round and still spends the charge.
+Checkpoint Chase uses Dash and Reach (see [Abilities](#abilities)). A Dash can collect two flags in one tick if they are in order. Reach only collects the next flag, never a later one. Replay resets the course and both charges.
 
-Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay resets the course and both charges.
-
-**Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. On the keyboard, Tag uses `1 2 3 4` and Corner cut uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same action names. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointChaseActions.test.mjs`, then try these cases:
+**Try it.** Open `/demo?mode=checkpoint-chase` or pick Checkpoint Chase on the TV to put it on the room ballot. The phones show Dash and Reach. Run `node --test test/checkpointChaseRules.test.mjs test/checkpointAbilities.test.mjs`, then try these cases:
 
 1. Cross a future marker first, then clear the course in order. Opposite directions near the finish stop the snake.
-2. Tag the current marker, try the same action facing a future marker, and check the call, Waiting… and No charges left on the phones. Confirm that replay restores both charges.
-3. Try Corner cut with a clear exit and again into a snake. Try again with only one stick on the exit direction and check that the action stays pending.
+2. Reach the next flag beside the head, try the same with a later flag, and check the call, Waiting…, "Missed. No flag beside you." and No charges left on the phones. Confirm that replay restores both charges.
+3. Dash onto the next flag from two tiles away, and again into a wall. Try again with only one stick steering and check "Missed. Aim together.".
 4. Finish on the same tick and compare a tied timeout with a timeout that has a leader. Start Double Snake next and confirm its apples and scoring are back.
 
-With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode checkpoint-chase --seed 42` to check a rejected Tag, both successful calls, an ordered finish and replay with four browser controllers.
+With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode checkpoint-chase --seed 42` to check a missed Reach, a Reach and a Dash onto a flag, an ordered finish and replay with four browser controllers.
 
 ## Hot Apple
 
@@ -147,18 +151,15 @@ Each tick with the apple adds 0.4 seconds to the carrier's total. The pickup and
 
 Wind only moves loose apples, after both snakes have moved and any pickup or drop has resolved. A freshly dropped apple can start drifting on a later fifth tick. The shared tick and hold totals follow the same rules in calm and windy rounds.
 
-The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_TICKS` in [hotAppleRules.js](../src/model/hotAppleRules.js).
+The numbers are `HOT_APPLE_SECONDS` and `HOT_APPLE_IDLE_TICKS` in [hotAppleRules.js](../src/model/hotAppleRules.js).
 
-- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (2.4 seconds) while possession continues. A drop takes precedence.
-- **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. If the carrier keeps the apple, the deduction applies. If both teams call on the same tick, the two cancel out.
+Hot Apple uses Dash and Hook (see [Abilities](#abilities)). A Dash while carrying counts the hold once for the tick, not twice. Hook only pulls the loose apple, never one a snake carries. Replay puts the apple back in the middle, clears both totals and restores both charges.
 
-Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
-
-**Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. On the keyboard, Steady grip uses `1 2 3 4` and Rattle uses `5 6 7 8`, in player order A1, A2, B1, B2. The phones show the same labels. Run `node --test test/hotAppleRules.test.mjs test/hotAppleActions.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
+**Try it.** Open `/demo?mode=hot-apple` or pick Hot Apple on the TV to put it on the room ballot. The phones show Dash and Hook. Run `node --test test/hotAppleRules.test.mjs test/abilityModes.test.mjs`, then try these cases. With the Firebase emulators running, use `npm run test:room -- --mode hot-apple --seed 42` for the four-phone vote, action state and score check.
 
 1. Pick up the apple, crash and let the other team recover it. Meet head-on at a neutral apple and check that neither team takes it.
-2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds 2.4 seconds and a wall crash drops the apple and clears the team's hold time.
-3. Try a wide Rattle, then end safely beside the carrier as it moves. Check that the carrier's total goes down and that it keeps the apple.
+2. Dash while carrying on a clear step and again just before a crash. Check that the hold grows by one tick and a wall crash drops the apple and clears the team's hold time.
+3. Hook the loose apple from three tiles away, then try to hook an apple the other snake carries.
 4. Hold the apple and stand still. Check that the ring empties and the apple drops after 2.4 seconds, with the total kept.
 5. Try a direct route and a four-move detour. Enter on the last move, then leave the quarter or miss on purpose. Check the TV counts moves and stops showing the target when the apple drops.
 6. Let the timer run out and check that the longer total wins.
@@ -176,26 +177,24 @@ With the Firebase emulators running, use `npm run test:room -- --action-feedback
 
 For the device check in #141, record the browser and OS on a physical iPhone and Android phone. Try steering with one thumb while calling an action with the other, rotate the phone and check the safe areas. Compare a confirmed action, a missed window and a spent slot. Check the visible feedback with vibration off, then check vibration on devices that support it. Record the observed results in the PR.
 
-For the keyboard playground, the first two action slots use `1 2 3 4` and `5 6 7 8`, in player order with Team A first. Slots three and four use `Z X C V` and `B N M ,`. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
+For the keyboard playground, Dash uses `1 2 3 4` and the second ability `5 6 7 8`, in player order with Team A first. The shared fixture exercises keyboard calls in [demoModel.test.mjs](../test/demoModel.test.mjs) and four Firebase clients in [roomSync.emulator.mjs](../test/roomSync.emulator.mjs).
 
 ## Closing Walls
 
 Closing Walls ([#88](https://github.com/abdurryy/pushpull/issues/88)) starts at 16 × 9. Every 18 ticks the safe rectangle loses one cell from each edge, down to 12 × 5. The dashed line and timer warn five ticks ahead. On the contraction tick, any segment that remains outside after movement causes a respawn and length reset. Both teams are checked together. An apple outside the new rectangle respawns inside it.
 
-- **Tuck tail** (`walls-tuck-tail`). During the warning, both sticks point the same way toward the centre. The action trims one segment before movement if the snake is longer than two cells.
-- **Hold wall** (`walls-hold-wall`). Both teammates tap near the end of the warning (the last three ticks). The wall closes one tick later for both teams. If both teams use it, both spend their charge and the wall still moves only one tick later. The following wall keeps its original schedule.
+Closing Walls uses Dash and Hook (see [Abilities](#abilities)). The walls always close on schedule. A Dash that ends outside a closing wall counts like any other move.
 
-**Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. Tuck tail uses `1 2 3 4` and Hold wall uses `5 6 7 8`, in player order. The mode uses a calm board without Lucky Boxes. Both phones on each team show Closing Walls’s two actions and their live states.
+**Try it.** Open `/demo?mode=closing-walls` with the keyboard. In a hosted room, vote for Closing Walls when the ballot offers it. The mode uses a calm board without Lucky Boxes. Both phones on each team show Dash and Hook and their live states.
 
-Run `node --test test/closingWallsRules.test.mjs test/closingWallsActions.test.mjs` for escape, ties and action timing. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks action states, both teams holding the same wall, and a fresh round with four clients. With both Firebase emulators running, `npm run test:room -- --mode closing-walls --seed 42` checks the TV warning, both phone actions, a wall respawn and replay with four browser controllers.
+Run `node --test test/closingWallsRules.test.mjs test/abilityModes.test.mjs` for escape, ties and a Dash into a wall. `npm run test:routes` checks the warning and keyboard replay. With the local Realtime Database emulator running, `npm run test:room:rules` checks a Dash, walls that close on time and a fresh round with four clients. With both Firebase emulators running, `npm run test:room -- --mode closing-walls --seed 42` checks the TV warning, a missed and a confirmed Dash, a wall respawn and replay with four browser controllers.
 
 ## Switcheroo
 
 Open `/demo?mode=switcheroo` for keyboard play, or choose Switcheroo when it appears on the room ballot. Both teams start with normal steering. All directions reverse for one teammate every 24 ticks, with a warning four ticks beforehand. Up swaps with down and left swaps with right. The room TV names the current and upcoming players above the board. A second cue by each snake shows the next player's name and countdown, then the active player's name after the flip. The board cue appears only when there is space clear of both snakes, their arrows and pickups. Each phone says whose directions are reversed and whose turn is next. The result uses the usual Double Snake collision and timeout rules.
 
-- **Steady stick** restores normal steering for one tick when the teammates push the same direction while one stick is flipped.
-- **Pass the flip** hands the next flip to the other teammate for one phase if both tap within the warning. A new round resets the order and both charges.
+Switcheroo uses Dash and Hook (see [Abilities](#abilities)). They read the flipped steering, so during a flip the teammates agree when the snake would move, not when the sticks point the same way.
 
-Run `node --test test/switcherooRules.test.mjs test/switcherooActions.test.mjs` to check the timing, ties and action windows. With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode switcheroo --seed 42` to check two flips and the team input mapping with four browser controllers. For a device check, reload a controller during a warning and check that the affected seat is still shown.
+Run `node --test test/switcherooRules.test.mjs test/abilityModes.test.mjs` to check the timing, ties and a Dash during a flip. With the Firebase Auth and Database emulators running, use `npm run test:room -- --mode switcheroo --seed 42` to check two flips and the team input mapping with four browser controllers. For a device check, reload a controller during a warning and check that the affected seat is still shown.
 
 For the remaining device check in #89, use the same Switcheroo task on the rail-only build and the build with the board cue. Set up two pairs, one TV at sofa distance and four phones. Ask each pair to plan a horizontal turn just before a flip. After the turn, ask what they expected and where they found that information. Record how many players predicted the timing, named the affected teammate and explained which way each person should push without help. Repeat one flip with reduced motion, then reload a controller during a flip and compare its restored cue to the TV. Record the build and observations on #89.
