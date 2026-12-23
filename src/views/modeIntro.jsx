@@ -1,14 +1,17 @@
 // View component: the pre-round rules card on the TV board, with the mode's goal, rule and one line per action (#104).
 // Between two modes, the next-mode reveal comes in as children and sits between the rules and the actions (#124).
+import { Stays } from "./screenChange.jsx";
 import "./modeIntro.css";
 
 // One line per action: its name, then what the pair calls and when, so it reads as one sentence.
 function renderActionCB(action) {
   return (
-    <li key={action.id} className="mode-intro-action">
-      <span className="icon" translate="no" aria-hidden="true">{action.icon}</span>
-      <span><strong>{action.label}:</strong> {action.call} {action.when}</span>
-    </li>
+    <Stays key={action.id} name={"action-" + action.id}>
+      <li className="mode-intro-action">
+        <span className="icon" translate="no" aria-hidden="true">{action.icon}</span>
+        <span><strong>{action.label}:</strong> {action.call} {action.when}</span>
+      </li>
+    </Stays>
   );
 }
 

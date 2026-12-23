@@ -10,7 +10,7 @@ The group submits one text entry in Canvas by **23 December 2026 at 19:00 Stockh
 | Project repository | [abdurryy/pushpull](https://github.com/abdurryy/pushpull) |
 | Setup and team | [README](../README.md#getting-started), [team](../README.md#team) |
 | Prototype feedback | [10 December write-up](user-testing/2026-12-10-prototype-evaluation.md) |
-| Formative feedback | [21 December write-up](user-testing/2026-12-21-formative-evaluation.md) |
+| Formative feedback | [21 December write-up](user-testing/2026-12-21-formative-evaluation.md), [22 December write-up](user-testing/2026-12-22-formative-evaluation.md) |
 | Playtest follow-up | [#108](https://github.com/abdurryy/pushpull/issues/108) |
 
 ## Release verification

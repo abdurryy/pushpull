@@ -172,7 +172,7 @@
   text-wrap: balance;
 }
 
-/* One player still choosing: a white pill with their initial, the sentence and the round ×. */
+/* One player still choosing: a white pill with their avatar, the sentence and the round ×. */
 .lobby-picker {
   display: flex;
   align-items: center;
@@ -187,18 +187,14 @@
   white-space: nowrap;
 }
 
-.lobby-picker-initial {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.35em;
-  aspect-ratio: 1;
-  border-radius: var(--radius-round);
-  background: var(--color-ink);
-  color: var(--color-surface);
-  font-family: var(--font-display);
-  font-weight: var(--weight-display);
-  line-height: 1;
+/* The face is taller than the text, so its eyes and hat can be read on a TV. */
+.lobby-picker .player-avatar {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 1.75em;
+  block-size: 1.75em;
+  padding: 0;
 }
 
 /* A long name ends in "…" (10em at most, and less when the row is full), so the row stays one line high. */
@@ -214,7 +210,6 @@
 /* Otherwise: one group per kind ("Picking a side", "Also on Team A"), each a muted label and one pill per name. */
 .lobby-picker-list .lobby-picker {
   gap: var(--space-2);
-  padding-inline-start: var(--space-4);
 }
 
 .lobby-pickers {

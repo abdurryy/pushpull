@@ -3,6 +3,7 @@
 import { Link } from "react-router-dom";
 import { CountdownRing } from "./countdownRing.jsx";
 import { PushMark } from "./pushMark.jsx";
+import { Stays } from "./screenChange.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TeamSnake } from "./teamSnake.jsx";
@@ -19,10 +20,12 @@ function teamName(team) { return "Team " + team.toUpperCase(); }
 
 function ScoreTile({ team, score }) {
   return (
-    <p className={"summary-score summary-score-" + team}>
-      <span className="visually-hidden">{teamName(team)}: </span>
-      <strong key={score} className="summary-score-number">{score}</strong>
-    </p>
+    <Stays name={"score-" + team} kind="fit">
+      <p className={"summary-score summary-score-" + team}>
+        <span className="visually-hidden">{teamName(team)}: </span>
+        <strong key={score} className="summary-score-number">{score}</strong>
+      </p>
+    </Stays>
   );
 }
 
@@ -117,24 +120,28 @@ export function MatchSummaryView(props) {
   return (
     <section className="summary" aria-labelledby="results-title">
       <header className="summary-top">
-        <Link className="summary-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
+        <Stays name="logo" kind="fit">
+          <Link className="summary-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
+        </Stays>
         <div className="summary-tools">
           <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
-          {renderLeave()}
+          <Stays name="leave" kind="fit">{renderLeave()}</Stays>
         </div>
       </header>
       {/* The card comes first, so the result is read first. CSS puts it between the two snakes. */}
       <div className="summary-middle">
-        <div className="summary-card">
-          <Heading id="results-title" className="summary-title" tabIndex={-1} ref={props.headingRef}>
-            {starting ? "Rematch!" : teamName(winner) + " wins!"}
-          </Heading>
-          <div className="summary-scores">
-            <ScoreTile team="a" score={score.a} />
-            <ScoreTile team="b" score={score.b} />
+        <Stays name="main">
+          <div className="summary-card">
+            <Heading id="results-title" className="summary-title" tabIndex={-1} ref={props.headingRef}>
+              {starting ? "Rematch!" : teamName(winner) + " wins!"}
+            </Heading>
+            <div className="summary-scores">
+              <ScoreTile team="a" score={score.a} />
+              <ScoreTile team="b" score={score.b} />
+            </div>
+            {renderNextMatch()}
           </div>
-          {renderNextMatch()}
-        </div>
+        </Stays>
         {renderSnake("a")}
         {renderSnake("b")}
       </div>

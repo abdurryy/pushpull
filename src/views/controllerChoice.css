@@ -30,6 +30,7 @@
 
 .controller-choice-cards {
   --card-block-size: min(calc(5 * var(--hit-min)), 27svh);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -40,21 +41,25 @@
 
 .controller-choice-cards[data-count="3"] { --card-block-size: min(calc(11 * var(--space-4)), 20.5svh); }
 
+.controller-choice-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The card is the button, and its look is on the face inside it. The face moves to the next screen (screenChange.jsx). */
 .controller-choice-card {
   --choice-bg: var(--color-surface);
   display: flex;
   flex: 0 1 var(--card-block-size);
-  flex-direction: column;
-  gap: var(--space-1);
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: var(--controller-button);
-  overflow: hidden;
-  padding: var(--space-4);
+  padding: 0;
   border: 0;
   border-radius: var(--radius);
-  background: var(--choice-bg);
+  background: transparent;
   color: var(--color-ink);
   text-align: start;
   font: inherit;
@@ -63,6 +68,25 @@
   /* Keep a contact that slides between cards, including between stacked cards. */
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.controller-choice-face {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--choice-bg);
+}
+
+.controller-choice-face-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: var(--space-4);
 }
 
 .controller-choice-card[aria-pressed="true"][data-look="vote"][data-team="a"] {
@@ -220,7 +244,7 @@
 /* Small phones: smaller words, so three modes with their votes still fit without scrolling. */
 @media (orientation: portrait) and (max-height: 44rem), (orientation: landscape) and (max-height: 22rem),
   (orientation: landscape) and (max-width: 44rem) {
-  .controller-choice-card { padding: var(--space-3); }
+  .controller-choice-face-words { padding: var(--space-3); }
   .controller-choice-card-heading { font-size: var(--text-large); }
   .controller-choice-card-detail { font-size: var(--text-small); }
 

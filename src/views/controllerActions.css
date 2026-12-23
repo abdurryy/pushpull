@@ -162,7 +162,10 @@
 
 .controller-actions-empty { color: var(--color-muted); }
 
+/* The number is on top from the first moment, also while the head still grows (screenChange.css, clock). */
 .controller-actions-countdown {
+  view-transition-name: controller-countdown;
+  view-transition-class: screen-clock;
   gap: var(--space-2);
   font-weight: var(--weight-bold);
 }

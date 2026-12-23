@@ -1,5 +1,6 @@
 // View component: four boxes for typing a room code. Jumps to the next box, goes back on Backspace and accepts a pasted code.
 import { useRef } from "react";
+import { Stays } from "./screenChange.jsx";
 import "./roomCodeInput.css";
 
 const CODE_LENGTH = 4;
@@ -90,9 +91,14 @@ export function RoomCodeInput(props) {
   return (
     <fieldset className="room-code-input">
       <legend className="room-code-input-label">{props.label || "Room code"}</legend>
-      <div className="room-code-input-boxes">
-        {Array.from({ length: CODE_LENGTH }, renderBoxCB)}
-      </div>
+      {/* The first team grows out of this place, and the boxes fade like the words on a card (screenChange.jsx). */}
+      <Stays name="card-first">
+        <div>
+          <Stays name="card-first-words" kind="words">
+            <div className="room-code-input-boxes">{Array.from({ length: CODE_LENGTH }, renderBoxCB)}</div>
+          </Stays>
+        </div>
+      </Stays>
     </fieldset>
   );
 }

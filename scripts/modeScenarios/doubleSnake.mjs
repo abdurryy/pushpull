@@ -186,7 +186,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await portrait.setViewportSize({ width: 390, height: 844 });
       // Keep the first phone's old pointer down while the other three send their votes.
       await voteForMode(phones.slice(1), "Double Snake");
-      const lastAvatar = host.locator('.vote-waiting[data-last-voter="true"] .vote-avatar');
+      const lastAvatar = host.locator('.vote-waiting[data-last-voter="true"] .player-avatar');
       await lastAvatar.waitFor();
       assert.equal(await lastAvatar.evaluate(avatar => getComputedStyle(avatar).animationName), "last-voter-wiggle");
       await lastAvatar.evaluate(function freezeWiggleACB(avatar) {

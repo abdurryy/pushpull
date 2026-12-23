@@ -3,6 +3,7 @@
 import { Link } from "react-router-dom";
 import { AppleArt } from "./homeModeArt.jsx";
 import { PushMark } from "./pushMark.jsx";
+import { Stays } from "./screenChange.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { TriviaLane } from "./triviaLane.jsx";
@@ -56,18 +57,26 @@ function teamStatus(team, cursor, sticks, rosters, answers) {
 function TopRow({ score, roundNumber, inRoom, soundOn, onToggleSound }) {
   return (
     <div className="trivia-top">
-      <p className="trivia-brand" translate="no"><PushMark /> PUSH/PULL</p>
+      <Stays name="logo" kind="fit"><p className="trivia-brand" translate="no"><PushMark /> PUSH/PULL</p></Stays>
       <p className="trivia-score">
-        <TeamChip team="a">Team A <span className="trivia-score-number">{score.a}</span></TeamChip>
-        <span className="trivia-round">Round <span className="numbers">{roundNumber}</span></span>
-        <TeamChip team="b">Team B <span className="trivia-score-number">{score.b}</span></TeamChip>
+        <Stays name="score-a" kind="fit">
+          <TeamChip team="a">Team A <span className="trivia-score-number">{score.a}</span></TeamChip>
+        </Stays>
+        <Stays name="round" kind="fit">
+          <span className="trivia-round">Round <span className="numbers">{roundNumber}</span></span>
+        </Stays>
+        <Stays name="score-b" kind="fit">
+          <TeamChip team="b">Team B <span className="trivia-score-number">{score.b}</span></TeamChip>
+        </Stays>
       </p>
       <div className="trivia-tools">
         <SoundToggle muted={!soundOn} onToggle={onToggleSound} />
-        <Link className="button button-secondary" to={inRoom ? "/tv" : "/"}>
-          <span className="icon" translate="no" aria-hidden="true">logout</span>
-          {inRoom ? "Back to lobby" : "Back to home"}
-        </Link>
+        <Stays name="leave" kind="fit">
+          <Link className="button button-secondary" to={inRoom ? "/tv" : "/"}>
+            <span className="icon" translate="no" aria-hidden="true">logout</span>
+            {inRoom ? "Back to lobby" : "Back to home"}
+          </Link>
+        </Stays>
       </div>
     </div>
   );
@@ -96,21 +105,29 @@ function TeamStatuses({ cursors, triviaInputs, rosters, answers }) {
 function Lanes({ question, directions, cursors, triviaInputs, rosters }) {
   function isLongCB(answer) { return answer.length > LONG_ANSWER; }
   const longAnswers = Boolean(question?.answers.some(isLongCB));
+  function snakeIn(team, direction) {
+    const index = directions.indexOf(direction);
+    return question ? laneSnake(team, direction, index, cursors[team], triviaInputs?.[team] ?? [], rosters) : null;
+  }
+  // A split team has a snake in two lanes. Only the first one moves on to the match end screen.
+  function movesOn(team, direction) {
+    return direction === LANE_ORDER.find(function hasSnakeCB(lane) { return snakeIn(team, lane); });
+  }
+
   return (
-    <ol className={"trivia-lanes" + (longAnswers ? " trivia-lanes-long" : "")} aria-label="Answers" aria-hidden={!question || undefined}>
-      {LANE_ORDER.map(function laneCB(direction) {
-        const index = directions.indexOf(direction);
-        function snakeForTeam(team) {
-          if (!question) return null;
-          return laneSnake(team, direction, index, cursors[team], triviaInputs?.[team] ?? [], rosters);
-        }
-        return (
-          <TriviaLane key={direction} answer={question ? question.answers[index] : null} direction={direction}
-            wrong={Boolean(question) && (cursors.a.wrong === index || cursors.b.wrong === index)}
-            snakes={{ a: snakeForTeam("a"), b: snakeForTeam("b") }} />
-        );
-      })}
-    </ol>
+    <Stays name="main">
+      <ol className={"trivia-lanes" + (longAnswers ? " trivia-lanes-long" : "")} aria-label="Answers" aria-hidden={!question || undefined}>
+        {LANE_ORDER.map(function laneCB(direction) {
+          const index = directions.indexOf(direction);
+          return (
+            <TriviaLane key={direction} answer={question ? question.answers[index] : null} direction={direction}
+              wrong={Boolean(question) && (cursors.a.wrong === index || cursors.b.wrong === index)}
+              snakes={{ a: snakeIn("a", direction), b: snakeIn("b", direction) }}
+              movesOn={{ a: movesOn("a", direction), b: movesOn("b", direction) }} />
+          );
+        })}
+      </ol>
+    </Stays>
   );
 }
 

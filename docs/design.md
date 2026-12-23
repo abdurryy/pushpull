@@ -151,6 +151,14 @@ What you just looked at becomes part of the next screen, so nobody on the sofa l
 - **A crash comes first.** Its effect plays to the end before the board leaves.
 - **Reduced motion** shows the new screen at once.
 
+To add a screen, use the three parts in `src/views/screenChange.jsx`. There is a sample on `/components`.
+
+| Part | Use |
+|---|---|
+| `ScreenChange` | Around the screens a view chooses between, with a name for each. `instant` is for a pause or an error, and `outside` for a page outside the match |
+| `Stays` | Around a part that moves to the part with the same name on the next screen. Only one part on a screen can have each name. `kind` says how its content changes, and `screenChange.css` explains every kind |
+| `StaysFace` | Inside a button that turns into another one. The browser gives no taps to a part that moves, so the look moves and the button itself stays |
+
 ### Animated push mark
 
 Use `PushMark` from `src/views/pushMark.jsx` in the app wordmark and at round start. The SVG is decorative, and the two arrows and round-start traces use `--color-ink`. With reduced motion, the mark stays static.
@@ -388,6 +396,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `NotificationView` | None to pass: it is mounted once, in `reactRoot.jsx`. Call `model.showNotification(text)` | Confirming a one-off action, see Notifications above. Try **Show notification** on `/components` |
 | `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
 | `SnakePortrait` | `snake` (from `snakeFromText`, which gives the plain one for a player without a snake), `shape` (`"full"`, `"head"`, or `"face"` for a round picture), `body` (a colour, default `--color-board-dot`), `viewBox`, `label`. Only `"full"` shows what sits around the neck. Its width follows the parent | A player's own snake (#679). See every part on `/components` |
+| `PlayerAvatar` (`accountAvatar.jsx`) | `name`, `snake` (or `null`, which shows initials), `team` (left out while they pick a side). The parent sets the size, and the name is always written beside it | Voters on the TV and players picking a side in the lobby |
 | `FaceButton` | `name`, `snake`, `label` (the full name and what it does), and `to` with optional `state` for a link or `onClick` for a button, `icon`, `disabled`. A long name ends with "…" | The way into the profile and the snake maker (#679) |
 | `SnakeLeaderboard` | `rows` (`[{ id, displayName, snake, score, title }]`), `ownId`. `PaleSnake` shows the empty one and `SnakeFollower` your row after the tail | Profile (#679, #680) |
 | `ScoreDialog` | `titleId` (the id of its heading), `onClose`, the content as children. It is open while it is rendered: from the bottom on a phone, in the middle on a laptop and a phone held sideways. The cross, Escape and a tap outside close it, and focus goes back to where it was | The modals about points (#680) |

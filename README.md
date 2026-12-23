@@ -245,7 +245,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── galleryController.jsx  # /components: the phone controller's head, cards, message and vote
 │   │   ├── galleryCrashSamples.jsx, galleryScoreSamples.jsx  # /components: small boards for each kind of crash and scoring effect
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
-│   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
+│   │   ├── accountAvatar.jsx     # a player's snake face (or initials), for the votes and the lobby
 │   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
 │   │   ├── recoveryMessage.jsx/.css  # explains a recovery state and its next action
 │   │   ├── luckyBoxNotice.jsx/.css   # shows a Lucky Box pickup and its outcome
@@ -379,6 +379,7 @@ _What works in the released app._
 - Per-account profile persistence for display name, own snake, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
+- Every screen flows into the next one, on the TV and the phones: what you just looked at grows, shrinks or slides into its place, and the rest fades. Nothing waits for it, and with reduced motion the new screen is there at once. [Between screens](docs/design.md#between-screens)
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
 - **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes. For each playable mode, a playlist beside the board plays the usual scene and then a short example of each of its two abilities (Dash, then Hook or Reach), with replay, pause and one still picture per example under reduced motion. The **Game modes** dialog on the home page plays the same examples.
 - The TV mode vote previews all three choices on the live game board, or as still boards with reduced motion. The TV and phones show each mode's short rule.

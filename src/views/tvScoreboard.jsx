@@ -1,6 +1,7 @@
 // View component: the TV's floating scoreboard. Both teams' actions, names and scores around the round clock (#616).
 import { formatTime } from "./scoreBar.jsx";
 import { ScoreCell } from "./scoreCell.jsx";
+import { Stays } from "./screenChange.jsx";
 import "./tvScoreboard.css";
 
 // A spent action is crossed out. One that is only cooling down has a faded icon and keeps its charge.
@@ -26,17 +27,19 @@ function TeamSide({ team, score, slots, status, refill }) {
   const name = "Team " + team.toUpperCase();
   const ownRefill = refill?.team === team ? refill : null;
   return (
-    <div className={"tv-scoreboard-side tv-scoreboard-" + team}>
-      {slots.length > 0 && (
-        <>
-          <ul className="tv-scoreboard-slots" aria-label={name + " actions"}>{slots.map(slot => renderSlot(slot, ownRefill))}</ul>
-          <span className="tv-scoreboard-divider" />
-        </>
-      )}
-      <span className="tv-scoreboard-name">{name}</span>
-      <ScoreCell team={team} score={score} />
-      {status && <div className="tv-scoreboard-status">{status}</div>}
-    </div>
+    <Stays name={"score-" + team} kind="fit">
+      <div className={"tv-scoreboard-side tv-scoreboard-" + team}>
+        {slots.length > 0 && (
+          <>
+            <ul className="tv-scoreboard-slots" aria-label={name + " actions"}>{slots.map(slot => renderSlot(slot, ownRefill))}</ul>
+            <span className="tv-scoreboard-divider" />
+          </>
+        )}
+        <span className="tv-scoreboard-name">{name}</span>
+        <ScoreCell team={team} score={score} />
+        {status && <div className="tv-scoreboard-status">{status}</div>}
+      </div>
+    </Stays>
   );
 }
 
@@ -45,15 +48,17 @@ export function TvScoreboard({ score, slots, status, refill, title, weather, sec
   return (
     <div className="tv-scoreboard">
       <TeamSide team="a" score={score.a} slots={slots.a} status={status.a} refill={refill} />
-      <div className={"tv-scoreboard-clock" + (warning ? " tv-scoreboard-warning" : "")}>
-        <div className="tv-scoreboard-caption">
-          <span className="tv-scoreboard-round">{title}</span>
-          {weather && <span className="tv-scoreboard-weather">{weather}</span>}
+      <Stays name="round" kind="fit">
+        <div className={"tv-scoreboard-clock" + (warning ? " tv-scoreboard-warning" : "")}>
+          <div className="tv-scoreboard-caption">
+            <span className="tv-scoreboard-round">{title}</span>
+            {weather && <span className="tv-scoreboard-weather">{weather}</span>}
+          </div>
+          {seconds !== null && (
+            <span key={warning ? seconds : "calm"} className="tv-scoreboard-timer numbers" role="timer">{formatTime(seconds)}</span>
+          )}
         </div>
-        {seconds !== null && (
-          <span key={warning ? seconds : "calm"} className="tv-scoreboard-timer numbers" role="timer">{formatTime(seconds)}</span>
-        )}
-      </div>
+      </Stays>
       <TeamSide team="b" score={score.b} slots={slots.b} status={status.b} refill={refill} />
     </div>
   );

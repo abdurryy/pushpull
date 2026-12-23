@@ -3,9 +3,12 @@ import { Link } from "react-router-dom";
 import "./loginView.css";
 import { AccountSignIn } from "./accountSignIn.jsx";
 import { PushMark } from "./pushMark.jsx";
+import { Stays } from "./screenChange.jsx";
 import { SignInBoard } from "./signInBoard.jsx";
 
 export function LoginView(props) {
+  // Signed in, and the profile is on its way. The screen waits for it, so it changes straight to the next one.
+  const signedIn = Boolean(props.user);
   const failed = props.status === "error";
 
   let title = "Sign in to play";
@@ -18,6 +21,7 @@ export function LoginView(props) {
     hint = "So your team can see your name.";
   }
   if (props.status === "loading") hint = "Finish in the Google window.";
+  if (signedIn) hint = "Loading your profile…";
 
   return (
     <main className="login-screen">
@@ -25,16 +29,19 @@ export function LoginView(props) {
       <Link className="button button-text login-logo" to="/" aria-label="Push/Pull home">
         <PushMark /> <span translate="no">PUSH/PULL</span>
       </Link>
-      <div className="login-panel">
-        <h1>{title}</h1>
-        <p role="status">{hint}</p>
-        <AccountSignIn
-          status={props.status}
-          error={props.error}
-          onSignIn={props.onSignIn}
-          label={failed ? "Try again with Google" : undefined}
-        />
-      </div>
+      <Stays name="join" kind="box-ink">
+        <div className="login-panel">
+          <h1>{title}</h1>
+          <p role="status">{hint}</p>
+          <AccountSignIn
+            status={signedIn ? "loading" : props.status}
+            error={props.error}
+            onSignIn={props.onSignIn}
+            label={failed ? "Try again with Google" : undefined}
+            stayName="card-last"
+          />
+        </div>
+      </Stays>
     </main>
   );
 }

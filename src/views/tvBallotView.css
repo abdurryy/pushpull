@@ -9,6 +9,11 @@
   font-size: var(--tv-text);
 }
 
+.tv-ballot > .screen-change {
+  display: grid;
+  gap: var(--space-4);
+}
+
 .tv-ballot h1 {
   margin: 0;
   font: var(--weight-display) var(--tv-title) / 1.15 var(--font-display);
@@ -56,6 +61,9 @@
     animation: tv-result-clip-in var(--duration) var(--ease-out) both;
   }
 }
+
+/* The first clip is already there when the vote's preview grows into this board. */
+:root:active-view-transition .tv-result-board > .game-board { animation-duration: 0s; }
 
 @keyframes tv-result-clip-in {
   from { opacity: 0; }
