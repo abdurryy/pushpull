@@ -91,23 +91,26 @@ function ReadyRow({ teams, readyPlayerIds }) {
   );
 }
 
-function Next({ seconds, readyWait, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+function Next({ seconds, hosted, waitingForPlayers, roomError, replayDisabled, onReplay }) {
   return (
     <div className="between-next">
-      {readyWait && !roomError && <p>Ready time left <strong className="numbers" role="timer">{readyWait.seconds}s</strong></p>}
       {waitingForPlayers
         ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
-        : !roomError && <p>Voting opens in <strong className="numbers" role="timer">{seconds}s</strong></p>}
+        : hosted && !roomError
+          ? <StatusMessage kind="waiting">Opening the next vote…</StatusMessage>
+          : !roomError && <p>Next round in <strong className="numbers" role="timer">{seconds}s</strong></p>}
       {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
-      <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
-        Continue now
-      </button>
+      {(!hosted || roomError) && (
+        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
+          {hosted ? "Try again" : "Continue now"}
+        </button>
+      )}
     </div>
   );
 }
 
 // headingLevel lets a page that embeds the scorecard (the /components gallery) keep its heading order.
-export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, readyWait, seconds, waitingForPlayers, roomError,
+export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, hosted, seconds, waitingForPlayers, roomError,
   replayDisabled, onReplay, headingRef, headingLevel = 1 }) {
   const { winner } = result;
   const Heading = "h" + headingLevel;
@@ -120,7 +123,7 @@ export function BetweenRoundsView({ result, series, roundNumber, teams, readyPla
       </p>
       <Race score={score} winner={winner} winsNeeded={series.winsNeeded} />
       <div className="between-bottom">
-        <Next seconds={seconds} readyWait={readyWait} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
+        <Next seconds={seconds} hosted={hosted} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
           onReplay={onReplay} />
         <ReadyRow teams={teams} readyPlayerIds={readyPlayerIds} />
       </div>

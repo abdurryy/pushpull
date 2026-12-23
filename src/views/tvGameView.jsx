@@ -15,7 +15,7 @@ import { TvScoreboard } from "./tvScoreboard.jsx";
 import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
-import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText } from "./roundCopy.js";
+import { appleHoldLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -162,6 +162,7 @@ export function TvGameView(props) {
           inputs={playing ? props.inputs : {}}
           inputPlayers={props.teams}
           weather={playing ? props.weather : null}
+          weatherCues={playing ? props.weatherCues : null}
           safeArea={round?.safeArea}
           nextSafeArea={round?.wallWarning?.area}
           tickMs={props.tickMs}
@@ -197,6 +198,7 @@ export function TvGameView(props) {
             slots={scoreboardSlots(props)}
             status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
             title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
+            weather={playing ? weatherParts(props.weather).map(part => part.text).join(" · ") : null}
             seconds={seconds}
             warning={warning}
           />

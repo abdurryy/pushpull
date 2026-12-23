@@ -789,8 +789,55 @@ async function checkTiedResult(host, label) {
   assert.equal(await host.locator(".vote-option, .vote-waiting").count(), 0);
 }
 
-async function secondsUntilStart(host) {
-  return parseInt(await host.locator(".tv-result-seconds").innerText(), 10);
+async function checkVoteStartTiming(host, phones, { reconnect = false } = {}) {
+  await host.locator(".tv-result-seconds").filter({ hasText: /^15s$/ }).waitFor();
+  const readTiming = page => page.evaluate(() => {
+    const { liveMatch, votedRound } = window.roomModel;
+    return {
+      id: liveMatch.activeRoundId,
+      introEndsAt: votedRound.modeIntroEndsAt,
+      startsAt: votedRound.countdownEndsAt,
+    };
+  });
+  const timing = await readTiming(host);
+  assert.equal(timing.startsAt - timing.introEndsAt, 3_000);
+  for (const phone of phones) {
+    await phone.getByText("Get ready to steer at Go.", { exact: true }).waitFor();
+    assert.deepEqual(await readTiming(phone), timing);
+    assert.equal(await phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).count(), 0);
+  }
+
+  if (reconnect) {
+    // At roughly the middle of the intro, reload one phone using its saved room seat.
+    await host.locator(".tv-result-seconds").filter({ hasText: /^9s$/ }).waitFor();
+    await phones[3].reload();
+    await phones[3].getByText("Get ready to steer at Go.", { exact: true }).waitFor();
+    assert.deepEqual(await readTiming(phones[3]), timing);
+    assert.equal(await phones[3].evaluate(() => window.roomModel.liveMatch.phase), "modeIntro");
+
+    // Exercise the existing server-clock recovery without changing the saved round times.
+    await host.evaluate(() => {
+      const room = window.roomModel;
+      room.setVoteClockOffset(room.voteClockOffset + 5_000);
+    });
+  }
+
+  const screens = [host, ...phones];
+  await Promise.all(screens.map(async function countdownACB(page) {
+    const countdown = page.locator(".countdown *, .controller-round-count strong");
+    for (const second of ["3", "2", "1"]) {
+      await page.getByText(second, { exact: true }).and(countdown).waitFor();
+    }
+    await page.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
+    const observed = await page.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
+    assert.ok(observed >= timing.startsAt - 100 && observed < timing.startsAt + 1_500,
+      "Playing arrived near the shared deadline, offset " + (observed - timing.startsAt) + " ms");
+    assert.deepEqual(await readTiming(page), timing);
+  }));
+  await Promise.all(phones.map(function steeringReadyCB(phone) {
+    return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).waitFor();
+  }));
+  console.log("TV and four phones shared the 15-second start" + (reconnect ? " after the tie and phone reload" : " after the unanimous vote"));
 }
 
 async function checkTiedVote(host, phones, baseUrl) {
@@ -901,26 +948,11 @@ async function checkTiedVote(host, phones, baseUrl) {
     return phone.getByText(winnerLabel + " won the vote.", { exact: true }).and(phone.locator(":visible")).waitFor();
   }));
   await checkTiedResult(host, winnerLabel);
-  const seconds = await secondsUntilStart(host);
-  await delay(2_000);
-  const later = await secondsUntilStart(host);
-  assert.ok(later < seconds && later >= seconds - 4, "The TV counted from " + seconds + " s to " + later + " s in two seconds");
   assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.voteResult })),
     { modeId: winner, votesFirst: 0, votesSecond: 2, votesThird: 2 });
-
-  // Reproduce a stale TV clock estimate while the emulator still checks the real deadline.
-  await host.evaluate(function skewVoteClockACB() {
-    const room = window.roomModel;
-    room.setVoteClockOffset(room.voteClockOffset + 5_000);
-  });
-  await Promise.all(screens.map(function countdownCB(page) {
-    return page.locator(".countdown").getByText("1", { exact: true }).waitFor();
-  }));
+  await checkVoteStartTiming(host, phones, { reconnect: true });
   await roundLabel(host, 1).waitFor();
   await host.getByRole("heading", { name: winnerLabel, exact: true }).waitFor();
-  await Promise.all(phones.map(function steeringReadyCB(phone) {
-    return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).waitFor();
-  }));
   assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "playing");
   assert.equal(await host.evaluate(() => window.roomModel.error), null);
   await expectScore(host, 0, 0);
@@ -955,6 +987,7 @@ async function checkTiedVote(host, phones, baseUrl) {
     if (number === 3) break;
     assert.ok(ids.includes(SWITCHEROO));
     await voteForMode(phones, "Switcheroo");
+    await checkVoteStartTiming(host, phones);
     await roundLabel(host, number).waitFor();
     await host.waitForFunction(() => window.roomModel.liveMatch?.phase === "playing");
     await finishLengthRound(host, "b");
@@ -1207,12 +1240,28 @@ async function playRoom(browser, baseUrl, options) {
     await pressReady(phones.slice(0, 3));
     await host.getByText("Waiting for Kim to press Ready.", { exact: true }).waitFor();
     await captureJoinScreen(host, "ready-waiting-for-kim");
-    assert.equal(await host.getByRole("button", { name: "Continue now" }).isDisabled(), true);
+    assert.equal(await host.getByRole("button", { name: "Continue now" }).count(), 0);
+    assert.equal(await host.getByRole("timer").count(), 0);
+    const previousCount = await host.evaluate(() => Object.keys(window.roomModel.liveMatch.rounds).length);
+    await delay(31_000);
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
-    const deadline = await host.evaluate(() => window.roomModel.nextRoundReadyDeadline);
-    await openTestBallot(host, [phones[3]], null);
-    const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
-    assert.ok(openedAt < deadline, "The fourth Ready opens the vote before the deadline");
+    assert.equal(await host.evaluate(() => window.roomModel.readyPlayerIds.length), 3);
+    await host.getByText("Waiting for Kim to press Ready.", { exact: true }).waitFor();
+    for (const phone of phones) assert.equal(await phone.getByRole("region", { name: "Vote for a game mode" }).count(), 0);
+
+    await phones[3].reload();
+    await phones[3].waitForFunction(() => window.roomModel.inputReady && window.roomModel.phoneBetweenRounds?.phase === "results");
+    assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
+    await captureJoinScreen(phones[3], "ready-phone-wait");
+    const latest = phones[3].getByRole("button", { name: "Ready", exact: true });
+    await latest.evaluate(button => { button.click(); button.click(); });
+    await Promise.all(phones.map(phone => phone.getByRole("region", { name: "Vote for a game mode" }).waitFor()));
+    const nextId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
+    await delay(750);
+    assert.deepEqual(await host.evaluate(() => ({
+      id: window.roomModel.liveMatch.activeRoundId,
+      rounds: Object.keys(window.roomModel.liveMatch.rounds).length,
+    })), { id: nextId, rounds: previousCount + 1 });
     await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     assert.notEqual(await host.evaluate(function voteIdACB() { return window.roomModel.liveMatch.activeRoundId; }), firstVoteId);
     await voteForMode(phones, "Double Snake");
@@ -1818,10 +1867,30 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
       });
     }
 
+    if (mode.id === CLOSING_WALLS) {
+      await step("Select a rainy city in the TV lobby", async function chooseRainACB() {
+        await host.route("https://geocoding-api.open-meteo.com/**", route => route.fulfill({
+          json: { results: [{ id: 2673730, name: "Stockholm", feature_code: "PPLC", country: "Sweden", latitude: 59, longitude: 18 }] },
+        }));
+        await host.route("https://api.open-meteo.com/**", route => route.fulfill({
+          json: { current: { wind_speed_10m: 8, wind_direction_10m: 90, precipitation: 1, is_day: 0 } },
+        }));
+        await host.getByRole("button", { name: /^Weather: / }).click();
+        await host.getByLabel("City", { exact: true }).fill("Stockholm");
+        await host.getByRole("button", { name: "Check weather" }).click();
+        await host.waitForFunction(() => window.myModel.chosenWeatherState.data?.city?.name === "Stockholm");
+        await host.getByRole("button", { name: "Done" }).click();
+      });
+    }
+
     async function startRound(initial = mode) {
-      await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
-      await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
-      const start = host.getByRole("button", { name: "Start round", exact: true });
+      // Keep the forecast selected in the lobby in the same page that opens the vote.
+      const fromWeatherLobby = initial.id === CLOSING_WALLS;
+      if (!fromWeatherLobby) {
+        await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
+        await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
+      }
+      const start = host.getByRole("button", { name: fromWeatherLobby ? "Start match" : "Start round", exact: true });
       const sequences = {
         [ORCHARD_SPRINT]: [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT],
         [SWITCHEROO]: [SWITCHEROO, SWITCHEROO, DOUBLE_SNAKE],

@@ -826,20 +826,32 @@ async function checkCompleteBallot() {
   await assert.rejects(set(ref(phones[3].db, votePath), { choice: "first" }), /permission.denied/i);
   await eventually(() => host.model.liveMatch?.phase === "playing");
 
-  const expiredResults = { phase: "results", ["rounds/" + id + "/readyClosesAt"]: Date.now() - 1000 };
-  await assert.rejects(update(ref(host.db, roomPath + "/match"), expiredResults), /permission.denied/i);
   await host.model.finishVotedRound(id, false, true);
   await eventually(() => host.model.liveMatch?.phase === "results" && phones.every(phone => phone.model.readyWindowRoundId === id));
-  const deadline = host.model.nextRoundReadyDeadline;
-  assert.ok(deadline > Date.now());
-  const deadlineRef = ref(host.db, roomPath + "/match/rounds/" + id + "/readyClosesAt");
-  await assert.rejects(set(deadlineRef, deadline + 1000), /permission.denied/i);
-  await assert.rejects(remove(deadlineRef), /permission.denied/i);
+  assert.equal(host.model.votedRound.awaitingReady, true);
+  assert.equal(host.model.votedRound.readyClosesAt, undefined);
   for (const phone of phones.slice(0, 3)) phone.model.setReady(true);
   await eventually(() => host.model.readyPlayerIds.length === 3);
   assert.equal(host.model.readyWait.names, phones[3].session.user.name);
   assert.equal(await host.model.openRoundVote(null), false);
   assert.equal(host.model.liveMatch.phase, "results");
+  const attempt = openVote(host.model.liveMatch, {
+    epoch: host.model.actionHostEpoch, id: crypto.randomUUID(), eligible: host.model.voteEligibleSeats,
+    modeIds: [DOUBLE_SNAKE], now: Date.now(), expiresAt: host.model.room.meta.expiresAt,
+  });
+  await assert.rejects(set(ref(host.db, roomPath + "/match"), attempt), /permission.denied/i);
+  await assert.rejects(set(ref(phones[3].db, roomPath + "/inputs/" + pendingId + "/readyRoundId"), crypto.randomUUID()), /permission.denied/i);
+  await phones[3].model.departRoom();
+  await eventually(() => host.model.teams.b.length === 1);
+  assert.equal(await host.model.openRoundVote(null), false);
+  const replacement = client("deadline-replacement");
+  await eventually(() => replacement.model.connected);
+  await replacement.model.joinRoom(host.model.code);
+  await eventually(() => replacement.model.inputReady);
+  await replacement.model.pickSide("b");
+  phones[3] = replacement;
+  await eventually(() => host.model.teams.b.length === 2);
+  assert.equal(host.model.readyPlayerIds.length, 3);
   phones[3].model.setReady(true);
   await eventually(() => host.model.readyPlayerIds.length === 4);
 
@@ -848,8 +860,9 @@ async function checkCompleteBallot() {
   await eventually(() => phones.every(phone => phone.model.liveMatch?.activeRoundId === retriedId));
   assert.equal(await phones[0].model.castVote(host.model.votedRound.choices.first), true);
   await phones[3].model.departRoom();
-  await eventually(() => host.model.liveMatch?.phase === "lobby");
-  assert.equal(host.model.votedRound.voteResult, undefined);
+  await eventually(() => host.model.liveMatch?.phase === "results");
+  assert.equal(host.model.liveMatch.activeRoundId, id);
+  assert.equal(await host.model.openRoundVote(null), false);
   await host.model.departRoom();
   console.log("Complete ballot passed: waits for all four, reveals a 2–2 result, locks it, and cancels after a voter leaves.");
 }

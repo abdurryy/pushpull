@@ -2,11 +2,9 @@
 import { BALLOT_SLOTS, ballotResult, leadingBallotChoices, shuffleBallot, tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
 
-// Long enough to read the longest intro (Double Snake, 67 words) aloud at about 160 words a minute (#426).
-// TV and phones both wait for the same modeIntroEndsAt, so the countdown still starts once for everyone.
-export const MODE_INTRO_MS = 25_000;
+// The TV and phones share a 12-second mode reveal followed by 3, 2, 1.
+export const MODE_INTRO_MS = 12_000;
 export const COUNTDOWN_MS = 3_000;
-export const READY_WINDOW_MS = 10_000;
 
 export function currentMatch(room) {
   const match = room?.match;
@@ -59,6 +57,8 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   if (MATCH_LENGTHS.includes(matchLength)) round.bestOf = matchLength;
   // Links the new match to the finished one, so a cancelled vote can bring that result back.
   if (rematchOf) round.rematchOf = rematchOf;
+  if (!rematchOf && match?.phase === "results" && !previous?.matchComplete
+    && (previous?.awaitingReady || previous?.readyClosesAt)) round.readyAfter = match.activeRoundId;
   return {
     ...match,
     hostInputEpoch: epoch,
@@ -68,13 +68,14 @@ export function openVote(match, { epoch, id, eligible, modeIds, now, expiresAt, 
   };
 }
 
-// Ends a vote that can't start a round. A rematch goes back to the finished match's result, other votes to the lobby.
+// Ends a vote that can't start a round. A rematch and a next-round vote go back to the finished round's result
+// (so a replacement seat must be ready too). The first vote goes back to the lobby.
 export function cancelVote(match, epoch, id, phase) {
   const round = activeVote(match);
-  if (!round?.rematchOf) return updateVote(match, epoch, id, phase, "lobby");
-  if (!match.rounds[round.rematchOf]?.matchComplete) return;
-  const cancelled = updateVote(match, epoch, id, phase, "results");
-  if (cancelled) return { ...cancelled, activeRoundId: round.rematchOf };
+  if (round?.rematchOf && !match.rounds[round.rematchOf]?.matchComplete) return;
+  const priorId = round?.rematchOf ?? round?.readyAfter;
+  const cancelled = updateVote(match, epoch, id, phase, priorId ? "results" : "lobby");
+  return cancelled && priorId ? { ...cancelled, activeRoundId: priorId } : cancelled;
 }
 
 export function updateVote(match, epoch, id, phase, next, fields = {}) {

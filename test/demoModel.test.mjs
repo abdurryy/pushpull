@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode, listRoundModes } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishWithTeamBLead(game) {
@@ -202,28 +202,21 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   model.leaveDemo();
 });
 
-test("switching from Double Snake to a calm mode drops rain, wind and night", function () {
+test("switching from Double Snake to a night-only mode filters out rain and wind", function (t) {
   const forecast = {
     city: { name: "Stockholm" },
     weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
   };
   const model = makeDemoModel();
-  for (const mode of listRoundModes({ includePilots: true })) {
-    if (mode.weather.length) continue;
-    try {
-      model.startRound(DOUBLE_SNAKE, forecast);
-      assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
-      runInAction(function giveTeamALeadACB() { model.round.a.growth = 1; });
-      model.tick(model.deadline);
-      assert.equal(model.round.outcome, "a");
-      model.startRound(mode.id, forecast);
-      assert.equal(model.mode.id, mode.id);
-      assert.equal(model.weather, null, mode.label);
-      assert.equal(model.nextRoundWeather, null, mode.label);
-    } finally {
-      model.leaveDemo();
-    }
-  }
+  t.after(() => model.leaveDemo());
+  model.startRound(DOUBLE_SNAKE, forecast);
+  assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
+  runInAction(function giveTeamALeadACB() { model.round.a.growth = 1; });
+  model.tick(model.deadline);
+  assert.equal(model.round.outcome, "a");
+  model.startRound("checkpoint-chase", forecast);
+  assert.deepEqual(model.weather, { city: "Stockholm", wet: false, wind: null, night: true });
+  assert.equal(model.boardWeatherCues.lightCells.length, 2);
 });
 
 test("a rainy forecast reaches Orchard Sprint's first apple and filters out wind and night", function (t) {
@@ -388,28 +381,26 @@ test("a hosted best-of-five stops at three wins and a deliberate replay starts a
   assert.deepEqual(game.matchSeries.results, []);
 });
 
-test("hosted results wait for Ready even when the room reports it can open a vote", function () {
+test("hosted results wait past their former deadline until the room can open a vote", function () {
   const game = makeDemoModel();
   let votes = 0;
   const room = makeAutoObservable({
     code: "R3DY",
     canStart: true,
-    canOpenVote: true,
-    nextRoundReadyDeadline: 10_000,
-    readyWait: { names: "Kim", seconds: 1 },
+    canOpenVote: false,
     steering: [null, null, null, null],
     openRoundVote() { votes += 1; return true; },
   });
   game.startRound(DOUBLE_SNAKE, null, room);
   finishWithTeamBLead(game);
-  const beforeDeadline = game.resultsUntil - 1;
-  game.tick(beforeDeadline);
+  const afterDeadline = game.resultsUntil + 30_000;
+  game.tick(afterDeadline);
   assert.equal(votes, 0, "The TV stays on the scoreboard while Kim is waiting");
 
-  runInAction(function readyAcknowledgedACB() { room.readyWait = null; });
-  game.tick(beforeDeadline);
-  game.tick(beforeDeadline);
-  assert.equal(votes, 1, "The fourth Ready starts one vote before the scoreboard timer ends");
+  runInAction(function readyAcknowledgedACB() { room.canOpenVote = true; });
+  game.tick(afterDeadline);
+  game.tick(afterDeadline);
+  assert.equal(votes, 1, "The fourth Ready starts one vote even when the game clock ticks twice");
 });
 
 test("the hosted rematch keeps the result visible until a fresh round resets the score and actions", function () {
