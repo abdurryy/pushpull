@@ -25,10 +25,22 @@ See the [submission checklist](docs/submission.md), the [prototype evaluation](d
 
 Push/Pull turns a large screen into a game board and phones into controllers. Four players split into two teams. **Both players in a team steer the same snake with their own joystick.** Pushing the same way moves the snake, opposite directions cancel, and an idle stick lets the partner steer.
 
-The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
+There are seven game modes. In a room the phones vote on one before each round. In the keyboard demo you pick one yourself.
+
+| Mode | What it's about |
+|---|---|
+| **Double Snake** | Eat apples to grow and don't hit a snake. The longer snake wins when time runs out |
+| **Orchard Sprint** | Be first to five apples. A crash takes you back to zero |
+| **Closing Walls** | The board shrinks. Keep your whole snake inside the dashed line |
+| **Switcheroo** | Now and then all four directions reverse for one teammate |
+| **Checkpoint Chase** | Clear your five checkpoints in order before the other team does |
+| **Hot Apple** | Carry the apple to the marked quarter of the board and keep moving inside it. The longest total hold wins |
+| **Wraparound** | Leave the board at one edge and come back on the opposite side |
+
+Each team has two abilities in a round: **Dash**, and **Hook** or, in Checkpoint Chase, **Reach**. The [mode guide](docs/round-modes.md) has the full rules.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain is shown on the board, and night darkens the board.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). [Open Trivia DB](https://opentdb.com/) provides the tie-break questions. The weather changes something small in each mode: wind moves the apples in Double Snake and Hot Apple, rain decides where the apples appear in Orchard Sprint, and at night the next checkpoint lights up in Checkpoint Chase. See [weather in each mode](docs/round-modes.md#weather-compatibility).
 - **Saved per user:** display name, own snake, steering style, handedness, vibration settings and match history in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
@@ -59,7 +71,7 @@ npm run dev      # http://localhost:8080
 npm run build    # production build in dist/ (not minified, a course rule)
 ```
 
-Open http://localhost:8080 and pick **Host on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). Type a city and press **Check weather** to use another city instead.
+Open http://localhost:8080 and pick **Host on TV**, or go straight to http://localhost:8080/tv. Sign in on that screen with **Continue with Google**, press **Create room**, and join on phones with the room code or QR code. The lobby shows the live weather near you as soon as it opens (from Open-Meteo, with the city found by GeoJS). To use another city, select the weather button, type the city and press **Check weather**.
 
 Tip: in the browser console, `myModel` shows the current application state.
 
@@ -81,9 +93,20 @@ The [production workflow](.github/workflows/firebase-hosting.yml) publishes the 
 
 A deploy reaches everyone on their next page load. The `headers` in `firebase.json` set this: the page and the manifest are `no-cache`, so the browser asks for them every time and Hosting sends them, about 400 bytes compressed for the page. The files in `/assets/` are cached for a year instead, because Vite puts the content's hash in their names, and they answer `304 Not Modified` when a browser checks. Without these headers, Hosting's default of one hour meant a fix could take an hour to reach a phone or a teammate who had opened the site already.
 
-### Double Snake rules tests
+### Tests and other commands
 
-Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The tests use fixed boards and inputs to check steering, crashes, apple growth and timeouts with Node alone.
+| Command | What it does |
+|---|---|
+| `npm test` | Runs all unit tests with Node alone. For one file, use `node --test test/doubleSnakeRules.test.mjs` |
+| `npm run test:routes` | Opens the public pages in a browser and plays a keyboard round |
+| `npm run test:room` | Plays a room round with one TV and four phones in a browser. Needs the emulators. Add `-- --list-modes` to see the modes or `-- --mode all` to play them all |
+| `npm run test:room:rules` | Checks who can read and write room data. Needs the database emulator |
+| `npm run serve` | Serves the production build from `dist/` on your computer |
+| `npm run art` | Draws the still picture of each mode |
+| `npm run gifs` | Records the gameplay clip of each mode. Needs `npm run dev` running |
+| `npm run perf` | Measures how smoothly the board draws |
+
+The browser commands need Chromium, installed once with `npx playwright install chromium`. [CONTRIBUTING.md](CONTRIBUTING.md#one-time-setup-for-the-agent-check-scripts) has the full instructions and the commands for screenshots and sound files.
 
 ## Project structure
 
@@ -97,6 +120,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 ├── database.rules.json           # Realtime Database rules: who can read and write each profile and room path
 ├── public/
 │   ├── manifest.webmanifest      # app name, colours and icons for adding Push/Pull to a home screen
+│   ├── modes/                    # a still picture (.svg) and a gameplay clip (.gif) for each mode
 │   └── pushpull-favicon.svg, pushpull-icon-180/192/512.png  # browser tab and home screen icons
 ├── src/
 │   ├── index.jsx                 # bootstrapping: makes the model reactive (MobX), mounts the root
@@ -107,19 +131,32 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── resolvePromise.js     # keeps a promise's data/error in the model (lab pattern)
 │   │   ├── RoomModel.js          # the active room: create, join, teams, Start round, synced through persistence
 │   │   ├── ControllerModel.js    # phone input feedback, forwarded to the room when there is one
-│   │   ├── DemoModel.js          # a Double Snake round: board, timer and score, for the keyboard demo and room games
+│   │   ├── DemoModel.js          # a round in any mode: board, timer and score, for the keyboard demo and room games
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
 │   │   ├── snakeParts.js         # the parts a player's snake is made of, and the short text it is saved as
-│   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
+│   │   ├── doubleSnakeRules.js   # Double Snake rules: each tick returns a new board from both teams' inputs
+│   │   ├── <mode>Rules.js          # the same for checkpointChase, closingWalls, hotApple, orchardSprint, switcheroo and wraparound
 │   │   ├── teamAbilities.js      # Dash, Hook and Reach: when each goes through and why it missed
+│   │   ├── hotAppleTargets.js    # game rules: picks where a Hot Apple has to be carried
+│   │   ├── boardGrid.js          # board size, directions and the two mirrored starting snakes
+│   │   ├── safeSpawn.js, wallRespawn.js  # game rules: put a crashed snake back on a free part of the board
+│   │   ├── crashEvents.js, teamworkEvents.js  # events the board draws and the TV plays: crashes and teamwork
+│   │   ├── actionEvents.js       # sample ability events for the component preview
+│   │   ├── missedAction.js       # describes an ability that missed, for the board and the phone
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
 │   │   ├── teammateStats.js      # counts what each player does in a round: pulls, fixes, scores and more
 │   │   ├── playerScore.js        # points for a round and the average that is your score
 │   │   ├── playerTitles.js       # who in the top three gets which title
-│   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
+│   │   ├── roundModes.js         # lists every mode and gives them all the same interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
 │   │   ├── demoWeather.js        # game rules: filters round weather and drifts apples
+│   │   ├── modeWeatherCues.js    # weather highlights on the board that don't change the rules
+│   │   ├── ballot.js, roomVoting.js  # the phones' vote: picks the choices, counts votes and starts the round
+│   │   ├── playlist.js           # makes a repeatable order of modes for a match
+│   │   ├── matchRules.js, roundResults.js  # best-of matches: round wins and what each team did in a round
+│   │   ├── triviaTieBreak.js     # tie-break rules: teammates hold the same answer to submit it
+│   │   ├── matchHistory.js       # turns finished rounds into the player's own match history
 │   │   └── roomTestScenario.js   # data for the room test: four seats, their inputs and the expected board
 │   ├── api/
 │   │   ├── weatherSource.js      # Open-Meteo: find a city, get its wind, rain and day/night
@@ -131,17 +168,20 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── profilePresenter.jsx  # account profile, through the shared login presenter
 │   │   ├── snakeMakerPresenter.jsx  # making or changing your own snake
 │   │   ├── lobbyPresenter.jsx    # TV lobby: room, teams, weather, match settings and Start match
-│   │   ├── roomPresenter.jsx     # host room screens: room code, rosters, game board or practice
-│   │   ├── joinPresenter.jsx     # phone join: room code and team choice
-│   │   ├── controllerPresenter.jsx  # phone controller: stick and buttons, as a preview or in a room
-│   │   ├── demoPresenter.jsx     # Double Snake board for the keyboard demo and room rounds
+│   │   ├── modePickerPresenter.jsx  # TV: browse the modes and pick one to see how it works
+│   │   ├── roomPresenter.jsx     # the room's game board on the TV, or a recovery screen while the room reopens
+│   │   ├── joinPresenter.jsx     # phone join: room code
+│   │   ├── controllerPresenter.jsx  # phone controller: team choice, votes, steering and abilities, as a preview or in a room
+│   │   ├── demoPresenter.jsx     # the game board for the keyboard demo and room rounds, in any mode
+│   │   ├── resultsPresenter.jsx  # results after a round or match, and the trivia tie-break
 │   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
 │   │   ├── testSuitePresenter.jsx  # /test-suite: start and follow a four-player room test
 │   │   ├── notificationPresenter.jsx  # the notification pill on top of every screen except a round
 │   │   ├── scoreProps.js         # what the profile and the phone after a round pass on about the score
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
-│   │   ├── homeView.jsx/.css     # pick this device's role
+│   │   ├── homeView.jsx/.css     # start screen: pick this device's role and look through the modes
+│   │   ├── homeScenes.js, homeBoard.js, homeModeArt.jsx  # the moving snakes, mode previews and mode pictures on the start screen
 │   │   ├── loginView.jsx/.css    # sign-in screen for joining a room and the profile: ready, signing in and error
 │   │   ├── signInBoard.jsx       # the two snakes circling the sign-in screen's board
 │   │   ├── profileView.jsx/.css  # profile: the leaderboard snake, your place, games, controller settings, sign out
@@ -150,6 +190,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── welcomeBackView.jsx/.css  # asks a returning player to make a snake
 │   │   ├── snakePortrait.jsx/.css  # draws a player's snake from its parts
 │   │   ├── snakeArt.jsx          # the drawn hats, eyes, mouths, skins and extras
+│   │   ├── boardBackdrop.css     # the board's grid and dots behind the profile and the snake maker
 │   │   ├── faceButton.jsx/.css   # a player's face and name as the way into the profile
 │   │   ├── rankCopy.js           # words about the player's place on the leaderboard
 │   │   ├── pointsCopy.js, titleCopy.js  # words about points, and the seven titles
@@ -158,13 +199,34 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roundPointsCard.jsx   # the points on the phone right after a round
 │   │   ├── scoreHelp.jsx         # modal: how the score and the titles work
 │   │   ├── scoreDialog.jsx       # the modal that both use
-│   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
+│   │   ├── lobbyView.jsx/.css    # TV lobby: the QR code and room code with a snake for each team
+│   │   ├── lobbySetup.jsx/.css   # TV lobby: the steps for signing in and creating a room
+│   │   ├── joinQrCode.jsx        # the QR code that opens the join page on a phone
+│   │   ├── lobbyWeather.jsx/.css # TV lobby: the weather button and its city search
+│   │   ├── weatherPlaceResults.jsx/.css  # cities that match a search, to pick the right one
+│   │   ├── teamSnake.jsx/.css    # one team drawn as a snake, with a half for each player
+│   │   ├── removePlayerButton.jsx/.css  # host-only × that removes a player, with a confirmation dialog
 │   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
-│   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
-│   │   ├── joinView.jsx/.css     # phone: room code entry, team choice and the handoff to the controller
-│   │   ├── controllerView.jsx/.css  # phone: landscape controller with a floating stick and four touch zones
-│   │   ├── demoView.jsx/.css     # keyboard board (/demo): Double Snake board, keyboard controls and round results
+│   │   ├── roomView.jsx/.css     # TV: shown when a room's board is still opening or unavailable
+│   │   ├── joinView.jsx/.css     # phone: room code entry
+│   │   ├── controllerView.jsx/.css  # phone: team choice, votes and the landscape controller with a stick or direction buttons
+│   │   ├── controllerChoice.jsx/.css  # phone: a screen with a few large cards to choose from
+│   │   ├── controllerSeatSnake.jsx/.css  # phone: a team's two seats drawn as a snake
+│   │   ├── voteOptions.jsx/.css  # vote choices with who picked what and who is still deciding
+│   │   ├── modePickerView.jsx/.css  # TV: every mode in a list, with the picked one explained
+│   │   ├── tvBallotView.jsx/.css # TV: the mode vote, then the winning mode and the time to the start
+│   │   ├── tvVoteView.jsx/.css   # TV: the open vote with a preview and the voters for each mode
+│   │   ├── voteProgressRing.jsx  # the progress ring for the vote and the countdown
+│   │   ├── modeIntro.jsx/.css    # TV: the mode's goal, rule and abilities before a round
+│   │   ├── modeTransition.jsx/.css  # TV: shows the next mode when the mode changes
+│   │   ├── modePreviewBoard.jsx  # plays a short scene of a mode on the game board
+│   │   ├── modeCopy.js, modeArt.js  # each mode's name, picture and gameplay clip
+│   │   ├── demoView.jsx/.css     # keyboard board (/demo): the board in the chosen mode, keyboard controls and round results
 │   │   ├── tvGameView.jsx/.css   # room board on the TV: the fullscreen board with the floating scoreboard, event pill and controls
+│   │   ├── resultsView.jsx       # picks the result screen: trivia, keyboard round, between rounds or match end
+│   │   ├── betweenRoundsView.jsx/.css  # TV: who won the round, the race to the trophy and who is ready
+│   │   ├── seriesRace.jsx/.css   # the match drawn as a snake race, one step closer to the trophy per win
+│   │   ├── matchSummaryView.jsx/.css  # the end of a match: the score and what to play next
 │   │   ├── roundWinnerView.jsx/.css  # keyboard play: who won the round and why, with a countdown to the next
 │   │   ├── winnerLanes.jsx       # both snakes side by side on the winner screen
 │   │   ├── winnerCopy.js         # words and numbers for the winner screen
@@ -175,6 +237,8 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── testSuiteView.jsx/.css  # room test: code entry, run controls and results
 │   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
+│   │   ├── gallerySnakes.jsx, galleryPoints.jsx  # /components: every snake part, and sample points
+│   │   ├── galleryCrashSamples.jsx  # /components: one small board for each kind of crash
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
 │   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
 │   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
@@ -184,6 +248,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
 │   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
+│   │   ├── steeringMarks.js, playerInitials.js  # each player's initials and steering arrow beside the snake
 │   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
 │   │   ├── notificationView.jsx/.css  # pill that confirms a one-off action, such as a saved profile
 │   │   ├── slowSaveStatus.jsx    # says "Saving…" when a profile save takes long
@@ -192,50 +257,76 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── roomCode.jsx/.css     # shows a room code as four boxes
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
 │   │   ├── scoreBar.jsx/.css     # score bar on /demo: scores pop on change, the timer warns at 10 seconds
-│   │   ├── tvScoreboard.jsx/.css # the room game's floating scoreboard: actions, scores, round and timer
+│   │   ├── scoreCell.jsx/.css    # one team's score, shared by the score displays
+│   │   ├── tvScoreboard.jsx/.css # the room game's floating scoreboard: abilities, scores, round and timer
 │   │   ├── eventPill.jsx/.css    # the newest round event as one short sentence on the TV
 │   │   ├── roundEventCopy.js     # the event pill's icons and sentences
 │   │   ├── overlayPlace.js       # moves a floating TV control away from snakes and pickups
 │   │   ├── countdown.jsx/.css    # shared countdown for the TV board and phone controller
 │   │   ├── countdownRing.jsx/.css  # seconds left inside a ring that empties
-│   │   ├── gameBoard.jsx/.css    # the Double Snake board on a canvas, snakes glide between ticks
+│   │   ├── gameBoard.jsx/.css    # the game board on a canvas, snakes glide between ticks
 │   │   ├── soundToggle.jsx/.css  # TV sound on/off button with an icon and a label
 │   │   ├── soundCues.jsx         # plays each new game event's sound once, renders nothing
 │   │   └── musicTrack.jsx        # plays a music track while on screen, renders nothing
 │   ├── styles/
 │   │   ├── tokens.css            # design tokens (colours, fonts, sizes) used by every View
-│   │   └── buttons.css           # shared button and link styles
+│   │   ├── buttons.css           # shared button and link styles
+│   │   └── startup.css           # shows the brand while the app starts
 │   ├── sound/                    # synthesized sound, played by Views (docs/design.md, Sound)
 │   │   ├── soundPlayer.js        # plays effects and music on the TV and respects the sound setting
 │   │   ├── instruments.js        # the instruments every sound is built from (Web Audio API)
 │   │   ├── effects.js            # one sound effect per game event
-│   │   ├── actionEffects.js      # one TV cue per game-mode action
+│   │   ├── actionEffects.js      # one TV cue per ability
 │   │   ├── luckyBoxEffects.js    # sounds for the Lucky Box outcomes
 │   │   └── music.js              # music for the lobby, round, trivia and results
 │   ├── auth/authService.js       # Google sign-in and sign-out requests
 │   └── persistence/
 │       ├── firebaseAuth.js       # onAuthStateChanged -> model.setUser
 │       ├── firebaseConfig.js     # starts Firebase with the config from .env.local
-│       ├── firebaseModel.js      # loads and saves each account's private profile
+│       ├── firebaseModel.js      # loads and saves each account's private profile and match history
 │       └── roomSync.js           # reads and writes live room data
 ├── test/                         # npm test runs the .test.mjs files, the .emulator.mjs files need the Firebase emulator
-│   ├── doubleSnakeRules.test.mjs # Double Snake rules on fixed boards
+│   ├── <mode>Rules.test.mjs     # every mode's rules on fixed boards
+│   ├── teamAbilities, abilityModes, checkpointAbilities, doubleSnakeActions.test.mjs  # Dash, Hook and Reach in the modes
+│   ├── hotAppleTargets.test.mjs  # where a Hot Apple has to be carried
+│   ├── roundActions.test.mjs    # charges, cooldowns and teammates confirming an ability together
+│   ├── actionEvents, crashEvents, teamworkEvents.test.mjs  # the events the board draws and the TV plays
+│   ├── safeSpawn, wallRespawn.test.mjs  # a crashed snake comes back on a free part of the board
 │   ├── luckyBox.test.mjs         # Lucky Box rolls on normal and wet ticks
+│   ├── ballot, roomVoting, playlist, modeCatalogue.test.mjs  # mode choices, votes and the list of modes
+│   ├── matchRules, roundResults, profileStats.test.mjs  # match wins, round results and the profile's history
+│   ├── triviaSource, triviaTieBreak.test.mjs  # trivia questions and the tie-break
+│   ├── localWeather, modeWeatherCues.test.mjs  # finding the host's weather and showing it on the board
 │   ├── demoModel.test.mjs        # an interrupted room round keeps its score
+│   ├── controllerModel.test.mjs  # direction buttons and the stick give the same input
 │   ├── roomModel.test.mjs        # lobby teams and Start round rules, with a fake room service
+│   ├── snakeParts, snakeProfile.test.mjs  # a player's snake as saved text, and the snake maker
+│   ├── teammateStats, playerScore, playerTitles, ownRank, pointsCopy.test.mjs  # what each player did, the points, titles and places
 │   ├── profileName.test.mjs      # shortening a profile name keeps whole characters
+│   ├── notification.test.mjs     # one notification at a time, for three seconds
+│   ├── roundCopy, winnerCopy, tvOverlay, steeringMarks, homeScenes.test.mjs  # words and positions the Views use
+│   ├── fixtures/roundMode.js     # a tiny mode used by the tests
 │   ├── profileSync.emulator.mjs  # profile saving, account switches and access rules on the emulators
 │   ├── roomSync.emulator.mjs     # room reads and writes on the database emulator
 │   └── roomTestSuite.emulator.mjs  # test-run permissions and cleanup on the database emulator
 ├── scripts/
 │   ├── publicRouteCheck.mjs      # browser check: follows the homepage links and starts a demo round
-│   └── roomPlaytest.mjs          # browser check: a TV and four phones play a room round
+│   ├── roomPlaytest.mjs          # browser check: a TV and four phones play a room round
+│   ├── modeScenarios/            # the steps roomPlaytest.mjs plays in each mode
+│   ├── roomInputTrace.mjs        # times a phone press until the TV draws it
+│   ├── profilePlaytest.mjs       # browser check: profile saving, account switches and both controllers
+│   ├── drawModeArt.mjs           # draws the still picture of each mode
+│   ├── captureModeGifs.mjs, modeClips.mjs  # record each mode's gameplay clip from scripted moves
+│   └── measureBoardFrames.mjs    # measures how smoothly the board draws
 ├── docs/
 │   ├── INDEX.md          # map of all docs, start here
 │   ├── design.md         # design system: look, components, controller rules
 │   ├── proposal.md       # idea brainstorm + our project proposal
+│   ├── submission.md     # checklist and links for the final submission
+│   ├── round-modes.md    # rules and controls of each mode
 │   ├── firebase-data.md  # where each profile and room field lives in Firebase, and who writes it
 │   ├── deployment-recovery.md  # what to do when a preview or the live site breaks
+│   ├── accessibility-audit.md, input-lag.md  # our accessibility checks and the measured phone-to-TV delay
 │   ├── visual-direction/ # reference screens and images for the full-screen revamp
 │   ├── user-testing/     # one file per user test (required for submission)
 │   └── course/           # course material from Canvas (reference, read-only)
@@ -247,6 +338,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 ├── cubic.yaml           # automated code review rules
 ├── .editorconfig, .gitattributes  # 2-space indent and LF line endings
 ├── .gitignore            # keeps node_modules, dist and .env files out of git
+├── .mailmap              # joins each person's git names, so commit counts are right
 ├── AGENTS.md             # instructions for AI coding agents
 ├── .agents/skills/       # agent skills (ui-design, game-feel, game-audio, mvp-feature, user-testing), see AGENTS.md
 ├── .claude/, .codex/     # coding agent settings; .claude/skills points to .agents/skills
@@ -256,7 +348,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 
 ## Status
 
-_Required in the mid-project review._
+_What works in the released app._
 
 - Team room testing at `/test-suite`: authorized hosts can use a room code to run four scripted Double Snake players and verify the TV result and score.
 
@@ -280,16 +372,16 @@ _Required in the mid-project review._
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
-- TV mode picker (`/tv/modes`): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
-- The TV mode vote previews both choices with gameplay clips, or still pictures with reduced motion. The TV and phones show each mode's short rule.
+- **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes.
+- The TV mode vote previews all three choices on the live game board, or as still boards with reduced motion. The TV and phones show each mode's short rule.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
-- TV game screen for sofa distance: during a round a 16 × 9 board fills the whole screen, with a floating scoreboard (scores, actions, round and timer), one event message at a time and Pause. They move aside when a snake or pickup needs their place
+- TV game screen for sofa distance: during a round a 16 × 9 board fills the whole screen, with a floating scoreboard (scores, abilities, round and timer), one event message at a time and Pause. They move aside when a snake or pickup needs their place
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
-- A TV sound cue for each ability, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
+- A TV sound cue for each ability, pitched by team. It plays when the ability happens in a round, and `/components` has a preview of each one
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
@@ -303,15 +395,15 @@ _Required in the mid-project review._
 - The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
-- After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's actions and a circular countdown to the start
+- After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's abilities and a circular countdown. Play starts 15 seconds after the vote is decided
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV first shows who won the round and why for five seconds, then the match as a snake race to the trophy. The race counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
 - A rematch keeps the room, teams and match length, starts at 0–0 and opens a new vote between three modes, without the one just played. The TV and phones show which team is short a player if a seat opens.
 - When a match ends, the phones vote on **Rematch** or **New teams**. The TV shows the two team snakes, the score and who picked what. The first vote starts a 15 second clock, and the winning choice starts by itself: a rematch at 0–0 with a new mode vote, or the lobby where everyone picks a side again. With an open seat the TV shows the room code and the rematch starts when the seat is filled.
-- Orchard Sprint, Switcheroo, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
+- All seven modes can be played in a hosted room and in the keyboard demo. Pick the mode under **Game mode** on `/demo`.
 
 **Release checks**
 - The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for the released modes.
-- The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. [#108](https://github.com/abdurryy/pushpull/issues/108) tracks follow-up checks.
+- The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. The [follow-up](docs/user-testing/2026-12-21-playtest-follow-up.md) lists what we changed because of it.
 - The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 
 ## Third-party components
