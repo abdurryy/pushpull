@@ -15,11 +15,13 @@
 
 .between :is(p, ul) { margin: 0; }
 
+/* A tighter line keeps the link and the sound button at the hit height, so the TV row stays as low as on a laptop. */
 .between-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  line-height: 1.25;
 }
 
 .between-tools a {
@@ -29,10 +31,11 @@
   color: var(--color-ink);
 }
 
-/* The heading on the left, what the TV is waiting for on the right. */
+/* The heading on the left, as wide as its words, and what the TV is waiting for on the right. */
 .between-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
   align-items: center;
   gap: var(--space-5);
 }
@@ -80,15 +83,19 @@
 
 .between-error {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2);
   color: var(--color-error);
 }
 
 .between-error .icon { font-size: 1.25em; }
 
-/* The error's Try again sits a clear step below its message. */
-.between-status-error { gap: var(--space-5); }
+/* The error's message and its Try again sit side by side, a clear step apart. */
+.between-status-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
 
 .between .button { font-size: inherit; }
 
@@ -109,9 +116,11 @@
 
 .between-side-b { justify-content: flex-end; }
 
-/* The wins are the loudest number on the screen. */
+/* The wins are the loudest number on the screen. They don't tick, so each digit keeps its own width
+   and a 1 sits as close to its team chip as a 0. */
 .between-wins .score-cell-number {
   font-size: calc(var(--tv-score) * 1.5);
+  font-variant-numeric: normal;
   line-height: 1;
 }
 
