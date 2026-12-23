@@ -229,14 +229,21 @@ const plannedModes = [
   { id: "switcheroo", label: "Switcheroo", rule: "Now and then all four directions reverse for one teammate." },
 ];
 
+// The ability buttons a mode gives each team (#656), in their order, for the Browse modes examples (#657).
+function abilityButtons(id) {
+  return (modes.get(id)?.actions ?? []).map(function buttonCB(action) {
+    return { id: action.id, label: action.label, icon: action.icon, call: action.call };
+  });
+}
+
 // The mode picker's catalogue (#136): every approved mode, with playable set only for modes that have rules.
 // The Lucky Box pilot stays out, like it does from the vote.
 export function modeCatalogue() {
   const built = [doubleSnake, orchardSprint, checkpointChase, hotApple].map(function builtModeCB(mode) {
-    return { id: mode.id, label: mode.label, rule: mode.rule, playable: true };
+    return { id: mode.id, label: mode.label, rule: mode.rule, playable: true, abilities: abilityButtons(mode.id) };
   });
   const planned = plannedModes.map(function plannedModeCB(mode) {
-    return { ...mode, playable: modes.has(mode.id) };
+    return { ...mode, playable: modes.has(mode.id), abilities: abilityButtons(mode.id) };
   });
   return [...built, ...planned];
 }

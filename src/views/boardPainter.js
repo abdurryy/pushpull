@@ -190,16 +190,18 @@ function slideBody(before, now, progress, board) {
 // --- Effects (design.md, Game feel) ---
 
 // Effects that are still playing, each with its age in milliseconds. With reduced motion only the abilities show,
-// each as one still picture held for a tick (#656), so a pull or a grab is still clear.
+// each as one still picture held for a tick (#656), so a pull or a grab is still clear. An ability effect marked
+// "hold" is always that still picture and stays as long as it is on the board, for the Browse modes examples (#657).
 function runningEffects(memory, now, palette, calm) {
-  const still = calm || !palette.effectMs;
+  const calmBoard = calm || !palette.effectMs;
   return memory.board.effects
     .map(function addAgeCB(effect) {
+      const still = calmBoard || Boolean(effect.hold);
       return { ...effect, age: now - (memory.effectStarts.get(effect.id) ?? now), still };
     })
     .filter(function isRunningCB(effect) {
       if (effect.age < 0) return false;
-      if (still) return isAbilityEffect(effect) && effect.age < memory.board.tickMs;
+      if (effect.still) return isAbilityEffect(effect) && (effect.hold || effect.age < memory.board.tickMs);
       return effect.age < palette.effectMs;
     });
 }
