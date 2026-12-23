@@ -71,6 +71,7 @@ The QR code in the lobby is `min(20vw, 35svh)` wide: 378px at 1080p and 165px in
 | Lobby | A name pops into its half of the team snake once (`TeamSnake`) with the `join` sound. | The name simply appears, with the same words and sound. |
 | Mode intro | The board stays alive (gliding snakes, bobbing apples). Then the existing round intro clash plays and the countdown starts. | The board is still. Numbers change without the intro. |
 | Scoreboard | Only the score that changed pops once (`--pop-scale`). | No pop. The headline says what changed. |
+| Match end | The winner's snake, a new name and a new check pop once. | No pop. The names, the checks and the status say the same. |
 | Phone join | Presses show instantly (shared buttons). The status mark animates while waiting. | Same, with a still mark. |
 
 ## The references
@@ -132,6 +133,19 @@ When the countdown starts, the board becomes the stage:
 The deciding-round state, where both teams are on match point:
 
 ![TV scoreboard, deciding round](images/scoreboard-deciding.png)
+
+### TV match end
+
+#640 rebuilt the end of a match with the lobby's snakes. The picture is the real screen at 1920 × 1080.
+
+![TV match end while the phones vote](images/match-end-voting.png)
+
+**Loudest:** who won and the score. **Primary action:** none on the TV, because the phones vote and the winning choice starts by itself. Only the keyboard version has a button.
+
+1. **Top row:** the logo, the sound button and Back to lobby, which ends the vote and keeps the teams.
+2. **A snake for each team:** the winner is bigger and has a trophy. The other one looks at the ground. A mark on each player's half goes from three dots to a green check when they have voted.
+3. **Card:** the result, the score in the team colours, and one row for each choice with the names of those who picked it.
+4. **Bottom row:** who we wait for in words, and a ring with the seconds left. With an open seat it shows the room code instead, and after an error it has Try again.
 
 ### 4. Phone join
 

@@ -726,13 +726,29 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.startRound(this.modeId, this.nextForecast, this.remoteRoom, this.nextWeatherSource);
     },
 
-    rematch() {
-      if (!this.roundResult || this.pendingTie) return;
-      if (this.remoteRoom?.rematch) {
-        const preset = this.presetFor(this.remoteRoom.code);
-        return this.remoteRoom.rematch(preset?.useWeather === false ? null : this.nextForecast);
+    // After a TV reload no round has run on this screen, so the room comes from the caller.
+    rematch(room = this.remoteRoom) {
+      if (room?.rematch) {
+        const preset = this.presetFor(room.code);
+        return room.rematch(preset?.useWeather === false ? null : this.nextForecast);
       }
       return this.playNextRound();
+    },
+
+    // Does what the phones voted for after a match (#640). "Try again" calls it again after an error.
+    startVotedChoice(room) {
+      if (!room.rematchDecision) {
+        // The phones are still voting, so only the error goes away and the vote goes on.
+        room.clearError();
+        return false;
+      }
+      return room.rematchDecision === "shuffle" ? room.endMatch() : this.rematch(room);
+    },
+
+    // The finished match on the results screen. After a TV reload the room's saved match still has it.
+    finishedMatchFor(room) {
+      if (this.matchSummary || !room?.rematchResult) return this.matchSummary;
+      return summarizeMatch(this.seriesForRoom(room.code));
     },
 
     startTieBreak(now, rematch = false) {
@@ -883,6 +899,21 @@ export function connectRoomProgress(room, game = demoModel, readWeather = () => 
     stopRestoredReady();
     stopFormat();
   };
+}
+
+// TV: starts what the phones voted for as soon as the vote is over. An error stops it, so it never retries by itself.
+// index.jsx connects this once.
+export function connectRematchVote(room, game = demoModel) {
+  return reaction(
+    function readyChoiceACB() {
+      if (room.error) return null;
+      const canStart = room.rematchDecision === "shuffle" ? room.canEndMatch : room.canRematch;
+      return canStart ? room.rematchDecision : null;
+    },
+    function startChoiceACB(choice) {
+      if (choice) game.startVotedChoice(room);
+    },
+  );
 }
 
 export function connectMatchPause(game, now = () => performance.now()) {

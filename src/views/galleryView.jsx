@@ -291,31 +291,48 @@ const SCORECARD_SAMPLES = {
   },
 };
 
-// The podium at the end of a match (#99, #308). A drawn round has no winner, and the long match shows only its last ten rounds.
-function sampleMatchRound(index, winner, modeId) { return { index, winner, modeId }; }
-const MATCH_SAMPLES = {
-  "Match won": {
-    phones: true,
-    summary: {
-      winner: "a", score: { a: 3, b: 1 }, bestOf: 5,
-      rounds: [
-        sampleMatchRound(1, "a", "double-snake"), sampleMatchRound(2, "b", "orchard-sprint"), sampleMatchRound(3, null, "hot-apple"),
-        sampleMatchRound(4, "a", "checkpoint-chase"), sampleMatchRound(5, "a", "in-sync"),
-      ],
-    },
-  },
-  "Long match, no phones": {
-    phones: false,
-    summary: {
-      winner: "b", score: { a: 4, b: 5 }, bestOf: 9,
-      rounds: [
-        "a", "b", null, "b", "a", null, "a", "b", "b", "a", null, "b",
-      ].map(function longRoundCB(winner, index) { return sampleMatchRound(index + 1, winner, "double-snake"); }),
-    },
-  },
+// The end of a match (#640) in each state the TV can show. Each vote names the option that the player picked.
+const MATCH_PLAYERS = {
+  a: [{ id: "abdurrahman", name: "Abdurrahman" }, { id: "casper", name: "Casper" }],
+  b: [{ id: "aryan", name: "Aryan" }, { id: "faraz", name: "Faraz" }],
 };
-// The scorecard states between two rounds, then the podium states at the end of the match, in one list of buttons.
-const RESULT_NAMES = [...Object.keys(SCORECARD_SAMPLES), ...Object.keys(MATCH_SAMPLES)];
+const LONG_NAME_PLAYERS = { ...MATCH_PLAYERS, a: [LONG_NAME, MATCH_PLAYERS.a[1]] };
+const PLAY_AGAIN_OPTIONS = [
+  { id: "rematch", label: "Rematch", detail: "Same teams, from 0–0" },
+  { id: "shuffle", label: "New teams", detail: "Pick sides again" },
+];
+const TEAM_A_WON = { winner: "a", score: { a: 3, b: 1 }, bestOf: 5 };
+function sampleVote(teams, picks = {}) {
+  const players = ["a", "b"].flatMap(function teamCB(team) {
+    return teams[team].map(function playerCB(player) { return { ...player, team }; });
+  });
+  return {
+    options: PLAY_AGAIN_OPTIONS.map(function optionCB(option) {
+      return { ...option, voters: players.filter(function pickedCB(player) { return picks[player.id] === option.id; }) };
+    }),
+  };
+}
+const THREE_VOTES = { abdurrahman: "rematch", casper: "shuffle", aryan: "rematch" };
+const SHORT_TEAMS = { ...MATCH_PLAYERS, b: [MATCH_PLAYERS.b[0]] };
+const MATCH_SAMPLES = {
+  "Nobody has voted": { summary: TEAM_A_WON, vote: sampleVote(MATCH_PLAYERS) },
+  "Voting": { summary: TEAM_A_WON, vote: sampleVote(MATCH_PLAYERS, THREE_VOTES), wait: { names: "Faraz", seconds: 9 } },
+  "Rematch": { summary: TEAM_A_WON, vote: sampleVote(MATCH_PLAYERS, THREE_VOTES), starting: true },
+  "Player left": {
+    summary: TEAM_A_WON, teams: SHORT_TEAMS, vote: sampleVote(SHORT_TEAMS, THREE_VOTES),
+    blockedReason: "Waiting for 1 more player on Team B. Join with code K7M4.",
+  },
+  "Couldn't start": {
+    summary: TEAM_A_WON, vote: sampleVote(MATCH_PLAYERS, { ...THREE_VOTES, faraz: "rematch" }),
+    error: "Couldn't start the rematch. Check your internet.",
+  },
+  "Team B won, long name": {
+    summary: { winner: "b", score: { a: 2, b: 3 }, bestOf: 5 }, teams: LONG_NAME_PLAYERS,
+    vote: sampleVote(LONG_NAME_PLAYERS, { [LONG_NAME.id]: "rematch", aryan: "rematch", faraz: "rematch" }),
+    wait: { names: "Casper", seconds: 4 },
+  },
+  "Keyboard game": { summary: TEAM_A_WON, keyboard: true },
+};
 
 // One trivia lane (#634) for each way a team's snake can sit in it. Abdurrahman and Aryan are first on their teams,
 // so they are the heads.
@@ -456,6 +473,7 @@ export function GalleryView(props) {
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [scoreboardName, setScoreboardName] = useState("Tied");
   const [scorecardName, setScorecardName] = useState("Match point");
+  const [matchName, setMatchName] = useState("Voting");
   const [winnerName, setWinnerName] = useState("Longest snake");
   const [triviaName, setTriviaName] = useState("Locking in");
   const [buttonPending, setButtonPending] = useState(false);
@@ -622,16 +640,20 @@ export function GalleryView(props) {
     return <button className="button button-secondary" key={name} type="button" data-scoreboard={name} aria-pressed={scoreboardName === name} onClick={scoreboardClickACB}>{name}</button>;
   }
 
-  // The scorecard between rounds, or the podium once the match is won. Only one shows at a time, as on the TV,
-  // since both use the results heading's id.
+  function matchClickACB(event) { setMatchName(event.currentTarget.dataset.match); }
+  function renderMatchButtonCB(name) {
+    return <button className="button button-secondary" key={name} type="button" data-match={name} aria-pressed={matchName === name} onClick={matchClickACB}>{name}</button>;
+  }
+  function renderMatchSample() {
+    const { keyboard, ...sample } = MATCH_SAMPLES[matchName];
+    function noActionACB() {}
+    return (
+      <MatchSummaryView key={matchName} teams={keyboard ? undefined : MATCH_PLAYERS} {...sample} canLeave headingLevel={4}
+        soundOn={!soundOff} onToggleSound={toggleSoundACB} onReplay={noActionACB} onRetry={noActionACB} onBackToLobby={noActionACB} />
+    );
+  }
+
   function renderResultSample() {
-    const match = MATCH_SAMPLES[scorecardName];
-    if (match) {
-      return (
-        <MatchSummaryView key={scorecardName} summary={match.summary} rosters={SCORECARD_TEAMS}
-          roomCode={match.phones ? "K7M4" : null} headingLevel={4} onReplay={function noReplayACB() {}} />
-      );
-    }
     const sample = SCORECARD_SAMPLES[scorecardName];
     return (
       <BetweenRoundsView key={scorecardName} result={{ winner: sample.winner }} series={sample.series} roundNumber={sample.roundNumber}
@@ -786,12 +808,21 @@ export function GalleryView(props) {
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
-        <h3 id="gallery-scorecard">Round and match results</h3>
-        <p className="gallery-note">Between rounds: the same score cells as the score bar, with the race to the match win as circles, and who is ready. When the match is won: the podium, host actions and the rounds played.</p>
+        <h3 id="gallery-scorecard">Between rounds</h3>
+        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles, and who is ready.</p>
         <div className="gallery-row" role="group" aria-label="Result state">
-          {RESULT_NAMES.map(renderScorecardButtonCB)}
+          {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
         </div>
         {renderResultSample()}
+      </section>
+
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-match">
+        <h3 id="gallery-match">Match end</h3>
+        <p className="gallery-note">After the last round of a match. The phones vote on what to play next. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <div className="gallery-row" role="group" aria-label="Match end state">
+          {Object.keys(MATCH_SAMPLES).map(renderMatchButtonCB)}
+        </div>
+        <div className="gallery-full-screen">{renderMatchSample()}</div>
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-winner">
@@ -834,12 +865,14 @@ export function GalleryView(props) {
 
       <section className="gallery-section" aria-labelledby="gallery-team-snakes">
         <h3 id="gallery-team-snakes">TeamSnake</h3>
-        <p className="gallery-note">The TV lobby draws each team as a snake: player 1 is the head, player 2 the tail. With <code>onRemove</code> each player gets a round × button. Bo is being removed, so his × waits.</p>
+        <p className="gallery-note">The TV lobby draws each team as a snake: player 1 is the head, player 2 the tail. With <code>onRemove</code> each player gets a round × button. Bo is being removed, so his × waits. After a match, <code>votedIds</code> shows who has voted and <code>outcome</code> who won: the losing snake is smaller and looks down.</p>
         <div className="gallery-columns gallery-snakes">
           <TeamSnake team="a" players={[]} />
           <TeamSnake team="b" players={[AYA]} onRemove={function noRemoveACB() {}} />
           <TeamSnake team="a" players={[BO, LONG_NAME]} removingId={BO.id} removeDisabled onRemove={function noRemoveACB() {}} />
           <TeamSnake team="b" players={[NAME_80, AYA]} onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="a" players={[AYA, BO]} votedIds={[AYA.id]} outcome="won" />
+          <TeamSnake team="b" players={[LONG_NAME, BO]} votedIds={[LONG_NAME.id]} outcome="lost" />
         </div>
       </section>
     </>
