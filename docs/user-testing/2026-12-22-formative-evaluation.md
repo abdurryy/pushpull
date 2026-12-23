@@ -45,14 +45,16 @@ They played a match to the end and then pressed Rematch. No phone lost its conne
 - **Practice.** We put a practice button in the lobby after Monday's session ([PR #565](https://github.com/abdurryy/pushpull/pull/565)). On Tuesday they wanted it gone.
 - **Hot Apple.** They gave us two ideas and we built on both. The marked quarter also gives teammates a place they have to agree on and steer to together, and that is what the game is about.
 
-## Retest with four phones
+## Retest with four phones, 23 December 2026
 
-We tested the changes above with simulated phones. Players have not tried them yet. The retest is planned for 23 December.
+We first tested the changes above with simulated phones. On 23 December the four of us in the project group played on [pushpull.live](https://pushpull.live) with four real phones, both iPhone and Android. This shows that the changes work on real phones. It does not show whether a new player understands them, because we already know the game.
 
-| What we do | What we look for | Result |
+We did not write down the exact version, the phone models or the browsers. We played before 17:28, so the scoring change in [PR #709](https://github.com/abdurryy/pushpull/pull/709) and everything after it was not part of this test.
+
+| What we did | What we looked for | Result |
 | --- | --- | --- |
-| Join with four phones, two on each team, and pick Best of 3. | Everyone gets a seat without help. | Not done yet |
-| Split the first vote. | Players can say why that mode won. Ask if 15 seconds was enough to understand the rules. | Not done yet |
-| After round one, let three players press Ready and wait a moment before the fourth does. | The next vote opens only after the fourth press. | Not done yet |
-| In round two, turn off the internet on one phone for about 10 seconds. | The player gets the same seat back and can steer again. | Not done yet |
-| Finish the match and vote for Rematch on all four phones. | A new vote opens without the host pressing anything, and the score is 0-0. | Not done yet |
+| Joined with four phones. | Everyone gets a seat. | Worked. Each phone used its own Google account, and at least one joined with the QR code. |
+| Split the vote. | It is clear why that mode won. | Worked for us. We did not test if 15 seconds is enough for a new player to understand the rules. |
+| Turned off the internet on one phone for about 10 seconds during a round. | The player gets the same seat back and can steer again. | Worked. |
+| Voted for Rematch on all four phones. | A new vote opens without the host pressing anything, and the score is 0-0. | Worked. |
+| Let three players press Ready before the fourth. | The next vote opens only after the fourth press. | Not tested on real phones. |
