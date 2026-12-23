@@ -190,8 +190,9 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── modeCopy.js, modeArt.js  # each mode's name, picture and gameplay clip
 │   │   ├── demoView.jsx/.css     # keyboard board (/demo): the board in the chosen mode, keyboard controls and round results
 │   │   ├── tvGameView.jsx/.css   # room board on the TV: the fullscreen board with the floating scoreboard, event pill and controls
-│   │   ├── resultsView.jsx/.css  # the result screens: trivia, keyboard round, between rounds and match end
-│   │   ├── betweenRoundsView.jsx/.css  # TV: the score between two rounds of a match
+│   │   ├── resultsView.jsx       # picks the result screen: trivia, keyboard round, between rounds or match end
+│   │   ├── betweenRoundsView.jsx/.css  # TV: who won the round, the race to the trophy and who is ready
+│   │   ├── seriesRace.jsx/.css   # the match drawn as a snake race, one step closer to the trophy per win
 │   │   ├── matchSummaryView.jsx/.css  # the end of a match: the score and what to play next
 │   │   ├── roundWinnerView.jsx/.css  # keyboard play: who won the round and why, with a countdown to the next
 │   │   ├── winnerLanes.jsx       # both snakes side by side on the winner screen
