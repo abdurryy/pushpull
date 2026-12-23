@@ -71,6 +71,7 @@ export const model = {
       this.profile = null;
       this.profileLoadStatus = user ? "loading" : "idle";
       this.profileSaveStatus = "idle";
+      this.hadSavedProfile = false;
       this.snakeDraft = null;
       this.snakeMakerOpen = false;
       this.matchHistory = [];
@@ -101,6 +102,15 @@ export const model = {
   setLeaderboard(status, rows = []) {
     this.leaderboardStatus = status;
     this.leaderboard = rows;
+  },
+
+  // A saved snake is a short text. The views draw it from its parts, for the player and for the leaderboard.
+  get ownSnake() {
+    return snakeFromText(this.profile?.snake);
+  },
+
+  get leaderboardPlayers() {
+    return this.leaderboard.map(function withSnakeCB(player) { return { ...player, snake: snakeFromText(player.snake) }; });
   },
 
   // Where the player stands: { place, score, rival }. The place is null outside the top ten, and the score is null
