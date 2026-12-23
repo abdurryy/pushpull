@@ -8,6 +8,8 @@ import "./modes.css";
 import { Scene, Icon } from "./main.jsx";
 import { scenes, EVENT_AT } from "./scenes.js";
 import { looks } from "./effects.js";
+import { previews } from "../src/views/homeScenes.js";
+import { ModePreviewBoard } from "../src/views/modePreviewBoard.jsx";
 
 const modes = [
   ["double-snake", "Double Snake"], ["orchard-sprint", "Orchard Sprint"], ["wraparound", "Wraparound"], ["checkpoint-chase", "Checkpoint Chase"],
@@ -26,9 +28,9 @@ const comic = {
 };
 const LOOK = "c", icon = id => looks[id][LOOK].icon;
 const PRESS = 620; // the press shows just before the snake answers
-let on = "apples"; // the kind of mode the page is showing
+let on = "apples", state = "playing"; // the kind of mode the page is showing, and playing, paused or reduced (motion)
 const board = (id, t, view = { x: 0, y: 0, w: 16, h: 8 }, width = 1280) =>
-  <Scene width={width} height={Math.round(width * view.h / view.w)} view={view} rows={8} ability={id} look={LOOK} t={t} on={on} />;
+  <Scene width={width} height={Math.round(width * view.h / view.w)} view={view} rows={8} ability={id} look={LOOK} t={t} on={on} still={width === 1280 && state === "reduced"} />;
 
 function AbilityButton({ id, active, pressed, big }) {
   return (
@@ -100,30 +102,33 @@ function Comic({ pair, id, t }) {
 }
 
 // D: one big board and a playlist of three short clips
-function Playlist({ pair, id, t }) {
-  const done = Math.min(1, t / 2000);
+function Playlist({ pair, id, t, modeId }) {
+  const done = Math.min(1, t / 2000), overview = id === "mode", still = state === "reduced", paused = state === "paused";
   const clips = [["mode", "Overview", "How a round works"], ...pair.map(p => [p, scenes[p].label, scenes[p].text])];
+  const next = scenes[pair[0]].label, line = overview ? "A normal round. " + (still ? "Pick " + next + " to see how it works." : next + " is next.") : how[id];
   return (
     <div className="teach teach-d">
-      <div className="mode-picker-board"><div className="teach-stage">{board(id, t)}<div className="on-board-right"><Quiet name="pause">Pause</Quiet></div></div></div>
+      <div className="mode-picker-board"><div className="teach-stage">{overview ? <ModePreviewBoard mode={previews.find(p => p.id === modeId)} label="" /> : board(id, t)}</div></div>
       <div className="playlist">{clips.map(([key, name, text]) => {
         const view = { dash: { x: 1.6, y: 2 }, hook: { x: 4.7, y: 2 }, reach: { x: 5, y: 2.6 } }[key];
         return (
           <button type="button" key={key} className="clip" aria-pressed={key === id}>
-            <span className="clip-picture">{view ? board(key, EVENT_AT + (key === "dash" ? 160 : 230), { ...view, w: 5.6, h: 5 }, 336) : <HomeModeArt mode={pair[1] === "reach" ? "checkpoint-chase" : "orchard-sprint"} />}</span>
+            <span className="clip-picture">{view ? board(key, EVENT_AT + (key === "dash" ? 160 : 230), { ...view, w: 5.6, h: 5 }, 336) : <HomeModeArt mode={modeId} />}</span>
             <span className="clip-text"><strong>{key !== "mode" && <Icon>{icon(key)}</Icon>}{name}</strong><span>{text}</span></span>
-            {key === id && <span className="clip-bar"><i style={{ width: done * 100 + "%" }} /></span>}
+            {key === id && !still && <span className="clip-bar"><i style={{ width: done * 100 + "%" }} /></span>}
           </button>
         );
       })}</div>
-      <p className="teach-line">{how[id]}</p>
+      <p className="teach-line">{line}</p>
+      {!still && <div className="teach-pause"><Quiet name={paused ? "play_arrow" : "pause"}>{paused ? "Play" : "Pause"}</Quiet></div>}
     </div>
   );
 }
 
 const layouts = { a: OnTheBoard, b: TwoPhones, c: Comic, d: Playlist };
 
-export function Modes({ t, layout, ability, auto, checkpoints }) {
+export function Modes({ t, layout, ability, auto, checkpoints, state: now = "playing" }) {
+  state = now;
   const clip = 2100; // moving picture: Dash, then Hook, at the preview's own pace (one tile every 350 ms)
   const id = auto ? (t < clip ? "dash" : checkpoints ? "reach" : "hook") : ability;
   const time = auto ? Math.min(2000, (t % clip) * 400 / 350) : t;
@@ -140,7 +145,7 @@ export function Modes({ t, layout, ability, auto, checkpoints }) {
         <section className={"mode-picker-detail detail-" + layout}>
           <p className="mode-picker-count numbers">Mode {at + 1} of {modes.length}</p>
           <div className="mode-picker-caption"><h2 className="mode-picker-name">{modes[at][1]}</h2><p className="mode-picker-rule">{rules[modeId]}</p></div>
-          <Layout pair={pair} id={id} t={time} pressed={time >= PRESS && time < EVENT_AT + 200} />
+          <Layout pair={pair} id={id} t={time} modeId={modeId} pressed={time >= PRESS && time < EVENT_AT + 200} />
           <div className="mode-picker-controls"><button className="button button-secondary" type="button">← Previous</button><span className="mode-picker-progress">{modes.map(([key]) => <span key={key} data-current={key === modeId} />)}</span><button className="button" type="button">Next →</button></div>
         </section>
       </div>

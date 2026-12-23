@@ -6,7 +6,7 @@
 .teach-line { margin: 0; font-size: 1.12em; font-weight: var(--weight-bold); }
 .ability-button { position: relative; min-height: 2.6em; padding-inline: 1em; font-size: 1.1em; }
 .ability-button .icon { font-size: 1.4em; }
-.quiet { min-height: 2.6em; }
+.quiet { min-height: max(2.4em, var(--hit-min)); }
 .ability-pressed { transform: scale(var(--press-scale)); }
 .tap-ring { position: absolute; inset: -.45em; border: .2em solid var(--color-team-a); border-radius: 1em; }
 
@@ -15,7 +15,6 @@
 .on-board { position: absolute; top: 1em; left: calc(50cqw - min(50cqw, 100cqh) + 1em); right: calc(50cqw - min(50cqw, 100cqh) + 1em); display: grid; grid-template-columns: 1fr auto; justify-items: start; gap: .7em; }
 .on-board p { grid-column: 1 / -1; margin: 0; padding: .35em .8em; border-radius: var(--radius); background: var(--color-surface); font-size: 1.1em; font-weight: var(--weight-bold); }
 .on-board-right { display: flex; gap: var(--space-2); }
-.teach-d .on-board-right { position: absolute; top: 1em; right: 1em; }
 /* A short window has no free rows on the board, so the controls move above it. */
 @media (max-height: 48rem) {
   .teach-a { container-type: normal; grid-template-rows: auto minmax(0, 1fr); }
@@ -67,7 +66,10 @@
 .comic-finger { position: absolute; right: -.62em; bottom: -.5em; font-size: 4em; }
 
 /* D */
-.teach-d { grid-template-rows: minmax(0, 1fr) auto; }
+.teach-d { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; align-items: center; }
+.teach-d .mode-picker-board { grid-column: 1 / -1; height: 100%; }
+.teach-d .teach-line { grid-column: 1; grid-row: 2; font-size: 1em; line-height: 1.25; text-wrap: balance; }
+.teach-d .teach-pause { grid-column: 2; grid-row: 2; }
 .teach-d .mode-picker-board { place-items: center start; }
 .playlist { display: grid; grid-auto-rows: minmax(0, 1fr); gap: var(--space-3); min-height: 0; }
 .clip { position: relative; display: grid; grid-template-columns: 7em minmax(0, 1fr); align-items: center; gap: .7em; min-height: 0; padding: .5em; border: 0; border-radius: var(--radius); background: var(--color-sunken); color: var(--color-ink); font: inherit; line-height: 1.25; text-align: left; overflow: hidden; }
@@ -79,3 +81,20 @@
 .clip[aria-pressed="true"] { background: var(--color-ink); color: var(--color-surface); }
 .clip-bar { position: absolute; inset: auto 0 0; height: .3em; background: color-mix(in srgb, var(--color-surface) 25%, transparent); }
 .clip-bar i { display: block; height: 100%; background: var(--color-team-a); }
+.teach-stage .game-board { width: 100%; }
+
+/* D on a narrow or short window: the list moves below the board. */
+@media (max-width: 56rem), (height < 37.5rem) {
+  .detail-d { padding-right: var(--space-5); }
+  .detail-d .mode-picker-controls { margin-right: 0; }
+  .teach-d { grid-template-rows: none; }
+  .teach-d .mode-picker-board { height: auto; }
+  .teach-stage { width: 100%; }
+  .teach-stage .scene { display: block; width: 100%; height: auto; }
+  .playlist { position: static; grid-column: 1 / -1; width: auto; grid-auto-rows: auto; }
+  .clip { grid-template-columns: 6.5em minmax(0, 1fr); min-height: 5.2em; }
+  .clip-picture { height: 4.6em; }
+}
+@media (max-width: 37.5rem) { .detail-d { padding-inline: var(--space-4); } }
+/* Held sideways there is room for the three clips next to each other. */
+@media (height < 37.5rem) and (min-width: 37.51rem) { .playlist { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .clip { grid-template-columns: 1fr; align-content: start; } }
