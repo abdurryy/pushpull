@@ -6,7 +6,7 @@
   max-width: var(--phone-max-width);
   min-height: 100svh;
   margin-inline: auto;
-  padding-block-end: max(var(--space-5), env(safe-area-inset-bottom));
+  padding-block: env(safe-area-inset-top) max(var(--space-5), env(safe-area-inset-bottom));
 }
 
 .welcome-stage {

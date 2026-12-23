@@ -9,7 +9,7 @@
 
 .face-button-picture {
   flex: none;
-  width: calc(var(--space-6) + 2px);
+  width: calc(var(--space-6) + var(--border));
   aspect-ratio: 1;
 }
 

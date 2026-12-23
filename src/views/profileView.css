@@ -142,7 +142,7 @@
 }
 
 .profile-panel .button.profile-change {
-  border: 2px solid var(--color-surface);
+  border: var(--border) solid var(--color-surface);
   background: var(--color-ink);
   color: var(--color-surface);
 }

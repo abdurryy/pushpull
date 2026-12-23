@@ -1,6 +1,5 @@
 // Presenter for the profile: passes on the leaderboard, the player's place, games and controller settings, and shares the account controls with the login presenter.
 import { observer } from "mobx-react-lite";
-import { snakeFromText } from "../model/snakeParts.js";
 import { ProfileView } from "../views/profileView.jsx";
 import { LoginPresenter } from "./loginPresenter.jsx";
 import { scoreProps } from "./scoreProps.js";
@@ -10,7 +9,7 @@ export const ProfilePresenter = observer(function ProfilePresenter({ model, from
     fromJoin,
     profile: {
       displayName: model.profile?.displayName,
-      snake: snakeFromText(model.profile?.snake),
+      snake: model.ownSnake,
       loadStatus: model.profileLoadStatus,
       saveStatus: model.profileSaveStatus,
     },

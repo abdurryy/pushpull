@@ -20,7 +20,7 @@ const LIGHT_COLORS = ["pink", "yellow", "white"];
 
 // The body goes on far below the picture, so every crop ends in body.
 const BODY = "M16 600V74A34 34 0 0 1 84 74V600Z";
-const VIEWS = { full: "-10 -10 120 146", head: "-10 -10 120 120", face: "2.5 16 95 95" };
+const VIEWS = { full: "-10 -10 120 162", head: "-10 -10 120 120", face: "2.5 16 95 95" };
 // These sit below the face, so only the full picture has room for them.
 const NECK_EXTRAS = ["bowtie", "scarf", "chain", "tie", "bell", "flowers"];
 

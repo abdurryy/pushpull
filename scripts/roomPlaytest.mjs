@@ -96,6 +96,11 @@ async function signInEmulator(page, baseUrl, route, name, existing = false) {
 async function makeSnakeIfAsked(page) {
   await page.waitForFunction(function profileLoadedACB() { return window.myModel.profileLoadStatus === "loaded"; });
   if (!await page.evaluate(function needsSnakeACB() { return window.myModel.needsSnake; })) return;
+  // An account with saved games is greeted first.
+  await page.waitForFunction(function gamesCheckedACB() { return window.myModel.isReturningPlayer !== null; });
+  if (await page.evaluate(function returningACB() { return window.myModel.isReturningPlayer; })) {
+    await page.getByRole("button", { name: "Make my snake" }).click();
+  }
   await page.getByRole("button", { name: "Use this snake" }).click();
   await page.waitForFunction(function snakeSavedACB() { return window.myModel.profileSaveStatus === "saved"; });
 }

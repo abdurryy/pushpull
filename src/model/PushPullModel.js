@@ -74,6 +74,7 @@ export const model = {
       this.profile = null;
       this.profileLoadStatus = user ? "loading" : "idle";
       this.profileSaveStatus = "idle";
+      this.hadSavedProfile = false;
       this.snakeDraft = null;
       this.snakeMakerOpen = false;
       this.matchHistory = [];
@@ -123,6 +124,19 @@ export const model = {
     if (held) return { id: held, held: true };
     if (!this.ownPoints || !this.leaderboard.length) return null;
     return { id: bestTitle(titleNumbers(this.matchHistory), this.leaderboard), held: false };
+  },
+
+  // A saved snake is a short text. The views draw it from its parts.
+  get ownSnake() {
+    return snakeFromText(this.profile?.snake);
+  },
+
+  // The top ten as the views show them: with the parts of each snake, and a title for the top three.
+  get leaderboardPlayers() {
+    const { titles } = this;
+    return this.leaderboard.map(function describeCB(player) {
+      return { ...player, snake: snakeFromText(player.snake), title: titles[player.id] };
+    });
   },
 
   // Where the player stands: { place, score, rival, roundsPlayed, roundsNeeded }. The place is null outside the top

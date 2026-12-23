@@ -70,6 +70,9 @@
   --shadow: none;
   --focus-ring: 3px solid var(--color-ink);
   --focus-offset: 2px;
+  --hairline: 1px;              /* grid lines, and seams between shapes that should look like one */
+  --border: 2px;                /* a control's own edge */
+  --border-strong: 3px;         /* the edge of the chosen option */
 
   /* Board: snake blocks are inset in their cell and rounded */
   --tile-inset: 8%;

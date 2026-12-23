@@ -298,6 +298,7 @@ async function checkFirstSnake(browser, url) {
   async function checkInviteCode() {
     await codeBoxes.first().waitFor();
     assert.equal((await codeBoxes.evaluateAll(boxes => boxes.map(box => box.value))).join(""), "K7M4");
+    await phone.getByRole("button", { name: "Join room", disabled: false }).waitFor();
   }
 
   // One tap after signing in, the join form is open with the code in it.

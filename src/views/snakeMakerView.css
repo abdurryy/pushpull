@@ -39,7 +39,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: 50%;
-  aspect-ratio: 120 / 146;
+  aspect-ratio: 120 / 162;
   transform: translateX(-50%);
 }
 
@@ -80,7 +80,7 @@
   min-width: 0;
   min-height: var(--hit-min);
   padding-inline: var(--space-3);
-  border: var(--focus-offset) solid var(--color-muted);
+  border: var(--border) solid var(--color-muted);
   border-radius: var(--radius);
   background: var(--color-sunken);
   color: var(--color-ink);
@@ -159,13 +159,13 @@
 
 .snake-maker-tile-picture {
   width: 100%;
-  height: calc(var(--space-7) - 2px);
+  height: calc(var(--space-7) - var(--border));
 }
 
 /* A tab without patterns has bigger pictures instead of that row. Both take the same height, so the tabs
    stay under the player's finger. */
 .snake-maker-tiles[data-patterns="false"] .snake-maker-tile-picture {
-  height: calc(var(--space-7) - 2px + (var(--hit-min) + var(--space-3)) / 2);
+  height: calc(var(--space-7) - var(--border) + (var(--hit-min) + var(--space-3)) / 2);
 }
 
 .snake-maker-tiles[data-patterns="false"][data-slot="skin"] .snake-maker-tile-picture {
@@ -179,7 +179,7 @@
 /* The chosen option and pattern have an ink border. The others have an invisible one, so nothing moves. */
 .snake-maker-form .snake-maker-tile,
 .snake-maker-form .snake-maker-patterns button {
-  border: 3px solid transparent;
+  border: var(--border-strong) solid transparent;
 }
 
 .snake-maker-form .snake-maker-tile[aria-pressed="true"],
@@ -205,15 +205,15 @@
 
 .snake-maker-colors span {
   box-sizing: border-box;
-  width: calc(var(--space-6) - 2px);
+  width: calc(var(--space-6) - var(--border));
   aspect-ratio: 1;
-  border: 2px solid var(--color-ink);
+  border: var(--border) solid var(--color-ink);
   border-radius: var(--radius-round);
 }
 
 .snake-maker-colors button[aria-pressed="true"] span {
-  outline: 3px solid var(--color-ink);
-  outline-offset: 3px;
+  outline: var(--border-strong) solid var(--color-ink);
+  outline-offset: var(--border-strong);
 }
 
 .snake-maker-colors button:disabled span {
@@ -226,8 +226,18 @@
   gap: var(--space-2);
 }
 
-/* A short phone shows one row of options, so the button stays on the screen. */
+.snake-maker-save { display: grid; }
+
+/* A short phone shows one row of options, and the button stays at the bottom while the rest scrolls behind it. */
 @media (max-height: 46rem) {
+  .snake-maker-save {
+    position: sticky;
+    inset-block-end: 0;
+    margin: calc(-1 * var(--space-2)) calc(-1 * var(--side)) calc(-1 * var(--space-3));
+    padding: var(--space-2) var(--side) max(var(--space-3), env(safe-area-inset-bottom));
+    background: var(--color-bg);
+  }
+
   .snake-maker-tiles {
     --one-row: calc(var(--space-8) + var(--space-3));
     grid-template-rows: var(--one-row);
@@ -241,4 +251,8 @@
     gap: var(--space-2);
     padding-block-start: var(--space-3);
   }
+}
+
+@media (max-height: 40rem) {
+  .snake-maker-stage { min-height: calc(2 * var(--space-8)); }
 }
