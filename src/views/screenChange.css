@@ -19,31 +19,58 @@
 
 /* The rest: the old one fades out first, then the new one fades in. */
 ::view-transition-old(.screen-rest) { animation-name: screen-rest-out; }
+::view-transition-new(.screen-rest) { animation-name: screen-rest-in; }
 
 .screen-change { transition: opacity calc(var(--duration-screen) * .48) linear calc(var(--duration-screen) * .22); }
 
-/* A screen inside a screen fades by itself, so only the innermost one does. */
+/* A screen inside a screen fades by itself, so only the innermost one does. At 0 the browser wouldn't draw anything in
+   the new screen yet, and the countdown number has to show from the first moment. */
 @starting-style {
-  :root:active-view-transition .screen-change:not(:has(.screen-change)) { opacity: 0; }
+  :root:active-view-transition .screen-change:not(:has(.screen-change)) { opacity: .01; }
 }
 
-/* A part that stays fills its moving box. The box cuts off what doesn't fit. */
-::view-transition-group(.screen-part) {
-  overflow: clip;
-  border-radius: var(--radius);
-}
-
+/* A part that stays: the old look turns into the new one while its box moves. plus-lighter adds the two up, so what
+   looks the same on both screens doesn't change at all. */
 ::view-transition-old(.screen-part),
 ::view-transition-new(.screen-part) {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  mix-blend-mode: plus-lighter;
 }
 
-/* A picture: the new one covers the old one before the old one goes, so nothing shines through. */
-::view-transition-old(.screen-picture) { animation-name: screen-picture-out; }
-::view-transition-new(.screen-picture) { animation-name: screen-picture-in; }
+::view-transition-old(.screen-part) { animation-name: screen-part-out; }
+::view-transition-new(.screen-part) { animation-name: screen-part-in; }
+
+/* picture: a board or a card. It fills its box, and the box cuts off the rest. */
+::view-transition-group(.screen-picture) {
+  overflow: clip;
+  border-radius: var(--radius);
+}
+
+::view-transition-old(.screen-picture),
+::view-transition-new(.screen-picture) { object-fit: cover; }
+
+/* fit: a part with its own shape, such as a snake or a chip. All of it shows, over the pictures. */
+::view-transition-group(.screen-fit),
+::view-transition-group(.screen-text) { z-index: 1; }
+
+::view-transition-old(.screen-fit),
+::view-transition-new(.screen-fit) { object-fit: contain; }
+
+/* text: one line of words that starts at the left and is as tall as its box. */
+::view-transition-old(.screen-text),
+::view-transition-new(.screen-text) { width: auto; }
+
+/* clock: the countdown number shows from the first moment, and nothing covers it. */
+::view-transition-group(.screen-clock) { z-index: 2; }
+::view-transition-old(.screen-clock) { opacity: 0; animation: none; }
+
+::view-transition-new(.screen-clock) {
+  object-fit: contain;
+  animation: none;
+}
 
 @keyframes screen-rest-out { 30%, 100% { opacity: 0; } }
-@keyframes screen-picture-out { 0%, 28% { opacity: 1; } 58%, 100% { opacity: 0; } }
-@keyframes screen-picture-in { 0%, 22% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes screen-rest-in { 0%, 22% { opacity: 0; } 70%, 100% { opacity: 1; } }
+@keyframes screen-part-out { 0%, 22% { opacity: 1; } 52%, 100% { opacity: 0; } }
+@keyframes screen-part-in { 0%, 22% { opacity: 0; } 52%, 100% { opacity: 1; } }

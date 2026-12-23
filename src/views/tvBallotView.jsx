@@ -5,7 +5,7 @@ import { modeArt } from "./modeArt.js";
 import { modeResultCopy } from "./modeCopy.js";
 import { holdEffectsCB, useReducedMotion } from "./modeAbilityPlaylist.jsx";
 import { PREVIEW_TICK_MS, useSceneStep } from "./modePreviewBoard.jsx";
-import { ScreenChange } from "./screenChange.jsx";
+import { ScreenChange, Stays } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TvVoteView } from "./tvVoteView.jsx";
 import { VoteProgressRing } from "./voteProgressRing.jsx";
@@ -56,15 +56,18 @@ function VoteResult({ mode, outcome, timeLeft, soundToggle, teams }) {
   function renderActionCB(action) {
     const active = action === playing;
     return (
-      <li key={action.id} data-playing={active} data-press={active && !reduced && step === ACTION_STEP - 1}>
-        <span className="icon" translate="no" aria-hidden="true">{action.icon}</span>
-        <div>
-          <strong>{action.label}</strong>
-          <p>{action.text}</p>
-        </div>
-      </li>
+      <Stays key={action.id} name={"action-" + action.id}>
+        <li data-playing={active} data-press={active && !reduced && step === ACTION_STEP - 1}>
+          <span className="icon" translate="no" aria-hidden="true">{action.icon}</span>
+          <div>
+            <strong>{action.label}</strong>
+            <p>{action.text}</p>
+          </div>
+        </li>
+      </Stays>
     );
   }
+
   return (
     <div className="tv-result">
       <div className="tv-result-top">
@@ -73,7 +76,7 @@ function VoteResult({ mode, outcome, timeLeft, soundToggle, teams }) {
             <VoteOutcome outcome={outcome} />
             {soundToggle}
           </div>
-          <h1 id="tv-ballot-title">{mode.label}</h1>
+          <Stays name={"title-" + mode.id} kind="text"><h1 id="tv-ballot-title">{mode.label}</h1></Stays>
           <div className="tv-result-rules">
             <p className="tv-result-goal">{goal}</p>
             <p>{rule}</p>
@@ -81,9 +84,11 @@ function VoteResult({ mode, outcome, timeLeft, soundToggle, teams }) {
           <StartTimer timeLeft={timeLeft} />
         </div>
         {board && (
-          <div className="tv-result-board" data-ability={playing?.id}>
-            <GameBoard key={ability} {...board} effects={effects} tickMs={PREVIEW_TICK_MS} label={boardLabel} inputPlayers={teams} />
-          </div>
+          <Stays name={"mode-" + mode.id}>
+            <div className="tv-result-board" data-ability={playing?.id}>
+              <GameBoard key={ability} {...board} effects={effects} tickMs={PREVIEW_TICK_MS} label={boardLabel} inputPlayers={teams} />
+            </div>
+          </Stays>
         )}
       </div>
       {actions.length > 0 && <ul className="tv-result-actions">{actions.map(renderActionCB)}</ul>}

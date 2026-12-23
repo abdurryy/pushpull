@@ -2,6 +2,7 @@
 import { VoteAvatar } from "./accountAvatar.jsx";
 import { previews } from "./homeScenes.js";
 import { ModePreviewBoard } from "./modePreviewBoard.jsx";
+import { Stays } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { VoteProgressRing } from "./voteProgressRing.jsx";
 import "./tvVoteView.css";
@@ -16,15 +17,18 @@ function Voters({ players }) {
   );
 }
 
+// The winner's preview and name move on to the Next mode screen (tvBallotView.jsx has the same names).
 function ModeVoteCard({ choice }) {
   const preview = previews.find(scene => scene.id === choice.id);
   return (
     <section className="tv-vote-card vote-option" aria-label={choice.label + " votes"}>
-      <div className="tv-vote-preview" aria-hidden="true">
-        {preview && <ModePreviewBoard mode={preview} />}
-      </div>
+      <Stays name={"mode-" + choice.id}>
+        <div className="tv-vote-preview" aria-hidden="true">
+          {preview && <ModePreviewBoard mode={preview} />}
+        </div>
+      </Stays>
       <div className="tv-vote-card-copy">
-        <h2 className="vote-option-title">{choice.label}</h2>
+        <Stays name={"title-" + choice.id} kind="text"><h2 className="vote-option-title">{choice.label}</h2></Stays>
         <p>{choice.detail}</p>
         <div className="tv-vote-card-voters">
           {choice.voters.length ? <Voters players={choice.voters} /> : <p>No votes yet</p>}

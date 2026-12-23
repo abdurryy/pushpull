@@ -62,6 +62,9 @@
   }
 }
 
+/* The first clip is already there when the vote's preview grows into this board. */
+:root:active-view-transition .tv-result-board > .game-board { animation-duration: 0s; }
+
 @keyframes tv-result-clip-in {
   from { opacity: 0; }
   to { opacity: 1; }
