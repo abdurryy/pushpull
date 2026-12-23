@@ -29,6 +29,8 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
 
   await step("Reject an early Hold wall and move Team B to the outer row", async function reachWallACB() {
     await startRound();
+    await host.locator(".tv-scoreboard-weather").getByText("Rain", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("img", { name: /Puddles mark/ }).count(), 0);
     await expectScore(host, 0, 0);
     firstRoundId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await host.evaluate(async function observeWallsACB() {
@@ -65,6 +67,11 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
   await step("Show the warning and trim Team A's tail with matching inward sticks", async function tuckTailACB() {
     await closeWallsIn(WARNING_TICKS);
     await host.getByText(/^Walls close in/).first().waitFor();
+    await host.getByRole("img", { name: /Puddles mark the closing wall cells/ }).waitFor();
+    await capture(host, "rain-warning");
+    await host.emulateMedia({ reducedMotion: "reduce" });
+    await capture(host, "rain-warning-reduced-motion");
+    await host.emulateMedia({ reducedMotion: "no-preference" });
     await closeWallsIn(WALLS_WAIT);
     await stopSnakeAt(host, "a");
     const lengthBefore = await host.evaluate(() => window.readClosingWalls().round.a.body.length);

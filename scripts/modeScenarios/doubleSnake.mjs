@@ -141,7 +141,6 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await expectScore(host, 0, 1);
       await waitForRoomSticks(host, neutral);
 
-      const deadline = await host.evaluate(() => window.roomModel.nextRoundReadyDeadline);
       await second.getByRole("button", { name: "Ready", exact: true }).click();
       await second.getByRole("heading", { name: "Ready", exact: true }).waitFor();
       const secondUid = await second.evaluate(() => window.roomModel.user.uid);
@@ -160,10 +159,12 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       }
       await second.waitForFunction(() => window.roomModel.inputReady);
 
-      // A phone is still in portrait, so the vote opens when the waiting period expires.
+      assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
+      assert.equal(await portrait.getByRole("button", { name: "Ready", exact: true }).count(), 0);
+      await portrait.setViewportSize({ width: 844, height: 390 });
+      await Promise.all(phones.map(phone => phone.getByRole("button", { name: "Ready", exact: true }).press("Enter")));
       await first.getByRole("region", { name: "Vote for a game mode" }).waitFor();
-      const openedAt = await host.evaluate(() => Date.now() + window.roomModel.voteClockOffset);
-      assert.ok(deadline && openedAt >= deadline, "The vote waits for the Ready deadline");
+      await portrait.setViewportSize({ width: 390, height: 844 });
       // Keep the first phone's old pointer down while the other three send their votes.
       await voteForMode(phones.slice(1), "Double Snake");
       const lastAvatar = host.locator('.vote-waiting[data-last-voter="true"] .vote-avatar');

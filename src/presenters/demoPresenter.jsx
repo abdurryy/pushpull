@@ -100,6 +100,7 @@ export const DemoPresenter = observer(function DemoPresenter({ model, modeId, ro
       teamBCancelled={demoModel.teamBCancelled}
       teamStopReasons={demoModel.teamStopReasons}
       weather={demoModel.weather}
+      weatherCues={nextMode ? null : demoModel.boardWeatherCues}
       cityQuery={model.cityQuery}
       weatherStatus={model.cityQuery.trim() ? promiseStatus(weather) : "idle"}
       weatherPlace={selectedWeather?.city}

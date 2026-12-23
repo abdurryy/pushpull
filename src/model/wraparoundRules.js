@@ -12,11 +12,15 @@ function wrapCell({ x, y }) {
   return { x: (x + COLUMNS) % COLUMNS, y: (y + ROWS) % ROWS };
 }
 
-export function crossesSeam(snake, heading) {
+export function normalWrapExit(snake, heading) {
   const move = nextSnakeMove(snake, heading);
-  if (!move || isNeckCell(snake, wrapCell(move.head))) return false;
+  if (!move || isNeckCell(snake, wrapCell(move.head))) return null;
   const { x, y } = move.head;
-  return x < 0 || x >= COLUMNS || y < 0 || y >= ROWS;
+  return x < 0 || x >= COLUMNS || y < 0 || y >= ROWS ? wrapCell(move.head) : null;
+}
+
+export function crossesSeam(snake, heading) {
+  return Boolean(normalWrapExit(snake, heading));
 }
 
 function wrapMove(snake, heading, turn) {

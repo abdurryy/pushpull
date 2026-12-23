@@ -32,7 +32,7 @@ const disposeNotifications = connectNotificationTimer(reactiveModel);
 
 const roomSync = makeRoomSync(database);
 const { model: roomModel, dispose: disposeRoom } = makeRoomModel(roomSync, reactiveModel);
-const disposeRoomProgress = connectRoomProgress(roomModel);
+const disposeRoomProgress = connectRoomProgress(roomModel, undefined, () => reactiveModel.chosenWeatherState.data);
 const disposeRematchVote = connectRematchVote(roomModel);
 const disposeMatchHistory = connectMatchHistory(roomModel, reactiveModel);
 const { model: practiceModel, dispose: disposePractice } = makePracticeModel(roomModel);

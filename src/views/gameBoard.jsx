@@ -61,6 +61,7 @@ export function GameBoard(props) {
       flipCues: props.flipCues ?? [],
       playerAims,
       weather: props.weather || null,
+      weatherCues: props.weatherCues,
       safeArea: props.safeArea,
       nextSafeArea: props.nextSafeArea,
       inputs: props.inputs || {},
@@ -115,6 +116,14 @@ export function GameBoard(props) {
   const { weather } = props;
   const weatherLabel = [weather?.wet && "Rain", weather?.wind && "Wind " + weather.wind,
     weather?.night && "Night"].filter(Boolean);
+  const cues = props.weatherCues;
+  if (cues?.puddles?.some(cell => !cell.team)) weatherLabel.push("Puddles mark the closing wall cells");
+  for (const cell of cues?.puddles?.filter(cell => cell.team) ?? []) {
+    weatherLabel.push("Team " + cell.team.toUpperCase() + " wraps to column " + (cell.x + 1) + ", row " + (cell.y + 1));
+  }
+  if (cues?.lightCells?.length) weatherLabel.push("The next checkpoints are lit");
+  for (const team of cues?.litHeads ?? []) weatherLabel.push("Team " + team.toUpperCase() + " is about to switch");
+  for (const team of cues?.ripples ?? []) weatherLabel.push("Team " + team.toUpperCase() + " is steering together");
   const checkpointLabels = (props.checkpoints || []).map(function describeCheckpointCB({ team, label, active, x, y }) {
     const which = active ? " next checkpoint " : " later checkpoint ";
     return "Team " + team.toUpperCase() + which + label + " at column " + (x + 1) + ", row " + (y + 1);

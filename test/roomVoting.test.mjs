@@ -68,6 +68,8 @@ test("the accepted mode remains the same through countdown, play, and a fresh ro
   assert.equal(freezeVote(vote, epoch, "first", {}, 9000), undefined);
   const intro = resolve(freezeVote(vote, epoch, "first", votes, 9000), "first");
   assert.equal(intro.phase, "modeIntro");
+  assert.equal(activeVote(intro).modeIntroEndsAt, 22_000);
+  assert.equal(activeVote(intro).countdownEndsAt, 25_000);
   assert.equal(startVotedCountdown(intro, epoch, "first", introEndsAt - 1), undefined);
   const countdown = startVotedCountdown(intro, epoch, "first", introEndsAt);
   assert.equal(countdown.phase, "countdown");
@@ -139,6 +141,7 @@ test("a rematch vote that can't finish brings back the finished result", functio
 
 test("three votes can wait past eight seconds, but a room nearing expiry cancels the incomplete vote", function () {
   const vote = open(null, "first");
+  assert.equal(activeVote(vote).voteClosesAt, 44_000);
   const partial = { ada: votes.ada, max: votes.max, bo: votes.bo };
   assert.equal(freezeVote(vote, epoch, "first", partial, 10_000), undefined);
   const expired = freezeVote(vote, epoch, "first", partial, activeVote(vote).voteClosesAt);
@@ -158,6 +161,9 @@ test("a 2-2 vote keeps the pre-drawn winner through intro, countdown and play", 
 
     const intro = acceptVote(resolving, { epoch, id, votes: tied, now: 10_000, expiresAt });
     assert.equal(intro.phase, "modeIntro");
+    assert.equal(activeVote(intro).modeIntroEndsAt, 22_000);
+    assert.equal(activeVote(intro).countdownEndsAt, 25_000);
+    assert.equal(startVotedCountdown(intro, epoch, id, 21_999), undefined);
     const result = { modeId: activeVote(vote).choices[tieBreakChoice], votesFirst: 2, votesSecond: 2 };
     assert.deepEqual(activeVote(intro).voteResult, result);
 
@@ -183,12 +189,12 @@ test("the outcome counts the chosen mode's votes and marks a tie in either slot"
   assert.deepEqual(outcome("wraparound", 2, 2), { votes: 2, total: 4, tied: true });
 });
 
-test("the intro counts from 28 seconds and leaves 3, 2, 1 to the board", function () {
+test("the intro counts from 15 seconds and leaves 3, 2, 1 to the board", function () {
   function seconds(remainingMs) { return introTimeLeft(remainingMs, MODE_INTRO_MS).seconds; }
-  assert.deepEqual(introTimeLeft(28_000, MODE_INTRO_MS), { seconds: 28, totalSeconds: 28, share: 1 });
+  assert.deepEqual(introTimeLeft(15_000, MODE_INTRO_MS), { seconds: 15, totalSeconds: 15, share: 1 });
   // A clock estimate that is a little off never shows more than the full wait.
-  assert.deepEqual(introTimeLeft(28_400, MODE_INTRO_MS), { seconds: 28, totalSeconds: 28, share: 1 });
-  assert.equal(introTimeLeft(14_000, MODE_INTRO_MS).share, 0.5);
+  assert.deepEqual(introTimeLeft(15_400, MODE_INTRO_MS), { seconds: 15, totalSeconds: 15, share: 1 });
+  assert.equal(introTimeLeft(7_500, MODE_INTRO_MS).share, 0.5);
   assert.deepEqual([12_001, 12_000, 11_999].map(seconds), [13, 12, 12]);
   // The host's write can arrive just after the deadline, so 4 stays until the board takes over.
   assert.deepEqual([4_001, 4_000, 3_001, 3_000, 2_500, -100].map(seconds), [5, 4, 4, 4, 4, 4]);
