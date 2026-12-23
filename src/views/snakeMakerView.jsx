@@ -113,7 +113,7 @@ export function SnakeMakerView(props) {
         <div className="snake-maker-name">
           <label htmlFor="display-name">Your name</label>
           <input id="display-name" name="displayName" type="text" defaultValue={props.displayName}
-            autoComplete="nickname" maxLength={80} required pattern={".*\\S.*"} />
+            autoComplete="nickname" maxLength={props.nameLength} required pattern={".*\\S.*"} />
         </div>
         <div className="snake-maker-tabs" role="group" aria-label="Part of the snake">
           {Object.keys(props.parts).map(renderTabCB)}

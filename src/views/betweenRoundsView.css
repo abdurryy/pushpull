@@ -157,9 +157,9 @@
   color: var(--color-surface);
 }
 
-/* A long name ends in "…", so four chips always fit on one row. */
+/* Room for 12 characters. On a small screen a wide name ends in "…", so four chips always fit on one row. */
 .between-seat-name {
-  max-width: 9ch;
+  max-width: 12ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

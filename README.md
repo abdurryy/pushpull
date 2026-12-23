@@ -134,6 +134,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── DemoModel.js          # a round in any mode: board, timer and score, for the keyboard demo and room games
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
+│   │   ├── playerName.js         # shortens a name so it fits on every screen
 │   │   ├── snakeParts.js         # the parts a player's snake is made of, and the short text it is saved as
 │   │   ├── doubleSnakeRules.js   # Double Snake rules: each tick returns a new board from both teams' inputs
 │   │   ├── <mode>Rules.js          # the same for checkpointChase, closingWalls, hotApple, orchardSprint, switcheroo and wraparound
