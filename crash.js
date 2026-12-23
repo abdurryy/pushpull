@@ -163,7 +163,7 @@ const ouch = { // it bites itself, and the pain runs to the tail
   },
 };
 const oops = { top(g, s) { // the bubble always sits outside the loop, so it never covers the body
-  const pop = g.still ? 1 : popIn(clamp((g.age - 40) / 170)); if (pop <= 0) return; const { c, cell, pal } = g, h = s.points[0], x = g.flip ? 1 : -1, y = g.flip ? 1 : -1;
+  const pop = g.still ? 1 : popIn(clamp((g.age - 40) / 170)); if (pop <= 0) return; const { c, cell, pal } = g, h = s.points[0], x = g.bubble?.x ?? (g.flip ? 1 : -1), y = g.bubble?.y ?? (g.flip ? 1 : -1);
   c.save(); c.translate(h.x + x * cell * .45, h.y + y * cell * .1); c.scale(pop * cell, pop * cell); c.lineJoin = "round";
   c.beginPath(); c.moveTo(0, 0); c.lineTo(x * .85, y * .2); c.lineTo(x * .6, y * .62); c.closePath(); outlined(c, pal.surface, pal.ink, .07);
   c.beginPath(); c.roundRect(x < 0 ? -2.3 : .5, y < 0 ? -1.45 : .25, 1.8, 1.2, .4); outlined(c, pal.surface, pal.ink, .07); c.beginPath(); c.moveTo(x * .12, y * .06); c.lineTo(x * .85, y * .27); c.lineTo(x * .66, y * .56); c.closePath(); c.fillStyle = pal.surface; c.fill();
@@ -199,6 +199,7 @@ crashes.headon = { title: "Head-on", looks: {
   c: both("c", "Both snakes get plasters.", ["Bump.", "Plasters on both heads."]),
   d: both("d", "Both snakes lose their colour.", ["The colour starts to go.", "It runs out to the tail."]) } };
 
+export { wallCrack, bonk, oops, plainSnake };
 const ANGLE = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 let palette;
 export function paintCrash(canvas, { kind, look, t, view, flip = false, still = false, today = false }) {
