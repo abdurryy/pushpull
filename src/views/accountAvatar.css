@@ -1,5 +1,5 @@
-/* View styles: vote avatars with readable team colors and initials. */
-.vote-avatar {
+/* View styles: a round player avatar, with the snake's face or initials on the team colour. */
+.player-avatar {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -12,6 +12,5 @@
   font-weight: var(--weight-bold);
 }
 
-.vote-avatar[data-team="a"] { background: var(--color-team-a); color: var(--color-team-a-ink); }
-.vote-avatar[data-team="b"] { background: var(--color-team-b); color: var(--color-team-b-ink); }
-.vote-avatar[data-you="true"] { background: var(--color-ink); color: var(--color-surface); }
+.player-avatar[data-team="a"] { --snake-disc: var(--color-team-a); background: var(--color-team-a); color: var(--color-team-a-ink); }
+.player-avatar[data-team="b"] { --snake-disc: var(--color-team-b); background: var(--color-team-b); color: var(--color-team-b-ink); }
