@@ -132,7 +132,7 @@ function RoomTeam({ team, playing }) {
   return (
     <Stays name={playing ? undefined : "team"}>
       <TeamChip team={team}>
-        <Stays name={playing ? undefined : "team-words"} kind="fit"><span>Team {team.toUpperCase()}</span></Stays>
+        <Stays name={playing ? undefined : "team-words"} kind="words-steady"><span>Team {team.toUpperCase()}</span></Stays>
       </TeamChip>
     </Stays>
   );
@@ -325,7 +325,7 @@ function switcherooStatus(cue) {
 
 export function ControllerView({
   onClear, onClearActions, onStick, onHoldDirection, onReleaseDirection, onAction, direction,
-  roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  roomCode, closedRoomCode, removedRoomCode, team: savedTeam, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   authChecked, seatRestore, seatRestoreCode, onRestoreSeat, offline, nextMode, matchScore,
   live, seatingOpen, openSeats, roster, matchFormat, practicing, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
@@ -333,6 +333,9 @@ export function ControllerView({
   ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady, endedRound, score,
   leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
+  // Someone who leaves their team is out at once. If the team tag went away a moment later, when the server has answered,
+  // the browser would stop the change to the lobby halfway.
+  const team = changingSide === "center" ? null : savedTeam;
   const screen = useRef(null);
   const stickPad = useRef(null);
   const stickPointer = useRef(null);

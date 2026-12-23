@@ -124,6 +124,12 @@
 ::view-transition-old(.screen-words-center),
 ::view-transition-new(.screen-words-center) { object-position: center; }
 
+/* words-steady: words that are often the same on both screens. The new ones come while the old ones leave, so words that
+   don't change don't blink. */
+::view-transition-old(.screen-words-steady),
+::view-transition-new(.screen-words-steady) { object-position: center; }
+::view-transition-new(.screen-words-steady) { animation-name: screen-words-steady-in; }
+
 /* clock: the countdown number shows from the first moment, and nothing covers it. */
 ::view-transition-group(.screen-clock) { z-index: 2; }
 ::view-transition-old(.screen-clock) { opacity: 0; animation: none; }
@@ -134,6 +140,7 @@
 }
 
 @keyframes screen-rest-out { 30%, 100% { opacity: 0; } }
+@keyframes screen-words-steady-in { 0% { opacity: 0; } 30%, 100% { opacity: 1; } }
 @keyframes screen-outside-out { to { opacity: 0; } }
 @keyframes screen-rest-in { 0%, 22% { opacity: 0; } 70%, 100% { opacity: 1; } }
 @keyframes screen-part-out { 0%, 22% { opacity: 1; } 52%, 100% { opacity: 0; } }
