@@ -2,11 +2,14 @@
 // It only decides how the board looks. Where everything is comes from the model through GameBoard's props.
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
-import { APPLE_ART, CRATE_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
+import {
+  DIRECTIONS, acrossSeam, bodyPoint, circle, clamp, easeInOut, easeOut, lerp, paintBadge, paintIcon, paintPickupArt,
+  paintWasHere, pointAlong, popIn, tailOf, toPixels, wrap,
+} from "./boardShapes.js";
+import { boxResults, deliveredApple, paintBonusTags, paintBoxResults, paintFrozen, resultAreas } from "./boxResults.js";
+import { APPLE_ART, CRATE_ART, FLAME_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
 import { faceArt, placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
 
-const pickupPaths = new WeakMap();
-const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 const ANGLES = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 const TURN_MS = 70;        // eyes and head turn most of the way to a new direction in about this long
 const MAX_SLIDE = 2.5;     // a part that moved further than this (a new round) jumps instead of sliding
@@ -38,6 +41,7 @@ export function readPalette(element) {
     icons: token("--font-icons"),
     effectMs: parseFloat(token("--duration-effect")) || 0,   // bursts, the swallow bulge, the crash flash and shake
     popMs: parseFloat(token("--duration")) || 0,              // a new pickup popping in
+    resultMs: parseFloat(token("--result-hold")) || 0,        // what came out of a crate (boxResults.js)
     shake: parseFloat(token("--shake-distance")) || 0,
     burst: (parseFloat(token("--burst-distance")) || 0) / 100,
   };
@@ -45,21 +49,10 @@ export function readPalette(element) {
 
 // --- Small helpers ---
 
-function lerp(from, to, progress) {
-  return from + (to - from) * progress;
-}
-
 // A repeatable "random" number between 0 and 1 for raindrop number i, so the weather needs no stored particles.
 function hash(index, salt) {
   const value = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
   return value - Math.floor(value);
-}
-
-function circle(context, x, y, radius, colour) {
-  context.fillStyle = colour;
-  context.beginPath();
-  context.arc(x, y, Math.max(radius, 0), 0, Math.PI * 2);
-  context.fill();
 }
 
 // Draw a wrapped link on both edges. Clipping at the rim keeps the link off the middle of the board.
@@ -93,12 +86,6 @@ function strokeBody(frame, points, width, colour) {
   context.stroke();
 }
 
-function acrossSeam(delta, span, unit) {
-  return Math.abs(delta) > span / 2 && span - Math.abs(delta) <= unit * 1.5
-    ? Math.sign(delta) * span
-    : 0;
-}
-
 // A moving piece can be partially visible on both edges before its centre crosses.
 function atWrappedPoint(frame, point, reach, paintCB) {
   const { context, boardWidth, boardHeight } = frame;
@@ -123,35 +110,6 @@ function atWrappedPoint(frame, point, reach, paintCB) {
   context.restore();
 }
 
-// The centre of a cell, in canvas pixels.
-function toPixels(frame, cell) {
-  return { x: (cell.x + 0.5) * frame.cell, y: (cell.y + 0.5) * frame.cell };
-}
-
-// A curve from 0 to 1 that overshoots a little and settles, so new things pop in.
-function popIn(progress) {
-  const t = Math.min(Math.max(progress, 0), 1) - 1;
-  return 1 + 2.7 * t * t * t + 1.7 * t * t;
-}
-
-// Follow the body from head to tail, taking the short route across a seam.
-function pointAlong(frame, points, fraction) {
-  const position = fraction * (points.length - 1);
-  const index = Math.floor(position);
-  const point = points[index];
-  const next = points[index + 1];
-  if (!next) return point;
-  const dx = next.x - point.x;
-  const dy = next.y - point.y;
-  const stepX = dx - acrossSeam(dx, frame.boardWidth, frame.cell);
-  const stepY = dy - acrossSeam(dy, frame.boardHeight, frame.cell);
-  if (Math.hypot(stepX, stepY) > frame.cell * 1.5) return point;
-  return {
-    x: wrap(point.x + stepX * (position - index), frame.boardWidth),
-    y: wrap(point.y + stepY * (position - index), frame.boardHeight),
-  };
-}
-
 // Turns an angle a share of the way towards a target angle, the short way round.
 function turnTowards(angle, target, share) {
   const difference = Math.atan2(Math.sin(target - angle), Math.cos(target - angle));
@@ -159,10 +117,6 @@ function turnTowards(angle, target, share) {
 }
 
 // --- Movement between ticks ---
-
-function wrap(value, span) {
-  return (value % span + span) % span;
-}
 
 function slidePoint(from, to, progress, board) {
   const dx = to.x - from.x;
@@ -214,27 +168,23 @@ function shakeOffset(frame, effects) {
   return Math.sin(crash.age / 25) * frame.palette.shake * frame.pixelRatio * left;
 }
 
-// A ring and flying dots in the team colour, for eating and crate openings. Fully visible for the first half, then fading.
+// A ring and flying dots in the team colour, for eating. Fully visible for the first half, then fading.
 function paintBurst(frame, effect) {
   const { context, palette, cell } = frame;
   const progress = effect.age / palette.effectMs;
-  const lucky = Boolean(effect.outcome);
-  if (progress >= 1 || (!lucky && effect.kind !== "eat")) return;
+  if (progress >= 1 || effect.kind !== "eat") return;
   const centre = toPixels(frame, effect);
   const colour = palette.team[effect.team];
-  const dots = lucky ? 0 : 6;
-  // Crate openings start outside the face so the eyes stay visible.
-  const ringStart = lucky ? 0.52 : 0.25;
-  const dotStart = 0.3;
+  const dots = 6;
   context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
   context.strokeStyle = colour;
   context.lineWidth = cell * 0.1;
   context.beginPath();
-  context.arc(centre.x, centre.y, cell * lerp(ringStart, 0.85, progress), 0, Math.PI * 2);
+  context.arc(centre.x, centre.y, cell * lerp(0.25, 0.85, progress), 0, Math.PI * 2);
   context.stroke();
   for (let index = 0; index < dots; index += 1) {
     const angle = (index / dots) * Math.PI * 2;
-    const distance = cell * lerp(dotStart, 0.3 + palette.burst, progress);
+    const distance = cell * lerp(0.3, 0.3 + palette.burst, progress);
     circle(context, centre.x + Math.cos(angle) * distance, centre.y + Math.sin(angle) * distance, cell * 0.09 * (1 - progress * 0.5), colour);
   }
   context.globalAlpha = 1;
@@ -318,11 +268,6 @@ function isAbilityEffect(effect) {
   return ABILITY_KINDS.includes(effect.kind) && Boolean(effect.team);
 }
 
-function easeInOut(progress) {
-  const value = clamp(progress);
-  return value < 0.5 ? 2 * value * value : 1 - (2 - 2 * value) ** 2 / 2;
-}
-
 // A point "forward" cells along the step and "across" cells to the side of another point.
 function offsetPoint(frame, point, step, forward, across = 0) {
   return {
@@ -352,20 +297,6 @@ function outlined(context, fill, ink, width) {
   context.stroke();
 }
 
-// A point a number of cells behind the head, along the body.
-function bodyPoint(frame, snake, cellsBack) {
-  const last = snake.points.length - 1;
-  return last ? pointAlong(frame, snake.points, Math.min(1, cellsBack / last)) : snake.points[0];
-}
-
-// The tail and the direction the body leaves it in, so the rocket clips on straight even on a bent snake.
-function tailOf(snake) {
-  const tail = snake.points[snake.points.length - 1];
-  const before = snake.points[snake.points.length - 2] ?? tail;
-  const size = Math.hypot(before.x - tail.x, before.y - tail.y) || 1;
-  return { point: tail, step: { x: (before.x - tail.x) / size, y: (before.y - tail.y) / size } };
-}
-
 // Everything an ability painter needs about its effect, its snake and how far it has come.
 function abilityMark(frame, effect, snakes, board, effects) {
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
@@ -391,20 +322,6 @@ function abilityMark(frame, effect, snakes, board, effects) {
 function cellsAhead(mark, cell) {
   const point = toPixels(mark.frame, cell);
   return ((point.x - mark.start.x) * mark.step.x + (point.y - mark.start.y) * mark.step.y) / mark.frame.cell;
-}
-
-// Reduced motion: a dashed ring marks the tile the apple came from.
-function paintWasHere(frame, point) {
-  const { context, cell, palette } = frame;
-  context.save();
-  context.setLineDash([cell * 0.13, cell * 0.1]);
-  context.strokeStyle = palette.ink;
-  context.lineWidth = cell * 0.06;
-  context.globalAlpha = 0.6;
-  context.beginPath();
-  context.arc(point.x, point.y, cell * 0.36, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
 }
 
 // --- Dash: Rocket tail ---
@@ -595,7 +512,7 @@ function paintHookedApple(mark) {
   }
   if (mark.tick >= 1) return;
   const point = offsetPoint(mark.frame, mark.start, mark.step, hookedAppleAt(mark));
-  paintPickup(mark.frame, { x: point.x / mark.frame.cell - 0.5, y: point.y / mark.frame.cell - 0.5 }, -Infinity, APPLE_ART);
+  paintApple(mark.frame, { x: point.x / mark.frame.cell - 0.5, y: point.y / mark.frame.cell - 0.5 }, isHotApple(mark.board));
 }
 
 // Miss: the hook flies out to five tiles or the first thing in the way, swings round empty and comes back on a slack line.
@@ -645,7 +562,7 @@ function paintClashApple(mark) {
   const shake = clashStep(mark);
   const tug = mark.still ? 0 : clashTug(mark.t);
   const apple = mark.effect.apple ?? mark.effect;
-  paintPickup(mark.frame, { x: apple.x + shake.x * tug, y: apple.y + shake.y * tug }, -Infinity, APPLE_ART);
+  paintApple(mark.frame, { x: apple.x + shake.x * tug, y: apple.y + shake.y * tug }, isHotApple(mark.board));
 }
 
 // --- Reach: Glove ---
@@ -680,16 +597,6 @@ function paintGloveShape(mark, context, open) {
   context.beginPath();
   context.roundRect(-0.36, -0.26, 0.14, 0.52, 0.05);
   outlined(context, mark.soft, palette.ink, 0.05);
-}
-
-// The flag's badge in the glove: a white disc with its label, like the checkpoint on the board.
-function paintFlagBadge(frame, point, size, label) {
-  const { context, cell, palette } = frame;
-  circle(context, point.x, point.y, cell * 0.36 * size, palette.surface);
-  context.strokeStyle = palette.ink;
-  context.lineWidth = cell * 0.065 * size;
-  context.stroke();
-  if (label) paintCheckpointLabel(frame, point, label, cell * 0.34 * size);
 }
 
 // The arm from the snake's side to the hand, and the glove on it. "reach" is how far out it is, from 0 to 1.
@@ -731,7 +638,7 @@ function paintGlove(mark) {
   const taken = still || t >= 285;
   paintArm(mark, reach, 0.62, function drawHandCB(hand, angle) {
     if (taken) {
-      paintFlagBadge(frame, { x: hand.x + Math.cos(angle) * frame.cell * 0.06, y: hand.y + Math.sin(angle) * frame.cell * 0.06 }, 1.05, mark.effect.label);
+      paintCoin(frame, { x: hand.x + Math.cos(angle) * frame.cell * 0.06, y: hand.y + Math.sin(angle) * frame.cell * 0.06 }, mark.effect.team, mark.effect.label, 0.85);
     }
     frame.context.save();
     frame.context.translate(hand.x, hand.y);
@@ -852,27 +759,6 @@ function cooldownBadges(frame, memory, board) {
   });
 }
 
-function paintCooldownBadge(frame, point, badge, size) {
-  const { context, cell, palette } = frame;
-  const radius = cell * 0.56 * size;
-  if (radius <= 0) return;
-  circle(context, point.x, point.y, radius + cell * 0.1 * size, palette.ink);
-  circle(context, point.x, point.y, radius, palette.surface);
-  context.save();
-  context.lineCap = "butt";
-  context.lineWidth = cell * 0.13 * size;
-  context.strokeStyle = palette.team[badge.team];
-  context.beginPath();
-  context.arc(point.x, point.y, radius - cell * 0.065 * size, -Math.PI / 2, -Math.PI / 2 + badge.ring * Math.PI * 2);
-  context.stroke();
-  context.fillStyle = palette.ink;
-  context.font = cell * 0.62 * size + "px " + palette.icons;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(badge.icon, point.x, point.y + cell * 0.01);
-  context.restore();
-}
-
 // The badge sits in the middle of the back. With two, the first ability's badge is nearer the tail.
 function paintCooldowns(frame, memory, board, snakes) {
   const badges = cooldownBadges(frame, memory, board);
@@ -886,7 +772,9 @@ function paintCooldowns(frame, memory, board, snakes) {
       const after = badge.readyAt === null ? -1 : (frame.now - badge.readyAt) * DESIGN_MS / frame.palette.effectMs;
       let size = frame.calm ? 1 : popIn(clamp(since * DESIGN_MS / frame.palette.effectMs / 140));
       if (after >= 0) size = after < 90 ? 1 + after / 90 * 0.25 : 1.25 * (1 - clamp((after - 90) / 150));
-      paintCooldownBadge(frame, bodyPoint(frame, snake, Math.max(0, middle + shift)), badge, size);
+      const point = bodyPoint(frame, snake, Math.max(0, middle + shift));
+      paintBadge(frame, point, badge.team, badge.ring, size);
+      paintIcon(frame, point, badge.icon, size);
     });
   }
 }
@@ -1047,25 +935,6 @@ function paintFloor(frame, board) {
 
 // --- Mode objectives (#148): each one has its own shape, so none relies on colour alone ---
 
-// Four ink corner brackets around a cell: a square "aim here" frame no snake or apple has.
-function paintAimBrackets(frame, centre) {
-  const { context, cell, palette } = frame;
-  const reach = cell * 0.5;
-  const arm = cell * 0.2;
-  context.strokeStyle = palette.ink;
-  context.lineWidth = cell * 0.07;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  context.beginPath();
-  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function bracketCB([sx, sy]) {
-    const corner = { x: centre.x + sx * reach, y: centre.y + sy * reach };
-    context.moveTo(corner.x - sx * arm, corner.y);
-    context.lineTo(corner.x, corner.y);
-    context.lineTo(corner.x, corner.y - sy * arm);
-  });
-  strokeObjective(frame);
-}
-
 function paintCheckpointLabel(frame, centre, label, size) {
   const { context, palette } = frame;
   context.fillStyle = palette.ink;
@@ -1075,15 +944,15 @@ function paintCheckpointLabel(frame, centre, label, size) {
   context.fillText(label, centre.x, centre.y);
 }
 
-// The next checkpoint: a filled ring in the team colour inside the aim brackets, with its label.
-function paintActiveCheckpoint(frame, marker, centre) {
-  const { context, cell, palette } = frame;
-  circle(context, centre.x, centre.y, cell * 0.38, palette.teamSoft[marker.team]);
-  context.strokeStyle = palette.team[marker.team];
-  context.lineWidth = cell * 0.08;
-  context.stroke();
-  paintAimBrackets(frame, centre);
-  paintCheckpointLabel(frame, centre, marker.label, cell * 0.36);
+// The next checkpoint: a coin with an ink edge, a ring in the team colour and its label.
+// The same coin sits in the glove when Reach grabs it.
+function paintCoin(frame, point, team, label, size = 1) {
+  const { context, cell, night, palette } = frame;
+  if (night) circle(context, point.x, point.y, cell * 0.52 * size, palette.surface);
+  circle(context, point.x, point.y, cell * 0.47 * size, palette.ink);
+  circle(context, point.x, point.y, cell * 0.41 * size, palette.team[team]);
+  circle(context, point.x, point.y, cell * 0.3 * size, palette.surface);
+  if (label) paintCheckpointLabel(frame, point, label, cell * 0.36 * size);
 }
 
 // A later checkpoint: a smaller dashed outline with a quieter label, so it reads as "not yet".
@@ -1108,7 +977,7 @@ function paintUpcomingCheckpoint(frame, marker, centre) {
 function paintCheckpoint(frame, marker) {
   const centre = toPixels(frame, marker);
   frame.context.save();
-  if (marker.active) paintActiveCheckpoint(frame, marker, centre);
+  if (marker.active) paintCoin(frame, centre, marker.team, marker.label);
   else paintUpcomingCheckpoint(frame, marker, centre);
   frame.context.restore();
 }
@@ -1129,49 +998,15 @@ function paintPickup(frame, position, bornAt, art, bob = 0) {
   paintPickupArt(frame, { x: centre.x, y: centre.y + bob }, cell * size / 32, art);
 }
 
-function paintPickupArt({ context, palette }, centre, scale, art) {
-  context.save();
-  context.translate(centre.x - 16 * scale, centre.y - 16 * scale);
-  context.scale(scale, scale);
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  art.forEach(function paintShapeCB(shape) {
-    // Keep the geometry in memory so redrawing the board never reparses the paths.
-    if (!pickupPaths.has(shape)) pickupPaths.set(shape, new Path2D(shape.d));
-    const path = pickupPaths.get(shape);
-    if (shape.fill) {
-      context.fillStyle = palette.pickup[shape.fill];
-      context.fill(path);
-    }
-    if (shape.stroke) {
-      context.strokeStyle = palette.pickup[shape.stroke];
-      context.lineWidth = shape.width;
-      context.stroke(path);
-    }
-  });
-  context.restore();
+// Hot Apple's apple keeps its flame wherever it is, so "grab this one" shows without colour.
+function paintApple(frame, position, hot, bornAt = -Infinity, bob = 0) {
+  if (hot) paintPickup(frame, position, bornAt, FLAME_ART, bob);
+  paintPickup(frame, position, bornAt, APPLE_ART, bob);
 }
 
-// Hot Apple's loose apple: a wavy heat line on each side, so "grab this one" shows without colour.
-// The lines stay still, so they look the same with reduced motion.
-function paintHeatWaves(frame, apple, bob) {
-  const { context, cell, palette } = frame;
-  const centre = toPixels(frame, apple);
-  const wave = cell * 0.07;
-  context.save();
-  context.strokeStyle = palette.ink;
-  context.lineWidth = cell * 0.06;
-  context.lineCap = "round";
-  context.beginPath();
-  [-1, 1].forEach(function paintSideCB(side) {
-    const x = centre.x + side * cell * 0.5;
-    const top = centre.y + bob - cell * 0.27;
-    context.moveTo(x, top);
-    context.quadraticCurveTo(x + wave, top + cell * 0.135, x, top + cell * 0.27);
-    context.quadraticCurveTo(x - wave, top + cell * 0.405, x, top + cell * 0.54);
-  });
-  strokeObjective(frame);
-  context.restore();
+// Is the one apple of this round the hot one, on the floor or already carried?
+function isHotApple(board) {
+  return Boolean(board.appleHold?.team) || board.apples.some(function isHotCB(apple) { return apple.kind === "hot"; });
 }
 
 // The ring round the carried apple is full while the carrier moves and empties while it stands still.
@@ -1202,7 +1037,8 @@ function paintAppleHold(frame, hold, snakes) {
   context.strokeStyle = palette.team[hold.team];
   context.stroke();
   context.restore();
-  paintPickupArt(frame, centre, cell * 0.48 / 32, APPLE_ART);
+  paintPickupArt(frame, centre, cell * 0.42 / 32, FLAME_ART);
+  paintPickupArt(frame, centre, cell * 0.42 / 32, APPLE_ART);
 }
 
 function around({ x, y }, radius) {
@@ -1490,7 +1326,7 @@ function paintSteeringMark(frame, team, mark, head) {
   context.stroke();
 }
 
-function steeringObstacles(frame, board, snakes) {
+function steeringObstacles(frame, board, snakes, results) {
   const { cell, boardWidth, boardHeight, palette } = frame;
   const occupied = [];
   const radius = cell * (palette.bodyWidth / 2 + 0.03);
@@ -1510,16 +1346,19 @@ function steeringObstacles(frame, board, snakes) {
   for (const marker of board.checkpoints ?? []) {
     occupied.push(around(toPixels(frame, marker), cell * (marker.active ? 0.56 : 0.42)));
   }
+  for (const { point, reach } of results.flatMap(result => resultAreas(frame, result, snakes))) {
+    occupied.push(around(point, cell * reach));
+  }
   const carrier = snakes.find(snake => snake.team === board.appleHold?.team);
   if (carrier) occupied.push(around(appleHoldCentre(frame, carrier.points[0]), cell * 0.41));
   return occupied;
 }
 
 // The acting team's badges hide while its ability effect plays, so they don't cover the lane.
-function paintSteering(frame, board, snakes, effects) {
+function paintSteering(frame, board, snakes, effects, results) {
   if (!snakes.some(snake => board.inputs[snake.team]?.some(direction => DIRECTIONS[direction])) && !board.flipCues?.length) return;
   const { context, cell } = frame;
-  const occupied = steeringObstacles(frame, board, snakes);
+  const occupied = steeringObstacles(frame, board, snakes, results);
   const area = board.safeArea ?? { left: 0, top: 0, right: board.columns - 1, bottom: board.rows - 1 };
   const arena = {
     left: (area.left + 0.05) * cell, top: (area.top + 0.05) * cell,
@@ -1664,14 +1503,6 @@ function paintRainCues(frame, cues) {
 const CRACKS = [[-1.42, 1.5], [-0.95, 1.25], [-0.62, 0.8], [0.62, 0.85], [0.98, 1.35], [1.44, 1.6]];
 const CHIPS = [[-0.9, 1.5, 0.2], [-0.35, 1.9, 0.15], [0.45, 1.75, 0.18], [1.05, 1.4, 0.13]];
 const CRASH_SHRINK_MS = 110;  // the crashed snake shrinks away at the end of the effect
-
-function clamp(value) {
-  return Math.min(1, Math.max(0, value));
-}
-
-function easeOut(progress) {
-  return 1 - (1 - clamp(progress)) ** 3;
-}
 
 function crashDuration(frame, board) {
   return frame.palette.effectMs || board.tickMs;
@@ -1995,6 +1826,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   const progress = calm ? 1 : Math.min(1, (now - memory.changedAt) / board.tickMs);
   const effects = runningEffects(memory, now, palette, calm);
   const crashes = crashEffects(frame, memory, board);
+  const results = boxResults(frame, memory, board);
   const snakes = board.snakes.map(function prepareCB(snake) {
     return prepareSnake(frame, memory, snake, progress, effects);
   });
@@ -2026,20 +1858,28 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintAbilities(frame, memory, "apple", effects, snakes, board);
   board.apples.forEach(function paintAppleCB(apple) {
     if (appleTakenByAbility(effects, apple)) return;
+    const onItsWay = deliveredApple(frame, results, apple);
+    if (onItsWay) {
+      paintApple(frame, onItsWay, false);
+      return;
+    }
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
-    if (apple.kind === "hot") paintHeatWaves(frame, apple, bob);
-    paintPickup(frame, apple, bornAt, APPLE_ART, bob);
+    paintApple(frame, apple, apple.kind === "hot", bornAt, bob);
   });
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
+  // Under the snakes, so a result never hides a head.
+  paintBonusTags(frame, shown, board.apples);
+  paintBoxResults(frame, results, shown);
   waiting.forEach(function paintCrashedCB(crash) { paintCrashedSnake(frame, crash); });
   shown.forEach(function paintSnakeCB(snake) {
     const respawn = crashes.find(crash => crash.team === snake.team && !crash.endsRound);
     paintRespawnedSnake(frame, snake, respawn);
   });
   paintAppleHold(frame, board.appleHold, shown);
-  paintSteering(frame, board, shown, effects);
+  paintSteering(frame, board, shown, effects, results);
   paintCooldowns(frame, memory, board, shown);
+  paintFrozen(frame, memory, board, shown);
   paintAbilities(frame, memory, "top", effects, shown, board);
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
   paintCrashTop(frame, board, crashes);

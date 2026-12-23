@@ -3,7 +3,7 @@
 // docs/visual-direction/mode-kit.md. The art is plain SVG text, so there is nothing to install.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { APPLE_ART, pickupColors } from "../src/views/pickupArt.js";
+import { APPLE_ART, FLAME_ART, pickupColor } from "../src/views/pickupArt.js";
 
 const COLUMNS = 24;
 const ROWS = 12;
@@ -92,16 +92,16 @@ function floor() {
   return `<defs><pattern id="cell" width="${CELL}" height="${CELL}" patternUnits="userSpaceOnUse">`
     + `<path d="M${CELL} 0V${CELL}H0" fill="none" stroke="${C.dot}" stroke-width=".25" opacity=".32"/>`
     + `<circle cx="5" cy="5" r=".45" fill="${C.dot}"/></pattern>`
-    + `<symbol id="apple" viewBox="0 0 32 32">${appleShapes()}</symbol></defs>`
+    + `<symbol id="apple" viewBox="0 0 32 32">${artShapes(APPLE_ART)}</symbol></defs>`
     + `<rect width="${COLUMNS * CELL}" height="${ROWS * CELL}" fill="${C.board}"/>`
     + `<rect width="${COLUMNS * CELL}" height="${ROWS * CELL}" fill="url(#cell)"/>`;
 }
 
-// The same apple the board paints (pickupArt.js), as SVG paths.
-function appleShapes() {
-  return APPLE_ART.map(function shapeCB(shape) {
-    const fill = shape.fill ? colour(pickupColors[shape.fill]) : "none";
-    const stroke = shape.stroke ? ` stroke="${colour(pickupColors[shape.stroke])}" stroke-width="${shape.width}"` : "";
+// The same shapes the board paints (pickupArt.js), as SVG paths.
+function artShapes(art) {
+  return art.map(function shapeCB(shape) {
+    const fill = shape.fill ? colour(pickupColor(shape.fill)) : "none";
+    const stroke = shape.stroke ? ` stroke="${colour(pickupColor(shape.stroke))}" stroke-width="${shape.width}"` : "";
     return `<path d="${shape.d}" fill="${fill}"${stroke} stroke-linecap="round" stroke-linejoin="round"/>`;
   }).join("");
 }
@@ -110,6 +110,13 @@ function apple(x, y, size = 1) {
   const width = CELL * size;
   const point = centre({ x, y });
   return `<use href="#apple" x="${point.x - width / 2}" y="${point.y - width / 2}" width="${width}" height="${width}"/>`;
+}
+
+// The flame behind a hot apple. It reaches a little outside its square, so it is drawn directly instead of as a symbol.
+function flame(x, y, size) {
+  const point = centre({ x, y });
+  const scale = CELL * size / 32;
+  return `<g transform="translate(${point.x - 16 * scale} ${point.y - 16 * scale}) scale(${scale})">${artShapes(FLAME_ART)}</g>`;
 }
 
 // A snake: its body line, a rounded snout on the head and two eyes looking where it goes.
@@ -203,14 +210,15 @@ function wraparound() {
     + snake("b", { x: 9, y: 7 }, "RRRRRDDDDDDD");
 }
 
-// A checkpoint ring with one to three dots inside for its place in the order.
+// The board's checkpoint coin with one to three dots inside for its place in the order. Both teams pass it, so its
+// ring is white instead of a team colour.
 function checkpoint(x, y, order) {
   const point = centre({ x, y });
   const dots = Array.from({ length: order }, function dotCB(_, index) {
     const offset = (index - (order - 1) / 2) * 2.4;
     return `<circle cx="${point.x + offset}" cy="${point.y}" r="1" fill="${C.ink}"/>`;
   }).join("");
-  return `<rect x="${x * CELL + 0.5}" y="${y * CELL + 0.5}" width="9" height="9" rx="2.5" fill="${C.surface}" stroke="${C.ink}" stroke-width="1.6"/>` + dots;
+  return `<circle cx="${point.x}" cy="${point.y}" r="5" fill="${C.surface}" stroke="${C.ink}" stroke-width="1.6"/>` + dots;
 }
 
 // The finish: a chequered 2 × 2 cell flag.
@@ -235,7 +243,7 @@ function checkpointChase() {
     + snake("b", { x: 1, y: 6 }, "RRRRDDRR");
 }
 
-// Hot Apple: Team A carries the apple at its snout, a ring around it fills as the hold timer runs,
+// Hot Apple: Team A carries the burning apple at its snout, a ring around it fills as the hold timer runs,
 // and Team B's snake is right behind.
 function hotApple() {
   const point = centre({ x: 12, y: 5 });
@@ -243,12 +251,8 @@ function hotApple() {
   const end = { x: point.x + radius * Math.sin(Math.PI * 1.5), y: point.y - radius * Math.cos(Math.PI * 1.5) };
   const timer = `<circle cx="${point.x}" cy="${point.y}" r="${radius}" fill="${C.surface}" stroke="${C.soft.a}" stroke-width="3"/>`
     + `<path d="M${point.x} ${point.y - radius}A${radius} ${radius} 0 1 1 ${end.x} ${end.y}" fill="none" stroke="${C.team.a}" stroke-width="3" stroke-linecap="round"/>`;
-  const heat = [-4, 0, 4].map(function heatCB(offset) {
-    const x = point.x + offset;
-    return `<path d="M${x} ${point.y - 13}q1.5 -2 0 -4q-1.5 -2 0 -4" fill="none" stroke="${C.muted}" stroke-width="1.2" stroke-linecap="round"/>`;
-  }).join("");
   return snake("a", { x: 3, y: 9 }, "RRRRUUURRRR")
-    + timer + apple(12, 5, 1.4) + heat
+    + timer + flame(12, 5, 1.25) + apple(12, 5, 1.25)
     + snake("b", { x: 21, y: 10 }, "UUULLLLLLL");
 }
 

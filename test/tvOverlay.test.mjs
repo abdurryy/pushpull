@@ -40,8 +40,9 @@ test("the event pill says who did what, with the actual growth", () => {
   assert.equal(text({ kind: "action-miss", actionId: "dash", team: "b" }), "Team B missed Dash");
   assert.equal(text({ kind: "eat", team: "b", amount: 1 }), "Team B ate an apple · +1 tile");
   assert.equal(text({ kind: "eat", team: "a", amount: 3 }), "Team A ate an apple · +3 tiles");
+  // A crate's result has no font icon: the pill shows the same badge as the board.
   assert.deepEqual(eventMessage({ kind: "luckyGain", outcome: "freeze", team: "b" }, actions),
-    { icon: "ac_unit", text: "Team B froze Team A with a Lucky Box" });
+    { text: "Team B froze Team A with a Lucky Box" });
   assert.equal(text({ kind: "luckyGain", outcome: "steal", amount: 0, targetWaiting: true, team: "a" }),
     "Team A opened a Lucky Box · Team B is waiting");
   assert.equal(text({ kind: "go" }), null);
