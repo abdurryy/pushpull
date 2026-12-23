@@ -46,6 +46,8 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
   const missed = [];
   const usedSlots = {};
   const expiring = [];
+  // Who tapped an ability that landed or ran out, as { seatKey, landed }, for each player's own points (#680).
+  const taps = [];
   for (const team of TEAMS) {
     const teamInputs = team === "a" ? inputs.slice(0, 2) : inputs.slice(2, 4);
     const waiting = round[team].waitingForSpawn;
@@ -60,7 +62,10 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       });
       const pending = present.filter(press => press.until >= tick);
       const expired = present.filter(press => press.until < tick);
-      for (const press of expired) denyPress(next, index, press);
+      for (const press of expired) {
+        denyPress(next, index, press);
+        if (!press.contended) taps.push({ seatKey: press.seatKey, landed: false });
+      }
       // A late second tap keeps its own window. A tap after both windows close cannot extend the attempt.
       const candidate = !pending.length && expired.some(press => !press.contended);
       for (const press of presses) {
@@ -91,6 +96,7 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
       }
       usedSlot = true;
       usedSlots[team] = { index, pending };
+      for (const press of pending) taps.push({ seatKey: press.seatKey, landed: true });
       accepted.push({ ...effect, kind: action.id, actionId: action.id, team });
       return { ...slot, charges: slot.charges - 1, nextTick: tick + (action.cooldown ?? 0),
         cooldownTicks: action.cooldown, missReason: null, expiringMiss: null, pending: [] };
@@ -111,9 +117,11 @@ export function advanceRoundActions(state, { presses, seats, inputs, round, tick
 
   if (contested(state, usedSlots, accepted)) {
     const clashes = accepted.map(effect => ({ ...effect, kind: "action-clash", reason: "clash" }));
-    return { state: cancelContest(state, next, usedSlots), accepted: [], missed: [...missed, ...clashes] };
+    // Both teams get their charge back, so a clash is neither landed nor wasted.
+    return { state: cancelContest(state, next, usedSlots), accepted: [], missed: [...missed, ...clashes],
+      taps: taps.filter(tap => !tap.landed) };
   }
-  return { state: next, accepted, missed };
+  return { state: next, accepted, missed, taps };
 }
 
 // True when both teams used the same action this tick and the action says the two calls clash,
