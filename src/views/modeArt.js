@@ -8,13 +8,13 @@ export const modeArt = {
     src: "/modes/double-snake.svg",
     alt: "Team A's orange snake and Team B's blue snake race head to head towards the same apple.",
     clip: "/modes/double-snake.gif",
-    clipAlt: "Both snakes race for one apple. Team A's orange snake gets there first and grows, and Team B's blue snake turns away.",
+    clipAlt: "Team B's blue snake eats the first apple. Team A's orange snake opens a Lucky Box, gets Triple bite and grows three tiles from the next apple.",
   },
   "orchard-sprint": {
     src: "/modes/orchard-sprint.svg",
     alt: "Team A's orange snake and Team B's blue snake race from their start areas towards the apple. Each team has its own tally of five: Team A has three apples so far and Team B has two.",
     clip: "/modes/orchard-sprint.gif",
-    clipAlt: "Team B's blue snake hits the wall and goes back to its start. Team A's orange snake eats the apple, and its count goes to 1 of 5.",
+    clipAlt: "Team B's blue snake hits the wall and goes back to its start. Team A's orange snake eats the apple.",
   },
   wraparound: {
     src: "/modes/wraparound.svg",
@@ -26,13 +26,13 @@ export const modeArt = {
     src: "/modes/checkpoint-chase.svg",
     alt: "A dashed route links checkpoints one, two and three to a chequered finish. Team A's orange snake and Team B's blue snake both follow it.",
     clip: "/modes/checkpoint-chase.gif",
-    clipAlt: "Team A's orange snake clears checkpoints A1 and A2 in order, and the score counts 2 of 3. Team B's blue snake clears B1 and heads for B2.",
+    clipAlt: "Each snake clears its own checkpoints one, two and three in order. Team A's orange snake gets there first, and both head for number four.",
   },
   "hot-apple": {
     src: "/modes/hot-apple.svg",
-    alt: "Team A's orange snake carries the hot apple with a timer ring almost full. Team B's blue snake chases right behind.",
+    alt: "Team A's orange snake carries the burning hot apple with a timer ring almost full. Team B's blue snake chases right behind.",
     clip: "/modes/hot-apple.gif",
-    clipAlt: "Team A's orange snake grabs the apple, and its hold count climbs while Team B's blue snake chases close behind.",
+    clipAlt: "Team A's orange snake grabs the hot apple and keeps moving inside the marked corner, while Team B's blue snake chases close behind.",
   },
   "closing-walls": {
     src: "/modes/closing-walls.svg",
@@ -44,6 +44,6 @@ export const modeArt = {
     src: "/modes/switcheroo.svg",
     alt: "A swap sign over Team A's orange snake, whose two arrows point opposite ways after a zigzag. Team B's blue snake steers normally.",
     clip: "/modes/switcheroo.gif",
-    clipAlt: "One of Team A's players gets left and right swapped, so the orange snake stops until that player pushes the other way. Team B's blue snake steers normally.",
+    clipAlt: "One player on each team gets their directions reversed, so both snakes stop. They move again when that player pushes the other way.",
   },
 };

@@ -16,12 +16,8 @@ const { GIFEncoder, applyPalette, quantize } = gifenc;
 const BASE_URL = process.env.BASE_URL || "http://localhost:8080/";
 // The app serves the clips from public/modes/, so the recorder writes them straight there (#540).
 const OUTPUT = new URL("../public/modes/", import.meta.url);
-// The same window and frame for every clip, so the board is the same size and in the same place in each GIF.
-// Above the board there is room for the tallest score bar (with an apple or checkpoint count), and below it
-// for the tallest status row (Switcheroo's flips). Shorter ones get the page background around them.
+// The same window for every clip, so the board is the same size in each GIF.
 const VIEWPORT = { width: 1280, height: 800 };
-const SPACE_ABOVE_BOARD = 84;
-const SPACE_BELOW_BOARD = 80;
 const FRAMES_PER_TICK = 2;
 const END_HOLD_MS = 1600;
 const COLOURS = 128;
@@ -63,38 +59,11 @@ async function holdSticks(page, held, sticks) {
   }
 }
 
-// The part of the page to film: the score bar, the board and the status row under it (Switcheroo's
-// flips), without the notices and key help. topPad is the background to add above it.
-async function cropBox(page) {
-  const bar = await page.locator(".demo-playfield > .score-bar").boundingBox();
-  const board = await page.locator(".demo-arena").boundingBox();
-  const space = await page.locator(".demo-board-space").boundingBox();
-  // This row only shows while a snake waits to come back, so check first instead of waiting for it to appear.
-  const stopsRow = page.locator(".demo-stops");
-  const stops = await stopsRow.count() ? await stopsRow.boundingBox() : null;
-  const top = Math.floor(bar.y);
-  const bottom = Math.ceil(Math.max(space.y + space.height, stops ? stops.y + stops.height : 0));
-  const topPad = SPACE_ABOVE_BOARD - (Math.round(board.y) - top);
-  const bottomPad = SPACE_BELOW_BOARD - (bottom - Math.round(board.y + board.height));
-  if (topPad < 0 || bottomPad < 0) {
-    throw new Error("The score bar or status row no longer fits. Raise SPACE_ABOVE_BOARD or SPACE_BELOW_BOARD.");
-  }
-  return { clip: { x: board.x, y: top, width: board.width, height: bottom - top }, topPad, bottomPad };
-}
-
-// Puts a frame in the shared frame size, filling the space above and below with the page background.
-function padFrame(frame, topPad, bottomPad, background) {
-  const height = topPad + frame.height + bottomPad;
-  const rgba = new Uint8Array(frame.width * height * 4);
-  for (let pixel = 0; pixel < frame.width * height; pixel++) rgba.set(background, pixel * 4);
-  rgba.set(frame.rgba, topPad * frame.width * 4);
-  return { width: frame.width, height, rgba };
-}
-
-// The page background as [red, green, blue, alpha], from the body's computed colour "rgb(r, g, b)".
-function readBackgroundCB() {
-  const [red, green, blue] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
-  return [red, green, blue, 255];
+// The part of the page to film: only the board, like the live previews. The practice page's score bar looks different
+// from the one in a real game, so it stays out of the picture.
+async function boardBox(page) {
+  const { x, y, width, height } = await page.locator(".demo-arena").boundingBox();
+  return { x: Math.round(x), y: Math.round(y), width: Math.floor(width), height: Math.floor(height) };
 }
 
 // Reads one board line for --trace: heads, apple and anything that ended the round.
@@ -225,8 +194,7 @@ function encodeGif(frames, frameMs) {
 async function recordClip(browser, clip) {
   const page = await openBoard(browser, clip);
   const tickMs = await page.evaluate(() => import("/src/model/DemoModel.js").then(({ demoModel }) => demoModel.mode.tickMs));
-  const { clip: box, topPad, bottomPad } = await cropBox(page);
-  const background = await page.evaluate(readBackgroundCB);
+  const box = await boardBox(page);
   const shots = [];
   await playScript(page, clip, tickMs, async function shootACB(step) {
     // The keyboard board swaps to the results screen as soon as a round ends, so a clip must stop before that.
@@ -239,8 +207,7 @@ async function recordClip(browser, clip) {
   const frames = [];
   for (const shot of shots) {
     const decoded = await page.evaluate(decodePngCB, shot.toString("base64"));
-    const frame = { width: decoded.width, height: decoded.height, rgba: new Uint8Array(Buffer.from(decoded.rgba, "base64")) };
-    frames.push(padFrame(frame, topPad, bottomPad, background));
+    frames.push({ width: decoded.width, height: decoded.height, rgba: new Uint8Array(Buffer.from(decoded.rgba, "base64")) });
   }
   await page.close();
   const file = new URL(clip.file, OUTPUT);
