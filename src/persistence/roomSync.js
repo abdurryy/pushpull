@@ -62,8 +62,15 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
     });
   }
 
+  // A player who already has a seat keeps their entry, so their current snake is written on its own (#700).
+  // Without a snake nothing is written.
+  async function saveSnake(code, uid, snake) {
+    if (typeof snake === "string") await set(roomRef(code, "/players/" + uid + "/snake"), snake);
+  }
+
   return {
     available: Boolean(database),
+    saveSnake,
     async createRoom(hostUid) {
       const offset = await serverOffset();
       for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -96,7 +103,10 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
       if (typeof user.snake === "string") player.snake = user.snake;
       for (const seat of SEATS) {
         const current = (await get(room)).val();
-        if (current?.players?.[user.uid]) return code;
+        if (current?.players?.[user.uid]) {
+          await saveSnake(code, user.uid, user.snake);
+          return code;
+        }
         if (activeRoomTest(current, Date.now() + offset)) throw new Error("The host is testing this room. Try again when the test ends.");
         if (current?.seats?.[seat]) continue;
         try {
@@ -108,7 +118,11 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
           return code;
         } catch (error) {
           const latest = (await get(room)).val();
-          if (latest?.players?.[user.uid]) return code;
+          if (latest?.players?.[user.uid]) {
+            // Another tab took the seat first: it may have had an older snake.
+            await saveSnake(code, user.uid, user.snake);
+            return code;
+          }
           if (activeRoomTest(latest, Date.now() + offset)) throw new Error("The host is testing this room. Try again when the test ends.");
           if (!latest?.seats?.[seat]) throw error;
         }

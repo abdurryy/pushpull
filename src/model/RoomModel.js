@@ -951,6 +951,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
           this.failSeatRestore(this.connected ? status : "retry");
           return;
         }
+        // The player may have made or changed their snake since they took the seat (#700).
+        await sync.saveSnake(code, uid, appModel.profile?.snake);
         await sync.openInput(code, uid);
         if (this.requestId === request && this.user?.uid === uid) this.openRoom(code, "player");
       } catch {
