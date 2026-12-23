@@ -195,14 +195,14 @@ test("a team with both actions ready leaves the crate on the board", () => {
 });
 
 test("a crate refills the first spent slot only, never scores and names the returned action", () => {
-  const round = orchardWithCrate({ a: ["orchard-reel", "orchard-sprint"], b: [] });
+  const round = orchardWithCrate({ a: ["hook", "dash"], b: [] });
   const next = orchardCrates.step(round, { inputs: CRATE_RIGHT, random: () => 0, actions: [], tick: CRATE_TICK + 1 });
   assert.equal(next.box, null);
   assert.deepEqual(next.pickups, { a: 0, b: 0 });
   assert.deepEqual(next.actionGrants, [{ team: "a", slot: 0 }]);
-  assert.deepEqual(next.spent.a, ["orchard-reel"]);
+  assert.deepEqual(next.spent.a, ["hook"]);
   const refill = next.stepEvents.find(({ kind }) => kind === CRATE_REFILL);
-  assert.deepEqual([refill.team, refill.actionId, refill.label], ["a", "orchard-sprint", "Sprint"]);
+  assert.deepEqual([refill.team, refill.actionId, refill.label], ["a", "dash", "Dash"]);
 
   // The shared action state gives the slot one charge back and leaves the other slot spent.
   const slots = startRoundActions("round-one", orchardCrates);
@@ -218,7 +218,7 @@ test("a crate refills the first spent slot only, never scores and names the retu
 
 test("a contested crate pickup is a head-on crash and grants nothing", () => {
   const round = {
-    ...orchardWithCrate({ a: ["orchard-sprint"], b: ["orchard-sprint"] }),
+    ...orchardWithCrate({ a: ["dash"], b: ["hook"] }),
     b: { heading: "left", body: [{ x: 5, y: 4 }, { x: 6, y: 4 }, { x: 7, y: 4 }] },
   };
   const next = orchardCrates.step(round, { inputs: ["right", "right", "left", "left"], random: () => 0, actions: [], tick: CRATE_TICK + 1 });

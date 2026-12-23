@@ -11,11 +11,10 @@ import {
 import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
-import { doubleSnakeActions } from "./doubleSnakeActions.js";
 import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
 import { closingWallsActions } from "./closingWallsActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
-import { orchardSprintActions } from "./orchardSprintActions.js";
+import { APPLE_ABILITIES } from "./teamAbilities.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase, switcherooSteering } from "./switcherooRules.js";
@@ -72,7 +71,7 @@ const doubleSnake = {
     return weatherStep(round, inputs, weather, tick, random, actions, wallRespawn);
   },
   timeout: timeOutRound,
-  actions: doubleSnakeActions,
+  actions: APPLE_ABILITIES,
   crate: "lucky",
 };
 
@@ -93,7 +92,7 @@ const orchardSprint = {
     return stepOrchardRound(round, inputs, random, actions, { weather, wallRespawn });
   },
   timeout: timeOutOrchardRound,
-  actions: orchardSprintActions,
+  actions: APPLE_ABILITIES,
   // The score bar counts apples toward this goal. No crate in the default version.
   pickupGoal: WINNING_PICKUPS,
   crate: null,

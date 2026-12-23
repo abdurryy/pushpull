@@ -163,9 +163,17 @@ export function stepSnakeMovement(round, [moveA, moveB], random, wallRespawn = f
   return next.apple || next.box ? next : { ...timeOutRound(next, "fullBoard"), stepEvents: next.stepEvents };
 }
 
+// A Dash takes one extra step this tick.
 function movesThisTick(action) {
-  if (action?.kind === "hold") return 0;
   return action?.kind === "dash" ? 2 : 1;
+}
+
+// Hook moves the loose apple to the cell in front of the caller's head before anyone moves,
+// if it is still where the call saw it. Normal movement then eats it.
+export function pullHookedApple(round, actions = []) {
+  const hook = actions.find(function isHookCB(action) { return action.kind === "hook"; });
+  if (!hook || !round.apple || !sameCell(round.apple, hook.apple)) return round;
+  return { ...round, apple: hook.to };
 }
 
 function shedTail(snake, action) {
@@ -180,7 +188,8 @@ export function stepRound(round, inputs, random = Math.random, { actions = [], c
   const aMoves = movesThisTick(aAction);
   const bMoves = movesThisTick(bAction);
   // Trim both tails before either team's movement or collisions are evaluated.
-  let next = { ...round, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
+  const pulled = pullHookedApple(round, actions);
+  let next = { ...pulled, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
   const events = [];
   // Each substep checks both snakes together, including when a Dash overtakes a stationary rival.
   for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {
