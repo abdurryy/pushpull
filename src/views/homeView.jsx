@@ -212,7 +212,7 @@ export function HomeView(props) {
   function renderAccountAction() {
     if (!props.authChecked) return <StatusMessage>Checking sign-in…</StatusMessage>;
     if (props.user) {
-      const name = props.displayName || props.user.name;
+      const name = props.displayName || props.user.name || "Player";
       return <FaceButton name={name} snake={props.snake} to="/profile" label={name + ", your profile"} />;
     }
     return <AccountSignIn status={props.status} error={props.error} onSignIn={props.onSignIn} label="Sign in" secondary />;
