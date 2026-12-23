@@ -118,7 +118,11 @@ export function makeRoomSync(database, storage = browserSessionStorage()) {
           return code;
         } catch (error) {
           const latest = (await get(room)).val();
-          if (latest?.players?.[user.uid]) return code;
+          if (latest?.players?.[user.uid]) {
+            // Another tab took the seat first: it may have had an older snake.
+            await saveSnake(code, user.uid, user.snake);
+            return code;
+          }
           if (activeRoomTest(latest, Date.now() + offset)) throw new Error("The host is testing this room. Try again when the test ends.");
           if (!latest?.seats?.[seat]) throw error;
         }
