@@ -1110,13 +1110,23 @@ async function checkRoomSnake() {
   // A player without a snake joins as before, with no snake saved.
   const otherPath = "rooms/" + code + "/players/" + withoutSnake.session.user.uid;
   assert.equal((await get(ref(host.db, otherPath))).val().snake, undefined);
+  // Joining again without a snake writes nothing. Joining again after making one saves it (#700).
+  // A join while the room is still loading is ignored, so each one waits for the room first.
+  await eventually(() => !withoutSnake.model.loading);
+  await withoutSnake.model.joinRoom(code);
+  await eventually(() => !withoutSnake.model.loading);
+  assert.equal((await get(ref(host.db, otherPath))).val().snake, undefined);
+  const madeLater = "crown.yellow.plain,wink.ink,grin.white,plain,none";
+  runInAction(() => { withoutSnake.session.profile = { displayName: "Bo", snake: madeLater }; });
+  await withoutSnake.model.joinRoom(code);
+  assert.equal((await get(ref(host.db, otherPath))).val().snake, madeLater);
 
   // The snake must be short text.
   await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), 42), /permission.denied/i);
   await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), "x".repeat(121)), /permission.denied/i);
   await set(ref(withSnake.db, playerPath + "/snake"), "x".repeat(120));
   await host.model.departRoom();
-  console.log("Room snakes passed: a saved snake joins with the player, no snake still joins, long or non-text snakes are refused.");
+  console.log("Room snakes passed: a saved snake joins with the player, joining again saves a new one, no snake still joins, long or non-text snakes are refused.");
 }
 
 async function checkMatchFormat() {

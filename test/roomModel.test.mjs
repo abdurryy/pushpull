@@ -27,6 +27,7 @@ function fakeSync() {
     trackInputDisconnect() { return Promise.resolve(); },
     clearInput() { return Promise.resolve(); },
     trackHostConnection() { return Promise.resolve(); },
+    saveSnake() { return Promise.resolve(); },
     async checkHostRoom() {
       this.checkCalls += 1;
       if (this.roomStatus === "offline") throw new Error("Client is offline.");
@@ -262,7 +263,7 @@ test("another account on the same tab does not reopen the saved room", async fun
   }
 });
 
-function phoneRestoreFixture(t, snapshot) {
+function phoneRestoreFixture(t, snapshot, profile) {
   const sync = fakeSync();
   const room = {
     code: "K7M4",
@@ -288,7 +289,7 @@ function phoneRestoreFixture(t, snapshot) {
   };
   sync.openInput = async function openInputACB() {};
   sync.joinRoom = async function claimACB() { claims += 1; return room.code; };
-  const session = makeAutoObservable({ user: null, authChecked: false });
+  const session = makeAutoObservable({ user: null, authChecked: false, profile });
   const { model, dispose } = makeRoomModel(sync, session);
   t.after(dispose);
   function signIn(uid = "ada") {
@@ -358,6 +359,19 @@ test("a removal between membership check and subscription cannot restore a seat"
   await when(() => model.seatRestore === "removed");
   assert.equal(model.code, null);
   assert.equal(sync.savedPlayer, null);
+});
+
+test("a restored seat sends the player's current snake to be saved, or none without one", async function (t) {
+  const snake = "crown.yellow.plain,wink.ink,grin.white,plain,none";
+  for (const profile of [{ snake }, {}]) {
+    const { model, sync, signIn } = phoneRestoreFixture(t, undefined, profile);
+    const saved = [];
+    sync.saveSnake = async function saveSnakeACB(code, uid, text) { saved.push({ code, uid, text }); };
+    model.requestSeatRestore();
+    signIn();
+    await when(() => model.joined);
+    assert.deepEqual(saved, [{ code: "K7M4", uid: "ada", text: profile.snake }]);
+  }
 });
 
 test("explicit leave forgets the restored room before a later retry", async function (t) {
