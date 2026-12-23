@@ -133,7 +133,7 @@ const checkpointChase = {
   id: CHECKPOINT_CHASE,
   label: "Checkpoint Chase",
   rule: "Race through your checkpoints in order. A crash costs the round.",
-  goal: "Clear all three checkpoints first, or lead when time runs out.",
+  goal: "Clear all five checkpoints first, or lead when time runs out.",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
