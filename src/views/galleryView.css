@@ -343,3 +343,8 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   margin-block-start: var(--space-3);
   aspect-ratio: 1;
 }
+
+/* The ScreenChange sample: the box is as tall as its big screen, so the page around it stays still. */
+.gallery-screens { block-size: calc(var(--phone-max-width) * .7); }
+.gallery-screen-board { inline-size: 25%; }
+.gallery-screen-board-big { inline-size: min(100%, var(--phone-max-width)); }
