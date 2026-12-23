@@ -1,8 +1,10 @@
-// View helper: shows on the board that a team scored (#669). Claiming a checkpoint flips it up like a coin.
+// View helper: shows on the board that a team scored (#669). Claiming a checkpoint flips it up like a coin,
+// and the ring of a grabbed hot apple burns for a moment.
 // The model's event comes at the start of the tick, but the head needs a moment to get to the tile. So every effect waits
 // for the touch, and until then the pickup stays where it was. Only the drawing waits: the rules have already counted it.
 
-import { DESIGN_MS, DIRECTIONS, clamp, easeOut, inLocalSpace, outline } from "./boardShapes.js";
+import { DESIGN_MS, DIRECTIONS, clamp, easeOut, inLocalSpace, lerp, outline, paintPickupArt } from "./boardShapes.js";
+import { APPLE_ART } from "./pickupArt.js";
 
 // How far into the tick the pickup is touched: by the head on the next tile, by the head on a Dash's second tile,
 // or when Hook's line or Reach's glove is back.
@@ -12,6 +14,11 @@ export const GLOVE_GRABS_MS = 285;   // Reach's glove closes round the checkpoin
 const COIN_LANDS = 0.72;             // shares of the coin's time: it stops beside the snake...
 const COIN_BURSTS = 0.76;            // ...and bursts
 const NEXT_POP_MS = 220;
+const HOP_MS = 150;                  // the hot apple jumps from the floor to its ring
+const FIRE_MS = 540;                 // the flames are gone this long after the touch
+// The five flames round the ring: how far to the side and up each one goes, and where in its flicker it starts.
+const FLAMES = [[-0.62, -0.55, 0.1], [-0.34, -0.95, 1.7], [0, -1.25, 3.1], [0.34, -0.95, 4.4], [0.62, -0.55, 5.9]];
+const SCORE_KINDS = ["checkpoint", "grab"];
 
 // Reduced motion turns the token to 0, but its still picture shows for as long as the effect.
 function effectMs(frame) {
@@ -32,7 +39,7 @@ function coinStart(memory, board, effect) {
 // The scoring events on the board, with their age and the time since the touch, which is negative before it.
 export function scoringEffects(frame, memory, board) {
   return board.effects
-    .filter(function isScoreCB(effect) { return effect.kind === "checkpoint"; })
+    .filter(function isScoreCB(effect) { return SCORE_KINDS.includes(effect.kind); })
     .map(function addTimesCB(effect) {
       const age = frame.now - (memory.effectStarts.get(effect.id) ?? frame.now);
       const sinceTouch = age - board.tickMs * (TOUCH_WITH[effect.by] ?? TOUCH);
@@ -41,6 +48,10 @@ export function scoringEffects(frame, memory, board) {
 }
 
 // --- 1. Claiming a checkpoint: Coin flip ---
+
+function isClaimCB(effect) {
+  return effect.kind === "checkpoint";
+}
 
 function isInGlove(frame, claim) {
   return claim.by === "reach" && (claim.still || claim.age >= GLOVE_GRABS_MS * effectMs(frame) / DESIGN_MS);
@@ -55,7 +66,8 @@ function nextSize(claims, team) {
 
 // The checkpoints to draw. A claimed one stays on its tile as the team's next one until it is touched.
 export function shownCheckpoints(frame, board, scores) {
-  const waiting = scores.filter(function isWaitingCB(claim) { return claim.sinceTouch < 0; });
+  const claims = scores.filter(isClaimCB);
+  const waiting = claims.filter(function isWaitingCB(claim) { return claim.sinceTouch < 0; });
   function firstWaiting(team) { return waiting.find(function sameTeamCB(claim) { return claim.team === team; }); }
   const claimed = waiting.map(function markerCB(claim) {
     return { x: claim.x, y: claim.y, team: claim.team, label: claim.label, active: claim === firstWaiting(claim.team), inGlove: isInGlove(frame, claim) };
@@ -64,7 +76,7 @@ export function shownCheckpoints(frame, board, scores) {
     return firstWaiting(marker.team) ? { ...marker, active: false } : marker;
   });
   return [...claimed.filter(function isOnTileCB(marker) { return !marker.inGlove; }), ...later].map(function addSizeCB(marker) {
-    return { ...marker, size: marker.active ? nextSize(scores, marker.team) : 1 };
+    return { ...marker, size: marker.active ? nextSize(claims, marker.team) : 1 };
   });
 }
 
@@ -125,7 +137,78 @@ function paintCoinFlip(frame, claim) {
 
 // On the floor, under the checkpoints and both snakes.
 export function paintCoinFlips(frame, scores) {
-  scores
+  scores.filter(isClaimCB)
     .filter(function isFlyingCB(claim) { return claim.sinceTouch >= 0 && claim.sinceTouch < effectMs(frame); })
     .forEach(function paintCoinCB(claim) { paintCoinFlip(frame, claim); });
+}
+
+// --- 2. Grabbing the hot apple: On fire ---
+
+// The grab whose effect is still playing, or nothing once its flames are gone or the apple is dropped.
+export function currentGrab(scores, hold) {
+  return scores.findLast(function isBurningCB(effect) {
+    return effect.kind === "grab" && effect.team === hold?.team && effect.sinceTouch < FIRE_MS;
+  });
+}
+
+// The hot apple stays on its tile until it is touched. A hooked one is drawn by the hook, on its way in.
+export function isAppleWaiting(grab) {
+  return Boolean(grab) && grab.sinceTouch < 0 && grab.by !== "hook";
+}
+
+// The ring shows when the apple has reached it.
+export function isAppleInRing(grab) {
+  return !grab || grab.sinceTouch >= (grab.still ? 0 : HOP_MS);
+}
+
+function traceFlames(context, size, height, lickTime, room) {
+  context.beginPath();
+  context.moveTo(-0.5 * size, 0.2);
+  FLAMES.forEach(function flameCB([x, y, offset], index) {
+    const lick = 1 + 0.14 * Math.sin(lickTime + offset);
+    const isLast = index === FLAMES.length - 1;
+    context.quadraticCurveTo((x - 0.2) * size, y * 0.5 * size * height * room, x * size, y * size * lick * height * room);
+    context.quadraticCurveTo((x + 0.1) * size, y * 0.45 * size * height * room, (x + 0.17) * size, (isLast ? 0.1 : -0.42) * size * height);
+  });
+  context.quadraticCurveTo(0.6 * size, 0.45 * size, 0, 0.46 * size);
+  context.quadraticCurveTo(-0.6 * size, 0.45 * size, -0.5 * size, 0.2);
+  context.closePath();
+}
+
+// Over the body and under the ring. On the top row the ring hangs below the head, so the flames point down.
+function paintFlames(frame, grab, head, ring) {
+  const { cell, palette } = frame;
+  const time = grab.sinceTouch;
+  const height = grab.still ? 1 : clamp((time - HOP_MS + 40) / 70) * clamp((FIRE_MS - time) / 130);
+  if (!height) return;
+  const above = ring.y < head.y;
+  const room = above ? clamp(Math.max(0.5, ring.y / cell / 1.5)) : 1;   // lower on the second row, where the screen ends
+  const lickTime = grab.still ? 0 : time / 34;
+  inLocalSpace(frame, ring, DIRECTIONS.right, function drawCB(context) {
+    if (!above) context.scale(1, -1);
+    traceFlames(context, 1.05, height, lickTime, room);
+    outline(context, palette.team[grab.team], palette.ink, 0.05);
+    traceFlames(context, 0.72, height, lickTime, room);
+    context.fillStyle = palette.teamSoft[grab.team];
+    context.fill();
+  });
+}
+
+// The apple jumps in a small arc away from the head, so it never covers the eyes.
+function paintAppleHop(frame, grab, head, ring) {
+  const progress = grab.sinceTouch / HOP_MS;
+  const start = grab.by === "hook" ? head : { x: (grab.x + 0.5) * frame.cell, y: (grab.y + 0.5) * frame.cell };
+  const away = ring.y > head.y ? 1 : -1;
+  const point = {
+    x: lerp(start.x, ring.x, easeOut(progress)),
+    y: lerp(start.y, ring.y, easeOut(progress)) + away * Math.sin(progress * Math.PI) * frame.cell * 0.35,
+  };
+  paintPickupArt(frame, point, frame.cell / 32, APPLE_ART);
+}
+
+// head and ring are the middles of the carrier's head and of its ring, in canvas pixels.
+export function paintOnFire(frame, grab, head, ring) {
+  if (!grab || grab.sinceTouch < 0) return;
+  paintFlames(frame, grab, head, ring);
+  if (!isAppleInRing(grab)) paintAppleHop(frame, grab, head, ring);
 }

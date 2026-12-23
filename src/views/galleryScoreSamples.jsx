@@ -26,6 +26,16 @@ function coinBoards({ spot }) {
   };
 }
 
+// The hot apple goes from the floor, or from the end of the hook's line, to the ring of the snake that took it.
+function fireBoards({ spot, ability }) {
+  const floor = ability?.apple ?? spot;
+  return {
+    before: { apples: [{ x: floor.x, y: floor.y, kind: "hot" }] },
+    after: { apples: [], appleHold: { team: "a", ticksLeft: 6, limit: 6 } },
+    events: [{ kind: "grab" }],
+  };
+}
+
 // Every case is Team A's, with the head where it ends up. Team B gets the same case mirrored.
 const SCORE_SAMPLES = [
   {
@@ -37,6 +47,18 @@ const SCORE_SAMPLES = [
       { id: "top", label: "Near the top", heading: "up", head: { x: 6, y: 2 } },
       { id: "dash", label: "With Dash", heading: "down", head: { x: 6, y: 5 }, by: "dash" },
       { id: "reach", label: "With Reach", heading: "down", head: { x: 6, y: 4 }, by: "reach" },
+    ],
+  },
+  {
+    id: "fire", title: "Grabbing the hot apple", boards: fireBoards,
+    text: "The apple hops up to its ring, and the ring burns in the team's colour for a moment.",
+    cases: [
+      { id: "drive", label: "Drive over", heading: "right", head: { x: 6, y: 4 } },
+      { id: "down", label: "Driving down", heading: "down", head: { x: 6, y: 4 } },
+      { id: "top", label: "On the top row", heading: "right", head: { x: 6, y: 0 } },
+      { id: "second", label: "On the second row", heading: "right", head: { x: 6, y: 1 } },
+      { id: "dash", label: "With Dash", heading: "right", head: { x: 6, y: 4 }, by: "dash" },
+      { id: "hook", label: "With Hook", heading: "right", head: { x: 6, y: 4 }, by: "hook" },
     ],
   },
 ];
@@ -65,6 +87,7 @@ function mirrorBoard(board, columns) {
       ...(item.side && { side: MIRRORED_HEADING[item.side] }),
       ...(item.body && { body: item.body.map(mirrorCellCB) }),
       ...(item.target && { target: mirrorCellCB(item.target) }),
+      ...(item.apple && { apple: mirrorCellCB(item.apple), to: mirrorCellCB(item.to) }),
       ...(item.label && { label: item.label.replace("A", "B") }),
     };
   }
@@ -72,6 +95,8 @@ function mirrorBoard(board, columns) {
   return {
     snakes: board.snakes.map(mirrorCB),
     checkpoints: board.checkpoints?.map(mirrorCB),
+    apples: board.apples?.map(mirrorCB),
+    appleHold: board.appleHold && { ...board.appleHold, team: "b" },
     effects: board.effects.map(mirrorCB),
   };
 }

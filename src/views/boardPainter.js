@@ -8,7 +8,9 @@ import {
 } from "./boardShapes.js";
 import { boxResults, deliveredApple, paintBonusTags, paintBoxResults, paintFrozen, resultAreas } from "./boxResults.js";
 import { APPLE_ART, CRATE_ART, FLAME_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
-import { GLOVE_GRABS_MS, paintCoinFlips, scoringEffects, shownCheckpoints } from "./scoringEffects.js";
+import {
+  GLOVE_GRABS_MS, currentGrab, isAppleInRing, isAppleWaiting, paintCoinFlips, paintOnFire, scoringEffects, shownCheckpoints,
+} from "./scoringEffects.js";
 import { faceArt, placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
 
 const ANGLES = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -1005,7 +1007,7 @@ function appleHoldCentre(frame, head) {
   };
 }
 
-function paintAppleHold(frame, hold, snakes) {
+function paintAppleHold(frame, hold, snakes, grab) {
   if (!hold?.team) return;
   const snake = snakes.find(function carrierCB(candidate) { return candidate.team === hold.team; });
   if (!snake) return;
@@ -1013,6 +1015,8 @@ function paintAppleHold(frame, hold, snakes) {
   const { context, cell, palette } = frame;
   const radius = cell * 0.34;
   const centre = appleHoldCentre(frame, snake.points[0]);
+  paintOnFire(frame, grab, snake.points[0], centre);
+  if (!isAppleInRing(grab)) return;
   context.save();
   circle(context, centre.x, centre.y, radius, palette.surface);
   context.lineWidth = cell * 0.09;
@@ -1806,6 +1810,7 @@ export function paintBoard(context, memory, palette, now, calm) {
   const crashes = crashEffects(frame, memory, board);
   const results = boxResults(frame, memory, board);
   const scores = scoringEffects(frame, memory, board);
+  const grab = currentGrab(scores, board.appleHold);
   const snakes = board.snakes.map(function prepareCB(snake) {
     return prepareSnake(frame, memory, snake, progress, effects);
   });
@@ -1847,6 +1852,7 @@ export function paintBoard(context, memory, palette, now, calm) {
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
     paintApple(frame, apple, apple.kind === "hot", bornAt, bob);
   });
+  if (isAppleWaiting(grab)) paintApple(frame, grab, true);
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
   // Under the snakes, so a result never hides a head.
   paintBonusTags(frame, shown, board.apples);
@@ -1856,7 +1862,7 @@ export function paintBoard(context, memory, palette, now, calm) {
     const respawn = crashes.find(crash => crash.team === snake.team && !crash.endsRound);
     paintRespawnedSnake(frame, snake, respawn);
   });
-  paintAppleHold(frame, board.appleHold, shown);
+  paintAppleHold(frame, board.appleHold, shown, grab);
   paintSteering(frame, board, shown, effects, results);
   paintCooldowns(frame, memory, board, shown);
   paintFrozen(frame, memory, board, shown);

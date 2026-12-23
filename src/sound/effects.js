@@ -49,6 +49,11 @@ export const soundEffects = {
     soundEffects.point(output, time, pitch, team);
   },
 
+  // Hot apple grabbed (#669): the same two notes as any other apple.
+  grab(output, time, pitch, team) {
+    soundEffects.eat(output, time, pitch, team);
+  },
+
   // The arrows meet: one pitched strike with two short bursts of electrical noise.
   roundClash(output, time, pitch) {
     instruments.woodblock(output, time, noteFrequency("C5") * pitch, 0.59);
