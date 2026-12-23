@@ -134,6 +134,23 @@ The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for 
 
 On the TV vote screen, the last avatar in Still voting wiggles once. With reduced motion, the name and avatar stay visible and still. On the phone the card you picked takes your team's colour, and your chip says "You".
 
+### Between screens
+
+What you just looked at becomes part of the next screen, so nobody on the sofa loses track of what happened (#667). The big thing on the old screen grows, shrinks or slides into its place on the new one, and the rest fades. The TV and the phones change together, because both follow the same room.
+
+| Size | Time | What moves | Examples |
+|---|---|---|---|
+| Big | `--duration-screen` (500ms), `--ease-screen` | One or a few things go to their new place. The rest of the old screen fades out, then the rest of the new one fades in | The winning card's small board grows until it fills the TV. On the phone, the team tag grows into the snake's head |
+| Small | `--duration` (180ms), `--ease-out` | Only the part that changed. The page stays still | A vote, a filled seat, **I'm ready** |
+| Outside the match | `--duration` (180ms), `--ease-out` | The whole page fades | Home or the lobby, to and from Browse modes, Profile and keyboard practice |
+| None | At once | Nothing | Pause, reconnecting, lost the TV, room closed, errors, turning the phone and the browser's back button |
+
+- **The game never waits.** The room changes first and the picture follows. Timers, votes, Ready and steering keep their own time, and a tap works at once on the new screen.
+- **The countdown number is never covered.** It is on top from the first moment.
+- **Changes never queue.** If the next one comes early, the first one jumps to its end.
+- **A crash comes first.** Its effect plays to the end before the board leaves.
+- **Reduced motion** shows the new screen at once.
+
 ### Animated push mark
 
 Use `PushMark` from `src/views/pushMark.jsx` in the app wordmark and at round start. The SVG is decorative, and the two arrows and round-start traces use `--color-ink`. With reduced motion, the mark stays static.
