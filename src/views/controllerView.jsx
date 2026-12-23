@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ControllerActions } from "./controllerActions.jsx";
 import { ControllerHead } from "./controllerHead.jsx";
+import { ControllerMessage } from "./controllerMessage.jsx";
 import { Countdown } from "./countdown.jsx";
-import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
@@ -19,12 +19,12 @@ const previewButtons = [
 ];
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
-const seatRecovery = {
-  closed: { title: "Room closed", reason: "Your last room is no longer available." },
-  expired: { title: "Room expired", reason: "Ask the host for a new room code." },
-  removed: { title: "Seat no longer available", reason: "Your seat is no longer in this room." },
-  account: { title: "Different account", reason: "The remembered seat belongs to another account." },
-  retry: { title: "Couldn't restore your seat", reason: "Your seat is still saved in this tab. Check your connection and try again." },
+// What the phone says when a saved seat can't be used. "retry" has its own button, so it isn't here.
+const lostSeats = {
+  closed: { icon: "meeting_room", heading: "Room closed", text: "Your last room is no longer available." },
+  expired: { icon: "meeting_room", heading: "Room expired", text: "Ask the host for a new room code." },
+  removed: { icon: "meeting_room", heading: "Seat no longer available", text: "Your seat is no longer in this room." },
+  account: { icon: "meeting_room", heading: "Different account", text: "The saved seat belongs to another account." },
 };
 
 function readToken(name) {
@@ -89,6 +89,39 @@ function useControllerWakeLock(enabled) {
       releaseLock();
     };
   }, [enabled]);
+}
+
+// The phone has no seat in a room: it's being found, it's gone, or nobody has joined a room yet.
+function MissingSeat({ authChecked, seatRestore, roomCode, removedRoomCode, closedRoomCode, onRestoreSeat }) {
+  if (!authChecked) {
+    return <ControllerMessage icon="hourglass_top" heading="Checking sign-in…" text="Looking up your account." />;
+  }
+  if (seatRestore === "checking") {
+    return <ControllerMessage icon="hourglass_top" heading="Finding your seat…"
+      text={"Checking your place in " + (roomCode ? "room " + roomCode : "the room") + "."} />;
+  }
+  if (seatRestore === "retry") {
+    return (
+      <ControllerMessage icon="wifi_off" heading="Couldn't get your seat back"
+        text="It's still saved on this phone. Check your internet and try again."
+        button={<button className="button" type="button" onClick={onRestoreSeat}>Try again</button>}
+        link={<Link className="button button-text" to="/play/join">Join another room</Link>} />
+    );
+  }
+
+  let message = { icon: "sports_esports", heading: "Controller unavailable", text: "Join a room and pick a team first." };
+  let action = "Join a room";
+  if (lostSeats[seatRestore]) {
+    message = lostSeats[seatRestore];
+    action = "Join another room";
+  } else if (removedRoomCode) {
+    message = { icon: "meeting_room", heading: "Removed from room", text: "The host removed you from room " + removedRoomCode + "." };
+    action = "Join a room again";
+  } else if (closedRoomCode) {
+    message = { icon: "meeting_room", heading: "Room closed", text: "The host closed room " + closedRoomCode + "." };
+    action = "Join another room";
+  }
+  return <ControllerMessage {...message} button={<Link className="button" to="/play/join">{action}</Link>} />;
 }
 
 function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }) {
@@ -295,7 +328,7 @@ function switcherooStatus(cue) {
 export function ControllerView({
   onClear, onClearActions, onStick, onHoldDirection, onReleaseDirection, onAction, direction,
   roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
-  authChecked, seatRestore, onRestoreSeat,
+  authChecked, seatRestore, seatRestoreCode, onRestoreSeat, offline, nextMode, matchScore,
   live, seatingOpen, openSeats, roster, matchFormat, practicing, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus, rematch, onChooseRematch,
@@ -565,49 +598,30 @@ export function ControllerView({
     );
   }
 
-  if (unavailable) {
-    if (!authChecked || seatRestore === "checking") {
-      return (
-        <main className="controller controller-unavailable">
-          <RecoveryMessage as="h1" panel kind="loading"
-            title={authChecked ? "Restoring your seat…" : "Checking sign-in…"}
-            reason={authChecked ? "Checking your place in the room." : "Looking up your signed-in account."} />
-        </main>
-      );
-    }
+  function roomMessage(message) {
+    return roomController(
+      <ControllerMessage {...message}>{error && <StatusMessage kind="error">{error}</StatusMessage>}</ControllerMessage>,
+    );
+  }
 
-    let recovery = {
-      title: "Controller unavailable",
-      reason: "Join a room and pick a team first.",
-      kind: "empty",
-      action: "Join a room",
-    };
-    if (seatRecovery[seatRestore]) {
-      const retry = seatRestore === "retry";
-      recovery = { ...seatRecovery[seatRestore], kind: retry ? "error" : "empty", action: "Join another room" };
-    } else if (removedRoomCode) {
-      recovery = {
-        title: "Removed from room",
-        reason: "The host removed you from room " + removedRoomCode + ".",
-        kind: "empty",
-        action: "Join a room again",
-      };
-    } else if (closedRoomCode) {
-      recovery = {
-        title: "Room closed",
-        reason: "The host closed room " + closedRoomCode + ".",
-        kind: "empty",
-        action: "Join another room",
-      };
-    }
+  if (unavailable) {
     return (
-      <main ref={screen} className="controller controller-unavailable">
-        <RecoveryMessage as="h1" panel title={recovery.title} reason={recovery.reason} kind={recovery.kind}>
-          {seatRestore === "retry" && <button className="button" type="button" onClick={onRestoreSeat}>Try again</button>}
-          <Link className={seatRestore === "retry" ? "button button-text" : "button"} to="/play/join">{recovery.action}</Link>
-        </RecoveryMessage>
+      <main ref={screen} className="controller" aria-label="Push/Pull room controller">
+        <MissingSeat authChecked={authChecked} seatRestore={seatRestore} roomCode={seatRestoreCode}
+          removedRoomCode={removedRoomCode} closedRoomCode={closedRoomCode} onRestoreSeat={onRestoreSeat} />
       </main>
     );
+  }
+
+  if (live && offline) {
+    return roomMessage({ icon: "wifi_off", heading: "Reconnecting…", text: "Your seat is saved." });
+  }
+  if (live && hostAway) {
+    return roomMessage({ icon: "tv_off", heading: "Lost the TV",
+      text: "Stay here. Your seat is saved, and the match comes back when the TV does." });
+  }
+  if (live && !team && !seatingOpen) {
+    return roomMessage({ icon: "hourglass_top", heading: "Round in progress", text: "You can pick a side as soon as it ends." });
   }
 
   // A round from an older TV has no counts, and then there are no points to show.
@@ -628,13 +642,6 @@ export function ControllerView({
     );
   }
 
-  const entry = mode === "fallback" ? (
-    <>
-      <p role="status">For fullscreen on iPhone, open this page in Safari and choose Share → Add to Home Screen.</p>
-      <button className="button" type="button" onPointerDown={continueACB} onClick={continueACB}>Continue in browser</button>
-    </>
-  ) : <button className="button" type="button" onClick={enterACB}>Enter controller</button>;
-
   if (ballot) {
     return roomController(<ControllerBallot ballot={ballot} round={betweenRounds} voterId={voterId} team={team}
       reconnecting={reconnecting || hostAway} onVote={onVote} />);
@@ -647,60 +654,63 @@ export function ControllerView({
     );
   }
 
-  if (matchPaused && !connectionPaused) {
-    return roomController(
-      <section className="controller-ballot" aria-label="Match paused">
-        <h1>Match paused</h1>
-        <StatusMessage kind="waiting">Waiting for the host to resume on the TV.</StatusMessage>
-      </section>,
+  if (matchPaused) {
+    return roomMessage({ icon: "pause", heading: "Match paused",
+      text: "The host resumes it on the TV. Keep your phone sideways." });
+  }
+
+  if (!active) {
+    const home = <Link className="button button-text" to="/">Back to home</Link>;
+    return (
+      <main ref={screen} className="controller" aria-label="Push/Pull controller preview">
+        {mode === "fallback" ? (
+          <ControllerMessage icon="open_in_phone" heading="Fullscreen on iPhone"
+            text="In Safari, choose Share, then Add to Home Screen." link={home}
+            button={<button className="button" type="button" onPointerDown={continueACB} onClick={continueACB}>Continue in browser</button>} />
+        ) : (
+          <ControllerMessage icon="sports_esports" heading="Try the controller"
+            text="Test steering and the actions on this phone." link={home}
+            button={<button className="button" type="button" onClick={enterACB}>Open the controller</button>} />
+        )}
+      </main>
     );
   }
 
-  const roomStatus = error || (hostAway ? "TV disconnected. Stay here to reconnect." : reconnecting ? "Reconnecting…"
-    : voteStatus || switcherooStatus(switcherooCue) || (roundResumed ? "Ready to steer." : playingMode)
-      || (practicing ? "Practice steering" : null));
+  const roomStatus = error || voteStatus || switcherooStatus(switcherooCue)
+    || (roundResumed ? "Ready to steer." : playingMode) || (practicing ? "Practice steering" : null);
   const statusRole = error ? "alert" : "status";
   const go = countdown === "Go!";
+  let turnText = "The round is on!";
+  if (practicing || !live) turnText = "Then you can steer.";
+  if (countdown && !go) turnText = "Starts in " + countdown;
   const controls = (
     <>
-      <p className="controller-portrait">
-        <span className="icon" translate="no" aria-hidden="true">screen_rotation</span>
-        <span>Turn your phone sideways</span>
-        {roomStatus && <span className="controller-portrait-status" role={statusRole}>{roomStatus}</span>}
-        {roundPaused && countdown && <span className="controller-portrait-status numbers">Starts in {countdown}</span>}
-      </p>
-      {!active ? (
-        <div className="controller-landscape controller-setup">
-          <Link className="button button-text" to="/">Back to home</Link>
-          <h1>Controller preview</h1>
-          <p>{buttonSteering ? "Try the direction buttons and actions on this phone." : "Try the stick and buttons on this phone."}</p>
-          {entry}
-        </div>
-      ) : (
-        <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
-          <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad}
-            disabled={buttonSteering ? directionsDisabled : inputPaused}
-            buttonHandlers={buttonSteering ? {
-              onPointerDown: directionDownACB, onPointerUp: directionReleaseACB,
-              onPointerCancel: directionReleaseACB, onLostPointerCapture: directionReleaseACB,
-              onKeyDown: directionKeyDownACB, onKeyUp: directionKeyUpACB, onBlur: directionBlurACB,
-            } : undefined}
-            pointerHandlers={buttonSteering ? undefined : {
-              onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
-              onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
-            }}>
-            {!buttonSteering && roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-          </ControllerHead>
-          <ControllerActions buttons={buttons} heldActions={heldActions} feedback={shownFeedback}
-            disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} showEmpty={!practicing && !roundPaused}
-            countdown={go ? null : countdown}
-            handlers={{
-              onClick: actionClickACB, onPointerDown: actionDownACB, onPointerUp: actionReleaseACB,
-              onPointerCancel: actionReleaseACB, onLostPointerCapture: actionReleaseACB,
-              onKeyDown: actionKeyDownACB, onKeyUp: actionKeyUpACB, onBlur: actionBlurACB,
-            }} />
-        </div>
-      )}
+      <div className="controller-portrait">
+        <ControllerMessage icon="screen_rotation" heading="Turn your phone sideways" text={turnText} team={team ?? "a"} />
+      </div>
+      <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
+        <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad}
+          disabled={buttonSteering ? directionsDisabled : inputPaused}
+          buttonHandlers={buttonSteering ? {
+            onPointerDown: directionDownACB, onPointerUp: directionReleaseACB,
+            onPointerCancel: directionReleaseACB, onLostPointerCapture: directionReleaseACB,
+            onKeyDown: directionKeyDownACB, onKeyUp: directionKeyUpACB, onBlur: directionBlurACB,
+          } : undefined}
+          pointerHandlers={buttonSteering ? undefined : {
+            onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
+            onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
+          }}>
+          {!buttonSteering && roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
+        </ControllerHead>
+        <ControllerActions buttons={buttons} heldActions={heldActions} feedback={shownFeedback}
+          disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} showEmpty={!practicing && !roundPaused}
+          countdown={go ? null : countdown}
+          handlers={{
+            onClick: actionClickACB, onPointerDown: actionDownACB, onPointerUp: actionReleaseACB,
+            onPointerCancel: actionReleaseACB, onLostPointerCapture: actionReleaseACB,
+            onKeyDown: actionKeyDownACB, onKeyUp: actionKeyUpACB, onBlur: actionBlurACB,
+          }} />
+      </div>
     </>
   );
   const steeringStatus = buttonSteering && roomStatus && (

@@ -154,7 +154,7 @@ async function joinTeam(phone, baseUrl, invite, player, manual = false) {
 async function rotateController(phone, player) {
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.locator(".controller-room-identity").getByText(`Team ${player.team}`, { exact: true }).waitFor();
-  assert.equal(await phone.getByRole("button", { name: "Enter controller" }).count(), 0);
+  assert.equal(await phone.getByRole("button", { name: "Open the controller" }).count(), 0);
 }
 
 function rotateControllerWithSeatCB(phone, index) {
@@ -693,7 +693,7 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await settings.and(phone.locator(":checked")).waitFor();
   await phone.goto(new URL("/play/controller", profile).href);
   await phone.setViewportSize({ width: 844, height: 390 });
-  await phone.getByRole("button", { name: "Enter controller" }).tap();
+  await phone.getByRole("button", { name: "Open the controller" }).tap();
   await phone.getByRole("button", { name: "Continue in browser" }).tap();
 
   const pad = phone.getByRole("group", { name: "Direction buttons" });
@@ -2008,9 +2008,9 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
       socket.connectToServer();
     });
     await second.reload();
-    await second.getByRole("heading", { name: "Restoring your seat…" }).waitFor();
+    await second.getByRole("heading", { name: "Finding your seat…" }).waitFor();
     await capture(second, "seat-restoring");
-    await second.getByRole("heading", { name: "Couldn't restore your seat" }).waitFor();
+    await second.getByRole("heading", { name: "Couldn't get your seat back" }).waitFor();
     await capture(second, "seat-retry");
     assert.deepEqual(await remembered(second), entry);
     blocked = false;
@@ -2109,7 +2109,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
           await phone.getByRole("button", { name: "Team A", exact: true, pressed: true }).waitFor();
           await phone.context().setOffline(true);
           try {
-            await phone.getByText("Reconnecting… Your seat is saved.", { exact: true }).waitFor();
+            await phone.getByRole("heading", { name: "Reconnecting…" }).waitFor();
           } finally {
             await phone.context().setOffline(false);
           }

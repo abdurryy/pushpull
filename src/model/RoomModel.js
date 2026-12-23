@@ -127,6 +127,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     savedRoom: undefined,
     seatRestoreRequested: false,
     seatRestore: null,
+    seatRestoreCode: null,
 
     get user() { return appModel.user; },
 
@@ -970,6 +971,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
       const request = this.beginRequest();
       this.seatRestore = "checking";
+      this.seatRestoreCode = code;
       try {
         // A fresh tab starts disconnected while Firebase opens its first connection.
         if (!this.connected) await when(() => this.connected || this.requestId !== request, { timeout: 5000 });

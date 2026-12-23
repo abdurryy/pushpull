@@ -166,7 +166,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await portrait.setViewportSize({ width: 390, height: 844 });
       await second.context().setOffline(true);
       try {
-        await second.getByText("Reconnecting to the TV…", { exact: true }).waitFor();
+        await second.getByRole("heading", { name: "Reconnecting…" }).waitFor();
         await host.waitForFunction(uid => !window.roomModel.readyPlayerIds.includes(uid), secondUid);
       } finally {
         await second.context().setOffline(false);

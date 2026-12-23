@@ -85,7 +85,7 @@ async function checkProfile(phone) {
 
 async function checkController(phone, leftHanded, vibration) {
   await phone.setViewportSize(landscape);
-  await phone.getByRole("button", { name: "Enter controller" }).tap();
+  await phone.getByRole("button", { name: "Open the controller" }).tap();
   await phone.getByRole("button", { name: "Continue in browser" }).tap();
 
   const stick = phone.getByRole("group", { name: "Joystick: idle" });

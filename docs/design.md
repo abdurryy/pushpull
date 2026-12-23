@@ -397,7 +397,7 @@ Replay the round intro on `/components`. The Push/Pull arrows meet with a spark 
 
 ### Controller (phone, landscape)
 
-The Enter controller setup button uses click activation so a touch tap can grant the browser permission to enter fullscreen. During play, the four game actions start on pointerdown.
+The "Open the controller" button uses click activation so a touch tap can grant the browser permission to enter fullscreen. During play, the four game actions start on pointerdown.
 
 Players watch the TV, not their phone. In remote-control party games, on-screen buttons often feel dead: nothing moves, nothing buzzes, and you can't tell whether a press counted. These rules make every press feel like it landed:
 
