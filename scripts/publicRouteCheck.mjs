@@ -164,6 +164,7 @@ async function checkHomeAbilities(page, baseUrl) {
   const overview = dialog.getByRole("button", { name: /^Overview/, pressed: true });
   const hook = dialog.getByRole("button", { name: /^Hook/ });
   for (let index = 0; index < 7; index++) {
+    await dialog.getByText("Mode " + (index + 1) + " of 7").waitFor();
     const name = await dialog.getByRole("heading").innerText();
     const clips = dialog.getByRole("list", { name: "How to play " + name }).getByRole("button");
     assert.equal(await clips.count(), 3, name + " shows Overview and two abilities");

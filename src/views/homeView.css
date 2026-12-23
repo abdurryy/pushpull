@@ -211,6 +211,7 @@
   background: var(--color-surface);
   color: var(--color-ink);
   font-size: var(--tv-text);
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 
