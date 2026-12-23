@@ -289,6 +289,12 @@ async function check() {
   console.log("Room sync passed: access rules, reconnect, concurrent admission and team picks, seat reuse, team steering and closure.");
 }
 
+// The published ability snapshot with the team's first slot cooling down after a miss for this reason.
+function withMissedSlot(snapshot, team, reason) {
+  const slots = snapshot[team].map((slot, index) => index ? slot : { ...slot, state: "cooldown", cooldownProgress: 0.5, missReason: reason });
+  return { ...snapshot, [team]: slots };
+}
+
 async function checkRoundActions() {
   const host = client("round-tv", "round-tv", () => [DOUBLE_SNAKE, fixture.id]);
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("round-" + uid));
@@ -424,6 +430,16 @@ async function checkRoundActions() {
     await assert.rejects(set(ref(first.db, path + "/inputs/" + phones[1].session.user.uid + pressPath), forged));
     await assert.rejects(set(ref(first.db, path + "/roundActions"), game.actionSnapshot));
     await assert.rejects(set(ref(first.db, path + "/inputs/" + first.session.user.uid + pressPath), forged));
+
+    // The TV can save a missed Reach ("no-flag") for either team (#712). An unknown reason is still refused.
+    const actionsRef = ref(host.db, path + "/roundActions");
+    const published = (await get(actionsRef)).val();
+    for (const team of ["a", "b"]) {
+      await set(actionsRef, withMissedSlot(published, team, "no-flag"));
+      await assert.rejects(set(actionsRef, withMissedSlot(published, team, "no-such-reason")), /permission.denied/i);
+    }
+    await set(actionsRef, published);
+
     first.model.setStick("up");
     await eventually(() => host.model.steering[0] === "up");
 
