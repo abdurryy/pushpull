@@ -1,0 +1,263 @@
+/* View styles: the points of a round and of the score, as bars, as a small chart and in a modal (#680). */
+.score-dialog {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  max-width: var(--phone-max-width);
+  max-height: calc(100dvh - var(--space-6));
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  text-align: start;
+}
+
+.score-dialog::backdrop {
+  background: var(--color-ink);
+  opacity: 0.55;
+}
+
+.score-dialog-content {
+  padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right)) max(var(--space-5), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+}
+
+/* The cross stays in its corner while the rest scrolls. It takes no height, so the title starts beside it. */
+.score-dialog .score-dialog-close {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: var(--space-4);
+  display: flex;
+  width: var(--hit-min);
+  margin-block-end: calc(-1 * var(--hit-min));
+  margin-inline-start: auto;
+  padding: 0;
+  border-radius: var(--radius-round);
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+.score-dialog-close .icon { font-size: var(--text-title); }
+
+.score-dialog h2 {
+  margin: 0;
+  font: var(--weight-display) var(--text-large) / 1.35 var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.score-dialog p { margin: 0; }
+
+.round-points-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit-min);
+  padding-inline-end: calc(var(--hit-min) + var(--space-3));
+}
+
+.team-square {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space-6) + var(--space-2));
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  background: var(--color-team-a);
+  color: var(--color-team-a-ink);
+  font-weight: var(--weight-bold);
+}
+
+.team-square[data-team="b"] {
+  background: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
+
+.round-points-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space-3);
+}
+
+.score-dialog .round-points-total { margin-block: var(--space-5); }
+
+.round-points-total span strong { display: block; }
+
+.points-total {
+  font: var(--weight-display) calc(var(--text-hero) * 2) / 1.1 var(--font-display);
+}
+
+.points-list {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.points-amount {
+  flex: none;
+  color: var(--color-muted);
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+}
+
+.points-amount strong { color: var(--color-ink); }
+
+.points-reason { color: var(--color-muted); }
+
+.points-bar {
+  margin-block: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--color-sunken);
+}
+
+/* The bar is a snake: as long as the share of the points, and never shorter than its head. */
+.points-snake {
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: calc(var(--share) * 100%);
+  min-width: var(--space-5);
+  height: var(--space-5);
+  padding: var(--hairline) var(--space-1);
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+}
+
+.points-snake svg {
+  height: 100%;
+  fill: var(--color-surface);
+}
+
+.points-pupils { fill: var(--color-ink); }
+
+.points-chart {
+  --column: calc(var(--space-1) * 1.5);
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--column);
+  flex: none;
+  gap: calc(var(--space-1) * 0.75);
+  height: var(--space-5);
+}
+
+.points-chart span {
+  display: flex;
+  align-items: flex-end;
+  border-radius: calc(var(--column) / 2);
+  background: var(--chart-track, var(--color-board-dot));
+}
+
+.points-chart span::after {
+  content: "";
+  width: 100%;
+  height: calc(var(--share) * 100%);
+  min-height: calc(var(--column) / 2);  /* no points still leaves a thin line, as in the design */
+  border-radius: inherit;
+  background: var(--color-ink);
+}
+
+.score-help-link {
+  margin-block-start: var(--space-4);
+  font-weight: var(--weight-regular);
+}
+
+.score-dialog .score-help-title { padding-inline-end: calc(var(--hit-min) + var(--space-3)); }
+
+/* Without a score the text comes right after the title, and has to start below the cross. */
+.score-help-title[data-alone="true"] {
+  min-height: calc(var(--hit-min) + var(--space-2));
+  align-content: center;
+}
+
+.score-help-total {
+  font-size: calc(var(--text-hero) * 3);
+  line-height: 1.1;
+}
+
+.score-dialog .score-help-heading {
+  margin: var(--space-6) 0 var(--space-3);
+  font: var(--weight-display) var(--text-large) / 1.35 var(--font-display);
+}
+
+/* The dark row reaches a little outside the text, so its words stay in line with the others. */
+.title-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.title-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+}
+
+.title-list li[data-own="true"] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.title-list p { display: grid; }
+
+.title-face {
+  --snake-disc: var(--color-sunken);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--hit-min);
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+}
+
+.title-face[data-empty="true"] { border: var(--border) dashed var(--color-board-dot); }
+
+/* On the phone after a round: the chart, the points and the way into the modal on one line. */
+.points-card {
+  --chart-track: var(--color-sunken);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: start;
+}
+
+.points-card > .points-chart { height: var(--space-6); }
+
+.points-card > p {
+  display: grid;
+  margin: 0;
+}
+
+.points-card > p strong { font-size: var(--text-large); }
+
+/* On a laptop and on a phone held sideways the modal is in the middle. */
+@media (min-width: 40rem), (orientation: landscape) {
+  .score-dialog {
+    margin: auto;
+    border-radius: var(--radius);
+  }
+
+  .score-dialog-content { padding: var(--space-5); }
+  .score-dialog .score-dialog-close { inset-block-start: var(--space-5); }
+}

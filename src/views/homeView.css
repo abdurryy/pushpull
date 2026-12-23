@@ -130,6 +130,13 @@
   background: transparent;
 }
 
+/* The player's face keeps its white button, so it is easy to find on the board. */
+.home-header .button.face-button {
+  max-width: min(3 * var(--space-8), 36vw);
+  padding-inline-end: var(--space-3);
+  background: var(--color-surface);
+}
+
 .home-header .icon {
   display: none;
 }

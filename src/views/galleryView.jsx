@@ -18,6 +18,8 @@ import { SeriesRace } from "./seriesRace.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
+import { GalleryPoints } from "./galleryPoints.jsx";
+import { GallerySnakes } from "./gallerySnakes.jsx";
 import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -942,6 +944,9 @@ export function GalleryView(props) {
 
   const phoneSamples = (
     <>
+      <GallerySnakes {...props.ownSnakes} />
+      <GalleryPoints {...props.points} />
+
       <section className="gallery-section" aria-labelledby="gallery-buttons">
         <h3 id="gallery-buttons">Buttons</h3>
         <p className="gallery-note">One primary button per screen. A disabled button has its reason next to it, and a waiting button says what it is doing.</p>

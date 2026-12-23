@@ -1,4 +1,5 @@
 // Root component: navigation. Maps each route to its presenter. Plain paths (/tv) work because Firebase Hosting serves index.html for every route.
+import { useEffect } from "react";
 import { createBrowserRouter, Navigate, Outlet, replace, RouterProvider, useLocation, useSearchParams } from "react-router-dom";
 import { reaction } from "mobx";
 import { observer } from "mobx-react-lite";
@@ -12,6 +13,7 @@ import { DemoPresenter } from "./presenters/demoPresenter.jsx";
 import { ControllerPresenter } from "./presenters/controllerPresenter.jsx";
 import { GalleryPresenter } from "./presenters/galleryPresenter.jsx";
 import { ProfilePresenter } from "./presenters/profilePresenter.jsx";
+import { SnakeMakerPresenter } from "./presenters/snakeMakerPresenter.jsx";
 import { NotificationPresenter } from "./presenters/notificationPresenter.jsx";
 import { NotFoundView } from "./views/notFoundView.jsx";
 import { TestSuitePresenter } from "./presenters/testSuitePresenter.jsx";
@@ -59,7 +61,19 @@ function AppLayout({ model }) {
 const JoinRoute = observer(function JoinRoute({ app, room }) {
   if (room.joined) return <Navigate to="/play/room-controller" replace />;
   if (app.authChecked && !app.user) return <LoginPresenter model={app} roomCode={room.codeInput} />;
+  // The code from an invite link stays in the room model while the player makes a snake (#679).
+  if (app.needsSnake) return <SnakeMakerPresenter model={app} />;
   return <JoinPresenter app={app} room={room} />;
+});
+
+// The snake maker opens on top of the profile, and a player without a snake makes one first (#679). Someone who
+// is already in a room is never stopped. Leaving the page closes the maker.
+const ProfileRoute = observer(function ProfileRoute({ app, room }) {
+  // The join screen says where its link comes from, so the way back leads there.
+  const { state } = useLocation();
+  useEffect(function closeOnLeaveACB() { return app.closeSnakeMaker; }, [app]);
+  if (app.snakeMakerOpen || (app.needsSnake && !room.joined)) return <SnakeMakerPresenter model={app} />;
+  return <ProfilePresenter model={app} fromJoin={state?.from === "join"} />;
 });
 
 // The keyboard board plays Double Snake, or another mode named in the URL: /demo?mode=orchard-sprint (#83).
@@ -109,7 +123,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const redirectScreen = <></>;
   const routes = [
     { path: "/", element: <HomePresenter model={model} /> },
-    { path: "/profile", element: <ProfilePresenter model={model} /> },
+    { path: "/profile", element: <ProfileRoute app={model} room={roomModel} /> },
     { path: "/demo", element: <DemoRoute model={model} /> },
     { path: "/room", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
     // The host signs in on the lobby's own card (#632), so the old host sign-in addresses open the lobby.
