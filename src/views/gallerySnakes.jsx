@@ -73,7 +73,7 @@ export function GallerySnakes({ parts, colors, patterns, samples }) {
       <p className="gallery-note">FaceButton opens the player's profile, and the snake maker from there. A long name is cut short.</p>
       <div className="gallery-row">
         <FaceButton name={samples[0].name} snake={samples[0].snake} to="/profile" label={samples[0].name + ", your profile"} />
-        <FaceButton name="Maximiliana Oxenstierna af Södermöre och Wasa" snake={samples[3].snake} icon="edit" label="Maximiliana, change your name and snake" />
+        <FaceButton name="Maximiliana Oxenstierna af Södermöre och Wasa" snake={samples[3].snake} to="/profile" icon="edit" label="Maximiliana, change your name and snake" />
       </div>
       <div className="gallery-row" role="group" aria-label="Snake colour">{choiceButtons(colors, color, colorClickACB)}</div>
       <div className="gallery-row" role="group" aria-label="Snake pattern">{choiceButtons(patterns, pattern, patternClickACB)}</div>
