@@ -37,12 +37,15 @@ function TeamSide({ team, score, slots, status }) {
 }
 
 // status holds one line per team for what a mode counts or changes. It hangs under the bar, so the bar never resizes.
-export function TvScoreboard({ score, slots, status, title, seconds, warning }) {
+export function TvScoreboard({ score, slots, status, title, weather, seconds, warning }) {
   return (
     <div className="tv-scoreboard">
       <TeamSide team="a" score={score.a} slots={slots.a} status={status.a} />
       <div className={"tv-scoreboard-clock" + (warning ? " tv-scoreboard-warning" : "")}>
-        <span className="tv-scoreboard-round">{title}</span>
+        <div className="tv-scoreboard-caption">
+          <span className="tv-scoreboard-round">{title}</span>
+          {weather && <span className="tv-scoreboard-weather">{weather}</span>}
+        </div>
         {seconds !== null && (
           <span key={warning ? seconds : "calm"} className="tv-scoreboard-timer numbers" role="timer">{formatTime(seconds)}</span>
         )}

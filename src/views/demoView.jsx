@@ -307,6 +307,7 @@ export function DemoView(props) {
               effects={props.events}
               inputs={playing ? props.inputs : {}}
               weather={playing ? weather : null}
+              weatherCues={playing ? props.weatherCues : null}
               safeArea={round?.safeArea}
               nextSafeArea={round?.wallWarning?.area}
               tickMs={props.tickMs}

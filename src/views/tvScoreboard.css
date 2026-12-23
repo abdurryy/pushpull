@@ -103,6 +103,13 @@
 
 .tv-scoreboard .score-cell-number { font-size: var(--tv-title); }
 
+.tv-scoreboard-caption {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .tv-scoreboard-clock {
   display: grid;
   align-content: center;
