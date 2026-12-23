@@ -71,7 +71,7 @@ export function JoinView(props) {
         {props.user && <span className="join-name">{props.user.name}</span>}
       </header>
       <div className="join-content">{renderContent()}</div>
-      {props.saveStatus === "error" && (
+      {props.profileStatus === "loaded" && props.saveStatus === "error" && (
         <StatusMessage kind="error" onRetry={props.onRetryProfile}>
           Couldn't save your changes. Check your connection.
         </StatusMessage>

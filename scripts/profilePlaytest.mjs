@@ -41,8 +41,9 @@ async function profileSaved(phone) {
   await phone.waitForFunction(function savedACB() { return window.myModel.profileSaveStatus === "saved"; });
 }
 
+// The player's face at the top of the profile opens the maker, without scrolling.
 function openSnakeMaker(phone) {
-  return phone.getByRole("button", { name: "Change your snake" }).click();
+  return phone.getByRole("button", { name: /, change your name and snake$/ }).click();
 }
 
 async function saveName(phone, name) {
@@ -221,7 +222,7 @@ async function checkAccountSwitch(browser, url) {
   assert.equal(await firstName.inputValue(), "Bo");
   await useFirstSnake(phone);
   assert.equal(await leftHanded.isChecked(), false);
-  await phone.getByText("No games yet. Join a room to play your first one.").waitFor();
+  await phone.getByText("No games yet. Your first one shows up here.").waitFor();
   await signOut.tap();
 
   await signIn(phone, adaEmail);
@@ -246,9 +247,14 @@ async function checkSaveNotification(browser, url, captures) {
   await useFirstSnake(phone);
   await pill.waitFor({ state: "detached", timeout: 5000 });
   await leftHanded.waitFor();
-  await phone.getByText("No games yet. Join a room to play your first one.").waitFor();
+  await phone.getByText("No games yet. Your first one shows up here.").waitFor();
   assert.equal(await pill.count(), 0);
-  const before = await hint.boundingBox();
+  // Measured inside the card, because the page scrolls down to the settings.
+  const controller = phone.getByRole("region", { name: "Controller" });
+  async function hintPosition() {
+    return (await hint.boundingBox()).y - (await controller.boundingBox()).y;
+  }
+  const before = await hintPosition();
 
   await phone.evaluate(function countPillsACB() {
     window.pillsAdded = 0;
@@ -262,7 +268,7 @@ async function checkSaveNotification(browser, url, captures) {
   }
   await phone.getByRole("checkbox", { name: "Use direction buttons" }).click();
   await saved.waitFor();
-  assert.deepEqual(await hint.boundingBox(), before, "The settings moved during a save");
+  assert.equal(await hintPosition(), before, "The settings moved during a save");
   await phone.waitForTimeout(300);
   await phone.screenshot({ path: join(captures, "profile-notification.png") });
   assert.equal(await phone.evaluate(function pillsAddedACB() { return window.pillsAdded; }), 1);
@@ -352,14 +358,14 @@ async function checkLeaderboard(browser, url, captures) {
     }, wins);
   }
   for (const [phone, name] of players) {
-    const leaderboard = phone.getByRole("region", { name: "Global leaderboard" });
+    const leaderboard = phone.getByRole("region", { name: "Leaderboard" });
     const racers = leaderboard.getByRole("listitem").filter({ hasText: /Ada Racer|Bo Racer/ });
     await leaderboard.getByText(name + " (you)", { exact: true }).waitFor();
     await leaderboard.getByText(name === "Ada Racer" ? "Bo Racer" : "Ada Racer", { exact: true }).waitFor();
-    assert.match(await racers.first().innerText(), /Ada Racer[\s\S]+2 wins/);
-    assert.match(await racers.last().innerText(), /Bo Racer[\s\S]+1 win/);
+    assert.match(await racers.first().innerText(), /Ada Racer[\s\S]+2\s+wins/);
+    assert.match(await racers.last().innerText(), /Bo Racer[\s\S]+1\s+win/);
   }
-  const leaderboard = first.getByRole("region", { name: "Global leaderboard" });
+  const leaderboard = first.getByRole("region", { name: "Leaderboard" });
   await leaderboard.screenshot({ path: join(captures, "profile-leaderboard.png") });
 }
 

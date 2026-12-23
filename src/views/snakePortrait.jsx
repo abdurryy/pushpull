@@ -1,5 +1,6 @@
 // View component: draws a player's own snake from its parts (#679). Its size follows the parent.
-// shape="face" is the round picture: the head on a disc, with the hat sticking out on top.
+// shape="head" is the head without anything around the neck. shape="face" is the same head on a round disc, with
+// the hat sticking out on top.
 import { useId } from "react";
 import { EXTRA_ART, EYE_ART, HAT_ART, MOUTH_ART, PATTERN_ART, SKIN_ART } from "./snakeArt.jsx";
 import "./snakePortrait.css";
@@ -19,8 +20,9 @@ const LIGHT_COLORS = ["pink", "yellow", "white"];
 
 // The body goes on far below the picture, so every crop ends in body.
 const BODY = "M16 600V74A34 34 0 0 1 84 74V600Z";
-const FULL_VIEW = "-10 -10 120 146";
-const FACE_VIEW = "2.5 16 95 95";
+const VIEWS = { full: "-10 -10 120 146", head: "-10 -10 120 120", face: "2.5 16 95 95" };
+// These sit below the face, so only the full picture has room for them.
+const NECK_EXTRAS = ["bowtie", "scarf", "chain", "tie", "bell", "flowers"];
 
 // The part once in its plain colour, then once more with the pattern on top.
 function SnakePart({ art, choice }) {
@@ -65,9 +67,10 @@ export function SnakePortrait({ snake, shape = "full", body = "var(--color-board
   const clipId = useId();
   const face = shape === "face";
   const { hat, eyes, mouth, skin, extra } = snake;
+  const showExtra = shape === "full" || !NECK_EXTRAS.includes(extra?.id);
 
   return (
-    <svg className={"snake-portrait snake-portrait-" + shape} viewBox={viewBox ?? (face ? FACE_VIEW : FULL_VIEW)}
+    <svg className={"snake-portrait snake-portrait-" + shape} viewBox={viewBox ?? VIEWS[shape]}
       preserveAspectRatio="xMidYMin slice" style={{ "--snake-body": body }}
       role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       {face && (
@@ -82,7 +85,7 @@ export function SnakePortrait({ snake, shape = "full", body = "var(--color-board
         {/* The headband goes under the hat, and everything else sits in front of the face. */}
         <SnakePart art={MOUTH_ART[mouth?.id]} choice={mouth} />
         <SnakePart art={EYE_ART[eyes?.id]} choice={eyes} />
-        <SnakePart art={EXTRA_ART[extra?.id]} choice={extra} />
+        {showExtra && <SnakePart art={EXTRA_ART[extra?.id]} choice={extra} />}
         <SnakePart art={HAT_ART[hat?.id]} choice={hat} />
       </g>
     </svg>

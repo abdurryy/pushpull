@@ -35,7 +35,8 @@
 
 .welcome-unknown {
   fill: var(--color-ink);
-  font: var(--weight-display) 23px var(--font-display);
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
 }
 
 .welcome-unknown .welcome-hat {

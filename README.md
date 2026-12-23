@@ -157,7 +157,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
-│   │   ├── accountAvatar.jsx     # account photo or initial next to the player's name
+│   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
 │   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
 │   │   ├── recoveryMessage.jsx/.css  # explains a recovery state and its next action
 │   │   ├── luckyBoxNotice.jsx/.css   # shows a Lucky Box pickup and its outcome

@@ -103,6 +103,29 @@ export const model = {
     this.leaderboard = rows;
   },
 
+  // Where the player stands: { place, score, rival }. The place is null outside the top ten, and the score is null
+  // before the first game. The rival is the player right above, or right below for number one, with the gap in score.
+  // The whole answer is null while the leaderboard or the player's own games aren't there to answer from.
+  get ownRank() {
+    const uid = this.user?.uid;
+    const index = this.leaderboard.findIndex(function isOwnRowCB(row) { return row.id === uid; });
+    const onBoard = index !== -1;
+    const gamesKnown = this.matchHistoryStatus === "loaded" || this.matchHistoryStatus === "unsaved";
+    if (this.leaderboardStatus !== "loaded" || (!onBoard && !gamesKnown)) return null;
+    if (!onBoard && !this.matchHistory.length) return { place: null, score: null, rival: null };
+
+    const place = onBoard ? index + 1 : null;
+    const score = onBoard ? this.leaderboard[index].wins : this.matchStats.wins;
+    const above = onBoard ? index - 1 : this.leaderboard.length - 1;
+    const rivalIndex = place === 1 ? 1 : above;
+    const rival = this.leaderboard[rivalIndex];
+    return {
+      place,
+      score,
+      rival: rival ? { displayName: rival.displayName, place: rivalIndex + 1, gap: Math.abs(rival.wins - score) } : null,
+    };
+  },
+
   receiveProfile(savedProfile) {
     if (!this.user) return;
     this.hadSavedProfile = Boolean(savedProfile);

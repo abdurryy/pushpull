@@ -69,9 +69,11 @@ const JoinRoute = observer(function JoinRoute({ app, room }) {
 // The snake maker opens on top of the profile, and a player without a snake makes one first (#679). Someone who
 // is already in a room is never stopped. Leaving the page closes the maker.
 const ProfileRoute = observer(function ProfileRoute({ app, room }) {
+  // The join screen says where its link comes from, so the way back leads there.
+  const { state } = useLocation();
   useEffect(function closeOnLeaveACB() { return app.closeSnakeMaker; }, [app]);
   if (app.snakeMakerOpen || (app.needsSnake && !room.joined)) return <SnakeMakerPresenter model={app} />;
-  return <ProfilePresenter model={app} />;
+  return <ProfilePresenter model={app} fromJoin={state?.from === "join"} />;
 });
 
 // The keyboard board plays Double Snake, or another mode named in the URL: /demo?mode=orchard-sprint (#83).

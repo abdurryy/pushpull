@@ -1,18 +1,23 @@
-// View: shows the account, the player's last game, stats and earlier games, and lets them edit their settings.
+// View: the leaderboard as one long snake, the player's place on it, their games, their controller settings and signing out.
 import { Link } from "react-router-dom";
-import { AccountAvatar } from "./accountAvatar.jsx";
+import { FaceButton } from "./faceButton.jsx";
 import { LoginView } from "./loginView.jsx";
+import { rankDetail, rankTitle } from "./rankCopy.js";
 import { SlowSaveStatus } from "./slowSaveStatus.jsx";
+import { PaleSnake, SnakeFollower, SnakeLeaderboard } from "./snakeLeaderboard.jsx";
+import { SnakePortrait } from "./snakePortrait.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
-import "./loginView.css";
+import "./boardBackdrop.css";
 import "./profileView.css";
 
 const RESULT_LABELS = { win: "Won", loss: "Lost", tie: "Tied" };
-const LAST_RESULT_LABELS = { win: "You won", loss: "You lost", tie: "You tied" };
+const DIZZY_SNAKE = { eyes: { id: "dizzy", color: "ink" }, mouth: { id: "grumpy", color: "ink" } };
 
 export function ProfileView(props) {
   // "unsaved" still has every game on screen, only the newest one isn't in Firebase yet.
   const historyLoaded = props.games.status === "loaded" || props.games.status === "unsaved";
+  const profileLoaded = props.profile.loadStatus === "loaded";
+  const displayName = props.profile.displayName || props.user?.name?.trim() || "Google player";
 
   function handednessChangeACB(event) {
     props.onChangeHandedness(event.currentTarget.checked);
@@ -26,6 +31,66 @@ export function ProfileView(props) {
     props.onChangeSteeringStyle(event.currentTarget.checked ? "buttons" : "drag");
   }
 
+  function renderHeading() {
+    const { status, rows } = props.leaderboard;
+    if (status !== "loaded") return "Leaderboard";
+    if (!rows.length) return "The snake needs a head";
+    if (rows[0].id === props.user.uid) return "You're the head of the snake";
+    return <><span className="profile-head-name">{rows[0].displayName}</span> is the head of the snake</>;
+  }
+
+  function renderLeaderboard() {
+    const { status, rows, ownRank } = props.leaderboard;
+    if (status === "error") {
+      return (
+        <div className="profile-leaderboard-error">
+          <div className="profile-dizzy"><SnakePortrait snake={DIZZY_SNAKE} viewBox="16 40 68 74" /></div>
+          <StatusMessage kind="error" onRetry={props.onRetryLeaderboard}>Couldn't load the leaderboard.</StatusMessage>
+        </div>
+      );
+    }
+    if (status !== "loaded" || !rows.length) {
+      return (
+        <>
+          <div className="profile-intro">
+            {status === "loaded" ? <p>Nobody has won yet. Be the first.</p> : <p role="status">Loading the leaderboard…</p>}
+          </div>
+          <PaleSnake />
+        </>
+      );
+    }
+    return (
+      <>
+        <div className="profile-intro"><p>The most wins of everyone.</p></div>
+        <SnakeLeaderboard rows={rows} ownId={props.user.uid} />
+        {ownRank && !ownRank.place && (
+          <SnakeFollower name={displayName} snake={props.profile.snake} score={ownRank.score ?? "No games yet"} />
+        )}
+      </>
+    );
+  }
+
+  // Without a place to show, the way to a room is still here.
+  function renderPanel() {
+    const { ownRank } = props.leaderboard;
+    if (!ownRank) return <Link className="button" to="/play/join">Join a room</Link>;
+    return (
+      <section className="profile-panel" aria-labelledby="profile-rank">
+        <div className="profile-rank">
+          <div>
+            <h2 id="profile-rank">{rankTitle(ownRank)}</h2>
+            <p>{rankDetail(ownRank)}</p>
+          </div>
+          <div className="profile-snake"><SnakePortrait snake={props.profile.snake} viewBox="-10 -10 120 143" /></div>
+        </div>
+        <Link className="button" to="/play/join">Join a room</Link>
+        <button className="button profile-change" type="button" onClick={props.onChangeSnake} disabled={!profileLoaded}>
+          Change your snake
+        </button>
+      </section>
+    );
+  }
+
   function renderStat(label, value) {
     return (
       <div className="profile-stat">
@@ -35,206 +100,119 @@ export function ProfileView(props) {
     );
   }
 
-  function describeGame(game) {
-    const date = new Date(game.finishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    const apples = game.teamApples + (game.teamApples === 1 ? " apple" : " apples");
-    return "Team " + game.team.toUpperCase() + ", " + apples + ", " + date;
-  }
-
-  function renderLastGame(game) {
-    return (
-      <div className="profile-last-game">
-        <p className="profile-last-result">{LAST_RESULT_LABELS[game.result]}</p>
-        <p className="profile-game-mode">{game.modeLabel}</p>
-        <p className="login-hint">{describeGame(game)}</p>
-      </div>
-    );
-  }
-
   function renderGameCB(game) {
+    // The no-break space keeps "23 Dec" together on a narrow phone.
+    const date = new Date(game.finishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace(" ", "\u00a0");
+    const apples = game.teamApples + (game.teamApples === 1 ? " apple" : " apples");
+    const team = game.team.toUpperCase();
     return (
       <li className="profile-game" key={game.id}>
+        <span className="profile-game-team" data-team={game.team} aria-hidden="true">{team}</span>
         <div>
           <p className="profile-game-mode">{game.modeLabel}</p>
-          <p className="login-hint">{describeGame(game)}</p>
+          <p className="profile-hint">{"Team " + team + ", " + apples + ", " + date}</p>
         </div>
         <p className="profile-game-result">{RESULT_LABELS[game.result]}</p>
       </li>
     );
   }
 
-  function renderLatest() {
-    const { status, lastGame } = props.games;
+  function renderGames() {
+    const { status, stats, recent } = props.games;
     if (status === "error") {
       return <StatusMessage kind="error" onRetry={props.onRetryHistory}>Couldn't load your games.</StatusMessage>;
     }
-    if (!historyLoaded) {
-      return <StatusMessage>Loading your games…</StatusMessage>;
-    }
-    if (!lastGame) {
-      return (
-        <>
-          <p className="login-hint">No games yet. Join a room to play your first one.</p>
-          <Link className="button button-secondary" to="/play/join">Join a room</Link>
-        </>
-      );
-    }
+    if (!historyLoaded) return <StatusMessage>Loading your games…</StatusMessage>;
+    if (!recent.length) return <p>No games yet. Your first one shows up here.</p>;
     return (
       <>
-        {renderLastGame(lastGame)}
-        {status === "unsaved" && (
-          <StatusMessage kind="error" onRetry={props.onRetryHistory}>Couldn't save your latest game.</StatusMessage>
-        )}
-      </>
-    );
-  }
-
-  // Only shown once there is a game. Loading, empty and error are told in the "Last game" card.
-  function renderHistory() {
-    const { stats, earlierGames } = props.games;
-    return (
-      <section className="login-card" aria-labelledby="profile-history-heading">
-        <h2 className="profile-heading" id="profile-history-heading">All your games</h2>
         <dl className="profile-stats">
           {renderStat("Wins", stats.wins)}
           {renderStat("Apples", stats.apples)}
           {renderStat("Cancels", stats.cancels)}
         </dl>
-        <p className="login-hint">A cancel is when you and your teammate steer apart and stop your snake.</p>
-        {earlierGames.length > 0 && (
-          <>
-            <h3 className="profile-heading">Earlier games</h3>
-            <ul className="profile-games">{earlierGames.map(renderGameCB)}</ul>
-          </>
+        <ul className="profile-games">{recent.map(renderGameCB)}</ul>
+        {status === "unsaved" && (
+          <StatusMessage kind="error" onRetry={props.onRetryHistory}>Couldn't save your latest game.</StatusMessage>
         )}
-      </section>
+        <p className="profile-hint">A cancel is when you and your teammate steer apart and stop your snake.</p>
+      </>
     );
-  }
-
-  function renderLeaderboard() {
-    const { status, rows } = props.leaderboard;
-    if (status === "error") {
-      return <StatusMessage kind="error" onRetry={props.onRetryLeaderboard}>Couldn't load the leaderboard.</StatusMessage>;
-    }
-    if (status !== "loaded") return <StatusMessage>Loading the leaderboard…</StatusMessage>;
-    if (!rows.length) return <StatusMessage kind="empty">No ranked players yet.</StatusMessage>;
-    return (
-      <ol className="profile-leaderboard">
-        {rows.map(function playerCB(player) {
-          return (
-            <li key={player.id}>
-              <div className="profile-game">
-                <span className="profile-leaderboard-name">
-                  {player.displayName}{player.id === props.user.uid && <strong> (you)</strong>}
-                </span>
-                <span className="profile-game-result">{player.wins} {player.wins === 1 ? "win" : "wins"}</span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    );
-  }
-
-  // The hint stays put while a save starts and finishes. "Profile saved." shows in the notification pill.
-  function renderSaveStatus() {
-    if (props.profile.saveStatus === "error") {
-      return (
-        <StatusMessage kind="error" onRetry={props.onRetryProfile}>
-          Couldn't save your changes. Check your connection.
-        </StatusMessage>
-      );
-    }
-    return <p className="login-hint">These save as you change them.</p>;
   }
 
   function renderSettings() {
-    const { loadStatus } = props.profile;
     const { leftHanded, vibration, steeringStyle } = props.settings;
-    if (loadStatus === "error") {
+    if (props.profile.loadStatus === "error") {
       return <StatusMessage kind="error" onRetry={props.onRetryProfile}>Couldn't load your profile.</StatusMessage>;
     }
-    if (loadStatus !== "loaded") {
-      return <StatusMessage>Loading your profile…</StatusMessage>;
-    }
+    if (!profileLoaded) return <StatusMessage>Loading your profile…</StatusMessage>;
     return (
       <>
         <fieldset className="profile-settings">
           <legend className="visually-hidden">Controller settings</legend>
           <label>
-            <input type="checkbox" checked={steeringStyle === "buttons"} onChange={steeringStyleChangedACB} />
             Use direction buttons
+            <input type="checkbox" checked={steeringStyle === "buttons"} onChange={steeringStyleChangedACB} />
           </label>
           <label>
-            <input type="checkbox" checked={leftHanded} onChange={handednessChangeACB} />
             Left-handed layout
+            <input type="checkbox" checked={leftHanded} onChange={handednessChangeACB} />
           </label>
           <label>
-            <input type="checkbox" checked={vibration} onChange={vibrationChangeACB} />
             Controller vibration
+            <input type="checkbox" checked={vibration} onChange={vibrationChangeACB} />
           </label>
         </fieldset>
-        {renderSaveStatus()}
-        <Link className="button button-text profile-try-link" to="/play/controller">Try the controller</Link>
+        <p className="profile-hint">These save as you change them.</p>
+        <Link className="button button-text" to="/play/controller">Try the controller</Link>
       </>
-    );
-  }
-
-  function renderContent() {
-    if (!props.authChecked) {
-      return <StatusMessage>Checking your account…</StatusMessage>;
-    }
-
-    const { displayName, avatar, loadStatus } = props.profile;
-    const name = displayName || props.user.name?.trim() || "Google player";
-    const photoUrl = loadStatus === "loaded" ? avatar : props.user.photoUrl;
-    const pending = props.status === "loading";
-    // The key starts the page over for another account, so a half-typed name never carries over.
-    return (
-      <div className="profile-content" key={props.user.uid}>
-        <div className="login-user">
-          <AccountAvatar name={name} photoUrl={photoUrl} />
-          <div>
-            <p className="profile-name">{name}</p>
-            <p className="login-hint">Signed in with Google</p>
-          </div>
-        </div>
-        {loadStatus === "loaded" && (
-          <button className="button" type="button" onClick={props.onChangeSnake}>Change your snake</button>
-        )}
-        <section className="login-card" aria-labelledby="profile-games-heading">
-          <h2 className="profile-heading" id="profile-games-heading">Last game</h2>
-          {renderLatest()}
-        </section>
-        <section className="login-card" aria-labelledby="profile-settings-heading">
-          <div className="profile-game">
-            <h2 className="profile-heading" id="profile-settings-heading">Settings</h2>
-            {props.profile.saveStatus === "saving" && <SlowSaveStatus />}
-          </div>
-          {renderSettings()}
-        </section>
-        {historyLoaded && props.games.lastGame && renderHistory()}
-        <section className="login-card" aria-labelledby="profile-leaderboard-heading">
-          <h2 className="profile-heading" id="profile-leaderboard-heading">Global leaderboard</h2>
-          {renderLeaderboard()}
-        </section>
-        <button className="button button-secondary" type="button" onClick={props.onSignOut} disabled={pending} aria-busy={pending}>
-          {pending ? "Signing out…" : "Sign out"}
-        </button>
-        {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
-      </div>
     );
   }
 
   if (props.authChecked && !props.user) {
     return <LoginView forProfile status={props.status} error={props.error} onSignIn={props.onSignIn} />;
   }
+  if (!props.authChecked) {
+    return <main className="profile board-backdrop"><StatusMessage>Checking your account…</StatusMessage></main>;
+  }
 
+  const signingOut = props.status === "loading";
   return (
-    <main className="login">
-      <Link className="login-home-link" to="/">Back to home</Link>
-      <h1 className="profile-title">Your profile</h1>
-      {renderContent()}
+    <main className="profile board-backdrop">
+      <header className="profile-header">
+        <Link className="button button-text" to={props.fromJoin ? "/play/join" : "/"}>
+          {props.fromJoin ? "Back to join" : "Back to home"}
+        </Link>
+        <FaceButton name={displayName} snake={props.profile.snake} icon="edit" label={displayName + ", change your name and snake"}
+          disabled={!profileLoaded} onClick={props.onChangeSnake} />
+      </header>
+      {/* It stays at the top of the screen, because a change can come from the snake maker or from the settings. */}
+      {profileLoaded && props.profile.saveStatus === "error" && (
+        <div className="profile-save-error">
+          <StatusMessage kind="error" onRetry={props.onRetryProfile}>Couldn't save your changes. Check your connection.</StatusMessage>
+        </div>
+      )}
+      <h1>{renderHeading()}</h1>
+      <section className="profile-leaderboard" aria-label="Leaderboard">{renderLeaderboard()}</section>
+      <div className="profile-side">
+        {renderPanel()}
+        <section className="profile-card" aria-labelledby="profile-games">
+          <h2 id="profile-games">Your games</h2>
+          {renderGames()}
+        </section>
+        <section className="profile-card" aria-labelledby="profile-controller">
+          <div className="profile-card-heading">
+            <h2 id="profile-controller">Controller</h2>
+            {props.profile.saveStatus === "saving" && <SlowSaveStatus />}
+          </div>
+          {renderSettings()}
+        </section>
+        <button className="button button-secondary profile-sign-out" type="button" onClick={props.onSignOut}
+          disabled={signingOut} aria-busy={signingOut}>
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+        {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
+      </div>
     </main>
   );
 }

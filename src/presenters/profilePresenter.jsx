@@ -1,14 +1,20 @@
-// Presenter for the profile: groups the account, controller settings and recent games, and shares the account controls with the login presenter.
+// Presenter for the profile: passes on the leaderboard, the player's place, games and controller settings, and shares the account controls with the login presenter.
 import { observer } from "mobx-react-lite";
-import { LoginPresenter } from "./loginPresenter.jsx";
+import { snakeFromText } from "../model/snakeParts.js";
 import { ProfileView } from "../views/profileView.jsx";
+import { LoginPresenter } from "./loginPresenter.jsx";
 
-export const ProfilePresenter = observer(function ProfilePresenter({ model }) {
-  const [lastGame, ...earlierGames] = model.recentMatches;
+// A saved snake is a short text, and the views draw it from its parts.
+function withSnakeCB(player) {
+  return { ...player, snake: snakeFromText(player.snake) };
+}
+
+export const ProfilePresenter = observer(function ProfilePresenter({ model, fromJoin }) {
   const viewProps = {
+    fromJoin,
     profile: {
       displayName: model.profile?.displayName,
-      avatar: model.profile?.avatar,
+      snake: snakeFromText(model.profile?.snake),
       loadStatus: model.profileLoadStatus,
       saveStatus: model.profileSaveStatus,
     },
@@ -17,8 +23,8 @@ export const ProfilePresenter = observer(function ProfilePresenter({ model }) {
       vibration: model.profile?.vibration,
       steeringStyle: model.profile?.steeringStyle,
     },
-    games: { status: model.matchHistoryStatus, stats: model.matchStats, lastGame, earlierGames },
-    leaderboard: { status: model.leaderboardStatus, rows: model.leaderboard },
+    games: { status: model.matchHistoryStatus, stats: model.matchStats, recent: model.recentMatches },
+    leaderboard: { status: model.leaderboardStatus, rows: model.leaderboard.map(withSnakeCB), ownRank: model.ownRank },
     onRetryLeaderboard: model.retryLeaderboard,
     onChangeSnake: model.openSnakeMaker,
     onChangeHandedness: model.setLeftHanded,
