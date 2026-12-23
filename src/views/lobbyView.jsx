@@ -2,6 +2,7 @@
 // side, and a bottom row with the match length, who is still picking a side, the status and Start match.
 // Before a room exists the card is the setup steps instead. Design: issue #632.
 import { Link } from "react-router-dom";
+import { PlayerAvatar } from "./accountAvatar.jsx";
 import { CloseRoomButton } from "./closeRoomButton.jsx";
 import { JoinQrCode } from "./joinQrCode.jsx";
 import { LobbySetup } from "./lobbySetup.jsx";
@@ -67,6 +68,7 @@ export function LobbyView(props) {
   function renderPickerCB(player) {
     return (
       <li key={player.id} className="lobby-picker">
+        <PlayerAvatar name={player.name} team={player.side === "center" ? undefined : player.side} snake={player.snake} />
         <strong>{player.name}</strong>
         {renderRemove(player)}
       </li>
@@ -99,7 +101,7 @@ export function LobbyView(props) {
       const player = pickers[0];
       return (
         <p className="lobby-picker lobby-picker-one">
-          <span className="lobby-picker-initial" aria-hidden="true">{(player.name || "?").charAt(0)}</span>
+          <PlayerAvatar name={player.name} snake={player.snake} />
           <span><strong>{player.name}</strong> is picking a side</span>
           {renderRemove(player)}
         </p>
