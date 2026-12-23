@@ -423,7 +423,6 @@
 
 .controller-actions[data-count="0"] { place-items: center; }
 .controller-actions[data-count="2"] { grid-template-columns: minmax(0, 1fr); }
-.controller-actions[data-count="3"] .controller-action:last-child { grid-column: span 2; }
 
 .controller-action {
   --action-face-bg: var(--color-surface);

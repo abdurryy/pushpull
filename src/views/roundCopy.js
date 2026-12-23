@@ -79,14 +79,6 @@ export function wallText(round, tickMs) {
     return columns + " × " + rows + " safe area";
   }
   const seconds = (warning.ticksLeft * tickMs / 1000).toFixed(1);
-  return (round.wallDelayed ? "Wall held · closes in " : "Walls close in ") + seconds + "s";
+  return "Walls close in " + seconds + "s";
 }
 
-// Keep the passed flip beside the team's score until it lands.
-export function teamActionStates(round, switcherooCue, team) {
-  const switchAtTick = switcherooCue?.[team]?.switchAtTick;
-  if (switchAtTick !== null && switchAtTick !== undefined && round?.passedFlipAt?.[team] === switchAtTick) {
-    return [{ icon: "swap_horiz", text: "Flip passed" }];
-  }
-  return [];
-}

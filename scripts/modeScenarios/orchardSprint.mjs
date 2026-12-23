@@ -1,4 +1,4 @@
-// Browser regression: the voted handoff switches action panels and a crash gives no point in Orchard Sprint.
+// Browser regression: the voted handoff keeps the Dash and Hook panel and a crash gives no point in Orchard Sprint.
 import assert from "node:assert/strict";
 import { callAction, action, replay, waitForActionState, waitForDenial } from "./actionChecks.mjs";
 import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
@@ -9,7 +9,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     const actions = phones[0].getByRole("group", { name: "Actions", exact: true });
     await actions.getByRole("button", { name: "Dash", exact: true }).waitFor();
     assert.deepEqual(await actions.getByRole("button").evaluateAll(buttons =>
-      buttons.map(button => button.getAttribute("aria-label"))), ["Dash", "Shed", "Hold up"]);
+      buttons.map(button => button.getAttribute("aria-label"))), ["Dash", "Hook"]);
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, "up")));
       await waitForWallRespawn(host, "a");
@@ -27,7 +27,7 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
     for (const phone of phones) {
       const panel = phone.getByRole("group", { name: "Actions", exact: true });
-      for (const name of ["Sprint", "Reel apple"]) {
+      for (const name of ["Dash", "Hook"]) {
         await panel.getByRole("button", { name, exact: true }).and(phone.locator('[data-action-state="ready"]')).waitFor();
       }
       assert.equal(await panel.getByRole("button").count(), 2);
@@ -54,25 +54,25 @@ export async function playOrchardSprint({ host, phones, step, holdStick, expectS
     await host.getByText(/^Round 2( of \d+)?$/).waitFor();
   });
   const room = { host, phones, holdStick, waitForRoomSticks };
-  await step("Reject an idle Sprint, then use Sprint and Reel apple", async function orchardCallsACB() {
-    await action(phones[0], "Sprint").press("Enter");
-    await waitForDenial(phones[0], "Sprint");
-    await waitForActionState(phones[0], "Sprint", "ready");
-    await callAction(room, { label: "Sprint", sticks: ["right", "right", null, null] });
-    await reelAnApple(room);
+  await step("Reject an idle Dash, then use Dash and Hook", async function orchardCallsACB() {
+    await action(phones[0], "Dash").press("Enter");
+    await waitForDenial(phones[0], "Dash");
+    await waitForActionState(phones[0], "Dash", "ready");
+    await callAction(room, { label: "Dash", sticks: ["right", "right", null, null] });
+    await hookAnApple(room);
   });
   await step("Win by apples at timeout and restore both calls in round three", async function finishRaceACB() {
     await finishRace(host, 2);
     await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks },
-      { mode: "Orchard Sprint", score: [1, 1], labels: ["Sprint", "Reel apple"], round: 3 });
+      { mode: "Orchard Sprint", score: [1, 1], labels: ["Dash", "Hook"], round: 3 });
   });
 
 }
 
 
-async function reelAnApple(room) {
+async function hookAnApple(room) {
   // Put an apple two cells ahead of Team A, away from Team B and the outer walls.
-  const goal = await room.host.evaluate(async function arrangeReelACB() {
+  const goal = await room.host.evaluate(async function arrangeHookACB() {
     const { demoModel } = await import("/src/model/DemoModel.js");
     const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
     const count = demoModel.round.pickups.a + 1;
@@ -85,7 +85,7 @@ async function reelAnApple(room) {
     });
     return count;
   });
-  await callAction(room, { label: "Reel apple", sticks: ["right", "right", null, null], pressFirst: true });
+  await callAction(room, { label: "Hook", sticks: ["right", "right", null, null], pressFirst: true });
   await room.host.locator(".tv-scoreboard-a").getByText(goal + " of 5 apples", { exact: true }).waitFor();
 }
 
@@ -101,12 +101,12 @@ async function finishRace(host, roundNumber) {
 
 export async function playOrchardCrates({ host, phones, step, holdStick, waitForRoomSticks, startRound, expectScore, voteForMode, openTestBallot }) {
   const room = { host, phones, holdStick, waitForRoomSticks };
-  const labels = ["Sprint", "Reel apple"];
-  await step("Spend Sprint and collect the seeded crate to refill it", async function refillACB() {
+  const labels = ["Dash", "Hook"];
+  await step("Spend Dash and collect the seeded crate to refill it", async function refillACB() {
     await startRound();
     await expectScore(host, 0, 0);
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.modeId), "orchard-sprint-crates");
-    await callAction(room, { label: "Sprint", sticks: ["right", "right", null, null] });
+    await callAction(room, { label: "Dash", sticks: ["right", "right", null, null] });
     await host.evaluate(async function observeCrateACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
       window.readOrchardCrate = () => demoModel.round.box;
@@ -130,17 +130,17 @@ export async function playOrchardCrates({ host, phones, step, holdStick, waitFor
     });
     try {
       await Promise.all(phones.slice(0, 2).map(phone => holdStick(phone, direction)));
-      await waitForActionState(phones[0], "Sprint", "ready");
+      await waitForActionState(phones[0], "Dash", "ready");
     } finally {
       await Promise.all(phones.slice(0, 2).map(phone => phone.mouse.up()));
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     assert.equal(await host.evaluate(() => window.readOrchardCrate()), null);
-    await host.getByRole("status", { name: "Latest event" }).getByText("Team A got Sprint back", { exact: true }).waitFor();
+    await host.getByRole("status", { name: "Latest event" }).getByText("Team A got Dash back", { exact: true }).waitFor();
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);
   });
   await step("Finish the crate race and reset the next round", async function replayPilotACB() {
-    await reelAnApple(room);
+    await hookAnApple(room);
     await finishRace(host, 1);
     await replay({ host, phones, expectScore, voteForMode, waitForRoomSticks },
       { mode: "Orchard Sprint", score: [1, 0], labels, openTestBallot, draw: 0 });

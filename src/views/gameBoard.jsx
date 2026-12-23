@@ -42,7 +42,7 @@ export function GameBoard(props) {
     });
     return [team, aims];
   }));
-  const memory = useRef({ board: null, previousBoard: null, changedAt: 0, effectStarts: new Map(), appleBirths: new Map(), boxBornAt: 0, faces: {} });
+  const memory = useRef({ board: null, previousBoard: null, changedAt: 0, effectStarts: new Map(), appleBirths: new Map(), boxBornAt: 0, faces: {}, anchors: new Map(), cooldowns: new Map() });
 
   // After every render: store the newest board. When the snakes moved, the old board becomes "previous" to slide from.
   useEffect(function rememberBoardACB() {
@@ -66,6 +66,8 @@ export function GameBoard(props) {
       safeArea: props.safeArea,
       nextSafeArea: props.nextSafeArea,
       inputs: props.inputs || {},
+      // Each team's ability slots, for the cooldown badge on its snake's back (#656).
+      abilities: props.abilities ?? {},
       tickMs: props.tickMs || DEFAULT_TICK_MS,
     };
     // Events that were already there when the board first appeared are old news: they don't play.
