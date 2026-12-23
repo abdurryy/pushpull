@@ -584,7 +584,7 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
   await phone.goto(profile);
   await settings.and(phone.locator(":checked")).waitFor();
-  await phone.getByRole("link", { name: "Try the controller" }).click();
+  await phone.goto(new URL("/play/controller", profile).href);
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.getByRole("button", { name: "Enter controller" }).tap();
   await phone.getByRole("button", { name: "Continue in browser" }).tap();

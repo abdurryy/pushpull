@@ -163,8 +163,6 @@
   gap: var(--space-3);
 }
 
-.profile-card .button-text { justify-self: start; }
-
 .profile .profile-hint { color: var(--color-muted); }
 
 .profile-stats {
