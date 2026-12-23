@@ -310,7 +310,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 
 ## Status
 
-_Required in the mid-project review._
+_What works in the released app._
 
 - Team room testing at `/test-suite`: authorized hosts can use a room code to run four scripted Double Snake players and verify the TV result and score.
 
@@ -332,8 +332,8 @@ _Required in the mid-project review._
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
-- TV mode picker (`/tv/modes`): every approved mode in a list with a small still, and the picked mode's looping gameplay GIF next to its one-line rule (the still with reduced motion), playable modes marked apart from the ones coming soon, and keyboard picking
-- The TV mode vote previews both choices with gameplay clips, or still pictures with reduced motion. The TV and phones show each mode's short rule.
+- **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes.
+- The TV mode vote previews all three choices on the live game board, or as still boards with reduced motion. The TV and phones show each mode's short rule.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
@@ -341,7 +341,7 @@ _Required in the mid-project review._
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
-- A TV sound cue for every mode action in the release roster, pitched by team and previewable on `/components` (the live round plays them once the model emits action events)
+- A TV sound cue for every mode action in the release roster, pitched by team. It plays when the action happens in a round, and `/components` has a preview of each one
 - Agent skills in `.agents/skills/` so everyone's coding agent follows design.md, the MVP rules and the user-testing rules
 - A living game board drawn on a canvas: snakes glide and look where their team steers, both teammates' directions show at the head, rain, wind and night are visible, and the keyboard demo has effects, sound and music
 - Visual direction for the full-screen revamp: four annotated reference screens (TV lobby, mode intro, scoreboard, phone join) in [docs/visual-direction](docs/visual-direction/README.md)
