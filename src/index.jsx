@@ -51,6 +51,11 @@ if (import.meta.hot) import.meta.hot.dispose(function disposeACB() {
   disposeTestSuite();
 });
 
+// Home has no icons, so their font would only load with the next screen, and React holds a screen change until the new
+// screen's fonts are here. This way the font is ready before the first change.
+function noIconFontACB() {}
+document.fonts.load("500 1em 'Material Symbols Rounded'").catch(noIconFontACB);
+
 const roomController = makeControllerModel(roomModel);
 createRoot(document.getElementById("root")).render(
   <ReactRoot model={reactiveModel} roomModel={roomModel} roomController={roomController}
