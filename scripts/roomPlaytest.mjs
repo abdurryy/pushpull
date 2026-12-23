@@ -550,29 +550,77 @@ async function checkDirectionKeys(phone, host = null) {
   }
 }
 
-async function checkDirectionProfile(phone, baseUrl, player) {
+async function checkSteeringLayouts(host, phones) {
+  const layouts = [
+    { buttons: true, leftHanded: true },
+    { buttons: true, leftHanded: false },
+    { buttons: false, leftHanded: true },
+    { buttons: false, leftHanded: false },
+  ];
+  const neutral = [null, null, null, null];
+  for (const [index, { buttons, leftHanded }] of layouts.entries()) {
+    const phone = phones[index];
+    const pad = phone.getByRole("group", { name: buttons ? "Direction buttons" : "Joystick: idle" });
+    const actions = phone.getByRole("group", { name: "Actions" });
+    const actionX = (await actions.boundingBox()).x;
+    assert.equal((await pad.boundingBox()).x > actionX, leftHanded);
+    const head = phone.locator(".controller-head");
+    assert.equal(await head.getAttribute("data-team"), index < 2 ? "a" : "b");
+    const shape = await head.boundingBox();
+    const eyes = await head.locator(".controller-head-eyes").boundingBox();
+    assert.equal(eyes.x + eyes.width / 2 < shape.x + shape.width / 2, leftHanded);
+    if (buttons) {
+      const positions = await Promise.all(["Left", "Right"].map(label => directionControl(phone, label).boundingBox()));
+      assert.ok(positions[0].x < positions[1].x, "Left remains on the left when the controls switch hands");
+    }
+
+    const session = await phone.context().newCDPSession(phone);
+    try {
+      for (const [direction, [dx, dy]] of Object.entries(STICK_OFFSETS)) {
+        const label = direction[0].toUpperCase() + direction.slice(1);
+        const control = buttons ? directionControl(phone, label) : pad;
+        const center = await touchCenter(control, 1);
+        if (buttons) {
+          const bounds = await control.boundingBox();
+          assert.ok(bounds.width >= 72 && bounds.height >= 72, "Direction button has a 72px touch target");
+        }
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+        if (!buttons) {
+          await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+            { ...center, x: center.x + dx, y: center.y + dy },
+          ] });
+        }
+        const expected = [...neutral];
+        expected[index] = direction;
+        await waitForRoomSticks(host, expected);
+        await expectPupils(phone, direction);
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await waitForRoomSticks(host, neutral);
+      }
+    } finally {
+      await session.detach();
+    }
+    await captureJoinScreen(phone, "steering-" + (buttons ? "buttons" : "stick") + (leftHanded ? "-left-handed" : "-right-handed"));
+  }
+  console.log("TV and pupils agreed on all four directions in each of the four controller layouts.");
+}
+
+async function checkDirectionProfile(phone, baseUrl) {
   const profile = new URL("/profile", baseUrl).href;
   const settings = phone.getByRole("checkbox", { name: "Use direction buttons" });
-  const signOut = phone.getByRole("button", { name: "Sign out", exact: true });
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
-  await phone.getByRole("checkbox", { name: "Left-handed layout" }).check();
+  const leftHanded = phone.getByRole("checkbox", { name: "Left-handed layout" });
+  await leftHanded.check();
+  await phone.waitForFunction(() => window.myModel.profileSaveStatus === "saved" && window.myModel.profile.leftHanded);
   await settings.check();
-  await phone.getByText("Profile saved.", { exact: true }).waitFor();
+  await phone.waitForFunction(() => window.myModel.profileSaveStatus === "saved" && window.myModel.profile.steeringStyle === "buttons");
   await phone.reload();
   await settings.and(phone.locator(":checked")).waitFor();
+  await leftHanded.and(phone.locator(":checked")).waitFor();
   await captureJoinScreen(phone, "directions-profile");
 
-  await signOut.click();
-  await signInEmulator(phone, baseUrl, "/play/join", "Rita");
-  await phone.goto(profile);
-  await settings.waitFor();
-  assert.equal(await settings.isChecked(), false);
-  await signOut.click();
-  await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
-  await phone.goto(profile);
-  await settings.and(phone.locator(":checked")).waitFor();
   await phone.getByRole("link", { name: "Try the controller" }).click();
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.getByRole("button", { name: "Enter controller" }).tap();
@@ -1043,9 +1091,17 @@ async function playRoom(browser, baseUrl, options) {
       }
       await signInEmulator(phone, baseUrl, "/play/join", player.name);
       if (options["direction-buttons"] && player === PLAYERS[0]) {
-        await step("Switch accounts and check keyboard and touch in the steering preview", function previewACB() {
-          return checkDirectionProfile(phone, baseUrl, player);
+        await step("Reload steering preferences and check keyboard and touch in the preview", function previewACB() {
+          return checkDirectionProfile(phone, baseUrl);
         });
+      }
+      if (options["direction-buttons"] && (player === PLAYERS[1] || player === PLAYERS[2])) {
+        await phone.goto(new URL("/profile", baseUrl).href);
+        const preference = player === PLAYERS[1] ? "Use direction buttons" : "Left-handed layout";
+        const checkbox = phone.getByRole("checkbox", { name: preference });
+        assert.equal(await checkbox.isChecked(), false);
+        await checkbox.check();
+        await phone.getByText("Profile saved.", { exact: true }).waitFor();
       }
       await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
       phones.push(phone);
@@ -1080,8 +1136,14 @@ async function playRoom(browser, baseUrl, options) {
       await phone.setViewportSize({ width: 568, height: 320 });
       const down = await directionControl(phone, "Down").boundingBox();
       assert.ok(down && down.y + down.height <= 320, "The direction pad fits a short landscape phone");
+      assert.equal(await phone.locator(".controller-head-eyes").isVisible(), false);
+      for (const label of ["Up", "Left", "Right", "Down"]) {
+        const target = await directionControl(phone, label).boundingBox();
+        assert.ok(target.width >= 72 && target.height >= 72);
+      }
       await captureJoinScreen(phone, "directions-live-short");
       await phone.setViewportSize({ width: 844, height: 390 });
+      await checkSteeringLayouts(host, phones);
       await checkDirectionKeys(phone, host);
       await checkInterruptedInput(host, phone, true);
 
