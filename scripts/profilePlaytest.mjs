@@ -85,7 +85,7 @@ async function checkProfile(phone) {
 
 async function checkController(phone, leftHanded, vibration) {
   await phone.setViewportSize(landscape);
-  await phone.getByRole("button", { name: "Enter controller" }).tap();
+  await phone.getByRole("button", { name: "Open the controller" }).tap();
   await phone.getByRole("button", { name: "Continue in browser" }).tap();
 
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
@@ -396,6 +396,8 @@ async function checkRoundPoints(phone) {
     () => phone.keyboard.press("Escape"),
     () => phone.touchscreen.tap(195, 20),
   ]) {
+    // Chromium drops an Enter that comes in the same moment as the tap that closed the modal.
+    await phone.waitForTimeout(400);
     await phone.keyboard.press("Enter");
     await modal.getByText("Your team never scored, so you get half.").waitFor();
     assert.equal(await sumOfParts(modal), 525);

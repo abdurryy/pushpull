@@ -10,6 +10,37 @@ function snakeAt(x, y, heading = "right") {
   return { heading, body: [{ x, y }] };
 }
 
+// Real courses are random, so the tests that steer through one use this course.
+const switchback = [{ x: 5, y: 4 }, { x: 5, y: 2 }, { x: 6, y: 2 }, { x: 6, y: 6 }, { x: 2, y: 6 }];
+
+function switchbackRound(score) {
+  const course = { a: switchback, b: switchback.map(({ x, y }) => ({ x: COLUMNS - 1 - x, y })) };
+  return { ...createCheckpointRound(score), course };
+}
+
+test("a thousand random courses are valid, mirrored and use a team's whole half", function () {
+  const used = new Set();
+  let previous = null;
+  for (let count = 0; count < 1000; count += 1) {
+    const race = createCheckpointRound(undefined, Math.random, previous);
+    const { a, b } = race.course;
+    assert.equal(a.length, CHECKPOINT_COUNT);
+    assert.equal(new Set(a.map(({ x, y }) => x + ":" + y)).size, CHECKPOINT_COUNT);
+    a.forEach(function checkCB(cell, index) {
+      const from = a[index - 1] ?? race.a.body[0];
+      assert.ok(cell.x > 0 && cell.x < COLUMNS / 2 && cell.y > 0 && cell.y < ROWS - 1);
+      assert.ok(!race.a.body.some(({ x, y }) => x === cell.x && y === cell.y));
+      assert.ok(Math.abs(cell.x - from.x) + Math.abs(cell.y - from.y) >= 3);
+      assert.deepEqual(b[index], { x: COLUMNS - 1 - cell.x, y: cell.y });
+      if (previous) assert.notDeepEqual(cell, previous[index]);
+      used.add(cell.x + ":" + cell.y);
+    });
+    previous = a;
+  }
+  // 7 columns by 7 rows, without the three cells of the starting snake.
+  assert.equal(used.size, 46);
+});
+
 test("the five checkpoints are mirrored and a fresh round uses the shared starting snakes", function () {
   const race = createCheckpointRound(undefined, () => 0.4);
   assert.equal(CHECKPOINT_COUNT, 5);
@@ -35,7 +66,7 @@ test("the five checkpoints are mirrored and a fresh round uses the shared starti
 });
 
 test("future checkpoints never count, and an ordered course ends the round once", function () {
-  let round = { ...createCheckpointRound({ a: 2, b: 1 }, () => 0), a: snakeAt(5, 3, "up") };
+  let round = { ...switchbackRound({ a: 2, b: 1 }), a: snakeAt(5, 3, "up") };
   round = stepCheckpointRound(round, ["up", "up", null, null]);
   assert.equal(round.progress.a, 0);
 
@@ -54,7 +85,7 @@ test("future checkpoints never count, and an ordered course ends the round once"
 
 test("simultaneous finishes tie, and opposite inputs cancel at the last checkpoint", function () {
   const round = {
-    ...createCheckpointRound(undefined, () => 0), a: snakeAt(1, 6), b: snakeAt(14, 6, "left"),
+    ...switchbackRound(), a: snakeAt(1, 6), b: snakeAt(14, 6, "left"),
     progress: { a: 4, b: 4 },
   };
   const tied = stepCheckpointRound(round, ["right", "right", "left", "left"]);

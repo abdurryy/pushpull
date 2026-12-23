@@ -1,37 +1,56 @@
 // Game model: runs the mirrored Checkpoint Chase course and decides its round result.
 import {
-  COLUMNS, START_ROW, TEAM_A_START_X, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
+  COLUMNS, ROWS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
-import { sameCell, thaw } from "./luckyBoxRules.js";
+import { hasCell, pickCell, sameCell, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 import { crashEvent } from "./crashEvents.js";
+import { scoreEvent } from "./scoreEvents.js";
 
 const TEAMS = ["a", "b"];
 export const CHECKPOINT_COUNT = 5;
 
+// The next checkpoint is at least this many moves from the one before it, so a team always has to travel.
+const MIN_CHECKPOINT_MOVES = 3;
+
+function movesBetween(a, b) {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+// Team A's half of the board, without the cells along the walls and the ones its snake starts on.
+function courseCells(snake) {
+  const cells = [];
+  for (let y = 1; y < ROWS - 1; y += 1) {
+    for (let x = 1; x < COLUMNS / 2; x += 1) {
+      if (!hasCell(snake.body, { x, y })) cells.push({ x, y });
+    }
+  }
+  return cells;
+}
+
+// Draws each checkpoint from the whole half. Team B gets the mirrored course, so both teams travel equally far.
 function makeCourse(random, previousCourse) {
-  const entryX = TEAM_A_START_X + 2;
-  // Two rows above the entry, so the snake has room to turn between them.
-  const upperY = START_ROW - 2;
-  const farX = entryX + 1 + Math.floor(random() * 2);
-  const lowerY = 6 + Math.floor(random() * 2);
-  const finishX = entryX - 3 + Math.floor(random() * 3);
-  // A switchback stays inside each team's half, with room to turn after every leg.
-  const a = [
-    { x: entryX, y: START_ROW },
-    { x: entryX, y: upperY },
-    { x: farX, y: upperY },
-    { x: farX, y: lowerY },
-    { x: finishX, y: lowerY },
-  ];
-  if (previousCourse && a.every(function sameMarkerCB(cell, index) { return sameCell(cell, previousCourse[index]); })) {
-    a[4].x = finishX === entryX - 2 ? entryX - 1 : entryX - 2;
+  const snake = startingSnakes().a;
+  const cells = courseCells(snake);
+  const a = [];
+  while (a.length < CHECKPOINT_COUNT) {
+    const from = a.at(-1) ?? snake.body[0];
+    const last = previousCourse?.[a.length];
+    const open = cells.filter(function canPlaceCB(cell) {
+      const sameAsLastRound = last && sameCell(cell, last);
+      return !sameAsLastRound && !hasCell(a, cell) && movesBetween(from, cell) >= MIN_CHECKPOINT_MOVES;
+    });
+    a.push(pickCell(open, random));
   }
   return { a, b: a.map(function mirrorCB({ x, y }) { return { x: COLUMNS - 1 - x, y }; }) };
 }
 
 export function nextCheckpoint(round, team) {
   return round.course[team][round.progress[team]] ?? null;
+}
+
+function checkpointLabel(team, number) {
+  return team.toUpperCase() + number;
 }
 
 // What the board shows (#148): every checkpoint a team still has to clear, labelled "A1", "A2"…
@@ -41,7 +60,7 @@ export function checkpointMarkers(round) {
     const cleared = round.progress[team];
     return round.course[team].slice(cleared).map(function markerCB(cell, index) {
       const number = cleared + index + 1;
-      return { ...cell, team, number, label: team.toUpperCase() + number, active: index === 0 };
+      return { ...cell, team, number, label: checkpointLabel(team, number), active: index === 0 };
     });
   });
 }
@@ -58,16 +77,19 @@ export function createCheckpointRound(score = { a: 0, b: 0 }, random = Math.rand
   };
 }
 
-function collectCheckpoint(round, team, head) {
+// by is the ability that brought the snake there, if there was one.
+function collectCheckpoint(round, team, head, by) {
   const marker = nextCheckpoint(round, team);
-  if (marker && sameCell(marker, head)) round.progress[team] += 1;
+  if (!marker || !sameCell(marker, head)) return;
+  round.progress[team] += 1;
+  round.stepEvents.push({ ...scoreEvent("checkpoint", team, marker, by), label: checkpointLabel(team, round.progress[team]) });
 }
 
 function finishCheckpointRound(round, outcome, endCause) {
   return { ...finishRound(round, outcome, endCause), stepEvents: round.stepEvents };
 }
 
-function moveBoth(round, headings, wallRespawn) {
+function moveBoth(round, headings, wallRespawn, by) {
   const a = moveSnake(round.a, headings.a, null);
   const b = moveSnake(round.b, headings.b, null);
   const headOn = headsCollide(round, a, b);
@@ -87,8 +109,8 @@ function moveBoth(round, headings, wallRespawn) {
     { ...round, a: a.snake, b: b.snake, progress: { ...round.progress }, stepEvents: [] }, round, crashed, moves,
   );
   for (const team of crashed) next.progress[team] = 0;
-  if (a.moved && !causes.a) collectCheckpoint(next, "a", a.snake.body[0]);
-  if (b.moved && !causes.b) collectCheckpoint(next, "b", b.snake.body[0]);
+  if (a.moved && !causes.a) collectCheckpoint(next, "a", a.snake.body[0], by);
+  if (b.moved && !causes.b) collectCheckpoint(next, "b", b.snake.body[0], by);
   return next;
 }
 
@@ -96,6 +118,16 @@ function finishByProgress(round, kind) {
   const { progress } = round;
   const outcome = progress.a === progress.b ? "tie" : progress.a > progress.b ? "a" : "b";
   return finishCheckpointRound(round, outcome, { kind, progress });
+}
+
+// The claim that finished a team's course becomes its "five" event, with every label for the count on the board.
+function finishEvents(round) {
+  return round.stepEvents.map(function finishCB(event) {
+    const last = event.kind === "checkpoint" && event.label === checkpointLabel(event.team, CHECKPOINT_COUNT);
+    if (!last || round.progress[event.team] !== CHECKPOINT_COUNT) return event;
+    const labels = round.course[event.team].map(function labelCB(_cell, index) { return checkpointLabel(event.team, index + 1); });
+    return { ...scoreEvent("five", event.team, event, event.by), labels };
+  });
 }
 
 function teamAction(actions, team, kind) {
@@ -107,7 +139,7 @@ function teamAction(actions, team, kind) {
 function collectReach(next, before, team, reach) {
   if (!reach || next[team].waitingForSpawn || next.progress[team] !== before.progress[team]) return;
   if (!sameCell(next[team].body[0], reach)) return;
-  collectCheckpoint(next, team, reach.target);
+  collectCheckpoint(next, team, reach.target, "reach");
 }
 
 // A Dash takes one more step in the same direction, if the first step moved the snake safely.
@@ -128,13 +160,13 @@ export function stepCheckpointRound(round, inputs, actions = [], wallRespawn = f
   };
   if (extra.a || extra.b) {
     const firstEvents = next.stepEvents;
-    next = moveBoth(next, extra, wallRespawn);
+    next = moveBoth(next, extra, wallRespawn, "dash");
     next.stepEvents = [...firstEvents, ...next.stepEvents];
   }
 
   // Score after both substeps, so a safe finish on the same tick ties.
   if (!next.outcome && Math.max(next.progress.a, next.progress.b) === CHECKPOINT_COUNT) {
-    return finishByProgress(next, "checkpointFinish");
+    return finishByProgress({ ...next, stepEvents: finishEvents(next) }, "checkpointFinish");
   }
   return placeWaitingSnakes({ ...next, a: thaw(next.a), b: thaw(next.b) });
 }

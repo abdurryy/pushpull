@@ -1,7 +1,6 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
-import { hotAppleQuarterArea } from "./hotAppleTargets.js";
 import { holdSeconds } from "./hotAppleRules.js";
 import { snakeLength } from "./luckyBoxRules.js";
 import { roundWeather } from "./demoWeather.js";
@@ -38,8 +37,8 @@ const RESULT_SECONDS = 10;
 // In a phone match the winner screen shows this long after a round, then the race to the trophy (#639).
 const ROUND_WINNER_SECONDS = 5;
 const TRIVIA_COOLDOWN_MS = 5000;
-// After a crash ends the round the board stays still this long (three ticks), so everybody sees the crash (#664).
-export const CRASH_PAUSE_MS = 1200;
+// The board stays still this long (three ticks) after a crash (#664) or a fifth pickup (#669) ends the round, so everybody sees it.
+export const END_PAUSE_MS = 1200;
 
 // True when two teammates choose different directions, so their snake stops.
 function sticksCancel(combineSticks, first, second) {
@@ -53,6 +52,11 @@ function outcomeEvent(outcome) {
 // True when a crash ended the round, so the board should stay up for a moment first.
 function endedByCrash(round) {
   return round.endCause?.kind === "crash" || round.endCause?.kind === "headOn";
+}
+
+// True when a team's fifth apple or checkpoint ended the round.
+function endedByFive(round) {
+  return round.endCause?.kind === "orchardFive" || round.endCause?.kind === "checkpointFinish";
 }
 
 export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBreakQuestion) {
@@ -118,7 +122,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     crashed: [],
     appleCounts: { a: 0, b: 0 },
     resultsUntil: 0,
-    crashPauseUntil: 0,
+    endPauseUntil: 0,
     resultSeconds: 0,
     autoVoteRequested: false,
     nextWeatherSource: null,
@@ -165,13 +169,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       }
     },
 
-    // True while the board shows the crash that ended the round, before the results or trivia open.
-    get crashPaused() {
-      return Boolean(this.crashPauseUntil);
+    // True while the board shows the crash or the fifth pickup that ended the round, before the results or trivia open.
+    get endPaused() {
+      return Boolean(this.endPauseUntil);
     },
 
     get roundResult() {
-      return this.testId || this.crashPaused ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
+      return this.testId || this.endPaused ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
     },
 
     // True while the TV shows who won the round and why. Keyboard play keeps it for all ten seconds. A phone match
@@ -212,8 +216,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     // and whether a round was running. A running round then ends without a point, as after a lost connection (#92).
     get roomProgress() {
       const code = this.remoteRoom?.code;
-      // During the crash pause the round has a result but no recorded match score yet, so nothing new is saved.
-      if (!code || this.testId || this.crashPaused) return null;
+      // During the end pause the round has a result but no recorded match score yet, so nothing new is saved.
+      if (!code || this.testId || this.endPaused) return null;
       if (this.interruptedRoomRound?.code === code) return { ...this.interruptedRoomRound, interrupted: true };
       if (!this.round) return null;
       const finished = Boolean(this.round.outcome && !this.pendingTie);
@@ -281,8 +285,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const { carrier, idleTicks, holds, target, lastDrop, dropPending } = this.round;
       return {
         team: carrier, ticksLeft: limit - idleTicks, limit, seconds: holdSeconds(holds),
-        target: target ? { ...target, area: hotAppleQuarterArea(target.quarter) } : null,
-        lastDrop, waitingForApple: Boolean(dropPending),
+        target, lastDrop, waitingForApple: Boolean(dropPending),
       };
     },
 
@@ -439,7 +442,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null, votedRoundId = null) {
       const mode = findMode(modeId);
-      if (!mode || this.playing || this.crashPaused || this.pendingTie) return;
+      if (!mode || this.playing || this.endPaused || this.pendingTie) return;
       if (remoteRoom && !remoteRoom.canStart) return;
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
@@ -607,7 +610,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         options: MATCH_LENGTHS,
         bestOf,
         winsNeeded: (bestOf + 1) / 2,
-        locked: Boolean(running) || this.playing || this.crashPaused || this.pendingTie,
+        locked: Boolean(running) || this.playing || this.endPaused || this.pendingTie,
       };
     },
 
@@ -719,8 +722,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
           this.stopTestRound();
           return;
         }
-      } else if (endedByCrash(this.round)) {
-        this.crashPauseUntil = now + CRASH_PAUSE_MS;
+      } else if (endedByCrash(this.round) || endedByFive(this.round)) {
+        this.endPauseUntil = now + END_PAUSE_MS;
       } else if (this.round.outcome) {
         this.openRoundEnd(now);
       }
@@ -734,7 +737,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const crashed = this.crashed;
       events.push(...moments.filter(function notCrashedCB(moment) { return !crashed.includes(moment.team); }));
       // After a crash the win or tie event waits for the pause, so its sound and text don't hide the crash.
-      if (this.round.outcome && !this.crashPaused) events.push(outcomeEvent(this.round.outcome));
+      // After a fifth pickup it comes at once: its jingle is the sound of the count on the board.
+      if (this.round.outcome && !(this.endPaused && endedByCrash(this.round))) events.push(outcomeEvent(this.round.outcome));
       if (events.length) this.addEvents(events);
     },
 
@@ -744,16 +748,17 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       else this.showResults(now);
     },
 
-    // Ends the crash pause once its time is up, then opens the results or trivia as after any other round.
-    tickCrashPause(now) {
-      if (now < this.crashPauseUntil) return;
-      this.crashPauseUntil = 0;
+    // Ends the pause once its time is up, then opens the results or trivia as after any other round.
+    tickEndPause(now) {
+      // The pause is three ticks long. A real tick can come a few ms early, so the nearest tick ends it.
+      if (now < this.endPauseUntil - this.mode.tickMs / 2) return;
+      this.endPauseUntil = 0;
       this.openRoundEnd(now);
-      this.addEvents([outcomeEvent(this.round.outcome)]);
+      if (endedByCrash(this.round)) this.addEvents([outcomeEvent(this.round.outcome)]);
     },
 
     resetResults() {
-      this.crashPauseUntil = 0;
+      this.endPauseUntil = 0;
       this.resultsUntil = 0;
       this.resultSeconds = 0;
       this.autoVoteRequested = false;
@@ -865,8 +870,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     tickResults(now) {
-      if (this.crashPaused) {
-        this.tickCrashPause(now);
+      if (this.endPaused) {
+        this.tickEndPause(now);
       } else if (this.pendingTie) {
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
@@ -994,7 +999,7 @@ const stopHostRecovery = reaction(
   },
 );
 const stopClock = reaction(
-  function readPlayingACB() { return demoModel.playing || demoModel.crashPaused || Boolean(demoModel.roundResult); },
+  function readPlayingACB() { return demoModel.playing || demoModel.endPaused || Boolean(demoModel.roundResult); },
   function syncClockACB(playing) {
     clearInterval(clock);
     if (playing) clock = setInterval(demoModel.tick, demoModel.mode.tickMs);

@@ -87,6 +87,30 @@
   background: var(--color-bg);
 }
 
+/* A phone held sideways, 844 x 390. On a narrow window the samples scroll sideways inside their own box. */
+.gallery-phones {
+  display: grid;
+  justify-content: start;
+  gap: var(--space-5);
+  overflow-x: auto;
+}
+
+.gallery-phone {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.gallery-phone-screen {
+  position: relative;
+  inline-size: 52.75rem;
+  block-size: 24.375rem;
+  border-radius: var(--radius);
+}
+
+/* The phone's own space under a heading, which the gallery's rule for headings takes away. */
+.gallery-phone-screen .controller-message h1 { margin-block-end: var(--space-3); }
+
 .gallery-image-sample {
   width: calc(var(--space-8) * 2);
   aspect-ratio: 1;
@@ -192,9 +216,11 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   position: relative;
 }
 
-/* One crash sample: its board, what it shows and a replay button (#664). */
+/* One crash or scoring sample: its board, what it shows and its buttons (#664, #669). The rows keep their own height,
+   because a board that stretches to match a taller neighbour also gets wider than its column. */
 .gallery-crash {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   margin: 0;
 }
@@ -319,3 +345,8 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   margin-block-start: var(--space-3);
   aspect-ratio: 1;
 }
+
+/* The ScreenChange sample: the box is as tall as its big screen, so the page around it stays still. */
+.gallery-screens { block-size: calc(var(--phone-max-width) * .7); }
+.gallery-screen-board { inline-size: 25%; }
+.gallery-screen-board-big { inline-size: min(100%, var(--phone-max-width)); }

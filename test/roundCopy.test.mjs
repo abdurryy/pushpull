@@ -12,9 +12,9 @@ test("Hot Apple names the carrier and shows each total in tenths of a second", f
 });
 
 test("Hot Apple announces the target, the last move and the reason it was dropped", () => {
-  const target = { quarter: "bottom-right", movesLeft: 1, reached: false };
-  assert.equal(appleTargetLabel({ target }), "Bottom right · 1 move left");
-  assert.equal(appleTargetLabel({ target: { ...target, reached: true } }), "Bottom right · Stay inside");
+  const target = { area: { left: 8, right: 15, top: 4, bottom: 8 }, movesLeft: 1, reached: false };
+  assert.equal(appleTargetLabel({ target }), "Marked zone · 1 move left");
+  assert.equal(appleTargetLabel({ target: { ...target, reached: true } }), "Marked zone · Stay inside");
   assert.equal(appleTargetLabel({ lastDrop: { reason: "exit" } }), "Left the target · Apple dropped");
   assert.equal(appleTargetLabel({ waitingForApple: true }), "Waiting for a free cell");
 });

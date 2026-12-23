@@ -124,7 +124,7 @@ test("in Hot Apple the pickup and reaching the target are scores, and holding on
   const held = stepHotAppleRound(loose, right, () => 0);
   assert.equal(held.carrier, "a");
   assert.equal(countScores(loose, held, "a"), 1);
-  const almost = { ...held, target: { quarter: "bottom-right", movesLeft: 2, reached: false } };
+  const almost = { ...held, target: { area: { left: 8, right: 15, top: 4, bottom: 8 }, movesLeft: 2, reached: false } };
   const reached = stepHotAppleRound(almost, right, () => 0);
   assert.equal(reached.target.reached, true);
   assert.equal(countScores(almost, reached, "a"), 1);

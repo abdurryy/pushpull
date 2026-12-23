@@ -1,6 +1,6 @@
 # Three-mode match rehearsal
 
-[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Simulated phones 20 December 2026 · Players 21 December 2026 · [Result](#result)
+[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Simulated phones 20 December 2026 · [First-time players 21 December 2026](#first-time-players-21-december-2026) · [Group session 22 December 2026](#group-session-22-december-2026)
 
 ## Goal
 
@@ -42,7 +42,7 @@ A phone reloaded after Round 1 and returned to the same room, team and seat. Clo
 
 The host chose Rematch. Switcheroo started again at 0-0 with the same room and four seats. The run produced one rematch.
 
-First-time players played on the live site the day after. The [result](#result) compares the two runs.
+Players then tested the live site on [21 December](#first-time-players-21-december-2026) and [22 December](#group-session-22-december-2026).
 
 ## Ask after the match
 
@@ -53,7 +53,7 @@ First-time players played on the live site the day after. The [result](#result) 
 5. With sound and motion reduced, what told you it was time to steer?
 6. What did you expect to happen when you chose to play again?
 
-## Result
+## First-time players, 21 December 2026
 
 Four classmates who had never played Push/Pull tested it on [pushpull.live](https://pushpull.live) on 21 December for 50 minutes. They used one laptop as the shared screen and four phones. We ran it as our [formative evaluation](2026-12-21-formative-evaluation.md) and let the players explore freely, so they did not follow the tasks above step by step.
 
@@ -70,7 +70,7 @@ Four classmates who had never played Push/Pull tested it on [pushpull.live](http
 
 | What happened | Severity | Follow-up |
 |---|---|---|
-| A tied vote froze the match and the round never started. | 3 | [#531](https://github.com/abdurryy/pushpull/issues/531), changed in [PR #574](https://github.com/abdurryy/pushpull/pull/574). A tied vote then worked with simulated phones. We have no notes from a retest on the live site. |
+| A tied vote froze the match and the round never started. | 3 | [#531](https://github.com/abdurryy/pushpull/issues/531), changed in [PR #574](https://github.com/abdurryy/pushpull/pull/574). A tied vote then worked with simulated phones. On 23 December the project group split the vote on four real phones and it worked. |
 | The match moved on before everyone had pressed Ready. | 2 | [#536](https://github.com/abdurryy/pushpull/issues/536), and since [PR #665](https://github.com/abdurryy/pushpull/pull/665) the next vote waits for all four |
 | A rematch seemed to start in the middle of a game. | 2 | [#535](https://github.com/abdurryy/pushpull/issues/535), fixed in [PR #576](https://github.com/abdurryy/pushpull/pull/576). Since [PR #658](https://github.com/abdurryy/pushpull/pull/658) a rematch starts with a new vote. |
 
@@ -81,4 +81,45 @@ Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. The tied vote wa
 - If the four classmates usually play party games with friends, which is the group we made the game for.
 - If first-time players can explain how many rounds they need to win, and what happens between rounds. Our notes do not have answers to the questions above.
 - If players can follow the change to a new mode with sound off and reduced motion.
-- How a real phone handles a reload between rounds. We only have notes from simulated phones.
+- How a real phone handles a reload between rounds. On 23 December a real phone got its seat back after about 10 seconds without internet during a round, but we did not note a reload.
+
+## Group session, 22 December 2026
+
+We did not hold a separate rehearsal. The second formative evaluation on 22 December covered the same flow: four players finished a match and pressed Rematch. Its full write-up is in [2026-12-22-formative-evaluation.md](2026-12-22-formative-evaluation.md). Here we check that session against the plan above.
+
+- **Date and length:** 22 December 2026, 30 minutes
+- **Version:** not written down. The players saw the vote screen as it was before [PR #637](https://github.com/abdurryy/pushpull/pull/637) went live at 20:25 that evening.
+- **Devices:** one shared screen and four iPhones in Chrome, each with the game saved to the home screen. No Android phone.
+- **Players:** the same four classmates as on 21 December, two on each team. They were not first-time players.
+- **Notes:** we wrote down the feedback for the whole group, not per player, and did not note the time of each comment. We do not have a round-by-round record of modes and scores.
+
+### What we saw, task by task
+
+| Task | What happened | Follow-up |
+|---|---|---|
+| 1. Get into two teams and start a match | All four joined and played a full match. We did not note which match length the host picked. | none |
+| 2. Find the next vote after a round | Players found the vote, but after a tie they could not tell that the winner was picked at random, and they wanted a countdown. They also wanted the losing mode to disappear, and they found the wait after the vote too long. | [PR #637](https://github.com/abdurryy/pushpull/pull/637), [PR #666](https://github.com/abdurryy/pushpull/pull/666). The phones still list all modes: [#641](https://github.com/abdurryy/pushpull/issues/641) |
+| 2. Move on to the next round | Players wanted the next round to start when everyone was ready, not after a countdown. | [PR #665](https://github.com/abdurryy/pushpull/pull/665) |
+| 3. A phone returns between rounds | Not tested. No phone lost its connection, and we did not ask anyone to reload. | A phone without internet for about 10 seconds got its seat back in the [23 December retest](2026-12-22-formative-evaluation.md#retest-with-four-phones-23-december-2026) |
+| 4. Three different modes | Not recorded. The feedback is about Hot Apple and In Sync, so at least those were played. A three-mode playlist gave only one choice in the vote. | [PR #636](https://github.com/abdurryy/pushpull/pull/636), [PR #670](https://github.com/abdurryy/pushpull/pull/670), [PR #674](https://github.com/abdurryy/pushpull/pull/674) |
+| 4. A handoff with sound off and reduced motion | Not tested. | Still not tested with players |
+| 5. Play again with the same teams | The players' end-of-match votes did nothing, and the host had to press Rematch. Rematch then gave the same mode again instead of a new vote. The score was shown twice on the end screen. | [PR #663](https://github.com/abdurryy/pushpull/pull/663), [PR #658](https://github.com/abdurryy/pushpull/pull/658). The score still shows twice between rounds: [#633](https://github.com/abdurryy/pushpull/issues/633) |
+
+No problem stopped the match. Every follow-up above is merged or has an open issue, so we found no new release blocker.
+
+## Completion checklist
+
+- [ ] The host and players explained Best of 5 and identified voting, the mode reveal, live play and results. *They identified voting, live play and results. We did not ask them to explain the match length.*
+- [ ] Three distinct modes started and finished in a hosted match. Scores carried over between rounds. *Not recorded.*
+- [ ] The returning phone recovered its team and seat. The match advanced once. *Not tested on 22 December. Covered by the technical rehearsal on 20 December, and in part by the 23 December retest, where a phone lost its internet during a round.*
+- [ ] One handoff was readable with game sound off and reduced motion enabled. *Not tested with players. Covered by the technical rehearsal on 20 December.*
+- [ ] The same room and teams started a rematch at 0-0. *They started a rematch, but it kept the same mode, and we did not note the score. Rematch now opens a new vote and starts at 0-0 ([PR #658](https://github.com/abdurryy/pushpull/pull/658)).*
+- [ ] The write-up records the tested build, routes, actual outcomes and links to any blockers. The PR links to that write-up. *Outcomes and follow-ups are recorded. The build was not written down.*
+
+## What this session could not show
+
+- **First-time players.** These four had played the day before, so they already knew how to join and steer.
+- **Android.** All four phones were iPhones.
+- **A returning phone and reduced motion.** We did not try either with players.
+
+In the [retest on 23 December](2026-12-22-formative-evaluation.md#retest-with-four-phones-23-december-2026) the project group used both iPhone and Android, one phone lost its internet and came back, and Rematch opened a new vote. We already know the game, so it says nothing about first-time players. Reduced motion is still not tested with players.

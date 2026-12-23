@@ -133,7 +133,7 @@ const checkpointChase = {
   id: CHECKPOINT_CHASE,
   label: "Checkpoint Chase",
   rule: "Race through your checkpoints in order. A crash costs the round.",
-  goal: "Clear all three checkpoints first, or lead when time runs out.",
+  goal: "Clear all five checkpoints first, or lead when time runs out.",
   columns: COLUMNS,
   rows: ROWS,
   seconds: ROUND_SECONDS,
@@ -156,7 +156,7 @@ const checkpointChase = {
 const hotApple = {
   id: HOT_APPLE,
   label: "Hot Apple",
-  rule: "Carry the apple to the marked quarter. Keep moving inside it to hold on.",
+  rule: "Carry the apple to the marked zone. Keep moving inside it to hold on.",
   goal: "Hold the apple longer in total than the other team before time runs out.",
   columns: COLUMNS,
   rows: ROWS,

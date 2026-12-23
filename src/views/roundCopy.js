@@ -21,10 +21,9 @@ const dropReasons = {
 
 export function appleTargetLabel(hold) {
   if (hold?.target) {
-    const { quarter, movesLeft, reached } = hold.target;
-    const name = quarter[0].toUpperCase() + quarter.slice(1).replace("-", " ");
+    const { movesLeft, reached } = hold.target;
     const instruction = reached ? "Stay inside" : movesLeft + (movesLeft === 1 ? " move left" : " moves left");
-    return name + " · " + instruction;
+    return "Marked zone · " + instruction;
   }
   if (hold?.waitingForApple) return "Waiting for a free cell";
   if (hold?.lastDrop) return dropReasons[hold.lastDrop.reason] + " · Apple dropped";

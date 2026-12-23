@@ -1,7 +1,7 @@
 // Browser regression: clear the Checkpoint Chase course, use Dash and Reach and replay in the same room.
 import assert from "node:assert/strict";
 import { releaseSnake, stopSnakeAt } from "./wallRespawnChecks.mjs";
-import { pressReady } from "./actionChecks.mjs";
+import { pressReady, waitForDenial } from "./actionChecks.mjs";
 import { CHECKPOINT_COUNT } from "../../src/model/checkpointChaseRules.js";
 import { COLUMNS, ROWS } from "../../src/model/doubleSnakeRules.js";
 import { CHECKPOINT_CHASE } from "../../src/model/roundModes.js";
@@ -68,7 +68,13 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     firstRoundId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await host.evaluate(async function observeCheckpointChaseACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
-      const { reaction } = await import("/node_modules/.vite/deps/mobx.js");
+      const { reaction, runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      // The real course is random. This one turns once per flag, so each leg is one straight drive.
+      runInAction(function fixCourseCB() {
+        const a = [{ x: 5, y: 4 }, { x: 5, y: 2 }, { x: 6, y: 2 }, { x: 6, y: 6 }, { x: 2, y: 6 }];
+        const b = a.map(({ x, y }) => ({ x: demoModel.mode.columns - 1 - x, y }));
+        demoModel.round = { ...demoModel.round, course: { a, b } };
+      });
       window.readCheckpointChase = function readCourseACB() {
         const { a, b, progress, endCause } = demoModel.round;
         return { heads: { a: { ...a.body[0] }, b: { ...b.body[0] } }, progress: { ...progress }, endCause };
@@ -87,7 +93,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     });
 
     await reach.press("Enter");
-    await reach.locator('[data-feedback="denied"]').waitFor();
+    await waitForDenial(first, "Reach");
     await waitForSlot("a", 1, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[1].charges), 1);
     await Promise.all([progress("a", 0).waitFor(), progress("b", 0).waitFor()]);

@@ -63,8 +63,8 @@ export const previews = [
   { id: "double-snake", rule: "Eat apples to grow. Outlast the other team." },
   { id: "orchard-sprint", still: 4, rule: "Race to five apples. Crash and you go back to the start." },
   { id: "wraparound", still: 5, rule: "Leave one edge and come back on the opposite side." },
-  { id: "checkpoint-chase", rule: "Race through your three checkpoints in order." },
-  { id: "hot-apple", still: 7, rule: "Carry the apple to the marked quarter and keep moving inside it." },
+  { id: "checkpoint-chase", rule: "Race through your five checkpoints in order." },
+  { id: "hot-apple", still: 7, rule: "Carry the apple to the marked zone and keep moving inside it." },
   { id: "closing-walls", rule: "Get inside the dashed line before the walls close in." },
   { id: "switcheroo", rule: "One player’s controls reverse. Steer together to move." },
 ];
@@ -182,7 +182,7 @@ export function previewBoard(mode, step) {
         board.apples = [];
         const reached = step >= 7;
         board.appleHold = { team: "a", ticksLeft: 16, limit: 16,
-          target: { quarter: "top-right", movesLeft: reached ? 0 : 11 - step, reached,
+          target: { movesLeft: reached ? 0 : 11 - step, reached,
             area: { left: 8, right: 15, top: 0, bottom: 3 } } };
       }
       break;
@@ -206,8 +206,19 @@ export function previewBoard(mode, step) {
 // --- Ability clips (#657): how to use Dash, Hook and Reach in each mode, for Browse modes ---
 // Each clip is eight ticks of team A on row 3, steering right with both sticks. On tick 3 the ability lands, with
 // the same effect the game draws (#656). The ticks before it set the scene, the ones after show the result.
+// The round plays for twelve moves and then holds before the first ability.
+export const OVERVIEW_STEPS = 16;
 export const CLIP_STEPS = 8;
 export const ACTION_STEP = 3;
+
+// The vote reveal plays each clip once, then holds the last frame for the countdown.
+export function revealClip(step, abilityCount) {
+  if (step < OVERVIEW_STEPS || abilityCount === 0) {
+    return { ability: -1, step: Math.min(step, OVERVIEW_STEPS - 1) };
+  }
+  const abilityStep = Math.min(step - OVERVIEW_STEPS, abilityCount * CLIP_STEPS - 1);
+  return { ability: Math.floor(abilityStep / CLIP_STEPS), step: abilityStep % CLIP_STEPS };
+}
 
 // The cells of a row from one column to another, one column at a time.
 function rowCells(y, columns) {
@@ -246,7 +257,7 @@ function clipSetup(modeId, abilityId) {
     setup.spare = [{ x: 3, y: 1 }];
   }
   if (modeId === "hot-apple" && abilityId === "dash") {
-    // Team A carries the hot apple. The extra step takes it into the marked quarter on the press.
+    // Team A carries the hot apple. The extra step takes it into the marked zone on the press.
     setup.start = 4;
     setup.apple = null;
   }
@@ -272,18 +283,18 @@ function abilityEffect(abilityId, path, before) {
   return effect;
 }
 
-// Mode details around the clip: the hot apple's quarter, the closing walls, the flags and the flip cue.
+// Mode details around the clip: the hot apple's zone, the closing walls, the flags and the flip cue.
 function addModeExtras(board, modeId, abilityId, step, head) {
   const acted = step >= ACTION_STEP;
   if (modeId === "hot-apple") {
     const area = abilityId === "dash"
-      ? { quarter: "top-right", area: { left: 8, right: 15, top: 0, bottom: 3 } }
-      : { quarter: "bottom-right", area: { left: 8, right: 15, top: 4, bottom: 7 } };
+      ? { left: 8, right: 15, top: 0, bottom: 3 }
+      : { left: 8, right: 15, top: 4, bottom: 7 };
     if (abilityId === "dash" || acted) {
-      const reached = head.x >= area.area.left && head.y >= area.area.top && head.y <= area.area.bottom;
-      const movesLeft = Math.max(0, area.area.left - head.x) + Math.max(0, area.area.top - head.y);
+      const reached = head.x >= area.left && head.y >= area.top && head.y <= area.bottom;
+      const movesLeft = Math.max(0, area.left - head.x) + Math.max(0, area.top - head.y);
       board.appleHold = { team: "a", ticksLeft: Math.max(1, 6 - step), limit: 16,
-        target: { ...area, movesLeft, reached } };
+        target: { area, movesLeft, reached } };
     }
     board.apples = board.apples.map(function hotCB(apple) { return { ...apple, kind: "hot" }; });
   }
@@ -345,8 +356,8 @@ const clipResults = {
     hook: "Team A hooks an apple down a clear lane and eats it.",
   },
   "hot-apple": {
-    dash: "Team A dashes into the marked quarter with the hot apple before time runs out.",
-    hook: "Team A hooks the loose hot apple, and the bottom-right quarter becomes its target.",
+    dash: "Team A dashes into the marked zone with the hot apple before time runs out.",
+    hook: "Team A hooks the loose hot apple, and the marked zone becomes its target.",
   },
   "closing-walls": {
     dash: "Team A dashes so its tail clears the closing edge before the wall moves in.",

@@ -1,5 +1,5 @@
 /* View styles: the vote status sits beside three equal mode cards. */
-.tv-ballot[data-voting="true"] {
+.tv-ballot:has(.tv-vote) {
   padding-block: min(var(--tv-safe), 5svh);
 }
 
@@ -71,7 +71,7 @@
 .tv-vote-voters li > span:last-child { overflow-wrap: anywhere; }
 .tv-vote-waiting .tv-vote-voters li { gap: var(--space-3); }
 
-.tv-vote .tv-vote-voters .vote-avatar {
+.tv-vote .tv-vote-voters .player-avatar {
   box-sizing: border-box;
   min-inline-size: 0;
   min-block-size: 0;
@@ -80,6 +80,21 @@
   inline-size: calc(var(--tv-title) * 1.25);
   block-size: calc(var(--tv-title) * 1.25);
   flex: 0 0 auto;
+}
+
+/* The last player still voting wiggles once. */
+.tv-vote-waiting[data-last-voter="true"] .player-avatar {
+  animation: last-voter-wiggle var(--duration-effect) var(--ease-out);
+}
+
+@keyframes last-voter-wiggle {
+  25% { transform: translateX(calc(-1 * var(--space-1))); }
+  50% { transform: translateX(var(--space-1)); }
+  75% { transform: translateX(calc(-1 * var(--space-1))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-vote-waiting[data-last-voter="true"] .player-avatar { animation: none; }
 }
 
 .tv-vote-cards {
@@ -92,11 +107,15 @@
 }
 
 .tv-vote .tv-vote-card {
+  display: grid;
   grid-template-columns: var(--vote-card-columns);
   align-content: stretch;
   align-items: center;
   gap: var(--vote-card-copy-gap);
   padding: var(--vote-card-padding);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
 }
 
 .tv-vote-preview {

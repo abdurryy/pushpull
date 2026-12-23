@@ -11,7 +11,7 @@ import { GalleryView } from "../views/galleryView.jsx";
 // The gallery's groups, in page order (#144): one per kind of screen, so a PR can be checked group by group.
 const GALLERY_GROUPS = [
   { id: "tv", title: "TV", note: "Scoreboards, round results and the room code, at TV text size." },
-  { id: "phone", title: "Phone", note: "The players' own snakes, buttons, status lines, the notification pill, team seats and the room code field." },
+  { id: "phone", title: "Phone", note: "The players' own snakes, the controller, buttons, status lines, the notification pill, team seats and the room code field." },
   { id: "board", title: "Board", note: "The game board with effects, weather, actions and mode objectives." },
   { id: "transitions", title: "Transitions", note: "Mode intros, the next-mode reveal and the mode art." },
   { id: "sound", title: "Sound", note: "Music, effects and every mode action cue." },

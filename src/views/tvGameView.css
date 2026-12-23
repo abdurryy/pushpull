@@ -64,6 +64,24 @@
   animation: tv-game-from-bottom var(--duration) var(--ease-out);
 }
 
+/* Between two screens the board is a picture above the page, so what floats on it needs a picture of its own.
+   The old ones fade out first. The scoreboard comes down from the top edge. */
+.tv-game-score,
+.tv-game-news,
+.tv-game-controls { view-transition-class: screen-rest; }
+
+.tv-game-score { view-transition-name: tv-game-score; }
+.tv-game-news { view-transition-name: tv-game-news; }
+.tv-game-controls { view-transition-name: tv-game-controls; }
+
+:root:active-view-transition .tv-game-float { animation-duration: 0s; }
+::view-transition-new(tv-game-score) { animation-name: tv-game-score-in; }
+
+@keyframes tv-game-score-in {
+  0%, 25% { opacity: 0; transform: translateY(-130%); }
+  60%, 100% { opacity: 1; transform: none; }
+}
+
 /* Snakes at both edges: the board shows through the control. */
 .tv-game-at-faded { opacity: .55; }
 

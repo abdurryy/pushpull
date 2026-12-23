@@ -7,7 +7,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 - [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
 - [Keyboard practice](https://pushpull.live/demo) for four players sharing one keyboard. Choose a mode, select **Start round**, and use the key guide to steer.
 - [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
-- [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
+- [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Select **Open the controller** and turn the phone sideways.
 
 ### Try live weather without signing in
 
@@ -19,7 +19,7 @@ If the lookup is unavailable, the demo shows a status message and you can still 
 
 ## Course submission
 
-See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md) and the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the seven released modes and their controls.
+See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md), the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) and the [second formative evaluation](docs/user-testing/2026-12-22-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the seven released modes and their controls.
 
 ## About
 
@@ -34,7 +34,7 @@ There are seven game modes. In a room the phones vote on one before each round. 
 | **Closing Walls** | The board shrinks. Keep your whole snake inside the dashed line |
 | **Switcheroo** | Now and then all four directions reverse for one teammate |
 | **Checkpoint Chase** | Clear your five checkpoints in order before the other team does |
-| **Hot Apple** | Carry the apple to the marked quarter of the board and keep moving inside it. The longest total hold wins |
+| **Hot Apple** | Carry the apple to the marked zone and keep moving inside it. The longest total hold wins |
 | **Wraparound** | Leave the board at one edge and come back on the opposite side |
 
 Each team has two abilities in a round: **Dash**, and **Hook** or, in Checkpoint Chase, **Reach**. The [mode guide](docs/round-modes.md) has the full rules.
@@ -142,7 +142,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── hotAppleTargets.js    # game rules: picks where a Hot Apple has to be carried
 │   │   ├── boardGrid.js          # board size, directions and the two mirrored starting snakes
 │   │   ├── safeSpawn.js, wallRespawn.js  # game rules: put a crashed snake back on a free part of the board
-│   │   ├── crashEvents.js, teamworkEvents.js  # events the board draws and the TV plays: crashes and teamwork
+│   │   ├── crashEvents.js, scoreEvents.js, teamworkEvents.js  # events the board draws and the TV plays: crashes, scoring and teamwork
 │   │   ├── actionEvents.js       # sample ability events for the component preview
 │   │   ├── missedAction.js       # describes an ability that missed, for the board and the phone
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
@@ -210,11 +210,14 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
 │   │   ├── roomView.jsx/.css     # TV: shown when a room's board is still opening or unavailable
 │   │   ├── joinView.jsx/.css     # phone: room code entry
-│   │   ├── controllerView.jsx/.css  # phone: team choice, votes and the landscape controller with a stick or direction buttons
+│   │   ├── controllerView.jsx/.css  # phone: picks which controller screen to show, and handles touches and keys
 │   │   ├── controllerChoice.jsx/.css  # phone: a screen with a few large cards to choose from
 │   │   ├── controllerSeatSnake.jsx/.css  # phone: a team's two seats drawn as a snake
-│   │   ├── voteOptions.jsx/.css  # vote choices with who picked what and who is still deciding
+│   │   ├── controllerMessage.jsx/.css  # phone: a screen to read, with one icon, a heading and a short text
+│   │   ├── controllerHead.jsx/.css  # phone: the snake's head with the stick or the direction buttons in it
+│   │   ├── controllerActions.jsx/.css  # phone: the action cards and the countdown beside the head
 │   │   ├── modePickerView.jsx/.css  # TV: every mode in a list, with the picked one explained
+│   │   ├── modeAbilityPlaylist.jsx/.css  # the clips of a mode and its two abilities, on Browse modes and the start screen
 │   │   ├── tvBallotView.jsx/.css # TV: the mode vote, then the winning mode and the time to the start
 │   │   ├── tvVoteView.jsx/.css   # TV: the open vote with a preview and the voters for each mode
 │   │   ├── voteProgressRing.jsx  # the progress ring for the vote and the countdown
@@ -239,9 +242,10 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
 │   │   ├── gallerySnakes.jsx, galleryPoints.jsx  # /components: every snake part, and sample points
-│   │   ├── galleryCrashSamples.jsx  # /components: one small board for each kind of crash
+│   │   ├── galleryController.jsx  # /components: the phone controller's head, cards, message and vote
+│   │   ├── galleryCrashSamples.jsx, galleryScoreSamples.jsx  # /components: small boards for each kind of crash and scoring effect
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
-│   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
+│   │   ├── accountAvatar.jsx     # a player's snake face (or initials), for the votes and the lobby
 │   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
 │   │   ├── recoveryMessage.jsx/.css  # explains a recovery state and its next action
 │   │   ├── luckyBoxNotice.jsx/.css   # shows a Lucky Box pickup and its outcome
@@ -249,7 +253,8 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
 │   │   ├── boxResults.js         # draws what came out of a crate, who it touched and what changed
-│   │   ├── boardShapes.js        # small shapes and curves shared by the two files above
+│   │   ├── scoringEffects.js     # draws the coin, the burning ring and the count to five when a team scores
+│   │   ├── boardShapes.js        # small shapes and curves shared by the three files above
 │   │   ├── pickupArt.js          # drawn shapes for pickups and results, shared by the canvas, notices, menus and stills
 │   │   ├── steeringMarks.js, playerInitials.js  # each player's initials and steering arrow beside the snake
 │   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
@@ -293,7 +298,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   ├── teamAbilities, abilityModes, checkpointAbilities, doubleSnakeActions.test.mjs  # Dash, Hook and Reach in the modes
 │   ├── hotAppleTargets.test.mjs  # where a Hot Apple has to be carried
 │   ├── roundActions.test.mjs    # charges, cooldowns and teammates confirming an ability together
-│   ├── actionEvents, crashEvents, teamworkEvents.test.mjs  # the events the board draws and the TV plays
+│   ├── actionEvents, crashEvents, scoreEvents, teamworkEvents.test.mjs  # the events the board draws and the TV plays
 │   ├── safeSpawn, wallRespawn.test.mjs  # a crashed snake comes back on a free part of the board
 │   ├── luckyBox.test.mjs         # Lucky Box rolls on normal and wet ticks
 │   ├── ballot, roomVoting, playlist, modeCatalogue.test.mjs  # mode choices, votes and the list of modes
@@ -362,7 +367,7 @@ _What works in the released app._
 - Design system: [docs/design.md](docs/design.md) and the CSS tokens
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
-- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The seven mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
+- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. **Explore 7 game modes** plays each mode and its two abilities on the game board, as short clips or as stills when reduced motion is on.
 - Own snake: every player picks a hat, eyes, a mouth, a skin and an extra, with colours and patterns, the first time they open the profile or join a room. **Change your snake** on the profile changes it and the display name later.
 - Account profile (`/profile`): choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
@@ -374,8 +379,9 @@ _What works in the released app._
 - Per-account profile persistence for display name, own snake, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
+- Every screen flows into the next one, on the TV and the phones: what you just looked at grows, shrinks or slides into its place, and the rest fades. Nothing waits for it, and with reduced motion the new screen is there at once. [Between screens](docs/design.md#between-screens)
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
-- **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes. For each playable mode, a playlist beside the board plays the usual scene and then a short example of each of its two abilities (Dash, then Hook or Reach), with replay, pause and one still picture per example under reduced motion.
+- **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes. For each playable mode, a playlist beside the board plays the usual scene and then a short example of each of its two abilities (Dash, then Hook or Reach), with replay, pause and one still picture per example under reduced motion. The **Game modes** dialog on the home page plays the same examples.
 - The TV mode vote previews all three choices on the live game board, or as still boards with reduced motion. The TV and phones show each mode's short rule.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
@@ -398,9 +404,10 @@ _What works in the released app._
 - In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
 - The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
+- The phone during a round is your own snake's head: the stick or the direction buttons sit in it and its eyes look where you steer. Each action is one large card that says if the press counted. Every other phone screen is either a few large cards to choose from or one short message, upright and sideways ([pictures](docs/visual-direction/README.md#6-phone-controller)).
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's abilities and a circular countdown. Play starts 15 seconds after the vote is decided
-- The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV first shows who won the round and why for five seconds, then the match as a snake race to the trophy. The race counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
+- The TV and phones show the same countdown. After the vote, the TV previews the round and shows Dash followed by Hook or Reach while the matching card lights up. With reduced motion, it shows the same sequence as three still pictures. Before each round, phones show the next mode, its rule and the seconds to the start. Steering starts at Go and requires a fresh press. The TV first shows who won the round and why for five seconds, then the match as a snake race to the trophy. The race counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
 - A rematch keeps the room, teams and match length, starts at 0–0 and opens a new vote between three modes, without the one just played. The TV and phones show which team is short a player if a seat opens.
 - When a match ends, the phones vote on **Rematch** or **New teams**. The TV shows the two team snakes, the score and who picked what. The first vote starts a 15 second clock, and the winning choice starts by itself: a rematch at 0–0 with a new mode vote, or the lobby where everyone picks a side again. With an open seat the TV shows the room code and the rematch starts when the seat is filled.
 - All seven modes can be played in a hosted room and in the keyboard demo. Pick the mode under **Game mode** on `/demo`.
@@ -408,6 +415,7 @@ _What works in the released app._
 **Release checks**
 - The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for the released modes.
 - The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. The [follow-up](docs/user-testing/2026-12-21-playtest-follow-up.md) lists what we changed because of it.
+- The [second formative evaluation](docs/user-testing/2026-12-22-formative-evaluation.md) records the same players' second session, what we changed and the retest with four real phones on 23 December.
 - The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 
 ## Third-party components

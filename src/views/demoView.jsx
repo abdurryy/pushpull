@@ -325,8 +325,8 @@ export function DemoView(props) {
                 </StatusMessage>
               </div>
             )}
-            {/* The words wait for the crash pause, so they never hide the crash (#664). */}
-            {round?.outcome && !props.crashPaused && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
+            {/* The words wait for the pause, so they never hide the crash (#664) or the fifth pickup (#669). */}
+            {round?.outcome && !props.endPaused && <p className="demo-overlay" role="status">{outcomeText(round.outcome)}</p>}
             <Countdown value={props.countdown} />
             {playing && props.switcherooCue && <SwitcherooStatus cue={props.switcherooCue} players={props.teams} />}
           </div>

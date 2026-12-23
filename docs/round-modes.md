@@ -128,7 +128,7 @@ Run `node --test test/wraparoundRules.test.mjs test/abilityModes.test.mjs` for c
 
 ## Checkpoint Chase
 
-Each team has five checkpoints on a mirrored course. Each new round picks a fresh route within each team's half. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall crashes reset the team's checkpoint progress and let the round continue. Body collisions use the same rules as Double Snake.
+Each team has five checkpoints on a mirrored course. Each new round draws five random cells in each team's half, at least three moves apart and never along a wall. The board marks the next one with the team letter and checkpoint number. The score bar shows how many each team has cleared. Only the next marker counts. The first team to finish wins. Finishing on the same tick ties the round. When time runs out, the team with more checkpoints wins, or the round ties if they are level. Wall crashes reset the team's checkpoint progress and let the round continue. Body collisions use the same rules as Double Snake.
 
 Checkpoint Chase uses Dash and Reach (see [Abilities](#abilities)). A Dash can collect two flags in one tick if they are in order. Reach only collects the next flag, never a later one. Replay resets the course and both charges.
 
@@ -145,7 +145,7 @@ With the Firebase Auth and Database emulators running, use `npm run test:room --
 
 One apple starts in the middle. Steer onto its cell to pick it up, then keep it for as long as you can. Rounds last 90 seconds, and the team with the most total hold time wins when the clock runs out. Equal totals are a tie. The score bar shows both totals in seconds, and a badge on the board marks the snake that has the apple.
 
-On pickup, the board highlights one of the other reachable quarters. The carrier has the shortest route around occupied cells at pickup plus four extra moves. Only a completed move spends the allowance. The snake's head can reach the target on its last move. Once inside, it must keep moving inside the marked area. The dashed edge becomes solid when the head reaches it.
+On pickup, the board marks a zone of random size (3 to 7 columns by 3 to 5 rows) in a random reachable place, never under the carrier's head. The carrier has the shortest route around occupied cells at pickup plus four extra moves. Only a completed move spends the allowance. The snake's head can reach the target on its last move. Once inside, it must keep moving inside the marked area. The dashed edge becomes solid when the head reaches it.
 
 Each tick with the apple adds 0.4 seconds to the carrier's total. The pickup and drop ticks add nothing. Missing or leaving the target, crashing, or standing still for six ticks in a row drops the apple in one of the farthest free cells. The ring beside the carrier shows the separate idle limit. A wall crash clears the crashed team's accrued time. The other drops keep it. A head-on contest for the neutral apple leaves it free.
 
@@ -161,7 +161,7 @@ Hot Apple uses Dash and Hook (see [Abilities](#abilities)). A Dash while carryin
 2. Dash while carrying on a clear step and again just before a crash. Check that the hold grows by one tick and a wall crash drops the apple and clears the team's hold time.
 3. Hook the loose apple from three tiles away, then try to hook an apple the other snake carries.
 4. Hold the apple and stand still. Check that the ring empties and the apple drops after 2.4 seconds, with the total kept.
-5. Try a direct route and a four-move detour. Enter on the last move, then leave the quarter or miss on purpose. Check the TV counts moves and stops showing the target when the apple drops.
+5. Try a direct route and a four-move detour. Enter on the last move, then leave the zone or miss on purpose. Check the TV counts moves and stops showing the target when the apple drops.
 6. Let the timer run out and check that the longer total wins.
 7. Replay and check the neutral apple, empty totals and fresh charges. Start Double Snake next and check that its apples and scoring are back.
 

@@ -1,0 +1,98 @@
+/* View styles: a phone message. Upright the button is at the bottom, near the thumb. Sideways it all sits in the middle. */
+.controller-message {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  block-size: 100%;
+  overflow-y: auto;
+  padding: max(var(--space-5), var(--controller-safe-top))
+    max(var(--space-4), var(--controller-safe-right))
+    max(var(--space-5), var(--controller-safe-bottom))
+    max(var(--space-4), var(--controller-safe-left));
+}
+
+.controller-message[data-team="a"] {
+  background: var(--color-team-a);
+  color: var(--color-team-a-ink);
+}
+
+.controller-message[data-team="b"] {
+  background: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
+
+.controller-message-body {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: var(--space-4);
+}
+
+.controller-message-tile {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--space-8) + var(--space-7));
+  aspect-ratio: 1;
+  border-radius: var(--tile-radius);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.controller-message-tile .icon { font-size: var(--controller-button); }
+
+.controller-message-copy {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  font-size: var(--text-large);
+  overflow-wrap: anywhere;
+}
+
+.controller-message h1 {
+  margin: 0 0 var(--space-3);
+  font: var(--weight-display) var(--text-hero) / 1.15 var(--font-display);
+  text-wrap: balance;
+}
+
+.controller-message p { margin: 0; }
+
+.controller-message p strong { display: block; }
+
+.controller-message .controller-message-sideways { display: none; }
+
+.controller-message-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.controller-message-actions .button:not(.button-text) {
+  min-block-size: var(--space-8);
+  padding-inline: var(--space-6);
+  font-size: var(--text-title);
+}
+
+.controller-message-actions .button-text { justify-self: center; }
+
+@media (orientation: landscape) {
+  .controller-message {
+    align-items: center;
+    justify-content: safe center;
+    gap: var(--space-5);
+    padding-block: max(var(--space-3), var(--controller-safe-top)) max(var(--space-3), var(--controller-safe-bottom));
+  }
+
+  .controller-message-body {
+    flex: none;
+    grid-template-columns: auto minmax(0, auto);
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .controller-message-copy { max-inline-size: 28ch; }
+  .controller-message h1 { font-size: var(--text-title); }
+  .controller-message p strong { display: inline-block; }
+  .controller-message .controller-message-upright { display: none; }
+  .controller-message .icon.controller-message-sideways { display: block; }
+  .controller-message strong.controller-message-sideways { display: inline-block; }
+  .controller-message-actions { justify-items: center; }
+}

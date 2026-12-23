@@ -1,11 +1,10 @@
 // Browser regression: a Hot Apple vote, Dash and Hook, a drop for standing still and a win on total hold time.
 import assert from "node:assert/strict";
-import { callAction, replay, waitForDenial } from "./actionChecks.mjs";
+import { callAction, replay, waitForCounted, waitForDenial } from "./actionChecks.mjs";
 
 export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound, expectScore, voteForMode, capture }) {
   const [caller, partner, chaser] = phones;
   const dash = caller.getByRole("button", { name: "Dash", exact: true });
-  const teammateDash = partner.getByRole("button", { name: "Dash", exact: true });
   const blueDash = chaser.getByRole("button", { name: "Dash", exact: true });
   await step("Vote for Hot Apple and check an unconfirmed Dash", async function startHotAppleACB() {
     await startRound();
@@ -30,8 +29,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await waitForRoomSticks(host, ["right", "right", null, null]);
       await host.waitForFunction(() => window.hotAppleState().carrier === "a");
       await dash.press("Enter");
-      await dash.locator('[data-feedback="confirmed"]').waitFor();
-      await teammateDash.locator('[data-feedback="confirmed"]').waitFor();
+      await Promise.all([waitForCounted(caller, "Dash"), waitForCounted(partner, "Dash")]);
       await host.getByRole("status", { name: "Latest event" }).getByText("Team A used Dash", { exact: true }).waitFor();
       await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
     } finally {
@@ -115,6 +113,13 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
           const { target, apple, carrier, lastDrop, holds, a, b } = demoModel.round;
           return { target, apple, carrier, lastDrop, holds, head: a.body[0], rival: b.body[0] };
         },
+        // The real zone is random. Fix it one move away, so the moves below are the same every time.
+        fixZone() {
+          runInAction(() => {
+            const area = { left: 0, right: 7, top: 0, bottom: 3 };
+            demoModel.round = { ...demoModel.round, target: { area, movesLeft: 5, reached: false } };
+          });
+        },
         finish() {
           runInAction(() => {
             demoModel.pausedAt = null;
@@ -142,9 +147,10 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await host.evaluate(() => window.targetFixture.prepare());
       const state = await move("right", "up");
       assert.deepEqual(state.rival, { x: 13, y: 5 });
-      assert.deepEqual(state.target, { quarter: "top-left", movesLeft: 5, reached: false });
-      await host.getByText(/Top left · 5 moves left/).waitFor();
-      await host.getByRole("img", { name: /Top left · 5 moves left/ }).waitFor();
+      assert.ok(state.target.area && state.target.movesLeft >= 5 && !state.target.reached);
+      await host.evaluate(() => window.targetFixture.fixZone());
+      await host.getByText(/Marked zone · 5 moves left/).waitFor();
+      await host.getByRole("img", { name: /Marked zone · 5 moves left/ }).waitFor();
     }
 
     try {
@@ -155,7 +161,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await capture(host, "target-1280-reduced-motion");
       const direct = await move("up");
       assert.equal(direct.target.reached, true);
-      await host.getByText(/Top left · Stay inside/).waitFor();
+      await host.getByText(/Marked zone · Stay inside/).waitFor();
       await capture(host, "target-reached");
       await move("up");
       await move("right");
@@ -170,7 +176,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
         const state = await move(direction);
         assert.equal(state.target.movesLeft, 4 - index);
         assert.equal(state.target.reached, index === 4);
-        if (index === 3) await host.getByText(/Top left · 1 move left/).waitFor();
+        if (index === 3) await host.getByText(/Marked zone · 1 move left/).waitFor();
       }
       console.log("Hot Apple allowance: a one-move direct route and a five-move detour both reached the target.");
 

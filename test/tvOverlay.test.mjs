@@ -7,7 +7,7 @@ import { listRoundModes } from "../src/model/roundModes.js";
 import { COLUMNS, ROWS } from "../src/model/doubleSnakeRules.js";
 
 const bar = { left: 2, right: 13, row: 0 };
-const empty = { snakes: [], apples: [], checkpoints: [], box: null };
+const empty = { columns: COLUMNS, snakes: [], apples: [], checkpoints: [], box: null };
 
 function place(board) { return overlayPlace(visibleCells({ ...empty, ...board }), bar, ROWS); }
 
@@ -27,6 +27,26 @@ test("the scoreboard keeps clear of a wall crash while its snake is already back
   assert.equal(place({ snakes: [{ ...atStart, crashed: true }], events: [crash] }), "bottom");
   assert.equal(place({ snakes: [atStart], events: [crash] }), "top", "Once the next tick comes the crash is over");
   assert.equal(place({ snakes: [{ ...atStart, crashed: true }], events: [{ ...crash, y: 2 }] }), "bottom", "BONK and the crack reach two cells");
+});
+
+test("the scoreboard keeps clear of a coin, of flames and of the five pickups", () => {
+  function snake(team, x, y) { return { team, body: [{ x, y }, { x, y: y + 1 }, { x, y: y + 2 }] }; }
+  const coin = { kind: "checkpoint", team: "a", x: 5, y: 3 };
+  assert.equal(place({ snakes: [snake("a", 5, 3)] }), "top");
+  assert.equal(place({ snakes: [snake("a", 5, 3)], events: [coin] }), "bottom", "The coin jumps up from row 3");
+  assert.equal(place({ snakes: [snake("a", 5, 5)], events: [{ ...coin, y: 5 }] }), "top");
+
+  assert.equal(place({ snakes: [snake("b", 5, 2)] }), "top");
+  assert.equal(place({ snakes: [snake("b", 5, 2)], events: [{ kind: "grab", team: "b", x: 5, y: 2 }] }), "bottom");
+  assert.equal(place({ snakes: [snake("b", 5, 4)], events: [{ kind: "grab", team: "b", x: 5, y: 4 }] }), "top");
+
+  const five = { kind: "five", team: "a", x: 1, y: 4 };
+  assert.equal(place({ snakes: [snake("a", 5, 3)], events: [five] }), "top", "In the top rows the arc hangs below the head");
+  assert.equal(place({ snakes: [snake("a", 5, 6)], events: [five] }), "top");
+  // Beside the left wall the arc moves inwards, so it reaches a control that starts at column 4.
+  const news = { left: 4, right: 10, row: 1 };
+  const board = { ...empty, snakes: [snake("a", 0, 4)], events: [five] };
+  assert.equal(overlayPlace(visibleCells(board), news, ROWS), "bottom");
 });
 
 test("with something at both edges the scoreboard stays at the top and lets the board show through", () => {
