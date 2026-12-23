@@ -217,6 +217,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── controllerHead.jsx/.css  # phone: the snake's head with the stick or the direction buttons in it
 │   │   ├── controllerActions.jsx/.css  # phone: the action cards and the countdown beside the head
 │   │   ├── modePickerView.jsx/.css  # TV: every mode in a list, with the picked one explained
+│   │   ├── modeAbilityPlaylist.jsx/.css  # the clips of a mode and its two abilities, on Browse modes and the start screen
 │   │   ├── tvBallotView.jsx/.css # TV: the mode vote, then the winning mode and the time to the start
 │   │   ├── tvVoteView.jsx/.css   # TV: the open vote with a preview and the voters for each mode
 │   │   ├── voteProgressRing.jsx  # the progress ring for the vote and the countdown
@@ -366,7 +367,7 @@ _What works in the released app._
 - Design system: [docs/design.md](docs/design.md) and the CSS tokens
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
-- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The seven mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
+- Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. **Explore 7 game modes** plays each mode and its two abilities on the game board, as short clips or as stills when reduced motion is on.
 - Own snake: every player picks a hat, eyes, a mouth, a skin and an extra, with colours and patterns, the first time they open the profile or join a room. **Change your snake** on the profile changes it and the display name later.
 - Account profile (`/profile`): choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
@@ -380,7 +381,7 @@ _What works in the released app._
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Every screen flows into the next one, on the TV and the phones: what you just looked at grows, shrinks or slides into its place, and the rest fades. Nothing waits for it, and with reduced motion the new screen is there at once. [Between screens](docs/design.md#between-screens)
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
-- **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes. For each playable mode, a playlist beside the board plays the usual scene and then a short example of each of its two abilities (Dash, then Hook or Reach), with replay, pause and one still picture per example under reduced motion.
+- **Browse modes** on the TV (`/tv/modes`): every mode in a list with its picture, and the picked mode's name and rule next to a short scene on the live game board, or a still board with reduced motion. Previous, Next and the left and right arrow keys step through the modes. For each playable mode, a playlist beside the board plays the usual scene and then a short example of each of its two abilities (Dash, then Hook or Reach), with replay, pause and one still picture per example under reduced motion. The **Game modes** dialog on the home page plays the same examples.
 - The TV mode vote previews all three choices on the live game board, or as still boards with reduced motion. The TV and phones show each mode's short rule.
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds

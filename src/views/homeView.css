@@ -27,7 +27,8 @@
     cursor: var(--home-push), pointer;
   }
 
-  .home .button-secondary:not(:disabled) {
+  .home .button-secondary:not(:disabled),
+  .home .mode-picker-clip {
     cursor: var(--home-pull), pointer;
   }
 }
@@ -198,9 +199,10 @@
   align-self: end;
 }
 
+/* Wide enough for the mode list, the board and the clips. The svh cap keeps the dialog shorter than the window. */
 .home-guide {
   box-sizing: border-box;
-  width: min(94vw, 146svh, var(--tv-text) * 67);
+  width: min(100vw - 2 * var(--tv-safe), 182svh);
   max-width: 96vw;
   max-height: 94svh;
   padding: 0;
@@ -209,6 +211,7 @@
   background: var(--color-surface);
   color: var(--color-ink);
   font-size: var(--tv-text);
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 
@@ -274,11 +277,12 @@
   grid-template-areas:
     "list picker close"
     "list caption caption"
-    "list board board"
+    "list board clips"
+    "list howto clips"
     "list controls controls";
-  grid-template-columns: 18.5em minmax(0, 1fr) auto;
+  grid-template-columns: 18.5em minmax(0, 1fr) 16em;
   align-items: center;
-  gap: var(--space-4) 0;
+  gap: var(--space-4) var(--space-5);
   padding: var(--gutter) var(--gutter) var(--gutter) 0;
 }
 
@@ -288,7 +292,7 @@
   display: grid;
   grid-template-rows: auto repeat(7, 1fr);
   row-gap: var(--space-1);
-  margin: calc(-1 * var(--gutter)) var(--gutter) calc(-1 * var(--gutter)) 0;
+  margin: calc(-1 * var(--gutter)) calc(var(--gutter) - var(--space-5)) calc(-1 * var(--gutter)) 0;
   padding: var(--gutter) var(--space-3);
   background: var(--color-bg);
 }
@@ -362,8 +366,23 @@
   font-size: max(var(--text-body), 1.125em);
 }
 
-.home-modes .game-board {
+/* The board of a mode without clips, which also fills their column. */
+.home-modes > .game-board {
   grid-area: board;
+  grid-column-end: -1;
+}
+
+/* The dialog is as tall as its content, so the board is sized by its width, not by the height that is left. */
+.home-modes .mode-picker-stage {
+  container-type: inline-size;
+}
+
+.home-modes .mode-picker-stage .game-board {
+  width: 100%;
+}
+
+.home-modes .mode-picker-clips {
+  align-self: stretch;
 }
 
 .home-controls {
@@ -447,7 +466,7 @@
   }
 }
 
-@media (max-width: 59rem), (max-height: 36rem) {
+@media (max-width: 59rem), (height < 37.5rem) {
   .home-guide {
     width: min(94vw, 106svh);
   }
@@ -458,11 +477,12 @@
 
   .home-modes {
     --gutter: var(--space-4);
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 16em;
     grid-template-areas:
       "picker close"
       "caption caption"
-      "board board"
+      "board clips"
+      "howto clips"
       "controls controls";
     gap: var(--space-4);
     padding: var(--gutter);
@@ -513,6 +533,20 @@
   }
 }
 
+/* The clips turn into rows at the same width as in modeAbilityPlaylist.css. They go under the board and the dialog scrolls. */
+@media (max-width: 56rem), (height < 37.5rem) {
+  .home-modes {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "picker close"
+      "caption caption"
+      "board board"
+      "howto howto"
+      "clips clips"
+      "controls controls";
+  }
+}
+
 @media (max-width: 36rem), (max-height: 36rem) and (orientation: landscape) {
   .home-caption p {
     min-height: 2lh;
@@ -553,7 +587,9 @@
     grid-template-areas:
       "picker close board"
       "caption caption board"
-      "controls controls board";
+      "controls controls board"
+      "howto howto howto"
+      "clips clips clips";
     gap: var(--space-3);
   }
 

@@ -153,8 +153,69 @@ async function checkHome(page, baseUrl) {
   await page.getByRole("heading", { level: 1, name: "Sign in to join room K7M4" }).waitFor();
 }
 
+// The Game modes dialog on Home plays the same clips as Browse modes (#706).
+async function checkHomeAbilities(page, baseUrl) {
+  console.log("Checking the ability examples in the Game modes dialog on Home");
+  await page.setViewportSize({ width: 1366, height: 635 });
+  await page.goto(baseUrl);
+  const explore = page.getByRole("button", { name: "Explore 7 game modes" });
+  await explore.click();
+  const dialog = page.getByRole("dialog");
+  const overview = dialog.getByRole("button", { name: /^Overview/, pressed: true });
+  const hook = dialog.getByRole("button", { name: /^Hook/ });
+  for (let index = 0; index < 7; index++) {
+    await dialog.getByText("Mode " + (index + 1) + " of 7").waitFor();
+    const name = await dialog.getByRole("heading").innerText();
+    const clips = dialog.getByRole("list", { name: "How to play " + name }).getByRole("button");
+    assert.equal(await clips.count(), 3, name + " shows Overview and two abilities");
+    assert.match(await clips.nth(1).innerText(), /Dash/);
+    assert.match(await clips.nth(2).innerText(), name === "Checkpoint Chase" ? /Reach/ : /Hook/);
+    // Another mode starts again on Overview, whichever clip was playing.
+    await overview.waitFor();
+    await clips.nth(2).click();
+    await dialog.getByRole("button", { name: /Next/ }).click();
+  }
+
+  // While paused, the bar of the playing clip stays where it was. Picking the clip again plays it from the start.
+  const bar = dialog.locator(".mode-picker-clip[aria-pressed=true] .mode-picker-clip-bar span");
+  await hook.click();
+  const start = await bar.getAttribute("style");
+  await page.waitForTimeout(1000);
+  await dialog.getByRole("button", { name: "Pause" }).click();
+  const pausedAt = await bar.getAttribute("style");
+  assert.notEqual(pausedAt, start);
+  await page.waitForTimeout(1000);
+  assert.equal(await bar.getAttribute("style"), pausedAt);
+  await hook.press("Enter");
+  assert.equal(await bar.getAttribute("style"), start);
+
+  // Changing mode with the arrow keys while paused plays the next mode from Overview.
+  await dialog.getByRole("button", { name: "Pause" }).press("Enter");
+  await dialog.getByRole("button", { name: "Play" }).waitFor();
+  await page.keyboard.press("ArrowRight");
+  await overview.waitFor();
+  await dialog.getByRole("button", { name: "Pause" }).waitFor();
+
+  // Closing with Escape and opening again starts on Overview too.
+  await hook.click();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await explore.click();
+  await overview.waitFor();
+
+  // Reduced motion: one still picture, no Pause, and nothing moves on by itself.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await dialog.getByText("A normal round. Pick Dash to see how it works.").waitFor();
+  assert.equal(await dialog.getByRole("button", { name: "Pause" }).count(), 0);
+  await hook.click();
+  await page.waitForTimeout(3000);
+  await dialog.getByRole("button", { name: /^Hook/, pressed: true }).waitFor();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 async function checkRoutes(page, baseUrl) {
   await checkHome(page, baseUrl);
+  await checkHomeAbilities(page, baseUrl);
 
   console.log("Checking direct /demo access");
   await page.goto(new URL("/demo", baseUrl).href);
