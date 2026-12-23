@@ -1,11 +1,10 @@
 // Browser regression: a Hot Apple vote, Dash and Hook, a drop for standing still and a win on total hold time.
 import assert from "node:assert/strict";
-import { callAction, replay, waitForDenial } from "./actionChecks.mjs";
+import { callAction, replay, waitForCounted, waitForDenial } from "./actionChecks.mjs";
 
 export async function playHotApple({ host, phones, step, holdStick, waitForRoomSticks, startRound, expectScore, voteForMode, capture }) {
   const [caller, partner, chaser] = phones;
   const dash = caller.getByRole("button", { name: "Dash", exact: true });
-  const teammateDash = partner.getByRole("button", { name: "Dash", exact: true });
   const blueDash = chaser.getByRole("button", { name: "Dash", exact: true });
   await step("Vote for Hot Apple and check an unconfirmed Dash", async function startHotAppleACB() {
     await startRound();
@@ -30,8 +29,7 @@ export async function playHotApple({ host, phones, step, holdStick, waitForRoomS
       await waitForRoomSticks(host, ["right", "right", null, null]);
       await host.waitForFunction(() => window.hotAppleState().carrier === "a");
       await dash.press("Enter");
-      await dash.locator('[data-feedback="confirmed"]').waitFor();
-      await teammateDash.locator('[data-feedback="confirmed"]').waitFor();
+      await Promise.all([waitForCounted(caller, "Dash"), waitForCounted(partner, "Dash")]);
       await host.getByRole("status", { name: "Latest event" }).getByText("Team A used Dash", { exact: true }).waitFor();
       await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
     } finally {

@@ -13,7 +13,8 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
-import { pressReady } from "./modeScenarios/actionChecks.mjs";
+import { modeBallot, pressReady, waitForCounted, waitForDenial } from "./modeScenarios/actionChecks.mjs";
+import { checkControllerHead, expectPupils } from "./modeScenarios/controllerHead.mjs";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
@@ -24,6 +25,7 @@ import { playCheckpointChase } from "./modeScenarios/checkpointChase.mjs";
 import { playClosingWalls } from "./modeScenarios/closingWalls.mjs";
 import { CLOSING_WALLS } from "../src/model/closingWallsRules.js";
 import { MODE_INTRO_MS } from "../src/model/roomVoting.js";
+import { playerName } from "../src/model/playerName.js";
 import { finishLengthRound, waitForWallRespawn } from "./modeScenarios/wallRespawnChecks.mjs";
 
 const modeScenarios = new Map([
@@ -152,8 +154,8 @@ async function joinTeam(phone, baseUrl, invite, player, manual = false) {
 
 async function rotateController(phone, player) {
   await phone.setViewportSize({ width: 844, height: 390 });
-  await phone.locator(".controller-room-identity").getByText(`Team ${player.team}`, { exact: true }).waitFor();
-  assert.equal(await phone.getByRole("button", { name: "Enter controller" }).count(), 0);
+  await phone.locator(`.controller[data-team="${player.team.toLowerCase()}"]`).waitFor();
+  assert.equal(await phone.getByRole("button", { name: "Open the controller" }).count(), 0);
 }
 
 function rotateControllerWithSeatCB(phone, index) {
@@ -213,11 +215,11 @@ async function scheduleTestRounds(host, playlist) {
 
 async function voteForMode(phones, mode) {
   const [first, ...others] = phones;
-  const ballot = first.getByRole("region", { name: "Vote for a game mode" });
+  const ballot = modeBallot(first);
   await ballot.getByRole("button", { name: mode, exact: true }).click();
-  await ballot.getByText("You voted for " + mode + ".", { exact: true }).waitFor();
+  await ballot.getByRole("button", { name: mode, exact: true, pressed: true }).waitFor();
   await Promise.all(others.map(function castVoteCB(phone) {
-    return phone.getByRole("region", { name: "Vote for a game mode" }).getByRole("button", { name: mode, exact: true }).click();
+    return modeBallot(phone).getByRole("button", { name: mode, exact: true }).click();
   }));
 }
 
@@ -231,10 +233,32 @@ async function openTestBallot(host, phones, button, draw = 0) {
   try {
     if (button) await button.click();
     else await pressReady(phones);
-    await phones[0].getByRole("region", { name: "Vote for a game mode" }).waitFor();
+    await modeBallot(phones[0]).waitFor();
   } finally {
     await original.evaluate(function restoreDrawACB(random) { Math.random = random; });
     await original.dispose();
+  }
+}
+
+async function checkActionCards(phone, count) {
+  const group = phone.getByRole("group", { name: "Actions", exact: true });
+  const cards = group.getByRole("button");
+  await cards.nth(count - 1).waitFor();
+  assert.equal(await cards.count(), count);
+  const sizes = [];
+  for (const card of await cards.all()) {
+    const bounds = await card.boundingBox();
+    assert.ok(bounds.width >= 72 && bounds.height >= 72, "The whole card is a 72px touch target");
+    const viewport = phone.viewportSize();
+    assert.ok(bounds.x >= 0 && bounds.y >= 0
+      && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
+    const copy = await card.locator(".controller-action-face").boundingBox();
+    assert.ok(copy.width <= bounds.width && copy.height <= bounds.height, "The card copy fits its touch zone");
+    sizes.push(bounds);
+  }
+  if (count === 2) {
+    assert.equal(sizes[0].width, sizes[1].width);
+    assert.ok(Math.abs(sizes[0].height - sizes[1].height) < 1, "The two abilities share the panel evenly");
   }
 }
 
@@ -243,7 +267,11 @@ async function checkDoubleSnakeFeedback(host, phones) {
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const dash = actions.getByRole("button", { name: "Dash", exact: true });
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 3);
+  await Promise.all(phones.map(function checkCardsCB(phone) { return checkActionCards(phone, 2); }));
+  await caller.setViewportSize({ width: 640, height: 320 });
+  await checkActionCards(caller, 2);
+  await captureJoinScreen(caller, "action-cards-two-compact");
+  await caller.setViewportSize({ width: 844, height: 390 });
   await caller.evaluate(function recordVibrationACB() {
     window.actionVibrations = [];
     Object.defineProperty(navigator, "vibrate", {
@@ -252,15 +280,17 @@ async function checkDoubleSnakeFeedback(host, phones) {
     });
   });
   try {
+    await caller.emulateMedia({ reducedMotion: "reduce" });
     await dash.click();
     await dash.and(caller.locator('[data-action-state="pending"]')).waitFor();
+    await captureJoinScreen(caller, "action-cards-waiting");
     await Promise.all([caller, partner].map(async function checkMissCB(phone) {
       const button = phone.getByRole("button", { name: "Dash", exact: true });
       await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
       await button.getByText("Missed. Aim together.", { exact: true }).waitFor();
-      await button.locator('[data-feedback="denied"]').waitFor();
-      assert.equal(await button.locator('[data-feedback="confirmed"]').count(), 0);
-      const hintFits = await button.locator(".controller-action-state").evaluate(hint => hint.scrollWidth <= hint.clientWidth);
+      await waitForDenial(phone, "Dash");
+      assert.equal(await button.getAttribute("data-look"), "missed");
+      const hintFits = await button.locator(".controller-action-copy").evaluate(hint => hint.scrollWidth <= hint.clientWidth);
       assert.equal(hintFits, true);
     }));
     const pill = host.getByRole("status", { name: "Latest event" });
@@ -274,19 +304,34 @@ async function checkDoubleSnakeFeedback(host, phones) {
     await captureJoinScreen(host, "dash-miss-tv-reduced-motion");
     await host.emulateMedia({ reducedMotion: "no-preference" });
   } finally {
+    await caller.emulateMedia({ reducedMotion: "no-preference" });
     await caller.evaluate(function restoreVibrationACB() { delete navigator.vibrate; delete window.actionVibrations; });
   }
 
-  await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  await Promise.all([holdStick(caller, "right"), holdStick(partner, "right")]);
+  // The red ring goes away by itself, also with reduced motion.
+  await dash.and(caller.locator('[data-action-state="ready"][data-look="ready"]')).waitFor();
+  await checkControllerHead(host, caller, { holdStick, waitForRoomSticks, capture: captureJoinScreen });
+  const session = await caller.context().newCDPSession(caller);
+  const center = await touchCenter(caller.getByRole("group", { name: "Joystick: idle" }), 1);
+  const right = { ...center, x: center.x + STICK_OFFSETS.right[0] };
   try {
+    await holdStick(partner, "right");
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [right] });
     await waitForRoomSticks(host, ["right", "right", null, null]);
-    await dash.press("Enter");
+    await expectPupils(caller, "right");
+    const action = await touchCenter(dash, 2);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [right, action] });
+    await Promise.all([waitForCounted(caller, "Dash"), waitForCounted(partner, "Dash")]);
     await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
-    await dash.locator('[data-feedback="confirmed"]').waitFor();
-    await partner.getByRole("button", { name: "Dash", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+    await waitForRoomSticks(host, ["right", "right", null, null]);
+    await expectPupils(caller, "right");
+    await captureJoinScreen(caller, "controller-head-dash-two-touches");
+    console.log("The TV received all four directions. Dash counted while the stick was still held.");
   } finally {
-    await Promise.all([caller.mouse.up(), partner.mouse.up()]);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await session.detach();
+    await partner.mouse.up();
   }
   await waitForRoomSticks(host, [null, null, null, null]);
 }
@@ -296,7 +341,12 @@ async function checkOrchardFeedback(host, phones) {
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const dash = actions.getByRole("button", { name: "Dash", exact: true });
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 2);
+  await Promise.all(phones.map(function checkCardsCB(phone) { return checkActionCards(phone, 2); }));
+  await captureJoinScreen(caller, "action-cards-two");
+  await phones[2].setViewportSize({ width: 640, height: 320 });
+  await checkActionCards(phones[2], 2);
+  await captureJoinScreen(phones[2], "action-cards-two-compact");
+  await phones[2].setViewportSize({ width: 844, height: 390 });
   const hook = actions.getByRole("button", { name: "Hook", exact: true });
   await hook.press("Enter");
   await Promise.all([caller, partner].map(async function checkEmptyHookCB(phone) {
@@ -319,9 +369,8 @@ async function checkOrchardFeedback(host, phones) {
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [right] });
     await waitForRoomSticks(host, ["right", "right", null, null]);
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [right, action] });
-    await dash.locator('[data-feedback="confirmed"]').waitFor();
+    await Promise.all([waitForCounted(caller, "Dash"), waitForCounted(partner, "Dash")]);
     await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
-    await partner.getByRole("button", { name: "Dash", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
     await caller.getByRole("group", { name: "Joystick: right" }).waitFor();
   } finally {
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -553,40 +602,102 @@ async function checkDirectionKeys(phone, host = null) {
     const button = directionControl(phone, label);
     await button.focus();
     await phone.keyboard.down(key);
-    await button.and(phone.locator('[data-held="true"]')).waitFor();
+    await button.and(phone.locator('[aria-pressed="true"]')).waitFor();
     if (host) await waitForRoomSticks(host, [label.toLowerCase(), null, null, null]);
     await phone.keyboard.up(key);
-    await button.and(phone.locator('[data-held="false"]')).waitFor();
+    await button.and(phone.locator('[aria-pressed="false"]')).waitFor();
     if (host) await waitForRoomSticks(host, [null, null, null, null]);
   }
+}
+
+async function checkSteeringLayouts(host, phones) {
+  const layouts = [
+    { buttons: true, leftHanded: true },
+    { buttons: true, leftHanded: false },
+    { buttons: false, leftHanded: true },
+    { buttons: false, leftHanded: false },
+  ];
+  const neutral = [null, null, null, null];
+  for (const [index, { buttons, leftHanded }] of layouts.entries()) {
+    const phone = phones[index];
+    const pad = phone.getByRole("group", { name: buttons ? "Direction buttons" : "Joystick: idle" });
+    const actions = phone.getByRole("group", { name: "Actions" });
+    const actionX = (await actions.boundingBox()).x;
+    assert.equal((await pad.boundingBox()).x > actionX, leftHanded);
+    const head = phone.locator(".controller-head");
+    assert.equal(await phone.locator(".controller-inputs").getAttribute("data-team"), index < 2 ? "a" : "b");
+    const shape = await head.boundingBox();
+    const eyes = await head.locator(".controller-eyes").boundingBox();
+    assert.equal(eyes.x + eyes.width / 2 < shape.x + shape.width / 2, leftHanded);
+    if (buttons) {
+      const positions = await Promise.all(["Left", "Right"].map(label => directionControl(phone, label).boundingBox()));
+      assert.ok(positions[0].x < positions[1].x, "Left remains on the left when the controls switch hands");
+    }
+
+    const session = await phone.context().newCDPSession(phone);
+    try {
+      for (const [direction, [dx, dy]] of Object.entries(STICK_OFFSETS)) {
+        const label = direction[0].toUpperCase() + direction.slice(1);
+        const control = buttons ? directionControl(phone, label) : pad;
+        const center = await touchCenter(control, 1);
+        if (buttons) {
+          const bounds = await control.boundingBox();
+          assert.ok(bounds.width >= 72 && bounds.height >= 72, "Direction button has a 72px touch target");
+        }
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+        if (!buttons) {
+          await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+            { ...center, x: center.x + dx, y: center.y + dy },
+          ] });
+        }
+        const expected = [...neutral];
+        expected[index] = direction;
+        await waitForRoomSticks(host, expected);
+        await expectPupils(phone, direction);
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await waitForRoomSticks(host, neutral);
+      }
+    } finally {
+      await session.detach();
+    }
+    await captureJoinScreen(phone, "steering-" + (buttons ? "buttons" : "stick") + (leftHanded ? "-left-handed" : "-right-handed"));
+  }
+  console.log("TV and pupils agreed on all four directions in each of the four controller layouts.");
 }
 
 async function checkDirectionProfile(phone, baseUrl, player) {
   const profile = new URL("/profile", baseUrl).href;
   const settings = phone.getByRole("checkbox", { name: "Use direction buttons" });
-  const signOut = phone.getByRole("button", { name: "Sign out", exact: true });
+  // Opening the next page before the sign-out is saved would keep the old player signed in.
+  async function signOut() {
+    await phone.getByRole("button", { name: "Sign out", exact: true }).click();
+    await phone.waitForFunction(() => !window.myModel.user);
+  }
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
-  await phone.getByRole("checkbox", { name: "Left-handed layout" }).check();
+  const leftHanded = phone.getByRole("checkbox", { name: "Left-handed layout" });
+  await leftHanded.check();
+  await phone.waitForFunction(() => window.myModel.profileSaveStatus === "saved" && window.myModel.profile.leftHanded);
   await settings.check();
-  await phone.getByText("Profile saved.", { exact: true }).waitFor();
+  await phone.waitForFunction(() => window.myModel.profileSaveStatus === "saved" && window.myModel.profile.steeringStyle === "buttons");
   await phone.reload();
   await settings.and(phone.locator(":checked")).waitFor();
+  await leftHanded.and(phone.locator(":checked")).waitFor();
   await captureJoinScreen(phone, "directions-profile");
 
-  await signOut.click();
+  await signOut();
   await signInEmulator(phone, baseUrl, "/play/join", "Rita");
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
-  await signOut.click();
+  await signOut();
   await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
   await phone.goto(profile);
   await settings.and(phone.locator(":checked")).waitFor();
   await phone.goto(new URL("/play/controller", profile).href);
   await phone.setViewportSize({ width: 844, height: 390 });
-  await phone.getByRole("button", { name: "Enter controller" }).tap();
+  await phone.getByRole("button", { name: "Open the controller" }).tap();
   await phone.getByRole("button", { name: "Continue in browser" }).tap();
 
   const pad = phone.getByRole("group", { name: "Direction buttons" });
@@ -598,9 +709,9 @@ async function checkDirectionProfile(phone, baseUrl, player) {
     for (const label of ["Up", "Left", "Right", "Down"]) {
       const button = directionControl(phone, label);
       await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await touchCenter(button, 1)] });
-      await button.and(phone.locator('[data-held="true"]')).waitFor();
+      await button.and(phone.locator('[aria-pressed="true"]')).waitFor();
       await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await button.and(phone.locator('[data-held="false"]')).waitFor();
+      await button.and(phone.locator('[aria-pressed="false"]')).waitFor();
     }
   } finally {
     await session.detach();
@@ -608,16 +719,16 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   const up = directionControl(phone, "Up");
   await up.focus();
   await phone.keyboard.down("Space");
-  await up.and(phone.locator('[data-held="true"]')).waitFor();
+  await up.and(phone.locator('[aria-pressed="true"]')).waitFor();
   assert.equal(await up.evaluate(button => getComputedStyle(button).outlineStyle), "solid");
   assert.equal(await up.evaluate(button => getComputedStyle(button).transitionProperty), "none");
   await captureJoinScreen(phone, "directions-preview-held");
   await phone.keyboard.up("Space");
-  await up.and(phone.locator('[data-held="false"]')).waitFor();
+  await up.and(phone.locator('[aria-pressed="false"]')).waitFor();
   await captureJoinScreen(phone, "directions-preview-released");
   await phone.emulateMedia({ reducedMotion: "reduce" });
   await phone.keyboard.down("Space");
-  await up.and(phone.locator('[data-held="true"]')).waitFor();
+  await up.and(phone.locator('[aria-pressed="true"]')).waitFor();
   assert.equal(await up.evaluate(button => getComputedStyle(button).transform), "none");
   await captureJoinScreen(phone, "directions-preview-reduced-motion");
   await phone.keyboard.up("Space");
@@ -657,7 +768,7 @@ async function checkInterruptedInput(host, phone, usingButtons = false) {
 
   async function expectReleased() {
     await waitForRoomSticks(host, neutral);
-    if (usingButtons) await right.and(phone.locator('[data-held="false"]')).waitFor();
+    if (usingButtons) await right.and(phone.locator('[aria-pressed="false"]')).waitFor();
     else await stick.waitFor();
     await actionButton.and(phone.locator('[data-held="false"]')).waitFor();
   }
@@ -826,7 +937,7 @@ async function checkVoteStartTiming(host, phones, { reconnect = false } = {}) {
   const timing = await readTiming(host);
   assert.equal(timing.startsAt - timing.introEndsAt, 3_000);
   for (const phone of phones) {
-    await phone.getByText("Get ready to steer at Go.", { exact: true }).waitFor();
+    await phone.getByText("You're set.", { exact: true }).waitFor();
     assert.deepEqual(await readTiming(phone), timing);
     assert.equal(await phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).count(), 0);
   }
@@ -835,7 +946,7 @@ async function checkVoteStartTiming(host, phones, { reconnect = false } = {}) {
     // At roughly the middle of the intro, reload one phone using its saved room seat.
     await host.locator(".tv-result-seconds").filter({ hasText: /^9s$/ }).waitFor();
     await phones[3].reload();
-    await phones[3].getByText("Get ready to steer at Go.", { exact: true }).waitFor();
+    await phones[3].getByText("You're set.", { exact: true }).waitFor();
     assert.deepEqual(await readTiming(phones[3]), timing);
     assert.equal(await phones[3].evaluate(() => window.roomModel.liveMatch.phase), "modeIntro");
 
@@ -848,7 +959,7 @@ async function checkVoteStartTiming(host, phones, { reconnect = false } = {}) {
 
   const screens = [host, ...phones];
   await Promise.all(screens.map(async function countdownACB(page) {
-    const countdown = page.locator(".countdown *, .controller-round-count strong");
+    const countdown = page.locator(".countdown *");
     for (const second of ["3", "2", "1"]) {
       await page.getByText(second, { exact: true }).and(countdown).waitFor();
     }
@@ -862,6 +973,17 @@ async function checkVoteStartTiming(host, phones, { reconnect = false } = {}) {
     return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="false"]')).waitFor();
   }));
   console.log("TV and four phones shared the 15-second start" + (reconnect ? " after the tie and phone reload" : " after the unanimous vote"));
+}
+
+// The TV has a section for each mode, and a phone has a button.
+function ballotCards(page) {
+  return page.locator(".vote-option:visible, .controller-choice-card:visible");
+}
+
+function ballotNames(page) {
+  return ballotCards(page).evaluateAll(function readNamesCB(cards) {
+    return cards.map(card => card.querySelector(".vote-option-title, .controller-choice-card-heading > :first-child").textContent);
+  });
 }
 
 async function checkTiedVote(host, phones, baseUrl) {
@@ -888,16 +1010,12 @@ async function checkTiedVote(host, phones, baseUrl) {
   const labels = ballotModes.map(mode => mode.label);
   const screens = [host, ...phones];
   await Promise.all(screens.map(async function checkBallotOptionsCB(page, index) {
-    const cards = page.locator(".vote-option:visible");
+    const cards = ballotCards(page);
     await cards.first().waitFor();
-    const names = await cards.evaluateAll(function readCardNamesCB(nodes) {
-      return nodes.map(node => node.querySelector(".vote-option-title, button")?.textContent.trim());
-    });
     const screen = index === 0 ? "TV" : PLAYERS[index - 1].name + "'s phone";
-    assert.deepEqual(names, labels, screen + " shows the saved ballot choices in order");
-    for (const mode of ballotModes) {
-      await page.getByRole("region", { name: mode.label + " votes", exact: true })
-        .getByText(mode.rule, { exact: true }).waitFor();
+    assert.deepEqual(await ballotNames(page), labels, screen + " shows the saved ballot choices in order");
+    for (const [place, mode] of ballotModes.entries()) {
+      await cards.nth(place).getByText(mode.rule, { exact: true }).first().waitFor();
     }
   }));
   const voteCaptureDir = process.env.PUSHPULL_VOTE_CAPTURE_DIR;
@@ -926,12 +1044,11 @@ async function checkTiedVote(host, phones, baseUrl) {
   await host.emulateMedia({ reducedMotion: "no-preference" });
 
   async function pick(phone, index) {
-    await phone.getByRole("region", { name: "Vote for a game mode" })
-      .getByRole("button", { name: labels[index % 2 + 1], exact: true }).click();
+    await modeBallot(phone).getByRole("button", { name: labels[index % 2 + 1], exact: true }).click();
   }
   for (const [width, height] of [[844, 390], [390, 844]]) {
     await phones[0].setViewportSize({ width, height });
-    const options = phones[0].locator(".controller-vote .vote-option");
+    const options = ballotCards(phones[0]);
     assert.equal(await options.count(), 3);
     const positions = await options.evaluateAll(nodes => nodes.map(node => {
       const { x, y } = node.getBoundingClientRect();
@@ -942,9 +1059,11 @@ async function checkTiedVote(host, phones, baseUrl) {
   }
   await phones[0].setViewportSize({ width: 844, height: 390 });
   await pick(phones[0], 0);
-  await phones[0].getByText("You voted for " + labels[1] + ".", { exact: true }).waitFor();
+  await phones[0].getByRole("button", { name: labels[1], exact: true, pressed: true }).waitFor();
   await host.reload();
-  await host.waitForFunction(() => document.querySelector(".tv-vote-number")?.textContent === "1/4");
+  // The TV shows the ballot, takes its host seat back and then shows it again.
+  await host.waitForFunction(() => window.roomModel.votedRound?.choices
+    && document.querySelector(".tv-vote-number")?.textContent === "1/4");
   assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.choices })), choices);
   // A changed vote must move Max between cards without counting him twice.
   await pick(phones[1], 0);
@@ -955,8 +1074,8 @@ async function checkTiedVote(host, phones, baseUrl) {
   assert.equal(await oldCard.getByText("Max", { exact: true }).count(), 0);
   await pick(phones[2], 2);
   await host.waitForFunction(() => document.querySelector(".tv-vote-number")?.textContent === "3/4");
-  const waiting = phones[0].getByRole("region", { name: "Still voting" });
-  await waiting.getByText("Kim", { exact: true }).waitFor();
+  const waiting = phones[0].getByText("Waiting for Kim…", { exact: true });
+  await waiting.waitFor();
   assert.ok(await waiting.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight));
   assert.ok(await phones[0].locator(".controller-room-identity").evaluate(node => node.getBoundingClientRect().top >= 0));
   if (voteCaptureDir) {
@@ -969,7 +1088,7 @@ async function checkTiedVote(host, phones, baseUrl) {
   await pick(phones[3], 3);
   const winnerLabel = modes.find(mode => mode.id === winner).label;
   await Promise.all(phones.map(function winnerVisibleCB(phone) {
-    return phone.getByText(winnerLabel + " won the vote.", { exact: true }).and(phone.locator(":visible")).waitFor();
+    return phone.getByRole("heading", { name: winnerLabel, exact: true }).waitFor();
   }));
   await checkTiedResult(host, winnerLabel);
   assert.deepEqual(await host.evaluate(() => ({ ...window.roomModel.votedRound.voteResult })),
@@ -1004,9 +1123,8 @@ async function checkTiedVote(host, phones, baseUrl) {
     console.log("Vote", number, names);
     for (const id of ids) seen.add(id);
     for (const screen of screens) {
-      const cards = screen.locator(".vote-option:visible");
-      await cards.nth(2).waitFor();
-      assert.deepEqual(await cards.locator(".vote-option-title, button").allTextContents(), names);
+      await ballotCards(screen).nth(2).waitFor();
+      assert.deepEqual(await ballotNames(screen), names);
     }
     if (number === 3) break;
     assert.ok(ids.includes(SWITCHEROO));
@@ -1039,8 +1157,9 @@ async function slideBetweenTeams(phone, from, to) {
 }
 
 async function checkTeamChoice(browser, host, baseUrl, invite) {
-  const longName = "MaximilianaOxenstierna";
-  const names = [longName, "Max", "Bo", "Kim"];
+  const accountName = "MaximilianaOxenstierna";
+  const longName = playerName(accountName);
+  const names = [accountName, "Max", "Bo", "Kim"];
   const phones = [];
   for (const name of names) {
     const phone = await openPhone(browser);
@@ -1059,7 +1178,7 @@ async function checkTeamChoice(browser, host, baseUrl, invite) {
   for (const phone of phones) {
     for (const side of ["A", "B"]) {
       await card(phone, side, false).getByText("2 open seats", { exact: true })
-        .and(phone.locator(".controller-choice-card-detail")).waitFor();
+        .and(phone.locator(".controller-choice-card-note")).waitFor();
       assert.equal(await card(phone, side).isEnabled(), true);
     }
   }
@@ -1070,10 +1189,12 @@ async function checkTeamChoice(browser, host, baseUrl, invite) {
   await card(first, "A", true).getByText("You", { exact: true }).and(first.locator(".controller-snake-name")).waitFor();
   await card(second, "A").getByText("1 open seat", { exact: true }).waitFor();
   const longLabel = card(second, "A").locator(".controller-snake-name").getByText(longName, { exact: true });
-  assert.equal(await longLabel.evaluate(label => label.scrollWidth > label.clientWidth
-    && getComputedStyle(label).textOverflow === "ellipsis"), true, "The name truncates before the eyes");
+  assert.equal(await longLabel.evaluate(label => {
+    const eyes = label.parentElement.querySelector(".controller-snake-eyes").getBoundingClientRect();
+    return label.getBoundingClientRect().right <= eyes.left && getComputedStyle(label).textOverflow === "ellipsis";
+  }), true, "The name ends before the eyes");
   const descriptionId = await card(second, "A").getAttribute("aria-describedby");
-  assert.match(await second.evaluate(id => document.getElementById(id)?.textContent, descriptionId), /MaximilianaOxenstierna/);
+  assert.ok((await second.evaluate(id => document.getElementById(id)?.textContent, descriptionId)).includes(longName));
   await captureJoinScreen(second, "team-choice-long-name");
   await slideBetweenTeams(second, card(second, "B"), card(second, "A"));
   await card(second, "A", true).waitFor();
@@ -1157,6 +1278,14 @@ async function playRoom(browser, baseUrl, options) {
           return checkDirectionProfile(phone, baseUrl, player);
         });
       }
+      if (options["direction-buttons"] && (player === PLAYERS[1] || player === PLAYERS[2])) {
+        await phone.goto(new URL("/profile", baseUrl).href);
+        const preference = player === PLAYERS[1] ? "Use direction buttons" : "Left-handed layout";
+        const checkbox = phone.getByRole("checkbox", { name: preference });
+        assert.equal(await checkbox.isChecked(), false);
+        await checkbox.check();
+        await phone.getByText("Profile saved.", { exact: true }).waitFor();
+      }
       await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
       phones.push(phone);
       const roster = player.team === "A" ? rosterA : rosterB;
@@ -1185,13 +1314,19 @@ async function playRoom(browser, baseUrl, options) {
       const [phone] = phones;
       const right = directionControl(phone, "Right");
       await right.and(phone.locator(":enabled")).waitFor();
-      await phone.locator(".countdown").getByText("Go!", { exact: true }).waitFor({ state: "hidden" });
+      await phone.locator(".controller-head-message").getByText("Go!", { exact: true }).waitFor({ state: "hidden" });
       await captureJoinScreen(phone, "directions-live");
       await phone.setViewportSize({ width: 568, height: 320 });
       const down = await directionControl(phone, "Down").boundingBox();
       assert.ok(down && down.y + down.height <= 320, "The direction pad fits a short landscape phone");
+      assert.equal(await phone.locator(".controller-eyes").isVisible(), false);
+      for (const label of ["Up", "Left", "Right", "Down"]) {
+        const target = await directionControl(phone, label).boundingBox();
+        assert.ok(target.width >= 72 && target.height >= 72);
+      }
       await captureJoinScreen(phone, "directions-live-short");
       await phone.setViewportSize({ width: 844, height: 390 });
+      await checkSteeringLayouts(host, phones);
       await checkDirectionKeys(phone, host);
       await checkInterruptedInput(host, phone, true);
 
@@ -1240,6 +1375,15 @@ async function playRoom(browser, baseUrl, options) {
     await step("Confirm missed and successful Double Snake calls on the phones", async function doubleSnakeACB() {
       await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
       await voteForMode(phones, "Double Snake");
+      await Promise.all(phones.map(async function countdownACB(phone) {
+        const panel = phone.getByRole("group", { name: "Actions", exact: true });
+        await panel.getByText("Steer at Go!", { exact: true }).waitFor();
+        assert.equal(await panel.getByRole("button").count(), 0);
+      }));
+      await captureJoinScreen(phones[0], "action-cards-countdown");
+      await Promise.all(phones.map(function goCB(phone) {
+        return phone.locator(".controller-head-message").getByText("Go!", { exact: true }).waitFor();
+      }));
       await roundLabel(host, 1).waitFor();
       await checkDoubleSnakeFeedback(host, phones);
       await host.goto(new URL("/tv", baseUrl).href);
@@ -1298,15 +1442,16 @@ async function playRoom(browser, baseUrl, options) {
     await openTestBallot(host, phones, host.getByRole("button", { name: "Start match" }));
     await host.getByRole("heading", { name: "Confirm the next mode", exact: true }).waitFor();
     await voteForMode(phones, "Double Snake");
-    await Promise.all([host, ...phones].map(function winnerCB(page) {
-      return page.getByText(/^Double Snake won the vote/).waitFor();
+    await host.getByText(/^Double Snake won the vote/).waitFor();
+    await Promise.all(phones.map(function winnerCB(phone) {
+      return phone.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
     }));
     await Promise.all([host, ...phones].map(function countdownCB(page) {
       return page.getByText("Double Snake starts in a moment…", { exact: true }).and(page.locator(":visible")).waitFor();
     }));
     const screens = [host, ...phones];
     function countdownValue(page, value) {
-      return page.locator(".countdown").getByText(value, { exact: true });
+      return page.locator(".countdown, .controller-head-message").getByText(value, { exact: true });
     }
     await Promise.all(phones.map(function waitForLockCB(phone) {
       return phone.getByRole("group", { name: "Joystick: idle" }).and(phone.locator('[aria-disabled="true"]')).waitFor();
@@ -1380,7 +1525,7 @@ async function playRoom(browser, baseUrl, options) {
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
     assert.equal(await host.evaluate(() => window.roomModel.readyPlayerIds.length), 3);
     await host.getByText("Waiting for Kim to press Ready.", { exact: true }).waitFor();
-    for (const phone of phones) assert.equal(await phone.getByRole("region", { name: "Vote for a game mode" }).count(), 0);
+    for (const phone of phones) assert.equal(await modeBallot(phone).count(), 0);
 
     await phones[3].reload();
     await phones[3].waitForFunction(() => window.roomModel.inputReady && window.roomModel.phoneBetweenRounds?.phase === "results");
@@ -1391,9 +1536,9 @@ async function playRoom(browser, baseUrl, options) {
     await captureJoinScreen(phones[3], "round-points");
     await phones[3].getByRole("button", { name: "Close", exact: true }).tap();
     await openRoundPoints(phones[0], "Your team lost.");
-    const latest = phones[3].getByRole("button", { name: "Ready", exact: true });
+    const latest = phones[3].getByRole("button", { name: "I'm ready", exact: true });
     await latest.evaluate(button => { button.click(); button.click(); });
-    await Promise.all(phones.map(phone => phone.getByRole("region", { name: "Vote for a game mode" }).waitFor()));
+    await Promise.all(phones.map(phone => modeBallot(phone).waitFor()));
     assert.equal(await phones[0].getByRole("dialog").count(), 0);
     const nextId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await delay(750);
@@ -1427,7 +1572,7 @@ async function playRoom(browser, baseUrl, options) {
     await waitForRoomSticks(host, [null, null, null, null]);
     await expectScore(host, 0, 1);
     for (const [index, player] of PLAYERS.entries()) {
-      await phones[index].locator(".controller-room-identity").getByText(`Team ${player.team}`, { exact: true }).waitFor();
+      await phones[index].locator(`.controller[data-team="${player.team.toLowerCase()}"]`).waitFor();
     }
     await Promise.all([phones[0].mouse.up(), phones[1].mouse.up()]);
     // The interrupted round gave no point, so the replay is Round 2 again at 0–1.
@@ -1481,12 +1626,15 @@ async function playRoom(browser, baseUrl, options) {
     }
     await host.setViewportSize({ width: 1920, height: 1080 });
     await phones[0].getByText("Tap one. It starts when everyone has voted.", { exact: true }).waitFor();
+    // Each phone says the TV's score from its own side, with the winner's rounds first.
+    await phones[0].getByRole("heading", { name: "You lost 2–0", exact: true }).waitFor();
+    await phones[3].getByRole("heading", { name: "You won 2–0!", exact: true }).waitFor();
     await host.getByRole("button", { name: "Back to lobby" }).and(host.locator(":enabled")).waitFor();
     const completed = await host.evaluate(function readCompletedMatchACB() {
       return { id: window.roomModel.liveMatch.activeRoundId, seats: { ...window.roomModel.room.seats } };
     });
     await phones[0].getByRole("button", { name: "Rematch", exact: true }).click();
-    await host.getByText("Vote on your phone. Waiting for Max, Bo, and Kim…", { exact: true }).waitFor();
+    await host.getByText("Vote on your phone. Waiting for Max, Bo and Kim…", { exact: true }).waitFor();
     await host.getByRole("timer", { name: /^Vote ends in/ }).waitFor();
     await phones[1].getByRole("button", { name: "New teams", exact: true }).click();
     await captureJoinScreen(host, "match-end-vote-tv");
@@ -1505,8 +1653,9 @@ async function playRoom(browser, baseUrl, options) {
     await openTestBallot(host, phones, fillSeat, 0.99);
     await rotateController(departingPhone, PLAYERS[3]);
     const winner = await voteInRematch(host, phones, "Double Snake");
-    await Promise.all([host, ...phones].map(function winnerCB(page) {
-      return page.getByText(new RegExp("^" + winner + " won the vote")).first().waitFor();
+    await host.getByText(new RegExp("^" + winner + " won the vote")).first().waitFor();
+    await Promise.all(phones.map(function winnerCB(phone) {
+      return phone.getByRole("heading", { name: winner, exact: true }).waitFor();
     }));
     assert.equal(await host.evaluate(() => window.roomModel.votedRound.number), 1);
     await Promise.all([host, ...phones].map(function countdownCB(page) {
@@ -1570,17 +1719,17 @@ async function voteInRematch(host, phones, lastPlayed) {
   const labels = await host.evaluate(() => window.roomModel.voteDisplay.choices.map(choice => choice.label));
   assert.equal(new Set(labels).size, 3);
   assert.ok(!labels.includes(lastPlayed), "The rematch vote leaves out " + lastPlayed);
-  await Promise.all([host, ...phones].map(function optionsCB(page) {
-    return Promise.all(labels.map(label => page.getByRole("region", { name: label + " votes", exact: true }).waitFor()));
-  }));
+  for (const screen of [host, ...phones]) {
+    await ballotCards(screen).nth(2).waitFor();
+    assert.deepEqual(await ballotNames(screen), labels);
+  }
   await captureJoinScreen(host, "rematch-vote-tv");
   await captureJoinScreen(phones[0], "rematch-vote-phone");
   await delay(2_500);
   assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "voting", "Nothing starts without votes");
   const picks = [labels[1], labels[1], labels[0], labels[2]];
   await Promise.all(phones.map(function pickCB(phone, index) {
-    return phone.getByRole("region", { name: "Vote for a game mode" })
-      .getByRole("button", { name: picks[index], exact: true }).click();
+    return modeBallot(phone).getByRole("button", { name: picks[index], exact: true }).click();
   }));
   return labels[1];
 }
@@ -1846,7 +1995,7 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
     await waitForInput(first);
     assert.deepEqual(await roster(), seats);
     assert.deepEqual(await remembered(first), entry);
-    await first.locator(".controller-room-identity").getByText("Team A", { exact: true }).waitFor();
+    await first.locator('.controller[data-team="a"]').waitFor();
     await first.getByRole("group", { name: "Joystick: idle" }).and(first.locator('[aria-disabled="false"]')).waitFor();
     await first.mouse.move(260, 145);
     await waitForRoomSticks(host, neutral);
@@ -1878,9 +2027,9 @@ async function checkSeatRestore(host, phones, baseUrl, startRound, capture) {
       socket.connectToServer();
     });
     await second.reload();
-    await second.getByRole("heading", { name: "Restoring your seat…" }).waitFor();
+    await second.getByRole("heading", { name: "Finding your seat…" }).waitFor();
     await capture(second, "seat-restoring");
-    await second.getByRole("heading", { name: "Couldn't restore your seat" }).waitFor();
+    await second.getByRole("heading", { name: "Couldn't get your seat back" }).waitFor();
     await capture(second, "seat-retry");
     assert.deepEqual(await remembered(second), entry);
     blocked = false;
@@ -1979,7 +2128,7 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
           await phone.getByRole("button", { name: "Team A", exact: true, pressed: true }).waitFor();
           await phone.context().setOffline(true);
           try {
-            await phone.getByText("Reconnecting… Your seat is saved.", { exact: true }).waitFor();
+            await phone.getByRole("heading", { name: "Reconnecting…" }).waitFor();
           } finally {
             await phone.context().setOffline(false);
           }
@@ -2020,11 +2169,10 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
       await scheduleTestRounds(host, sequences[mode.id] ?? [initial.id]);
       if (initial.id === ORCHARD_SPRINT_CRATES) await openTestBallot(host, phones, start);
       else await start.click();
-      await phones[0].getByRole("heading", { name: "Vote for a game mode" }).waitFor();
+      await modeBallot(phones[0]).waitFor();
       await captureModeACB(phones[0], "vote-landscape");
       await voteForMode(phones, initial.label);
-      const paused = phones[0].getByRole("group", { name: "Joystick: idle" }).and(phones[0].locator('[aria-disabled="true"]'));
-      await paused.waitFor();
+      await phones[0].getByText("You're set.", { exact: true }).waitFor();
       assert.equal(await phones[0].locator(".controller-action").count(), 0);
       await captureModeACB(phones[0], "intro-landscape");
       await roundLabel(host, 1).waitFor();

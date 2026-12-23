@@ -881,7 +881,7 @@ test("a failed Play again save says so and lets the player try again", async fun
   const save = sync.setRematchChoice;
   sync.setRematchChoice = async function failACB() { throw new Error("offline"); };
   assert.equal(await model.chooseRematch("rematch"), false);
-  assert.equal(model.playerRematch.error, "Couldn't save your choice. Try again.");
+  assert.equal(model.playerRematch.error, "Couldn't save your vote. Tap again.");
   assert.equal(model.playerRematch.canChoose, true);
   sync.setRematchChoice = save;
   assert.equal(await model.chooseRematch("rematch"), true);
@@ -903,6 +903,35 @@ test("a Play again save that never settled on one podium doesn't block the next 
   assert.equal(model.playerRematch.pending, false);
   sync.setRematchChoice = save;
   assert.equal(await model.chooseRematch("shuffle"), true);
+});
+
+test("the phone counts the rounds of the match that just ended, not the one before it (#641)", function (t) {
+  const { model } = phoneAfterMatch(t, "ada");
+  const rounds = {
+    "old-match": { number: 2, matchComplete: true },
+    ...Object.fromEntries(["r1", "r2", "r3", "r4"].map((id, index) => [id, { number: index + 1 }])),
+    ...model.room.match.rounds,
+  };
+  // Firebase sorts by id, so the rounds arrive in another order than they were played.
+  const roundResults = {
+    r4: { outcome: "a", finishedAt: 50 }, r3: { outcome: "tie", finishedAt: 40 }, r2: { outcome: "b", finishedAt: 30 },
+    r1: { outcome: "a", finishedAt: 20 }, "old-match": { outcome: "b", finishedAt: 10 },
+  };
+  model.receiveRoom({ ...model.room, roundResults, match: { ...model.room.match, rounds } });
+  assert.equal(model.matchScore, null, "The last round's result hasn't arrived");
+
+  const finished = { ...roundResults, "completed-match": { outcome: "a", finishedAt: 60 } };
+  model.receiveRoom({ ...model.room, roundResults: finished });
+  assert.deepEqual(model.matchScore, { own: 3, other: 1 });
+
+  model.receiveRoom({ ...model.room, match: { ...model.room.match, phase: "lobby" } });
+  assert.equal(model.matchScore, null);
+});
+
+test("the losing team reads the same score from its own side (#641)", function (t) {
+  const { model } = phoneAfterMatch(t, "kim");
+  model.receiveRoom({ ...model.room, roundResults: { "completed-match": { outcome: "a", finishedAt: 60 } } });
+  assert.deepEqual(model.matchScore, { own: 0, other: 1 });
 });
 
 test("a player who leaves drops out of the Play again rows", async function (t) {
@@ -958,7 +987,7 @@ test("the first vote after a match starts a 15 second clock and four votes for R
   assert.equal(model.rematchDecision, null);
 
   setVotes(model, { ada: "rematch" });
-  assert.deepEqual({ ...model.rematchWait }, { names: "Max, Bo, and Kim", seconds: 15 });
+  assert.deepEqual({ ...model.rematchWait }, { names: "Max, Bo and Kim", seconds: 15 });
   setVotes(model, { ada: "rematch", max: "rematch", bo: "shuffle" });
   assert.equal(model.rematchDecision, null);
   setVotes(model, {});
@@ -1266,6 +1295,21 @@ test("the scorecard uses each player's synced readiness and the next ballot clea
   assert.deepEqual([...phone.readyPlayerIds], []);
 });
 
+test("the phone knows which round is over and who it waits for (#641)", async function (t) {
+  const phone = await countdownPhone(t);
+  const match = laterRoundMatch("results");
+  match.rounds["second-round"].awaitingReady = true;
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match });
+  assert.equal(phone.phoneBetweenRounds.number, 2);
+  assert.equal(phone.phoneBetweenRounds.waiting, "Ada, Max, Bo and Kim");
+
+  const inputs = Object.fromEntries(["ada", "max", "bo"].map(function readyInputCB(uid) {
+    return [uid, { hostInputEpoch: COUNTDOWN_ROOM.hostInputEpoch, readyRoundId: "second-round" }];
+  }));
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match, inputs });
+  assert.equal(phone.phoneBetweenRounds.waiting, "Kim");
+});
+
 test("a rejected readiness write can be retried on the same scorecard", async function (t) {
   const writes = [];
   const phone = await countdownPhone(t, [], 0, writes, function rejectFirstACB() {
@@ -1318,6 +1362,27 @@ test("readiness belongs to one round and disconnecting or leaving the round clea
   assert.equal(phone.phoneBetweenRounds.ready, false);
   phone.setReady(true);
   assert.equal(phone.readyRoundId, "third-round");
+});
+
+test("the phone shows the next mode before every round and counts the seconds down (#641)", async function (t) {
+  t.mock.timers.enable({ apis: ["Date", "setInterval"], now: 10_000 });
+  const phone = await countdownPhone(t);
+  function roomInIntro(match) {
+    const round = match.rounds[match.activeRoundId];
+    const choices = { first: round.voteResult.modeId };
+    const timed = { ...round, choices, eligible: {}, countdownEndsAt: Date.now() + 12_000 };
+    return { ...COUNTDOWN_ROOM, match: { ...match, rounds: { [match.activeRoundId]: timed } } };
+  }
+  for (const match of [firstRoundMatch("modeIntro", 0), laterRoundMatch("modeIntro")]) {
+    phone.receiveRoom(roomInIntro(match));
+    assert.equal(phone.nextMode.label, getRoundMode(match.rounds[match.activeRoundId].voteResult.modeId).label);
+    assert.ok(phone.nextMode.detail);
+    assert.equal(phone.nextMode.timeLeft.seconds, 12);
+    t.mock.timers.tick(1_000);
+    assert.equal(phone.nextMode.timeLeft.seconds, 11);
+  }
+  phone.receiveRoom({ ...COUNTDOWN_ROOM, match: laterRoundMatch("countdown") });
+  assert.equal(phone.nextMode, null);
 });
 
 test("a reconnecting phone uses the shared deadline and a late phone joins play without a countdown", async function (t) {

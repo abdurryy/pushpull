@@ -82,6 +82,21 @@
   flex: 0 0 auto;
 }
 
+/* The last player still voting wiggles once. */
+.tv-vote-waiting[data-last-voter="true"] .vote-avatar {
+  animation: last-voter-wiggle var(--duration-effect) var(--ease-out);
+}
+
+@keyframes last-voter-wiggle {
+  25% { transform: translateX(calc(-1 * var(--space-1))); }
+  50% { transform: translateX(var(--space-1)); }
+  75% { transform: translateX(calc(-1 * var(--space-1))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-vote-waiting[data-last-voter="true"] .vote-avatar { animation: none; }
+}
+
 .tv-vote-cards {
   --vote-cards-height: min(90svh, 50vw);
   display: grid;
@@ -92,11 +107,15 @@
 }
 
 .tv-vote .tv-vote-card {
+  display: grid;
   grid-template-columns: var(--vote-card-columns);
   align-content: stretch;
   align-items: center;
   gap: var(--vote-card-copy-gap);
   padding: var(--vote-card-padding);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
 }
 
 .tv-vote-preview {

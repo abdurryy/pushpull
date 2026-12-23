@@ -7,7 +7,7 @@ A party game for four friends, two teams and one shared screen. Group project fo
 - [Live app](https://pushpull.live) and [source code on GitHub](https://github.com/abdurryy/pushpull)
 - [Keyboard practice](https://pushpull.live/demo) for four players sharing one keyboard. Choose a mode, select **Start round**, and use the key guide to steer.
 - [TV lobby](https://pushpull.live/tv) for hosting a room. Sign in with Google and ask players to open [Join a room](https://pushpull.live/play/join) on their phones.
-- [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Turn the phone sideways and select **Enter controller**.
+- [Phone controller preview](https://pushpull.live/play/controller) for trying the controls locally. Select **Open the controller** and turn the phone sideways.
 
 ### Try live weather without signing in
 
@@ -210,10 +210,12 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
 │   │   ├── roomView.jsx/.css     # TV: shown when a room's board is still opening or unavailable
 │   │   ├── joinView.jsx/.css     # phone: room code entry
-│   │   ├── controllerView.jsx/.css  # phone: team choice, votes and the landscape controller with a stick or direction buttons
+│   │   ├── controllerView.jsx/.css  # phone: picks which controller screen to show, and handles touches and keys
 │   │   ├── controllerChoice.jsx/.css  # phone: a screen with a few large cards to choose from
 │   │   ├── controllerSeatSnake.jsx/.css  # phone: a team's two seats drawn as a snake
-│   │   ├── voteOptions.jsx/.css  # vote choices with who picked what and who is still deciding
+│   │   ├── controllerMessage.jsx/.css  # phone: a screen to read, with one icon, a heading and a short text
+│   │   ├── controllerHead.jsx/.css  # phone: the snake's head with the stick or the direction buttons in it
+│   │   ├── controllerActions.jsx/.css  # phone: the action cards and the countdown beside the head
 │   │   ├── modePickerView.jsx/.css  # TV: every mode in a list, with the picked one explained
 │   │   ├── tvBallotView.jsx/.css # TV: the mode vote, then the winning mode and the time to the start
 │   │   ├── tvVoteView.jsx/.css   # TV: the open vote with a preview and the voters for each mode
@@ -239,6 +241,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── notFoundView.jsx/.css # unknown address, with a way back home
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
 │   │   ├── gallerySnakes.jsx, galleryPoints.jsx  # /components: every snake part, and sample points
+│   │   ├── galleryController.jsx  # /components: the phone controller's head, cards, message and vote
 │   │   ├── galleryCrashSamples.jsx  # /components: one small board for each kind of crash
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
 │   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
@@ -398,9 +401,10 @@ _What works in the released app._
 - In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
 - The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
+- The phone during a round is your own snake's head: the stick or the direction buttons sit in it and its eyes look where you steer. Each action is one large card that says if the press counted. Every other phone screen is either a few large cards to choose from or one short message, upright and sideways ([pictures](docs/visual-direction/README.md#6-phone-controller)).
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
 - After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's abilities and a circular countdown. Play starts 15 seconds after the vote is decided
-- The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV first shows who won the round and why for five seconds, then the match as a snake race to the trophy. The race counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
+- The TV and phones show the same countdown. Before each round, phones show the next mode, its rule and the seconds to the start. Steering starts at Go and requires a fresh press. The TV first shows who won the round and why for five seconds, then the match as a snake race to the trophy. The race counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
 - A rematch keeps the room, teams and match length, starts at 0–0 and opens a new vote between three modes, without the one just played. The TV and phones show which team is short a player if a seat opens.
 - When a match ends, the phones vote on **Rematch** or **New teams**. The TV shows the two team snakes, the score and who picked what. The first vote starts a 15 second clock, and the winning choice starts by itself: a rematch at 0–0 with a new mode vote, or the lobby where everyone picks a side again. With an open seat the TV shows the room code and the rematch starts when the seat is filled.
 - All seven modes can be played in a hosted room and in the keyboard demo. Pick the mode under **Game mode** on `/demo`.

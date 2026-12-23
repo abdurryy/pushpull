@@ -1,0 +1,242 @@
+/* View styles: the snake's head on a sideways phone. Lengths in cqi and cqb are shares of the head. */
+.controller-stick { position: relative; }
+
+/* Chrome moves a touch to the nearest thing that reacts to a press. Without a pressed style of its own, a drag that
+   starts beside an action card would press the card. */
+.controller-stick:active { cursor: grabbing; }
+
+/* Flat against the edge of the screen, also under a notch. The touch area around it is the whole left part of the phone. */
+.controller-head {
+  position: absolute;
+  inset-block: max(var(--space-4), var(--controller-safe-top)) max(var(--space-4), var(--controller-safe-bottom));
+  inset-inline: 0 calc(var(--controller-gap) / 2);
+  container-type: size;
+  border-radius: 0 var(--radius-round) var(--radius-round) 0;
+  background: var(--play-team);
+  color: var(--play-team-ink);
+  pointer-events: none;
+  /* The part of the head that isn't under a notch. */
+  --head-safe: var(--controller-safe-left);
+  --head-width: calc(100cqi - var(--head-safe));
+  --eye: min(29cqi, 1.45 * var(--controller-button));
+  --eye-edge: 11.5cqi;
+  --stick-base: min(2.5 * var(--controller-button), 45cqi);
+}
+
+.controller-head p { margin: 0; }
+
+.controller-eyes {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--eye-edge);
+  display: grid;
+  gap: var(--space-3);
+  translate: 0 -50%;
+}
+
+.controller-eye {
+  display: grid;
+  place-items: center;
+  inline-size: var(--eye);
+  block-size: var(--eye);
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+}
+
+/* The pupil is 54% of the eye, and 41% of the pupil is 22% of the eye. When nobody steers, the snake looks ahead. */
+.controller-pupil {
+  inline-size: 54%;
+  block-size: 54%;
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  transform: translateX(41%);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.controller-head[data-look="left"] .controller-pupil { transform: translateX(-41%); }
+.controller-head[data-look="right"] .controller-pupil { transform: translateX(41%); }
+.controller-head[data-look="up"] .controller-pupil { transform: translateY(-41%); }
+.controller-head[data-look="down"] .controller-pupil { transform: translateY(41%); }
+
+/* --stick-x and --stick-y are where the thumb landed. The drawing stays inside the head and beside the eyes. */
+.controller-stick-base {
+  --stick-half: calc(var(--stick-base) / 2 + var(--space-1));
+  position: absolute;
+  inset-inline-start: clamp(
+    var(--head-safe) + var(--stick-half),
+    var(--stick-x, calc(var(--head-safe) + 0.36 * var(--head-width))),
+    100cqi - var(--eye-edge) - var(--eye) - var(--stick-half)
+  );
+  inset-block-start: clamp(var(--stick-half), var(--stick-y, 52cqb), 100cqb - var(--stick-half));
+  display: grid;
+  place-items: center;
+  inline-size: var(--stick-base);
+  block-size: var(--stick-base);
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+  translate: -50% -50%;
+}
+
+.controller-stick-base > * { grid-area: 1 / 1; }
+
+/* Half as wide as the base, so 40% of the thumb is 20% of the base. */
+.controller-stick-thumb {
+  inline-size: 50%;
+  block-size: 50%;
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  transform: translate(calc(40% * var(--stick-dx, 0)), calc(40% * var(--stick-dy, 0)));
+}
+
+.controller-chevron { font-size: var(--text-title); }
+
+.controller-stick-base .controller-chevron {
+  --chevron-out: calc(0.37 * var(--stick-base));
+  font-size: var(--text-hero);
+}
+
+.controller-stick-base .controller-chevron-up { translate: 0 calc(-1 * var(--chevron-out)); }
+.controller-stick-base .controller-chevron-down { translate: 0 var(--chevron-out); }
+.controller-stick-base .controller-chevron-left { translate: calc(-1 * var(--chevron-out)) 0; }
+.controller-stick-base .controller-chevron-right { translate: var(--chevron-out) 0; }
+
+.controller-stick-label {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-start: calc(var(--head-safe) + 0.36 * var(--head-width));
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.controller-head-team,
+.controller-head-message {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-start: calc(var(--head-safe) + var(--space-5));
+}
+
+.controller-head-team { font: var(--weight-display) var(--text-large) / 1.15 var(--font-display); }
+
+.controller-head-message {
+  inset-block-start: var(--space-3);
+  inset-inline-start: calc(var(--head-safe) + var(--space-4));
+  box-sizing: border-box;
+  max-inline-size: calc(0.66 * var(--head-width));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-weight: var(--weight-bold);
+  line-height: 1.3;
+}
+
+.controller-head-message[data-failed="true"] {
+  background: var(--color-surface);
+  color: var(--color-error);
+}
+
+.controller-directions {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: calc(var(--head-safe) + 5cqi);
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-template-columns: repeat(3, max(var(--controller-button), 0.185 * var(--head-width)));
+  grid-auto-rows: max(var(--controller-button), 23.5cqb);
+  gap: var(--space-1);
+}
+
+.controller-direction[value="up"] { grid-area: up; }
+.controller-direction[value="left"] { grid-area: left; }
+.controller-direction[value="right"] { grid-area: right; }
+.controller-direction[value="down"] { grid-area: down; }
+
+.controller-direction {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: var(--weight-bold) var(--text-body) / 1.3 var(--font-text);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform var(--duration-fast) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.controller-direction:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.controller-direction:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.controller-direction[aria-pressed="true"]:enabled {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  transform: scale(var(--press-scale));
+  transition: none;
+}
+
+/* The four buttons need the room, so the eyes and the team name get smaller. */
+.controller-head[data-buttons="true"] {
+  --eye: 20cqi;
+  --eye-edge: 8cqi;
+}
+
+.controller-head[data-buttons="true"] .controller-head-team {
+  inset-block-start: var(--space-3);
+  inset-inline-start: calc(var(--head-safe) + var(--space-4));
+  font-size: var(--text-body);
+}
+
+@media (max-height: 22rem) {
+  /* Two lines of a message still end above the Up button. */
+  .controller-head[data-buttons="true"] .controller-head-message { inset-block-start: var(--space-1); }
+}
+
+@media (width < 640px) {
+  .controller-head[data-buttons="true"] .controller-eyes { display: none; }
+  .controller-head[data-buttons="true"] .controller-head-message { max-inline-size: calc(var(--head-width) - var(--space-7)); }
+}
+
+/* Left-handed: the same drawing, mirrored. */
+.controller-inputs[data-left-handed="true"] .controller-head {
+  inset-inline: calc(var(--controller-gap) / 2) 0;
+  border-radius: var(--radius-round) 0 0 var(--radius-round);
+  --head-safe: var(--controller-safe-right);
+}
+
+.controller-inputs[data-left-handed="true"] .controller-eyes { inset-inline: var(--eye-edge) auto; }
+.controller-inputs[data-left-handed="true"] .controller-head[data-look="idle"] .controller-pupil { transform: translateX(-41%); }
+
+.controller-inputs[data-left-handed="true"] .controller-stick-base {
+  inset-inline-start: clamp(
+    var(--eye-edge) + var(--eye) + var(--stick-half),
+    var(--stick-x, calc(0.64 * var(--head-width))),
+    var(--head-width) - var(--stick-half)
+  );
+}
+
+.controller-inputs[data-left-handed="true"] .controller-stick-label { inset-inline-start: calc(0.64 * var(--head-width)); }
+.controller-inputs[data-left-handed="true"] .controller-directions { inset-inline: auto calc(var(--head-safe) + 5cqi); }
+.controller-inputs[data-left-handed="true"] .controller-head-team { inset-inline: auto calc(var(--head-safe) + var(--space-5)); }
+
+.controller-inputs[data-left-handed="true"] :is(.controller-head-message, [data-buttons="true"] .controller-head-team) {
+  inset-inline: auto calc(var(--head-safe) + var(--space-4));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controller-pupil { transition: none; }
+  .controller-direction[aria-pressed="true"]:enabled { transform: none; }
+}

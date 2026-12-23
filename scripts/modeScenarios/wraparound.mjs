@@ -1,6 +1,6 @@
 // Browser regression: four room controllers cross a seam, Dash across the edges and replay Wraparound.
 import assert from "node:assert/strict";
-import { pressReady } from "./actionChecks.mjs";
+import { pressReady, waitForDenial } from "./actionChecks.mjs";
 import { keepCallsOpen, stopKeepingCallsOpen } from "./wallRespawnChecks.mjs";
 import { COLUMNS, ROWS } from "../../src/model/doubleSnakeRules.js";
 
@@ -46,7 +46,7 @@ export async function playWraparound({ host, phones, step, holdStick, waitForRoo
   await step("Expire Dash when the team leaves both sticks idle", async function deniedACB() {
     await dash.press("Enter");
     await waitForSlot("a", 0, "pending");
-    await Promise.all([waitForSlot("a", 0, "cooldown"), dash.locator('[data-feedback="denied"]').waitFor(),
+    await Promise.all([waitForSlot("a", 0, "cooldown"), waitForDenial(first, "Dash"),
       pill.getByText("Team A missed Dash", { exact: true }).waitFor()]);
     await waitForSlot("a", 0, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[0].charges), 1);

@@ -17,6 +17,7 @@ import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { SeriesRace } from "./seriesRace.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
+import { GalleryController } from "./galleryController.jsx";
 import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
 import { GalleryPoints } from "./galleryPoints.jsx";
 import { GallerySnakes } from "./gallerySnakes.jsx";
@@ -974,6 +975,7 @@ export function GalleryView(props) {
     <>
       <GallerySnakes {...props.ownSnakes} />
       <GalleryPoints {...props.points} />
+      <GalleryController />
 
       <section className="gallery-section" aria-labelledby="gallery-buttons">
         <h3 id="gallery-buttons">Buttons</h3>

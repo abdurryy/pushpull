@@ -1,7 +1,7 @@
 // Browser regression: clear the Checkpoint Chase course, use Dash and Reach and replay in the same room.
 import assert from "node:assert/strict";
 import { releaseSnake, stopSnakeAt } from "./wallRespawnChecks.mjs";
-import { pressReady } from "./actionChecks.mjs";
+import { pressReady, waitForDenial } from "./actionChecks.mjs";
 import { CHECKPOINT_COUNT } from "../../src/model/checkpointChaseRules.js";
 import { COLUMNS, ROWS } from "../../src/model/doubleSnakeRules.js";
 import { CHECKPOINT_CHASE } from "../../src/model/roundModes.js";
@@ -87,7 +87,7 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     });
 
     await reach.press("Enter");
-    await reach.locator('[data-feedback="denied"]').waitFor();
+    await waitForDenial(first, "Reach");
     await waitForSlot("a", 1, "ready");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.a[1].charges), 1);
     await Promise.all([progress("a", 0).waitFor(), progress("b", 0).waitFor()]);

@@ -87,6 +87,30 @@
   background: var(--color-bg);
 }
 
+/* A phone held sideways, 844 x 390. On a narrow window the samples scroll sideways inside their own box. */
+.gallery-phones {
+  display: grid;
+  justify-content: start;
+  gap: var(--space-5);
+  overflow-x: auto;
+}
+
+.gallery-phone {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.gallery-phone-screen {
+  position: relative;
+  inline-size: 52.75rem;
+  block-size: 24.375rem;
+  border-radius: var(--radius);
+}
+
+/* The phone's own space under a heading, which the gallery's rule for headings takes away. */
+.gallery-phone-screen .controller-message h1 { margin-block-end: var(--space-3); }
+
 .gallery-image-sample {
   width: calc(var(--space-8) * 2);
   aspect-ratio: 1;

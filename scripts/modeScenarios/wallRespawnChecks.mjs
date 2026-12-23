@@ -28,7 +28,10 @@ export async function stopSnakeAt(page, team, cell = {}) {
 }
 
 export function releaseSnake(page, team) {
-  return page.evaluate(side => { window.stopSnakeGame.round[side].frozenTicks = 0; }, team);
+  return page.evaluate(async side => {
+    const { demoModel } = await import("/src/model/DemoModel.js");
+    demoModel.round[side].frozenTicks = 0;
+  }, team);
 }
 
 // A call normally runs out after a few ticks. This keeps every waiting call open, so a slow machine has time for

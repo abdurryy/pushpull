@@ -26,7 +26,7 @@ npx playwright install chromium
 | Command | What it saves |
 |---|---|
 | `npm run shots -- "/tv"` | Screenshots of one or more routes at small phone, phone, phone sideways, laptop and TV size |
-| `npm run shots:controller` | The controller after "Enter controller", with the stick and buttons showing |
+| `npm run shots:controller` | The controller after "Open the controller", with the stick and buttons showing |
 | `npm run frames -- "/components" --click="Team A eats" --selector=".gallery-board"` | Frames of an effect over time, plus one with reduced motion |
 | `npm run frames:crash` | Frames of the crash on the gallery board |
 | `npm run sounds` | Every sound effect and music track as a WAV file, with loudness warnings |

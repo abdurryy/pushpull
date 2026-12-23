@@ -1,0 +1,191 @@
+/* View styles: the action cards beside the head on a sideways phone, and what takes their place before a round. */
+.controller-side {
+  display: grid;
+  grid-template-rows: var(--space-7) minmax(0, 1fr);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding-block: var(--controller-safe-top) max(var(--space-4), var(--controller-safe-bottom));
+  padding-inline: calc(var(--controller-gap) / 2) max(var(--space-4), var(--controller-safe-right));
+}
+
+.controller-side-links {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.controller-inputs[data-left-handed="true"] .controller-side {
+  order: -1;
+  padding-inline: max(var(--space-4), var(--controller-safe-left)) calc(var(--controller-gap) / 2);
+}
+
+.controller-inputs[data-left-handed="true"] .controller-side-links { justify-content: flex-start; }
+
+.controller-actions {
+  --action-tile: calc(var(--space-8) + var(--space-4));
+  --action-space: var(--space-4);
+  display: grid;
+  grid-auto-rows: minmax(var(--controller-button), 1fr);
+  gap: var(--controller-gap);
+  min-block-size: 0;
+}
+
+.controller-action {
+  --action-card: var(--color-surface);
+  --action-tile-color: var(--play-team);
+  --action-tile-ink: var(--play-team-ink);
+  position: relative;
+  min-inline-size: 0;
+  padding: 0 var(--action-space);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--action-card);
+  color: var(--color-ink);
+  font: inherit;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A press just beside a card still counts: the touch zones of two cards meet in the middle of the gap. */
+.controller-action::after {
+  position: absolute;
+  inset: calc(var(--controller-gap) / -2);
+  content: "";
+}
+
+.controller-action-face {
+  display: flex;
+  align-items: center;
+  gap: var(--action-space);
+  transform-origin: left center;
+  transition: transform var(--duration-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.controller-action-tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--action-tile);
+  block-size: var(--action-tile);
+  border-radius: 24%;
+  background: var(--action-tile-color);
+  color: var(--action-tile-ink);
+}
+
+.controller-action-tile .icon { font-size: calc(0.6 * var(--action-tile)); }
+
+.controller-action-copy {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.controller-action-name { font: var(--weight-display) var(--text-large) / 1.15 var(--font-display); }
+
+.controller-action:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Pressed, and waiting for the teammate to press too. */
+.controller-action:is([data-held="true"][data-look="ready"], [data-look="pending"]) {
+  --action-card: var(--color-sunken);
+  --action-tile-color: var(--color-ink);
+  --action-tile-ink: var(--color-surface);
+}
+
+.controller-action:is([data-held="true"][data-look="ready"], [data-look="pending"]) .controller-action-face {
+  transform: scale(var(--press-scale));
+  transition: none;
+}
+
+.controller-action:is([data-look="cooldown"], [data-look="spent"], :disabled) {
+  --action-card: var(--color-sunken);
+  --action-tile-color: var(--color-bg);
+  --action-tile-ink: var(--color-muted);
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.controller-action:is([data-look="cooldown"], [data-look="spent"]) .controller-action-tile { border-radius: var(--radius-round); }
+
+.controller-action-meter {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-round);
+  background: conic-gradient(var(--color-ink) var(--cooldown-progress), transparent 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--space-1)), var(--color-ink) 0);
+}
+
+/* The ring is inside the card, so a focus ring still fits around it. */
+.controller-action:is([data-look="counted"], [data-look="missed"], [data-refused="true"])::before {
+  position: absolute;
+  inset: 0;
+  border: var(--space-1) solid var(--color-error);
+  border-radius: var(--radius);
+  content: "";
+  pointer-events: none;
+}
+
+.controller-action[data-look="counted"]::before { border-color: var(--color-success); }
+.controller-action[data-refused="true"] { animation: controller-refused var(--duration-effect) var(--ease-out); }
+
+.controller-action-counted {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-4);
+  color: var(--color-success);
+  font-weight: var(--weight-bold);
+  pointer-events: none;
+}
+
+@keyframes controller-refused {
+  25%, 75% { transform: translateX(calc(-1 * var(--shake-distance))); }
+  50% { transform: translateX(var(--shake-distance)); }
+}
+
+.controller-actions-empty,
+.controller-actions-countdown {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  margin: 0;
+  font-size: var(--text-large);
+  text-align: center;
+}
+
+.controller-actions-empty { color: var(--color-muted); }
+
+.controller-actions-countdown {
+  gap: var(--space-2);
+  font-weight: var(--weight-bold);
+}
+
+.controller-actions-countdown p { margin: 0; }
+.controller-actions-countdown .countdown { position: static; }
+
+.controller-actions-countdown .countdown-value {
+  min-inline-size: 0;
+  padding: 0;
+  background: none;
+  font-size: calc(2 * var(--controller-button));
+}
+
+/* Narrow phones: a smaller tile leaves room for the words. */
+@media (max-width: 44rem) {
+  .controller-actions {
+    --action-tile: calc(var(--space-7) + var(--space-2));
+    --action-space: var(--space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controller-action[data-refused="true"] { animation: none; }
+  .controller-action .controller-action-face { transform: none; }
+}
