@@ -1,0 +1,195 @@
+/* View styles: the drawn stick is clamped inside the head. The existing touch area includes the corners. */
+.controller-stick {
+  position: relative;
+}
+
+.controller-head {
+  position: absolute;
+  inset-inline: 0;
+  inset-block: max(var(--space-4), var(--controller-safe-top)) max(var(--space-4), var(--controller-safe-bottom));
+  container-type: inline-size;
+  border-radius: 0 var(--radius-round) var(--radius-round) 0;
+  background: var(--color-team-a);
+  color: var(--color-team-a-ink);
+  pointer-events: none;
+  --eye-width: min(29cqi, calc(1.45 * var(--controller-button)));
+  --eyes-edge: 11.5cqi;
+  --stick-diameter: min(45cqi, 60dvh, calc(2.5 * var(--controller-button)));
+  --ring-clearance: calc(var(--stick-diameter) / 2 + var(--space-2));
+  --eye-clearance: calc(var(--ring-clearance) + var(--eyes-edge) + var(--eye-width));
+  --stick-min-x: calc(var(--ring-clearance) + var(--controller-safe-left));
+  --stick-max-x: calc(100% - var(--eye-clearance));
+  --stick-rest-x: 36%;
+  --eyes-left: auto;
+  --eyes-right: var(--eyes-edge);
+  --look-x: 40%;
+  --look-y: 0%;
+}
+
+.controller-head[data-team="b"] {
+  background: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
+
+.controller-head .controller-room-status:not([role="alert"]) { color: var(--color-ink); }
+
+.controller-inputs[data-left-handed="true"] .controller-head {
+  border-radius: var(--radius-round) 0 0 var(--radius-round);
+  --stick-min-x: var(--eye-clearance);
+  --stick-max-x: calc(100% - var(--ring-clearance) - var(--controller-safe-right));
+  --stick-rest-x: 64%;
+  --eyes-left: var(--eyes-edge);
+  --eyes-right: auto;
+}
+
+.controller-inputs[data-left-handed="true"] .controller-head[data-look="idle"] { --look-x: -40%; }
+
+.controller-head-eyes {
+  position: absolute;
+  inset-inline: var(--eyes-left) var(--eyes-right);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.controller-head-eye {
+  inline-size: var(--eye-width);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+}
+
+.controller-head-pupil {
+  inline-size: 54%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  transform: translate(var(--look-x), var(--look-y));
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.controller-head[data-look="left"] { --look-x: -40%; }
+.controller-head[data-look="right"] { --look-x: 40%; }
+.controller-head[data-look="up"] { --look-x: 0%; --look-y: -40%; }
+.controller-head[data-look="down"] { --look-x: 0%; --look-y: 40%; }
+
+.controller-stick-ring,
+.controller-stick-thumb {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: var(--radius-round);
+}
+
+.controller-stick-ring {
+  inline-size: var(--stick-diameter);
+  aspect-ratio: 1;
+  inset-inline-start: clamp(var(--stick-min-x), var(--stick-x, var(--stick-rest-x)), var(--stick-max-x));
+  inset-block-start: clamp(var(--ring-clearance), var(--stick-y, 52%), calc(100% - var(--ring-clearance)));
+  translate: -50% -50%;
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+
+.controller-stick-thumb {
+  inset: 25%;
+  background: var(--color-ink);
+  transform: translate(
+    clamp(-40%, calc(2 * var(--stick-dx, 0px)), 40%),
+    clamp(-40%, calc(2 * var(--stick-dy, 0px)), 40%)
+  );
+}
+
+.controller-stick-label {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-start: var(--stick-rest-x);
+  translate: -50% 0;
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.controller-stick[data-dragging="true"] .controller-stick-label,
+.controller-stick[aria-disabled="true"] .controller-stick-label { visibility: hidden; }
+
+.controller-stick[aria-disabled="true"] .controller-stick-thumb { background: var(--color-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .controller-head-pupil { transition: none; }
+}
+
+.controller-head[data-buttons="true"] {
+  --eye-width: min(20cqi, var(--controller-button));
+  --eyes-edge: 8cqi;
+}
+
+.controller-directions {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: max(var(--space-3), var(--controller-safe-left));
+  translate: 0 -50%;
+  display: grid;
+  --direction-size: clamp(var(--controller-button), 18cqi, calc(var(--controller-button) + var(--space-3)));
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-auto-rows: var(--direction-size);
+  grid-template-columns: repeat(3, var(--direction-size));
+  gap: var(--space-1);
+}
+
+.controller-inputs[data-left-handed="true"] .controller-directions {
+  inset-inline: auto max(var(--space-3), var(--controller-safe-right));
+}
+
+.controller-direction[value="up"] { grid-area: up; }
+.controller-direction[value="left"] { grid-area: left; }
+.controller-direction[value="right"] { grid-area: right; }
+.controller-direction[value="down"] { grid-area: down; }
+
+.controller-direction {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-hero);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.controller-direction:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.controller-direction:disabled {
+  background: var(--color-sunken);
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.controller-direction[data-held="true"]:enabled {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  transition: none;
+}
+
+@media (max-height: 22rem) {
+  .controller-head[data-buttons="true"] {
+    inset-block: max(var(--space-1), var(--controller-safe-top)) max(var(--space-1), var(--controller-safe-bottom));
+  }
+}
+
+@media (width < 640px) {
+  .controller-head[data-buttons="true"] .controller-head-eyes { display: none; }
+
+  .controller-inputs .controller-head .controller-directions {
+    inset-inline: 50% auto;
+    translate: -50% -50%;
+  }
+}

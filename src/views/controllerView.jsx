@@ -1,6 +1,8 @@
 // View: a landscape controller with drag or button steering and independent action touch zones.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { ControllerActions } from "./controllerActions.jsx";
+import { ControllerHead } from "./controllerHead.jsx";
 import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
@@ -15,23 +17,6 @@ const previewButtons = [
   { id: "dash", label: "Dash", icon: "rocket_launch" },
   { id: "hook", label: "Hook", icon: "phishing" },
 ];
-const directions = [
-  { id: "up", label: "Up" },
-  { id: "left", label: "Left" },
-  { id: "right", label: "Right" },
-  { id: "down", label: "Down" },
-];
-const denialText = {
-  spent: "No charges left", cooldown: "Cooling down", waiting: "Already called", missed: "Missed", unsent: "Not sent",
-};
-const missHint = {
-  "aim-together": "Aim together.",
-  "path-blocked": "Path blocked.",
-  "out-of-reach": "Out of reach.",
-  "no-flag": "No flag beside you.",
-  frozen: "Wait until the snake moves again.",
-  clash: "Both teams pulled the same apple.",
-};
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
 const seatRecovery = {
@@ -41,16 +26,6 @@ const seatRecovery = {
   account: { title: "Different account", reason: "The remembered seat belongs to another account." },
   retry: { title: "Couldn't restore your seat", reason: "Your seat is still saved in this tab. Check your connection and try again." },
 };
-
-// What the player needs to know under an action's name: how to use it, or why it can't be used yet.
-function actionStatus({ state, call, missReason }, denial) {
-  if (state === "cooldown" && missReason) return "Missed. " + (missHint[missReason] ?? call);
-  if (state === "spent" || state === "cooldown") return denialText[state];
-  if (state === "pending") return "Waiting… " + call;
-  if (denial?.reason === "unsent") return "Not sent. Try again.";
-  if (denial?.reason === "missed") return "Missed. " + (missHint[denial.hint] ?? call);
-  return call;
-}
 
 function readToken(name) {
   return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
@@ -570,7 +545,7 @@ export function ControllerView({
     setMode("active");
   }
 
-  function roomController(content) {
+  function roomController(content, headerStatus) {
     return (
       <main ref={screen} className="controller controller-live" data-team={team} aria-label="Push/Pull room controller">
         <header className="controller-room-bar">
@@ -578,6 +553,7 @@ export function ControllerView({
             {team && <TeamChip team={team} />}
             <span className="numbers">Room {roomCode}</span>
           </div>
+          {headerStatus}
           {team && mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
             <button className="button button-text controller-fullscreen" type="button" onClick={enterACB}>Fullscreen</button>
           )}
@@ -684,9 +660,7 @@ export function ControllerView({
     : voteStatus || switcherooStatus(switcherooCue) || (roundResumed ? "Ready to steer." : playingMode)
       || (practicing ? "Practice steering" : null));
   const statusRole = error ? "alert" : "status";
-  const latestCue = shownFeedback.denial || shownFeedback.confirmations.at(-1);
-  const latestAction = buttons.find(function cueButtonCB(button) { return button.id === latestCue?.actionId; });
-
+  const go = countdown === "Go!";
   const controls = (
     <>
       <p className="controller-portrait">
@@ -704,91 +678,39 @@ export function ControllerView({
         </div>
       ) : (
         <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
-          {buttonSteering ? (
-            <div className="controller-directions" role="group" aria-label="Direction buttons" aria-disabled={directionsDisabled}>
-              {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-              {directions.map(function directionCB({ id, label }) {
-                return (
-                  <button key={id} type="button" className="controller-direction" value={id}
-                    data-held={direction === id} disabled={directionsDisabled}
-                    onPointerDown={directionDownACB} onPointerUp={directionReleaseACB}
-                    onPointerCancel={directionReleaseACB} onLostPointerCapture={directionReleaseACB}
-                    onKeyDown={directionKeyDownACB} onKeyUp={directionKeyUpACB} onBlur={directionBlurACB}>
-                    <span className="icon" translate="no" aria-hidden="true">{"keyboard_arrow_" + id}</span>
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="controller-stick" role="group" aria-label={"Joystick: " + direction}
-              aria-disabled={inputPaused} data-dragging={Boolean(stick)}
-              onPointerDown={stickDownACB} onPointerMove={stickMoveACB} onPointerUp={stickReleaseACB}
-              onPointerCancel={stickReleaseACB} onLostPointerCapture={stickReleaseACB}>
-              <div className="controller-stick-pad" ref={stickPad}>
-                {roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-                <span className="controller-stick-guide" aria-hidden="true">
-                  <span className="icon" translate="no">keyboard_arrow_up</span>
-                  <span className="icon" translate="no">keyboard_arrow_left</span>
-                  <span className="icon" translate="no">keyboard_arrow_right</span>
-                  <span className="icon" translate="no">keyboard_arrow_down</span>
-                </span>
-                <span className="controller-stick-label">Drag to steer</span>
-                <span className="controller-stick-ring" aria-hidden="true"
-                  style={stick ? { "--stick-x": stick.x + "px", "--stick-y": stick.y + "px" } : undefined}>
-                  <span className="controller-stick-thumb"
-                    style={stick ? { transform: "translate(" + stick.dx + "px, " + stick.dy + "px)" } : undefined} />
-                </span>
-              </div>
-            </div>
-          )}
-          <div className="controller-actions" data-count={buttons.length} role="group" aria-label="Actions">
-            {!buttons.length && !practicing && !roundPaused && <StatusMessage kind={actionPanel?.loading ? "loading" : "empty"}>
-              {actionPanel?.loading ? "Getting actions from the TV…" : "This mode has no actions."}
-            </StatusMessage>}
-            {buttons.map(function actionButtonCB(button, index) {
-              const statusId = "controller-action-state-" + index;
-              const confirmation = shownFeedback.confirmations.find(function matchesCB(event) { return event.actionId === button.id; });
-              const denial = shownFeedback.denial?.actionId === button.id ? shownFeedback.denial : null;
-              const cue = denial || confirmation;
-              const status = actionStatus(button, denial);
-              const unavailableAction = button.state === "spent" || button.state === "cooldown";
-              return (
-                <button key={button.slot ?? index} type="button" value={button.id} aria-label={button.label}
-                  aria-describedby={status ? statusId : undefined} aria-disabled={unavailableAction || undefined}
-                  className="controller-action" data-held={Boolean(heldActions[button.id])}
-                  data-action-state={button.state}
-                  disabled={inputPaused || waitingForNextMatch} onClick={actionClickACB}
-                  onPointerDown={actionDownACB} onPointerUp={actionReleaseACB}
-                  onPointerCancel={actionReleaseACB} onLostPointerCapture={actionReleaseACB}
-                  onKeyDown={actionKeyDownACB} onKeyUp={actionKeyUpACB} onBlur={actionBlurACB}>
-                  <span className="controller-action-face">
-                    <span className="controller-action-icon" aria-hidden="true">
-                      <span className="icon" translate="no">{button.icon}</span>
-                      {button.state === "cooldown" && <span className="controller-action-meter"
-                        style={{ "--cooldown-progress": (button.cooldownProgress ?? 0) * 100 + "%" }} />}
-                    </span>
-                    <span>{button.label}</span>
-                    {status && <span className="controller-action-state" id={statusId}>{status}</span>}
-                  </span>
-                  {/* A refused press only gets the red ring here. The status line above says why. */}
-                  {cue && <span key={cue.id} aria-hidden="true" className="controller-action-feedback"
-                    data-feedback={denial ? "denied" : "confirmed"}>{!denial && "Counted"}</span>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="visually-hidden" role="status">
-            {latestAction && <span key={latestCue.id}>
-              {latestAction.label + (shownFeedback.denial ? ". " + actionStatus(latestAction, shownFeedback.denial) : " counted")}
-            </span>}
-          </div>
-          <Countdown value={countdown} compact />
+          <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad}
+            disabled={buttonSteering ? directionsDisabled : inputPaused}
+            buttonHandlers={buttonSteering ? {
+              onPointerDown: directionDownACB, onPointerUp: directionReleaseACB,
+              onPointerCancel: directionReleaseACB, onLostPointerCapture: directionReleaseACB,
+              onKeyDown: directionKeyDownACB, onKeyUp: directionKeyUpACB, onBlur: directionBlurACB,
+            } : undefined}
+            pointerHandlers={buttonSteering ? undefined : {
+              onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
+              onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
+            }}>
+            {!buttonSteering && roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
+          </ControllerHead>
+          <ControllerActions buttons={buttons} heldActions={heldActions} feedback={shownFeedback}
+            disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} showEmpty={!practicing && !roundPaused}
+            countdown={go ? null : countdown}
+            handlers={{
+              onClick: actionClickACB, onPointerDown: actionDownACB, onPointerUp: actionReleaseACB,
+              onPointerCancel: actionReleaseACB, onLostPointerCapture: actionReleaseACB,
+              onKeyDown: actionKeyDownACB, onKeyUp: actionKeyUpACB, onBlur: actionBlurACB,
+            }} />
         </div>
       )}
     </>
   );
-  return live ? roomController(controls) : (
+  const steeringStatus = buttonSteering && roomStatus && (
+    <span className={roomStatus === playingMode ? "visually-hidden" : "controller-room-steering-status"}
+      role={statusRole}>{roomStatus}</span>
+  );
+  return live ? roomController(controls, <>
+    {go && <div className="controller-room-go"><Countdown value={countdown} compact /></div>}
+    {steeringStatus}
+  </>) : (
     <main ref={screen} className="controller" aria-label="Push/Pull controller preview">{controls}</main>
   );
 }

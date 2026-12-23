@@ -14,6 +14,7 @@ import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
 import { pressReady } from "./modeScenarios/actionChecks.mjs";
+import { checkControllerHead, expectPupils } from "./modeScenarios/controllerHead.mjs";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playDoubleSnake } from "./modeScenarios/doubleSnake.mjs";
@@ -238,12 +239,38 @@ async function openTestBallot(host, phones, button, draw = 0) {
   }
 }
 
+async function checkActionCards(phone, count) {
+  const group = phone.getByRole("group", { name: "Actions", exact: true });
+  const cards = group.getByRole("button");
+  await cards.nth(count - 1).waitFor();
+  assert.equal(await cards.count(), count);
+  const sizes = [];
+  for (const card of await cards.all()) {
+    const bounds = await card.boundingBox();
+    assert.ok(bounds.width >= 72 && bounds.height >= 72, "The whole card is a 72px touch target");
+    const viewport = phone.viewportSize();
+    assert.ok(bounds.x >= 0 && bounds.y >= 0
+      && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height);
+    const copy = await card.locator(".controller-action-face").boundingBox();
+    assert.ok(copy.width <= bounds.width && copy.height <= bounds.height, "The card copy fits its touch zone");
+    sizes.push(bounds);
+  }
+  if (count === 2) {
+    assert.equal(sizes[0].width, sizes[1].width);
+    assert.ok(Math.abs(sizes[0].height - sizes[1].height) < 1, "The two abilities share the panel evenly");
+  }
+}
+
 async function checkDoubleSnakeFeedback(host, phones) {
   const [caller, partner] = phones;
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const dash = actions.getByRole("button", { name: "Dash", exact: true });
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 3);
+  await Promise.all(phones.map(function checkCardsCB(phone) { return checkActionCards(phone, 2); }));
+  await caller.setViewportSize({ width: 640, height: 320 });
+  await checkActionCards(caller, 2);
+  await captureJoinScreen(caller, "action-cards-two-compact");
+  await caller.setViewportSize({ width: 844, height: 390 });
   await caller.evaluate(function recordVibrationACB() {
     window.actionVibrations = [];
     Object.defineProperty(navigator, "vibrate", {
@@ -252,8 +279,10 @@ async function checkDoubleSnakeFeedback(host, phones) {
     });
   });
   try {
+    await caller.emulateMedia({ reducedMotion: "reduce" });
     await dash.click();
     await dash.and(caller.locator('[data-action-state="pending"]')).waitFor();
+    await captureJoinScreen(caller, "action-cards-waiting");
     await Promise.all([caller, partner].map(async function checkMissCB(phone) {
       const button = phone.getByRole("button", { name: "Dash", exact: true });
       await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
@@ -274,19 +303,34 @@ async function checkDoubleSnakeFeedback(host, phones) {
     await captureJoinScreen(host, "dash-miss-tv-reduced-motion");
     await host.emulateMedia({ reducedMotion: "no-preference" });
   } finally {
+    await caller.emulateMedia({ reducedMotion: "no-preference" });
     await caller.evaluate(function restoreVibrationACB() { delete navigator.vibrate; delete window.actionVibrations; });
   }
 
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  await Promise.all([holdStick(caller, "right"), holdStick(partner, "right")]);
+  await checkControllerHead(host, caller, { holdStick, waitForRoomSticks, capture: captureJoinScreen });
+  const session = await caller.context().newCDPSession(caller);
+  const center = await touchCenter(caller.getByRole("group", { name: "Joystick: idle" }), 1);
+  const right = { ...center, x: center.x + STICK_OFFSETS.right[0] };
   try {
+    await holdStick(partner, "right");
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [right] });
     await waitForRoomSticks(host, ["right", "right", null, null]);
-    await dash.press("Enter");
+    await expectPupils(caller, "right");
+    const action = await touchCenter(dash, 2);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [right, action] });
     await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
     await dash.locator('[data-feedback="confirmed"]').waitFor();
     await partner.getByRole("button", { name: "Dash", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+    await waitForRoomSticks(host, ["right", "right", null, null]);
+    await expectPupils(caller, "right");
+    await captureJoinScreen(caller, "controller-head-dash-two-touches");
+    console.log("The TV received all four directions. Dash counted while the stick was still held.");
   } finally {
-    await Promise.all([caller.mouse.up(), partner.mouse.up()]);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await session.detach();
+    await partner.mouse.up();
   }
   await waitForRoomSticks(host, [null, null, null, null]);
 }
@@ -296,7 +340,12 @@ async function checkOrchardFeedback(host, phones) {
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
   const dash = actions.getByRole("button", { name: "Dash", exact: true });
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  assert.equal(await actions.getByRole("button").count(), 2);
+  await Promise.all(phones.map(function checkCardsCB(phone) { return checkActionCards(phone, 2); }));
+  await captureJoinScreen(caller, "action-cards-two");
+  await phones[2].setViewportSize({ width: 640, height: 320 });
+  await checkActionCards(phones[2], 2);
+  await captureJoinScreen(phones[2], "action-cards-two-compact");
+  await phones[2].setViewportSize({ width: 844, height: 390 });
   const hook = actions.getByRole("button", { name: "Hook", exact: true });
   await hook.press("Enter");
   await Promise.all([caller, partner].map(async function checkEmptyHookCB(phone) {
@@ -561,6 +610,61 @@ async function checkDirectionKeys(phone, host = null) {
   }
 }
 
+async function checkSteeringLayouts(host, phones) {
+  const layouts = [
+    { buttons: true, leftHanded: true },
+    { buttons: true, leftHanded: false },
+    { buttons: false, leftHanded: true },
+    { buttons: false, leftHanded: false },
+  ];
+  const neutral = [null, null, null, null];
+  for (const [index, { buttons, leftHanded }] of layouts.entries()) {
+    const phone = phones[index];
+    const pad = phone.getByRole("group", { name: buttons ? "Direction buttons" : "Joystick: idle" });
+    const actions = phone.getByRole("group", { name: "Actions" });
+    const actionX = (await actions.boundingBox()).x;
+    assert.equal((await pad.boundingBox()).x > actionX, leftHanded);
+    const head = phone.locator(".controller-head");
+    assert.equal(await head.getAttribute("data-team"), index < 2 ? "a" : "b");
+    const shape = await head.boundingBox();
+    const eyes = await head.locator(".controller-head-eyes").boundingBox();
+    assert.equal(eyes.x + eyes.width / 2 < shape.x + shape.width / 2, leftHanded);
+    if (buttons) {
+      const positions = await Promise.all(["Left", "Right"].map(label => directionControl(phone, label).boundingBox()));
+      assert.ok(positions[0].x < positions[1].x, "Left remains on the left when the controls switch hands");
+    }
+
+    const session = await phone.context().newCDPSession(phone);
+    try {
+      for (const [direction, [dx, dy]] of Object.entries(STICK_OFFSETS)) {
+        const label = direction[0].toUpperCase() + direction.slice(1);
+        const control = buttons ? directionControl(phone, label) : pad;
+        const center = await touchCenter(control, 1);
+        if (buttons) {
+          const bounds = await control.boundingBox();
+          assert.ok(bounds.width >= 72 && bounds.height >= 72, "Direction button has a 72px touch target");
+        }
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+        if (!buttons) {
+          await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+            { ...center, x: center.x + dx, y: center.y + dy },
+          ] });
+        }
+        const expected = [...neutral];
+        expected[index] = direction;
+        await waitForRoomSticks(host, expected);
+        await expectPupils(phone, direction);
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await waitForRoomSticks(host, neutral);
+      }
+    } finally {
+      await session.detach();
+    }
+    await captureJoinScreen(phone, "steering-" + (buttons ? "buttons" : "stick") + (leftHanded ? "-left-handed" : "-right-handed"));
+  }
+  console.log("TV and pupils agreed on all four directions in each of the four controller layouts.");
+}
+
 async function checkDirectionProfile(phone, baseUrl, player) {
   const profile = new URL("/profile", baseUrl).href;
   const settings = phone.getByRole("checkbox", { name: "Use direction buttons" });
@@ -568,11 +672,14 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
-  await phone.getByRole("checkbox", { name: "Left-handed layout" }).check();
+  const leftHanded = phone.getByRole("checkbox", { name: "Left-handed layout" });
+  await leftHanded.check();
+  await phone.waitForFunction(() => window.myModel.profileSaveStatus === "saved" && window.myModel.profile.leftHanded);
   await settings.check();
-  await phone.getByText("Profile saved.", { exact: true }).waitFor();
+  await phone.waitForFunction(() => window.myModel.profileSaveStatus === "saved" && window.myModel.profile.steeringStyle === "buttons");
   await phone.reload();
   await settings.and(phone.locator(":checked")).waitFor();
+  await leftHanded.and(phone.locator(":checked")).waitFor();
   await captureJoinScreen(phone, "directions-profile");
 
   await signOut.click();
@@ -1157,6 +1264,14 @@ async function playRoom(browser, baseUrl, options) {
           return checkDirectionProfile(phone, baseUrl, player);
         });
       }
+      if (options["direction-buttons"] && (player === PLAYERS[1] || player === PLAYERS[2])) {
+        await phone.goto(new URL("/profile", baseUrl).href);
+        const preference = player === PLAYERS[1] ? "Use direction buttons" : "Left-handed layout";
+        const checkbox = phone.getByRole("checkbox", { name: preference });
+        assert.equal(await checkbox.isChecked(), false);
+        await checkbox.check();
+        await phone.getByText("Profile saved.", { exact: true }).waitFor();
+      }
       await joinTeam(phone, baseUrl, invite, player, player === PLAYERS[2]);
       phones.push(phone);
       const roster = player.team === "A" ? rosterA : rosterB;
@@ -1190,8 +1305,14 @@ async function playRoom(browser, baseUrl, options) {
       await phone.setViewportSize({ width: 568, height: 320 });
       const down = await directionControl(phone, "Down").boundingBox();
       assert.ok(down && down.y + down.height <= 320, "The direction pad fits a short landscape phone");
+      assert.equal(await phone.locator(".controller-head-eyes").isVisible(), false);
+      for (const label of ["Up", "Left", "Right", "Down"]) {
+        const target = await directionControl(phone, label).boundingBox();
+        assert.ok(target.width >= 72 && target.height >= 72);
+      }
       await captureJoinScreen(phone, "directions-live-short");
       await phone.setViewportSize({ width: 844, height: 390 });
+      await checkSteeringLayouts(host, phones);
       await checkDirectionKeys(phone, host);
       await checkInterruptedInput(host, phone, true);
 
@@ -1240,6 +1361,15 @@ async function playRoom(browser, baseUrl, options) {
     await step("Confirm missed and successful Double Snake calls on the phones", async function doubleSnakeACB() {
       await openTestBallot(host, phones, host.getByRole("button", { name: "Start round" }));
       await voteForMode(phones, "Double Snake");
+      await Promise.all(phones.map(async function countdownACB(phone) {
+        const panel = phone.getByRole("group", { name: "Actions", exact: true });
+        await panel.getByText("Steer at Go!", { exact: true }).waitFor();
+        assert.equal(await panel.getByRole("button").count(), 0);
+      }));
+      await captureJoinScreen(phones[0], "action-cards-countdown");
+      await Promise.all(phones.map(function goCB(phone) {
+        return phone.locator(".controller-room-go").getByText("Go!", { exact: true }).waitFor();
+      }));
       await roundLabel(host, 1).waitFor();
       await checkDoubleSnakeFeedback(host, phones);
       await host.goto(new URL("/tv", baseUrl).href);
