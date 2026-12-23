@@ -71,6 +71,17 @@
 .controller-portrait { block-size: 100%; }
 .controller-landscape { display: none; }
 
+.controller-next-start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.controller-next-start .countdown-ring { inline-size: var(--space-8); }
+.controller-next-start .countdown-ring strong { font-size: var(--text-title); }
+/* The words beside the ring say that it counts seconds. */
+.controller-next-start .countdown-ring small { display: none; }
+
 /* "I'm ready" fills the space between the heading and the status line. */
 .controller-ready {
   display: flex;
@@ -105,6 +116,11 @@
   .controller-room-bar .controller-fullscreen { display: inline-flex; }
 
   .controller-portrait { display: none; }
+
+  .controller-next-sideways {
+    display: block;
+    block-size: 100%;
+  }
 
   .controller-ready {
     flex-direction: row;

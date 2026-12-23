@@ -5,6 +5,7 @@ import { ControllerActions } from "./controllerActions.jsx";
 import { ControllerHead } from "./controllerHead.jsx";
 import { ControllerMessage } from "./controllerMessage.jsx";
 import { Countdown } from "./countdown.jsx";
+import { CountdownRing } from "./countdownRing.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
@@ -243,6 +244,33 @@ function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onRe
         {round.ready ? "You're ready" : "I'm ready"}
       </button>
     </ControllerChoice>
+  );
+}
+
+// The mode that won the vote. Upright the phone asks to be turned, and sideways it's set for the round.
+function ControllerNextMode({ mode, error }) {
+  const { seconds, share } = mode.timeLeft;
+  const start = (
+    <>
+      <div className="controller-next-start">
+        <span aria-hidden="true"><CountdownRing seconds={seconds} share={share} /></span>
+        <strong className="numbers">Starts in {seconds} seconds</strong>
+      </div>
+      {error && <StatusMessage kind="error">{error}</StatusMessage>}
+    </>
+  );
+
+  return (
+    <>
+      <div className="controller-portrait">
+        <ControllerMessage icon="screen_rotation" heading={mode.label} text={mode.detail} note="Turn your phone sideways.">
+          {start}
+        </ControllerMessage>
+      </div>
+      <div className="controller-landscape controller-next-sideways">
+        <ControllerMessage icon="check" heading={mode.label} text={mode.detail} note="You're set.">{start}</ControllerMessage>
+      </div>
+    </>
   );
 }
 
@@ -607,6 +635,8 @@ export function ControllerView({
         playerId={voterId} onPickSide={onPickSide} />,
     );
   }
+
+  if (nextMode) return roomController(<ControllerNextMode mode={nextMode} error={error} />);
 
   if (ballot) {
     return roomController(
