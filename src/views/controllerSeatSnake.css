@@ -1,0 +1,93 @@
+/* View styles: two straight halves share one body with room for a name in each. */
+.controller-seat-snake {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-block-size: var(--controller-button);
+}
+
+.controller-seat-snake[data-team="a"] {
+  --seat-bg: var(--color-team-a);
+  --seat-ink: var(--color-team-a-ink);
+}
+
+.controller-seat-snake[data-team="b"] {
+  --seat-bg: var(--color-team-b);
+  --seat-ink: var(--color-team-b-ink);
+}
+
+.controller-snake-seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--seat-bg);
+  color: var(--seat-ink);
+}
+
+.controller-seat-snake[data-team="a"] [data-head="true"] { border-radius: 0 var(--radius-round) var(--radius-round) 0; }
+.controller-seat-snake[data-team="b"] [data-head="true"] { border-radius: var(--radius-round) 0 0 var(--radius-round); }
+
+.controller-snake-seat[data-open="true"] {
+  border: var(--focus-offset) dashed var(--color-muted);
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.controller-snake-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-large);
+  font-weight: var(--weight-bold);
+}
+
+.controller-snake-seat[data-open="true"] .controller-snake-name { font-weight: var(--weight-regular); }
+
+.controller-snake-seat[data-head="true"][data-open="false"] {
+  padding-inline-end: calc(var(--text-large) + var(--space-4));
+}
+
+.controller-snake-eyes {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-3);
+  translate: 0 -50%;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.controller-seat-snake[data-team="b"] [data-head="true"][data-open="false"] {
+  padding-inline: calc(var(--text-large) + var(--space-4)) var(--space-2);
+}
+
+.controller-seat-snake[data-team="b"] .controller-snake-eyes {
+  inset-inline: var(--space-3) auto;
+}
+
+.controller-snake-eyes > span {
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  box-sizing: border-box;
+  inline-size: var(--text-large);
+  aspect-ratio: 1;
+  padding: var(--focus-offset);
+  border-radius: var(--radius-round);
+  background: var(--color-surface);
+}
+
+.controller-seat-snake[data-team="b"] .controller-snake-eyes > span { justify-items: start; }
+
+.controller-snake-eyes > span::after {
+  content: "";
+  inline-size: var(--space-3);
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+}

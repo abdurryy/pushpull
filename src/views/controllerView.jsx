@@ -6,6 +6,8 @@ import { RecoveryMessage } from "./recoveryMessage.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { VoteOptions } from "./voteOptions.jsx";
+import { ControllerChoice } from "./controllerChoice.jsx";
+import { ControllerSeatSnake } from "./controllerSeatSnake.jsx";
 import "./controllerView.css";
 
 const previewButtons = [
@@ -178,7 +180,7 @@ function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, o
 }
 
 function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, busy, reconnecting, hostAway, error,
-  rematchStatus, onPickSide }) {
+  rematchStatus, playerId, onPickSide }) {
   const drag = useRef(null);
   const skipClick = useRef(false);
   const disconnected = reconnecting || hostAway;
@@ -204,47 +206,48 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
     if (event.detail === 0 || !skipClick.current) onPickSide(event.currentTarget.value);
   }
 
+  const heading = team ? "You're in!" : "Pick a side";
+  const detail = matchFormat && `Best of ${matchFormat.bestOf}, first to ${matchFormat.winsNeeded} wins`;
+  const missing = openSeats.a + openSeats.b;
+  let summary = "Tap a team to join it.";
+  if (team && missing === 0) summary = "Everyone's in. The host starts the match on the TV.";
+  if (team && missing > 0) {
+    const teamName = openSeats.a && openSeats.b ? "" : ` on Team ${openSeats.a ? "A" : "B"}`;
+    summary = `Waiting for ${missing} more ${missing === 1 ? "player" : "players"}${teamName}…`;
+  }
+
+  const options = seatingOpen ? teams.map(function sideCB(side) {
+    const selected = team === side;
+    const seats = openSeats[side];
+    const label = "Team " + side.toUpperCase();
+    const names = roster[side].map(function nameCB(player) { return player.id === playerId ? "You" : player.name; });
+    const full = seats === 0 && !selected;
+    const detail = seats ? seats + (seats === 1 ? " open seat" : " open seats") : "Full";
+    return {
+      id: side, label, detail, selected, full, team: side,
+      disabled: disconnected || Boolean(busy) || full,
+      description: [...names, detail].join(", "),
+      content: <ControllerSeatSnake team={side} names={names} />,
+    };
+  }) : [];
+
   return (
-    <section className="controller-ballot controller-seats" aria-labelledby="controller-seats-title">
-      <h1 id="controller-seats-title">{team ? "Waiting for the host" : "Pick a side"}</h1>
-      {matchFormat && (
-        <p className="controller-match-format">Best of {matchFormat.bestOf} · First to {matchFormat.winsNeeded}</p>
-      )}
-      {team && <StatusMessage kind="success">{"You're on Team " + team.toUpperCase() + "."}</StatusMessage>}
+    <ControllerChoice heading={heading} detail={detail} options={options} onPick={pickACB}
+      slideHandlers={{ onPointerDown: startSlideACB, onPointerUp: finishSlideACB, onPointerCancel: cancelSlideACB }}>
       {hostAway && <StatusMessage kind="waiting">TV disconnected. Stay here to reconnect.</StatusMessage>}
       {!hostAway && reconnecting && <StatusMessage kind="waiting">Reconnecting… Your seat is saved.</StatusMessage>}
       {busy && !disconnected && <StatusMessage>{busy === "leave" ? "Leaving room…" : "Picking side…"}</StatusMessage>}
       {rematchStatus && <StatusMessage kind="waiting">{rematchStatus}</StatusMessage>}
-      {!seatingOpen && <StatusMessage kind="waiting">A round is underway. Pick a team when seating opens again.</StatusMessage>}
-      {seatingOpen && (
-        <div className="controller-seat-choices" role="group" aria-labelledby="controller-seats-title"
-          onPointerDown={startSlideACB} onPointerUp={finishSlideACB} onPointerCancel={cancelSlideACB}>
-          {teams.map(function sideCB(side) {
-            const selected = team === side;
-            const seats = openSeats[side];
-            const label = "Team " + side.toUpperCase();
-            const names = roster[side].map(function nameCB(player) { return player.name; }).join(", ");
-            return (
-              <button key={side} value={side} type="button" className="button button-secondary"
-                aria-label={label} aria-describedby={"controller-seats-" + side} aria-pressed={selected}
-                data-full={seats === 0 && !selected}
-                disabled={disconnected || Boolean(busy) || (seats === 0 && !selected)} onClick={pickACB}>
-                <TeamChip team={side} />
-                <span id={"controller-seats-" + side}>
-                  {names && <span>{names}</span>}
-                  <span>{seats ? seats + (seats === 1 ? " open seat" : " open seats") : "Team full"}</span>
-                </span>
-              </button>
-            );
-          })}
-          {team && (
-            <button type="button" value="center" className="button button-text controller-unseat"
-              disabled={disconnected || Boolean(busy)} onClick={pickACB}>Wait without a team</button>
-          )}
-        </div>
-      )}
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-    </section>
+      {!seatingOpen && <StatusMessage kind="waiting">A round is underway. Pick a team when seating opens again.</StatusMessage>}
+      {seatingOpen && !disconnected && !busy && !rematchStatus && !error && (
+        <p className="controller-choice-summary" role="status">{summary}</p>
+      )}
+      {seatingOpen && team && (
+        <button type="button" value="center" className="button button-text"
+          disabled={disconnected || Boolean(busy)} onClick={pickACB}>Leave the team</button>
+      )}
+    </ControllerChoice>
   );
 }
 
@@ -654,7 +657,7 @@ export function ControllerView({
     return roomController(
       <ControllerSeats team={team} openSeats={openSeats} roster={roster} seatingOpen={seatingOpen} matchFormat={matchFormat}
         busy={leaving ? "leave" : changingSide} reconnecting={reconnecting} hostAway={hostAway} error={error}
-        rematchStatus={rematchStatus} onPickSide={onPickSide} />,
+        rematchStatus={rematchStatus} playerId={voterId} onPickSide={onPickSide} />,
     );
   }
 
