@@ -5,6 +5,7 @@ import { circle, lerp, paintPickupArt, popIn } from "./boardPainter.js"; // thes
 import { APPLE_ART } from "./pickupArt.js";
 
 export const TOUCH = 100;   // the event comes at the start of the tick, and the head needs this long to touch the tile
+export const DELAY = { dash: 300, hook: 400, reach: 400 }; // instead of TOUCH: the second tile of a Dash, and until the line or the glove is back
 export const EFFECT = 420;  // --duration-effect
 export const HOP = 150;     // the hot apple's jump from the floor to its ring
 export const FIRE = 540;    // the flames are gone after this
@@ -75,7 +76,7 @@ export function appleHop(g) {
   apple(g, { x: lerp(g.spot.x, g.hold.x, easeOut(f)), y: lerp(g.spot.y, g.hold.y, easeOut(f)) + away * Math.sin(f * Math.PI) * g.cell * .35 }, 1.6);
 }
 
-// 3. Count to five. Drawn on top of everything. g.names is ["A1", … "A5"] in Checkpoint Chase, and empty in Orchard Sprint.
+// 3. Count to five. Drawn on top of everything. Here a always counts from TOUCH, also after an ability. g.names is ["A1", … "A5"] in Checkpoint Chase, and empty in Orchard Sprint.
 export function countToFive(g) {
   const headX = g.head.x / g.cell, headY = g.head.y / g.cell;
   const slide = Math.min(Math.max(headX, 2.9), COLUMNS - 2.9) - headX;  // near a side wall the arc moves inwards
