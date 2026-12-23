@@ -36,14 +36,14 @@ We checked [pushpull.live](https://pushpull.live) again, signed out in Chromium,
 
 ### Four phones, 23 December
 
-The four of us in the project group played on the live site with four real phones, both iPhone and Android. We played before 17:28, on an earlier version than the check above, and did not write down the exact version, the phone models or the browsers.
+The four of us in the project group played on the live site with four real phones, both iPhone and Android. We played before 17:28, on an earlier version than the check above. The exact version, the phone models and the browsers are not recorded.
 
 - Each phone was signed in with its own Google account, and at least one joined with the QR code.
 - The host picked a city, and the round used its weather.
 - One phone lost its internet for about 10 seconds, got its seat back and could steer again.
 - After the match, a rematch opened a new vote at 0-0. At least two players found their own result in their profile.
 
-We did not have the browser console open during the match, so network and CORS errors there are not checked. The [22 December write-up](user-testing/2026-12-22-formative-evaluation.md#retest-with-four-phones-23-december-2026) has the whole retest.
+This test does not cover network or CORS errors in the browser console during the match. The [22 December write-up](user-testing/2026-12-22-formative-evaluation.md#retest-with-four-phones-23-december-2026) has the whole retest.
 
 ## What graders can try
 
