@@ -396,6 +396,8 @@ async function checkRoundPoints(phone) {
     () => phone.keyboard.press("Escape"),
     () => phone.touchscreen.tap(195, 20),
   ]) {
+    // Chromium drops an Enter that comes in the same moment as the tap that closed the modal.
+    await phone.waitForTimeout(400);
     await phone.keyboard.press("Enter");
     await modal.getByText("Your team never scored, so you get half.").waitFor();
     assert.equal(await sumOfParts(modal), 525);

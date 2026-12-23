@@ -668,7 +668,11 @@ async function checkSteeringLayouts(host, phones) {
 async function checkDirectionProfile(phone, baseUrl, player) {
   const profile = new URL("/profile", baseUrl).href;
   const settings = phone.getByRole("checkbox", { name: "Use direction buttons" });
-  const signOut = phone.getByRole("button", { name: "Sign out", exact: true });
+  // Opening the next page before the sign-out is saved would keep the old player signed in.
+  async function signOut() {
+    await phone.getByRole("button", { name: "Sign out", exact: true }).click();
+    await phone.waitForFunction(() => !window.myModel.user);
+  }
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
@@ -682,12 +686,12 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await leftHanded.and(phone.locator(":checked")).waitFor();
   await captureJoinScreen(phone, "directions-profile");
 
-  await signOut.click();
+  await signOut();
   await signInEmulator(phone, baseUrl, "/play/join", "Rita");
   await phone.goto(profile);
   await settings.waitFor();
   assert.equal(await settings.isChecked(), false);
-  await signOut.click();
+  await signOut();
   await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
   await phone.goto(profile);
   await settings.and(phone.locator(":checked")).waitFor();
