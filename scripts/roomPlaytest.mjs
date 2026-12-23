@@ -1834,10 +1834,30 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
       });
     }
 
+    if (mode.id === CLOSING_WALLS) {
+      await step("Select a rainy city in the TV lobby", async function chooseRainACB() {
+        await host.route("https://geocoding-api.open-meteo.com/**", route => route.fulfill({
+          json: { results: [{ id: 2673730, name: "Stockholm", feature_code: "PPLC", country: "Sweden", latitude: 59, longitude: 18 }] },
+        }));
+        await host.route("https://api.open-meteo.com/**", route => route.fulfill({
+          json: { current: { wind_speed_10m: 8, wind_direction_10m: 90, precipitation: 1, is_day: 0 } },
+        }));
+        await host.getByRole("button", { name: /^Weather: / }).click();
+        await host.getByLabel("City", { exact: true }).fill("Stockholm");
+        await host.getByRole("button", { name: "Check weather" }).click();
+        await host.waitForFunction(() => window.myModel.chosenWeatherState.data?.city?.name === "Stockholm");
+        await host.getByRole("button", { name: "Done" }).click();
+      });
+    }
+
     async function startRound(initial = mode) {
-      await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
-      await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
-      const start = host.getByRole("button", { name: "Start round", exact: true });
+      // Keep the forecast selected in the lobby in the same page that opens the vote.
+      const fromWeatherLobby = initial.id === CLOSING_WALLS;
+      if (!fromWeatherLobby) {
+        await host.goto(new URL("/tv/game?mode=" + initial.id, baseUrl).href);
+        await host.getByRole("heading", { name: initial.label, exact: true }).waitFor();
+      }
+      const start = host.getByRole("button", { name: fromWeatherLobby ? "Start match" : "Start round", exact: true });
       const sequences = {
         [ORCHARD_SPRINT]: [DOUBLE_SNAKE, ORCHARD_SPRINT, ORCHARD_SPRINT],
         [SWITCHEROO]: [SWITCHEROO, SWITCHEROO, DOUBLE_SNAKE],
