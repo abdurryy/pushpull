@@ -7,6 +7,7 @@ import { GameBoard } from "./gameBoard.jsx";
 import { HomeModeArt } from "./homeModeArt.jsx";
 import { ACTION_STEP, CLIP_STEPS, OVERVIEW_STEPS, abilityBoard, abilityThumbnail, clipResult, previewBoard } from "./homeScenes.js";
 import { PREVIEW_TICK_MS } from "./modePreviewBoard.jsx";
+import "./modeAbilityPlaylist.css";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 // Team A's two players, so the board shows both of them aiming the same way.
