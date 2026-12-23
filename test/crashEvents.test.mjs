@@ -78,3 +78,10 @@ test("Wraparound has no wall: the snake crosses the edge without crashing", func
   assert.equal(event, undefined);
   assert.equal(next.outcome, null);
 });
+
+test("only a crash that ends the round says so", function () {
+  for (const mode of modes) {
+    const { next, event } = crashOf(mode, "rival");
+    assert.equal(event.endsRound, Boolean(next.outcome), mode.id);
+  }
+});

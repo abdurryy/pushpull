@@ -101,7 +101,7 @@ function finishCrash(round, crashed, endCause, causes, moves) {
   return {
     ...finishRound(round, outcome, endCause),
     stepEvents: crashed.map(function crashEventCB(team) {
-      return crashEvent(team, round[team], causes[team], moves[team].snake.heading);
+      return crashEvent(team, round[team], causes[team], moves[team].snake.heading, true);
     }),
   };
 }

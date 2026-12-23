@@ -78,7 +78,7 @@ function moveBoth(round, headings, wallRespawn) {
     const outcome = crashed.length === 2 ? "tie" : crashed[0] === "a" ? "b" : "a";
     const endCause = headOn ? { kind: "headOn" } : { kind: "crash", teams: causes };
     const stepEvents = crashed.map(function crashEventCB(team) {
-      return crashEvent(team, round[team], headOn ? "headOn" : causes[team], moves[team].snake.heading);
+      return crashEvent(team, round[team], headOn ? "headOn" : causes[team], moves[team].snake.heading, true);
     });
     return finishCheckpointRound({ ...round, stepEvents }, outcome, endCause);
   }
