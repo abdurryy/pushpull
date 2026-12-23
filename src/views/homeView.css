@@ -465,7 +465,7 @@
   }
 }
 
-@media (max-width: 59rem), (max-height: 36rem) {
+@media (max-width: 59rem), (height < 37.5rem) {
   .home-guide {
     width: min(94vw, 106svh);
   }
@@ -476,11 +476,12 @@
 
   .home-modes {
     --gutter: var(--space-4);
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 16em;
     grid-template-areas:
       "picker close"
       "caption caption"
-      "board board"
+      "board clips"
+      "howto clips"
       "controls controls";
     gap: var(--space-4);
     padding: var(--gutter);
@@ -531,6 +532,20 @@
   }
 }
 
+/* The clips turn into rows at the same width as in modeAbilityPlaylist.css. They go under the board and the dialog scrolls. */
+@media (max-width: 56rem), (height < 37.5rem) {
+  .home-modes {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "picker close"
+      "caption caption"
+      "board board"
+      "howto howto"
+      "clips clips"
+      "controls controls";
+  }
+}
+
 @media (max-width: 36rem), (max-height: 36rem) and (orientation: landscape) {
   .home-caption p {
     min-height: 2lh;
@@ -571,7 +586,9 @@
     grid-template-areas:
       "picker close board"
       "caption caption board"
-      "controls controls board";
+      "controls controls board"
+      "howto howto howto"
+      "clips clips clips";
     gap: var(--space-3);
   }
 
