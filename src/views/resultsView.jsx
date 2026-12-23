@@ -144,7 +144,7 @@ export function ResultsView(props) {
     <main aria-labelledby="results-title">
       <MusicTrack name="results" muted={!props.soundOn} />
       <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber}
-        teams={props.teams} readyPlayerIds={props.readyPlayerIds} hosted={props.hosted}
+        teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
         waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
         onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
         correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}

@@ -492,10 +492,10 @@ function roundLabel(host, round) {
 }
 
 async function expectScore(host, scoreA, scoreB) {
-  // Each score screen shows Team A's score first and Team B's last. After a round the TV shows the round's result
-  // and the between-rounds scorecard together, so every Team A, Team B pair on screen must match.
+  // Each score screen shows Team A's score first and Team B's last. Between rounds the snake race has no score bar,
+  // so its two score cells are the only pair, and every Team A, Team B pair on screen must match.
   await host.waitForFunction(function scoresShownACB(expected) {
-    const scores = document.querySelectorAll(".score-bar-score, .score-cell-number, .results-score-number, .summary-score-number");
+    const scores = document.querySelectorAll(".score-bar-score, .score-cell-number, .summary-score-number");
     const shown = [...scores].map(function textCB(score) { return score.textContent; });
     if (shown.length === 0 || shown.length % 2 !== 0) return false;
     for (let index = 0; index < shown.length; index += 2) {

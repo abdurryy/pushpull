@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { ScoreCell } from "./scoreCell.jsx";
 import { SeriesRace } from "./seriesRace.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
-import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import "./betweenRoundsView.css";
 
@@ -26,19 +25,30 @@ function raceSentence(winner, score, winsNeeded) {
   return "Nobody gets a win this round.";
 }
 
-// What comes next, while the TV waits for the phones (the old countdown, kept until the status step).
-function Next({ hosted, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+// What the TV is waiting for. The vote opens by itself once every phone has pressed Ready, so there is no
+// button, except Try again when the vote couldn't open. A missing player or a lost connection says so
+// instead of the count. The count only changes when someone presses Ready, so screen readers hear each change once.
+function Status({ players, readyPlayerIds, readyWait, waitingForPlayers, roomError, replayDisabled, onReplay }) {
+  if (roomError) {
+    return (
+      <div className="between-status between-status-error">
+        <p className="between-status-text between-error" role="alert">
+          <span className="icon" translate="no" aria-hidden="true">error</span>
+          {roomError}
+        </p>
+        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled}>Try again</button>
+      </div>
+    );
+  }
+  if (waitingForPlayers && waitingForPlayers !== readyWait?.text) {
+    return <p className="between-status between-status-text" role="status">{waitingForPlayers}</p>;
+  }
+  if (!players.length) return null;
+  const readyCount = players.filter(function isReadyCB(player) { return readyPlayerIds.includes(player.id); }).length;
   return (
-    <div className="between-next">
-      {waitingForPlayers
-        ? <StatusMessage kind="waiting">{waitingForPlayers}</StatusMessage>
-        : hosted && !roomError && <StatusMessage kind="waiting">Opening the next vote…</StatusMessage>}
-      {roomError && <StatusMessage kind="error">{roomError}</StatusMessage>}
-      {(!hosted || roomError) && (
-        <button className="button" type="button" onClick={onReplay} disabled={replayDisabled || Boolean(waitingForPlayers)}>
-          {hosted ? "Try again" : "Continue now"}
-        </button>
-      )}
+    <div className="between-status" role="status">
+      <p className="between-ready-count"><span className="numbers">{readyCount} of {players.length}</span> ready</p>
+      {readyWait && <p className="between-ready-names">{readyWait.text}</p>}
     </div>
   );
 }
@@ -67,15 +77,16 @@ function TeamSide({ team, wins, pop, players, readyPlayerIds }) {
   const parts = [
     <span key="wins" className="between-wins"><ScoreCell team={team} score={wins} pop={pop} /></span>,
     <TeamChip key="chip" team={team} />,
-    players && <Players key="players" team={team} players={players} readyPlayerIds={readyPlayerIds ?? []} />,
+    players && <Players key="players" team={team} players={players} readyPlayerIds={readyPlayerIds} />,
   ];
   return <div className={"between-side between-side-" + team}>{team === "a" ? parts : parts.reverse()}</div>;
 }
 
 // headingLevel lets a page that embeds the screen (the /components gallery) keep its heading order.
-export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds, hosted, waitingForPlayers, roomError,
+export function BetweenRoundsView({ result, series, roundNumber, teams, readyPlayerIds = [], readyWait, waitingForPlayers, roomError,
   replayDisabled, onReplay, inRoom, correctAnswer, soundOn, onToggleSound, headingRef, headingLevel = 1 }) {
   const { winner } = result;
+  const players = teams ? [...teams.a, ...teams.b] : [];
   const Heading = "h" + headingLevel;
   const { score, winsNeeded } = series;
   return (
@@ -92,8 +103,8 @@ export function BetweenRoundsView({ result, series, roundNumber, teams, readyPla
             <p className="between-trivia" role="status">{teamName(winner)} answered correctly. The answer was {correctAnswer}.</p>
           )}
         </div>
-        <Next hosted={hosted} waitingForPlayers={waitingForPlayers} roomError={roomError} replayDisabled={replayDisabled}
-          onReplay={onReplay} />
+        <Status players={players} readyPlayerIds={readyPlayerIds} readyWait={readyWait} waitingForPlayers={waitingForPlayers}
+          roomError={roomError} replayDisabled={replayDisabled} onReplay={onReplay} />
       </div>
       <SeriesRace score={score} winsNeeded={winsNeeded} winner={winner} />
       <div className="between-bottom">
