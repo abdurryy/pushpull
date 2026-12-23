@@ -1,7 +1,8 @@
-// View helper: the small shapes and curves that the board's painters share (boardPainter.js and boxResults.js).
+// View helper: the small shapes and curves that the board's painters share (boardPainter.js, boxResults.js and scoringEffects.js).
 // "frame" is one picture of the board: its canvas context, colours, cell size and time.
 
 const pickupPaths = new WeakMap();
+export const DESIGN_MS = 420;   // the effect length the designs were timed for (--duration-effect)
 export const DIRECTIONS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
 
 export function lerp(from, to, progress) {
@@ -31,6 +32,28 @@ export function circle(context, x, y, radius, colour) {
   context.fillStyle = colour;
   context.beginPath();
   context.arc(x, y, Math.max(radius, 0), 0, Math.PI * 2);
+  context.fill();
+}
+
+// Draws with the canvas turned to face "step" and scaled to cells, so the shapes keep the designs' numbers.
+export function inLocalSpace(frame, point, step, paintCB) {
+  const { context, cell } = frame;
+  context.save();
+  context.translate(point.x, point.y);
+  context.rotate(Math.atan2(step.y, step.x));
+  context.scale(cell, cell);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  paintCB(context);
+  context.restore();
+}
+
+// Ink outline first and the fill on top, so the outline shows only outside the shape.
+export function outline(context, fill, ink, width) {
+  context.strokeStyle = ink;
+  context.lineWidth = width * 2;
+  context.stroke();
+  context.fillStyle = fill;
   context.fill();
 }
 

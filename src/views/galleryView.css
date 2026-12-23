@@ -216,9 +216,11 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   position: relative;
 }
 
-/* One crash sample: its board, what it shows and a replay button (#664). */
+/* One crash or scoring sample: its board, what it shows and its buttons (#664, #669). The rows keep their own height,
+   because a board that stretches to match a taller neighbour also gets wider than its column. */
 .gallery-crash {
   display: grid;
+  align-content: start;
   gap: var(--space-2);
   margin: 0;
 }

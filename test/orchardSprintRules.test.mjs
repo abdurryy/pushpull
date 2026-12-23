@@ -169,6 +169,7 @@ test("the fifth apple wins the round and one match point", () => {
   assert.equal(next.outcome, "a");
   assert.deepEqual(next.score, { a: 1, b: 0 });
   assert.deepEqual(next.endCause, { kind: "orchardFive", pickups: { a: 5, b: 2 } });
+  assert.equal(next.apple, null, "The eaten apple is gone while the board shows the count");
   assert.equal(stepOrchardRound(next, right, random), next);
 });
 

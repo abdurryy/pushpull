@@ -8,6 +8,7 @@ import { pickCell, sameCell, thaw } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 import { crashEvent } from "./crashEvents.js";
+import { scoreEvent } from "./scoreEvents.js";
 
 export const HOT_APPLE_SECONDS = 90;
 // A carrier that stands still this many ticks in a row (2.4 seconds) drops the apple.
@@ -73,8 +74,8 @@ function applyMovement(round, movement, dropOrigin, walls) {
   return next;
 }
 
-function dashes(actions, team) {
-  return actions.some(function isDashCB(action) { return action.kind === "dash" && action.team === team; });
+function uses(kind, actions, team) {
+  return actions.some(function isUsedCB(action) { return action.kind === kind && action.team === team; });
 }
 
 // Only the dashing teams move in a Dash's extra step, unless their first step crashed and sent them back to the start.
@@ -82,7 +83,7 @@ function dashes(actions, team) {
 function extraStepInputs(inputs, actions, first) {
   function takesExtraStep(team) {
     const crashed = first.stepEvents.some(function crashCB(event) { return event.kind === "crash" && event.team === team; });
-    return dashes(actions, team) && !crashed;
+    return uses("dash", actions, team) && !crashed;
   }
   return [
     ...(takesExtraStep("a") ? inputs.slice(0, 2) : [null, null]),
@@ -94,14 +95,14 @@ function extraStepInputs(inputs, actions, first) {
 // but the clock, the hold time, the idle count, a respawn wait and the wind only count once a tick.
 export function stepHotAppleRound(round, inputs, random = Math.random, actions = [], { wind, tick, wallRespawn = false } = {}) {
   if (round.outcome) return round;
-  const first = moveHotApple(pullHookedApple(round, actions), inputs, random, { wind, tick, wallRespawn, extra: false });
+  const first = moveHotApple(pullHookedApple(round, actions), inputs, random, { wind, tick, wallRespawn, actions, extra: false });
   const extra = extraStepInputs(inputs, actions, first);
   if (first.outcome || !extra.some(Boolean)) return first;
   const second = moveHotApple(first, extra, random, { wind, tick, wallRespawn, extra: true });
   return { ...second, stepEvents: [...first.stepEvents, ...second.stepEvents] };
 }
 
-function moveHotApple(round, inputs, random, { wind, tick, wallRespawn, extra }) {
+function moveHotApple(round, inputs, random, { wind, tick, wallRespawn, actions = [], extra }) {
   const movement = hotAppleMovement(round, inputs);
   const { carrier } = round;
   const standsStill = carrier && !movement[carrier].moved;
@@ -140,7 +141,10 @@ function moveHotApple(round, inputs, random, { wind, tick, wallRespawn, extra })
       return round.apple && movement[team].moved && !movement.crashed[team] && sameCell(next[team].body[0], round.apple);
     });
     if (collector) {
-      const carried = placeWaitingSnakes({ ...next, apple: null, carrier: collector, lastDrop: null });
+      // Only a Dash moves in the extra step, and a hooked apple is always eaten in the first one.
+      const by = extra ? "dash" : uses("hook", actions, collector) && "hook";
+      const stepEvents = [...next.stepEvents, scoreEvent("grab", collector, round.apple, by)];
+      const carried = placeWaitingSnakes({ ...next, stepEvents, apple: null, carrier: collector, lastDrop: null });
       return { ...carried, target: chooseHotAppleTarget(carried, carried[collector].body[0], random) };
     }
     return placeWaitingSnakes(extra ? next : driftApple(next, wind, tick));
