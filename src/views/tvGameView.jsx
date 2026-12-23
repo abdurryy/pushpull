@@ -128,8 +128,8 @@ export function TvGameView(props) {
   }
 
   const message = renderMessage();
-  // During the crash pause the board is still up, so the scoreboard keeps clear of the crash.
-  const cells = playing || props.crashPaused ? visibleCells(props) : [];
+  // During the end pause the board is still up, so the scoreboard keeps clear of what ended the round.
+  const cells = playing || props.endPaused ? visibleCells(props) : [];
   function placeOf(area) { return " tv-game-at-" + overlayPlace(cells, area, props.rows); }
 
   function renderNews() {
@@ -178,8 +178,8 @@ export function TvGameView(props) {
             </StatusMessage>
           </div>
         )}
-        {/* The words wait for the crash pause, so they never hide the crash (#664). */}
-        {round?.outcome && !props.crashPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+        {/* The words wait for the pause, so they never hide the crash (#664) or the fifth pickup (#669). */}
+        {round?.outcome && !props.endPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
         {props.matchPaused && !props.reconnecting ? (
           <div className="tv-game-overlay tv-game-pause">
             <StatusMessage kind="waiting">
