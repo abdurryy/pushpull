@@ -130,16 +130,21 @@ function paintCoinBurst(context, colour, progress) {
   context.stroke();
 }
 
-// The coin flies up and towards its own team's side wall, so two teams' coins never meet.
+// The cell where a coin comes to rest. It flies up and towards its own team's side wall, so two teams' coins never meet,
+// and lower near the top, so it stays on the screen.
+export function coinLanding(team, { x, y }) {
+  return { x: x + (team === "a" ? -1.3 : 1.3), y: y - Math.min(1.5, y - 1) };
+}
+
 function paintCoinFlip(frame, claim) {
   const { cell, palette } = frame;
   const progress = claim.still ? 0.5 : claim.sinceTouch / effectMs(frame);
   const flight = clamp(progress / COIN_LANDS);
-  const start = { x: claim.start.x + 0.5, y: claim.start.y + 0.5 };
-  const out = (claim.team === "a" ? -1.3 : 1.3) * easeOut(flight);
-  const height = Math.min(1.5, start.y - 1.5);   // lower near the top, so the coin stays on the screen
-  const up = height * Math.sin(Math.min(flight / 0.62, 1) * Math.PI / 2);
-  inLocalSpace(frame, { x: (start.x + out) * cell, y: (start.y - up) * cell }, DIRECTIONS.right, function drawCB(context) {
+  const { start } = claim;
+  const landing = coinLanding(claim.team, start);
+  const x = lerp(start.x, landing.x, easeOut(flight));
+  const y = lerp(start.y, landing.y, Math.sin(Math.min(flight / 0.62, 1) * Math.PI / 2));
+  inLocalSpace(frame, { x: (x + 0.5) * cell, y: (y + 0.5) * cell }, DIRECTIONS.right, function drawCB(context) {
     if (progress >= COIN_BURSTS) paintCoinBurst(context, palette.team[claim.team], (progress - COIN_BURSTS) / (1 - COIN_BURSTS));
     else paintSpinningCoin(context, palette, claim, claim.still ? 1 : Math.cos(progress * DESIGN_MS / 40));
   });
