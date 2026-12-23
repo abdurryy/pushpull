@@ -71,14 +71,13 @@ export function ModePickerView(props) {
 
   // A mode with a scripted scene plays it on the live board, which glides as smoothly as the home page (#614).
   // The rule is already written above the board, so the board is described with the mode's alt text (#617).
-  // A playable mode with abilities gets the playlist of examples (#657). Its key starts it afresh for every mode,
-  // so no clip, pause or timer carries over. A mode without a scene loops its recorded clip, or its still under
-  // reduced motion or when the clip fails.
+  // A playable mode with abilities gets the playlist of examples (#657), which starts again on Overview for every
+  // mode. A mode without a scene loops its recorded clip, or its still under reduced motion or when the clip fails.
   function renderBoard() {
     const art = modeArt[picked.id];
     const preview = previews.find(function isSceneCB(scene) { return scene.id === picked.id; });
     if (preview && hasExamples) {
-      return <ModeAbilityPlaylist key={picked.id} mode={picked} scene={preview} label={art?.alt} />;
+      return <ModeAbilityPlaylist mode={picked} scene={preview} label={art?.alt} />;
     }
     if (preview) {
       return (

@@ -42,6 +42,15 @@ export function ModeAbilityPlaylist({ mode, scene, label }) {
   const reduced = useReducedMotion();
   const [position, setPosition] = useState({ clip: 0, step: 0, plays: 0 });
   const [paused, setPaused] = useState(false);
+  const [shownMode, setShownMode] = useState(mode.id);
+
+  // Another mode starts again on Overview, playing, with no clip or pause carried over. Resetting here (React's
+  // pattern for state that follows a prop) keeps the buttons in place, so keyboard focus stays where it was.
+  if (shownMode !== mode.id) {
+    setShownMode(mode.id);
+    setPosition(function restartCB(current) { return { clip: 0, step: 0, plays: current.plays + 1 }; });
+    setPaused(false);
+  }
   const clips = [{ id: "overview", label: "Overview", call: "How a round works" }, ...mode.abilities];
   const clipCount = clips.length;
   const clip = clips[position.clip];
