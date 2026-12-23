@@ -35,6 +35,7 @@ export function readPalette(element) {
     team: { a: token("--color-team-a"), b: token("--color-team-b") },
     teamSoft: { a: token("--color-team-a-soft"), b: token("--color-team-b-soft") },
     teamInk: { a: token("--color-team-a-ink"), b: token("--color-team-b-ink") },
+    icons: token("--font-icons"),
     effectMs: parseFloat(token("--duration-effect")) || 0,   // bursts, the swallow bulge, the crash flash and shake
     popMs: parseFloat(token("--duration")) || 0,              // a new pickup popping in
     shake: parseFloat(token("--shake-distance")) || 0,
@@ -188,15 +189,18 @@ function slideBody(before, now, progress, board) {
 
 // --- Effects (design.md, Game feel) ---
 
-// Effects that are still playing, each with its age in milliseconds. With reduced motion there are none.
+// Effects that are still playing, each with its age in milliseconds. With reduced motion only the abilities show,
+// each as one still picture held for a tick (#656), so a pull or a grab is still clear.
 function runningEffects(memory, now, palette, calm) {
-  if (calm || !palette.effectMs) return [];
+  const still = calm || !palette.effectMs;
   return memory.board.effects
     .map(function addAgeCB(effect) {
-      return { ...effect, age: now - (memory.effectStarts.get(effect.id) ?? now) };
+      return { ...effect, age: now - (memory.effectStarts.get(effect.id) ?? now), still };
     })
     .filter(function isRunningCB(effect) {
-      return effect.age >= 0 && effect.age < palette.effectMs;
+      if (effect.age < 0) return false;
+      if (still) return isAbilityEffect(effect) && effect.age < memory.board.tickMs;
+      return effect.age < palette.effectMs;
     });
 }
 
@@ -232,56 +236,6 @@ function paintBurst(frame, effect) {
     circle(context, centre.x + Math.cos(angle) * distance, centre.y + Math.sin(angle) * distance, cell * 0.09 * (1 - progress * 0.5), colour);
   }
   context.globalAlpha = 1;
-}
-
-// --- Mode actions (#272): a short team-coloured mark where the action happened ---
-// Each painter gets the action's cell in pixels, the snake's direction ("step") and the direction across it ("side"),
-// plus the event itself, the acting snake, both snakes and the board, for actions that mark more than one cell.
-// Like paintBurst, the mark is fully visible for the first half of --duration-effect and then fades.
-// The marks are painted on the floor, under apples and snakes, so they never cover a head or an apple.
-
-// Dash: two speed lines trailing back along both sides of the body from the head.
-function paintDash(frame, mark) {
-  const { context, cell } = frame;
-  [-1, 1].forEach(function paintStreakCB(lane) {
-    const start = cell * 0.2;
-    const length = cell * lerp(0.6, 1.6, mark.progress);
-    const offset = cell * 0.68 * lane;
-    context.beginPath();
-    context.moveTo(mark.centre.x - mark.step.x * start + mark.side.x * offset, mark.centre.y - mark.step.y * start + mark.side.y * offset);
-    context.lineTo(mark.centre.x - mark.step.x * (start + length) + mark.side.x * offset,
-      mark.centre.y - mark.step.y * (start + length) + mark.side.y * offset);
-    context.stroke();
-  });
-}
-
-// Shed: the released tail cell drifts away from the snake as a small piece of body, leaving a gap, and fades.
-// Here "step" points from the released cell towards the new tail.
-function paintShed(frame, mark) {
-  const { context, cell, palette } = frame;
-  const drift = cell * lerp(0.15, 0.5, mark.progress);
-  const half = cell * 0.12;
-  const middle = { x: mark.centre.x - mark.step.x * drift, y: mark.centre.y - mark.step.y * drift };
-  context.lineWidth = cell * palette.bodyWidth * 0.8;
-  context.beginPath();
-  context.moveTo(middle.x - mark.step.x * half, middle.y - mark.step.y * half);
-  context.lineTo(middle.x + mark.step.x * half, middle.y + mark.step.y * half);
-  context.stroke();
-}
-
-// Hold up: a stop bracket just in front of the head, opening towards it. It pops in and then holds still.
-function paintHoldUp(frame, mark) {
-  const { context, cell } = frame;
-  const size = popIn(mark.progress * 4);
-  const front = { x: mark.centre.x + mark.step.x * cell * 0.8, y: mark.centre.y + mark.step.y * cell * 0.8 };
-  const half = cell * 0.42 * size;
-  const arm = cell * 0.22 * size;
-  context.beginPath();
-  context.moveTo(front.x + mark.side.x * half - mark.step.x * arm, front.y + mark.side.y * half - mark.step.y * arm);
-  context.lineTo(front.x + mark.side.x * half, front.y + mark.side.y * half);
-  context.lineTo(front.x - mark.side.x * half, front.y - mark.side.y * half);
-  context.lineTo(front.x - mark.side.x * half - mark.step.x * arm, front.y - mark.side.y * half - mark.step.y * arm);
-  context.stroke();
 }
 
 // --- Shared steering moments (#149): marks at the head when teammates pull apart or push together ---
@@ -328,412 +282,611 @@ function paintSync(frame, mark) {
   });
 }
 
-// A point a number of cells from another point, along a direction.
-function cellsAway(frame, point, step, cells) {
-  return { x: point.x + step.x * frame.cell * cells, y: point.y + step.y * frame.cell * cells };
-}
+const ACTION_PAINTERS = { tug: paintTug, sync: paintSync };
 
-// A chevron (an open arrowhead) with its tip at "tip", pointing along "step". "size" is each arm's reach in pixels.
-function strokeChevron(context, tip, step, side, size) {
-  context.beginPath();
-  context.moveTo(tip.x - step.x * size + side.x * size, tip.y - step.y * size + side.y * size);
-  context.lineTo(tip.x, tip.y);
-  context.lineTo(tip.x - step.x * size - side.x * size, tip.y - step.y * size - side.y * size);
-  context.stroke();
-}
-
-// --- Orchard Sprint (#83) ---
-
-// Sprint: the snake ran two cells this tick, past the event's cell. Two wide chevrons appear on the ground under those cells, one after
-// the other, wider than the body so their arms show on both sides.
-function paintSprint(frame, mark) {
-  const { context, cell } = frame;
-  [0, 1].forEach(function paintFootCB(index) {
-    if (mark.progress < index * 0.15) return;
-    strokeChevron(context, cellsAway(frame, mark.centre, mark.step, index + 1), mark.step, mark.side, cell * 0.62);
-  });
-}
-
-// Reel apple: a pull line from the apple's old cell to its new one, ending in an arrow just past the apple,
-// pointing towards the head that pulled it.
-function paintReel(frame, mark) {
-  const { context, cell } = frame;
-  const { apple, to } = mark.effect;
-  if (!apple || !to) return;
-  const from = toPixels(frame, apple);
-  const back = { x: -mark.step.x, y: -mark.step.y };
-  const tip = cellsAway(frame, toPixels(frame, to), back, 0.6);
-  context.beginPath();
-  context.moveTo(from.x, from.y);
-  context.lineTo(tip.x, tip.y);
-  context.stroke();
-  strokeChevron(context, tip, back, mark.side, cell * 0.22);
-}
-
-// Reel apple (#554): the apple itself slides along the lane to the cell in front of the head. The slide lasts one tick
-// (never longer than the effect), so it lands as the head arrives to eat it. Ease-out: fast start, soft landing.
-// With reduced motion there are no running effects, so the apple simply appears where it landed.
-function reelSlides(frame, effects, tickMs) {
-  const slideMs = Math.min(tickMs, frame.palette.effectMs);
-  return effects
-    .filter(function isSlidingReelCB(effect) {
-      return effect.kind === "orchard-reel" && effect.apple && effect.to && effect.age < slideMs;
-    })
-    .map(function slideProgressCB(effect) {
-      const left = 1 - effect.age / slideMs;
-      return { from: effect.apple, to: effect.to, progress: 1 - left * left };
-    });
-}
-
-// The travelling apple stands in for the board's apple at both ends of the slide. In a game the start cell is already
-// empty; the component preview's fixed sample apple sits there, so it hides too.
-function isSlideEnd(slides, apple) {
-  return slides.some(function slidesHereCB(slide) {
-    return (slide.to.x === apple.x && slide.to.y === apple.y) || (slide.from.x === apple.x && slide.from.y === apple.y);
-  });
-}
-
-function paintReeledApple(frame, slide) {
-  const position = { x: lerp(slide.from.x, slide.to.x, slide.progress), y: lerp(slide.from.y, slide.to.y, slide.progress) };
-  // Born long ago, so the travelling apple is full size instead of popping in.
-  paintPickup(frame, position, -Infinity, APPLE_ART);
-}
-
-// --- Wraparound (#84) ---
-
-// The cell an action lands on after crossing the edge, wrapped round like the snakes are.
-function wrappedCell(frame, effect, step, cells, turn = { x: 0, y: 0 }) {
-  const columns = Math.round(frame.boardWidth / frame.cell);
-  const rows = Math.round(frame.boardHeight / frame.cell);
-  return {
-    x: wrap(effect.x + step.x * cells + turn.x, columns),
-    y: wrap(effect.y + step.y * cells + turn.y, rows),
-  };
-}
-
-// An L-shaped corner: from "start" to "corner", then on along "out". Edge hook draws one at each edge.
-function strokeCorner(context, start, corner, end) {
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  context.lineTo(corner.x, corner.y);
-  context.lineTo(end.x, end.y);
-  context.stroke();
-}
-
-// Edge hook: matching corner marks at the exit edge and at the landing edge, one cell to the hook's side.
-// Both turn the hook's way, so the eye can join them across the board.
-function paintEdgeHook(frame, mark) {
-  const turn = DIRECTIONS[mark.effect.turn];
-  if (!turn) return;
-  const back = { x: -mark.step.x, y: -mark.step.y };
-  const exit = cellsAway(frame, mark.centre, mark.step, 0.38);
-  strokeCorner(frame.context, cellsAway(frame, exit, back, 0.45), exit, cellsAway(frame, exit, turn, 0.5));
-  const landing = cellsAway(frame, toPixels(frame, wrappedCell(frame, mark.effect, mark.step, 1, turn)), back, 0.38);
-  const away = { x: -turn.x, y: -turn.y };
-  strokeCorner(frame.context, cellsAway(frame, landing, away, 0.5), landing, cellsAway(frame, landing, mark.step, 0.45));
-}
-
-// Slipstream: two streaks along the body's sides, from the landing edge into the extra cell it gained.
-function paintSlipstream(frame, mark) {
-  const { context, cell } = frame;
-  const landing = toPixels(frame, wrappedCell(frame, mark.effect, mark.step, 1));
-  const edge = cellsAway(frame, landing, mark.step, -0.45);
-  const length = lerp(0.6, 1.45, mark.progress);
-  [-1, 1].forEach(function paintStreakCB(lane) {
-    const start = { x: edge.x + mark.side.x * cell * 0.68 * lane, y: edge.y + mark.side.y * cell * 0.68 * lane };
-    const end = cellsAway(frame, start, mark.step, length);
-    context.beginPath();
-    context.moveTo(start.x, start.y);
-    context.lineTo(end.x, end.y);
-    context.stroke();
-  });
-}
-
-// --- Checkpoint Chase (#86): the event's cell is the checkpoint the team claimed ---
-
-// Tag from here: a square stamp drops onto the claimed checkpoint and settles round it.
-function paintTag(frame, mark) {
-  const { context, cell } = frame;
-  const size = cell * lerp(1.6, 1.1, Math.min(mark.progress * 4, 1));
-  context.lineWidth = cell * 0.12;
-  context.beginPath();
-  context.roundRect(mark.centre.x - size / 2, mark.centre.y - size / 2, size, size, cell * 0.18);
-  context.stroke();
-}
-
-// Corner cut: a right-angle trace runs in through the checkpoint and out towards the exit, then shows an arrow.
-function paintCornerCut(frame, mark) {
-  const { context, cell } = frame;
-  const entry = DIRECTIONS[mark.effect.entry];
-  const exit = DIRECTIONS[mark.effect.exit];
-  if (!entry || !exit) return;
-  // The trace is drawn within the first third of the effect: first the way in, then the way out.
-  const drawn = Math.min(mark.progress * 3, 1) * 2;
-  const start = cellsAway(frame, mark.centre, entry, -1);
-  const end = cellsAway(frame, mark.centre, exit, Math.max(drawn - 1, 0));
-  const reach = cellsAway(frame, start, entry, Math.min(drawn, 1));
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  context.lineTo(reach.x, reach.y);
-  if (drawn > 1) context.lineTo(end.x, end.y);
-  context.stroke();
-  if (drawn === 2) strokeChevron(context, end, exit, { x: -exit.y, y: exit.x }, cell * 0.22);
-}
-
-// --- Hot Apple (#87) ---
-
-// One bracket beside a point, its back along the path and its two arms reaching in towards the point.
-function strokeBracket(context, centre, step, inward, half, arm) {
-  context.beginPath();
-  context.moveTo(centre.x - step.x * half + inward.x * arm, centre.y - step.y * half + inward.y * arm);
-  context.lineTo(centre.x - step.x * half, centre.y - step.y * half);
-  context.lineTo(centre.x + step.x * half, centre.y + step.y * half);
-  context.lineTo(centre.x + step.x * half + inward.x * arm, centre.y + step.y * half + inward.y * arm);
-  context.stroke();
-}
-
-// Steady grip: two brackets close in on both sides of the carrier's head.
-function paintSteadyGrip(frame, mark) {
-  const { context, cell } = frame;
-  const head = mark.snake.points[0];
-  const gap = lerp(0.95, 0.68, Math.min(mark.progress * 3, 1));
-  [1, -1].forEach(function paintSideCB(sign) {
-    const outward = { x: mark.side.x * sign, y: mark.side.y * sign };
-    const inward = { x: -outward.x, y: -outward.y };
-    strokeBracket(context, cellsAway(frame, head, outward, gap), mark.step, inward, cell * 0.36, cell * 0.16);
-  });
-}
-
-// Rattle: a jagged ring round the carrier's head, the other team's snake, shivering a little as it fades.
-// It is wider than Steady grip's brackets, so both show when the two teams act on the same tick.
-function paintRattle(frame, mark) {
-  const { context, cell } = frame;
-  const carrier = mark.snakes.find(function isCarrierCB(snake) { return snake.team !== mark.effect.team; });
-  if (!carrier) return;
-  const centre = carrier.points[0];
-  const points = 14;
-  const shiver = Math.sin(mark.progress * Math.PI * 4) * 0.12;
-  context.beginPath();
-  for (let index = 0; index <= points; index += 1) {
-    const angle = (index / points) * Math.PI * 2 + shiver;
-    const radius = cell * (index % 2 ? 1.25 : 1.05);
-    const x = centre.x + Math.cos(angle) * radius;
-    const y = centre.y + Math.sin(angle) * radius;
-    if (index === 0) context.moveTo(x, y);
-    else context.lineTo(x, y);
-  }
-  context.stroke();
-}
-
-// --- Closing Walls (#88) ---
-
-// Tuck tail: a folded chevron just past the snake's tail end, in the cells the tuck freed, pointing back into the
-// body and sliding towards it. It follows the tail, so it shows wherever the trimmed tail ends up.
-function paintTuckTail(frame, mark) {
-  const { context, cell } = frame;
-  const points = mark.snake.points;
-  const tail = points[points.length - 1];
-  const beforeTail = points[points.length - 2] || tail;
-  const distance = Math.hypot(beforeTail.x - tail.x, beforeTail.y - tail.y);
-  const intoBody = distance > 1 && distance < cell * 1.5
-    ? { x: (beforeTail.x - tail.x) / distance, y: (beforeTail.y - tail.y) / distance }
-    : { x: -mark.step.x, y: -mark.step.y };
-  const tip = cellsAway(frame, tail, intoBody, -lerp(1, 0.75, mark.progress));
-  context.lineWidth = cell * 0.12;
-  strokeChevron(context, tip, intoBody, { x: -intoBody.y, y: intoBody.x }, cell * 0.28);
-}
-
-// The edge of the safe area nearest a cell: where on the edge (in pixels), which way is out, and which way runs along it.
-function nearestEdge(frame, area, at) {
-  const { cell } = frame;
-  const middle = toPixels(frame, at);
-  const edges = [
-    { gap: at.x - area.left, point: { x: area.left * cell, y: middle.y }, out: DIRECTIONS.left },
-    { gap: area.right - at.x, point: { x: (area.right + 1) * cell, y: middle.y }, out: DIRECTIONS.right },
-    { gap: at.y - area.top, point: { x: middle.x, y: area.top * cell }, out: DIRECTIONS.up },
-    { gap: area.bottom - at.y, point: { x: middle.x, y: (area.bottom + 1) * cell }, out: DIRECTIONS.down },
-  ];
-  const nearest = edges.reduce(function closerCB(best, edge) { return edge.gap < best.gap ? edge : best; });
-  return { ...nearest, along: { x: -nearest.out.y, y: nearest.out.x } };
-}
-
-// Hold wall: a notch on the warned edge by the head, as if the wall is held back, and a "+1" beside it says the wall
-// waits one more tick. Both sit inside the safe area, so they show even on the board's outer edge.
-function paintHoldWall(frame, mark) {
-  const { context, cell, palette } = frame;
-  const columns = Math.round(frame.boardWidth / cell);
-  const rows = Math.round(frame.boardHeight / cell);
-  // The warned edge is the next safe area's, the dashed line that is about to close.
-  const area = mark.board.nextSafeArea || mark.board.safeArea || { left: 0, top: 0, right: columns - 1, bottom: rows - 1 };
-  const { point, out, along } = nearestEdge(frame, area, mark.effect);
-  const bump = -cell * 0.3 * popIn(mark.progress * 4);
-  const start = cellsAway(frame, point, along, -0.5);
-  const end = cellsAway(frame, point, along, 0.5);
-  context.lineWidth = cell * 0.12;
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  context.lineTo(start.x + out.x * bump, start.y + out.y * bump);
-  context.lineTo(end.x + out.x * bump, end.y + out.y * bump);
-  context.lineTo(end.x, end.y);
-  context.stroke();
-  // The label sits along the edge, away from the head, and turns to the other side when it would leave the board.
-  let label = cellsAway(frame, cellsAway(frame, point, along, 1.2), out, -0.6);
-  if (label.x < cell / 2 || label.y < cell / 2 || label.x > frame.boardWidth - cell / 2 || label.y > frame.boardHeight - cell / 2) {
-    label = cellsAway(frame, cellsAway(frame, point, along, -1.2), out, -0.6);
-  }
-  // Labels are ink, which reads on the board for both teams. The team colour stays on the marks.
-  context.fillStyle = palette.ink;
-  context.font = "bold " + cell * 0.55 + "px " + palette.numbers;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText("+1", label.x, label.y);
-}
-
-// --- Switcheroo (#89) ---
-
-// Steady stick: a straight arrow ahead of the head, in the direction both teammates held.
-function paintSteadyStick(frame, mark) {
-  const { context, cell } = frame;
-  const head = mark.snake.points[0];
-  const start = cellsAway(frame, head, mark.step, 0.75);
-  const tip = cellsAway(frame, head, mark.step, lerp(1.5, 1.9, Math.min(mark.progress * 3, 1)));
-  context.beginPath();
-  context.moveTo(start.x, start.y);
-  context.lineTo(tip.x, tip.y);
-  context.stroke();
-  strokeChevron(context, tip, mark.step, mark.side, cell * 0.24);
-}
-
-function strokeArrow(context, from, to, size) {
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  const step = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
-  context.beginPath();
-  context.moveTo(from.x, from.y);
-  context.lineTo(to.x, to.y);
-  context.stroke();
-  strokeChevron(context, to, step, { x: -step.y, y: step.x }, size);
-}
-
-// Pass the flip: two crossing arrows above the head, each starting at a seat label, so the swap reads at a glance.
-function paintPassTheFlip(frame, mark) {
-  const { context, cell, palette } = frame;
-  const head = mark.snake.points[0];
-  // Above the head, or below it when the head is near the top edge.
-  const lift = head.y < cell * 2 ? 1.5 : -1.5;
-  const centre = { x: head.x, y: head.y + cell * lift };
-  function at(x, y) { return { x: centre.x + x * cell, y: centre.y + y * cell }; }
-  strokeArrow(context, at(-0.5, 0.3), at(0.5, -0.3), cell * 0.18);
-  strokeArrow(context, at(0.5, 0.3), at(-0.5, -0.3), cell * 0.18);
-  const team = mark.effect.team.toUpperCase();
-  context.fillStyle = palette.ink;
-  context.font = "bold " + cell * 0.38 + "px " + palette.numbers;
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  const first = at(-0.95, 0.4);
-  const second = at(0.95, 0.4);
-  context.fillText(team + "1", first.x, first.y);
-  context.fillText(team + "2", second.x, second.y);
-}
-
-const ACTION_PAINTERS = {
-  dash: paintDash, shed: paintShed, hold: paintHoldUp, tug: paintTug, sync: paintSync,
-  "orchard-sprint": paintSprint, "orchard-reel": paintReel,
-  "wrap-edge-hook": paintEdgeHook, "wrap-slipstream": paintSlipstream,
-  "checkpoint-tag": paintTag, "checkpoint-corner-cut": paintCornerCut,
-  "hot-apple-steady-grip": paintSteadyGrip, "hot-apple-rattle": paintRattle,
-  "walls-tuck-tail": paintTuckTail, "walls-hold-wall": paintHoldWall,
-  "switch-steady-stick": paintSteadyStick, "switch-pass-flip": paintPassTheFlip,
-};
-
-// Shed happens at the tail, so its piece drifts along the body there: the direction from the released cell to the new tail.
-// Only a fallback for an event that doesn't carry its direction: the snake may have moved on since.
-function tailStep(snake, effect) {
-  const tail = snake.body[snake.body.length - 1];
-  const step = { x: Math.sign(tail.x - effect.x), y: Math.sign(tail.y - effect.y) };
-  const straight = (step.x !== 0 && step.y === 0) || (step.x === 0 && step.y !== 0);
-  return straight ? step : null;
-}
-
-// Small marks in cell units, oriented along the attempted direction. The board keeps drawing the real snakes over them.
-const MISS_STROKES = {
-  dash: [[[-0.2, -0.5], [-0.65, -0.74]], [[-0.4, 0], [-0.98, 0]], [[-0.2, 0.5], [-0.65, 0.74]]],
-  shed: [[[-0.45, -0.43], [0.45, -0.43], [0.45, 0.43], [-0.45, 0.43], [-0.45, -0.43]]],
-  hold: [[[0.32, -0.6], [0.58, -0.25]], [[0.38, 0.55], [0.72, 0.15]]],
-  "orchard-sprint": [[[0.1, -0.55], [0.55, -0.12], [0.03, 0.32]], [[0.7, -0.32], [1.01, 0], [0.67, 0.37]]],
-  "wrap-edge-hook": [[[0.2, -0.28], [0.62, -0.28], [0.8, 0.08], [0.35, 0.4]]],
-  "wrap-slipstream": [[[0.1, -0.46], [0.62, -0.35]], [[0.86, -0.2], [1.13, 0]], [[0.06, 0.26], [0.58, 0.29]]],
-  "walls-tuck-tail": [[[-0.49, -0.45], [0.03, -0.57], [0.52, -0.12]], [[0.52, 0.12], [0.03, 0.57], [-0.49, 0.45]]],
-  "walls-hold-wall": [[[0.78, -0.6], [0.36, -0.36], [0.36, 0.36], [0.78, 0.6]], [[0.36, 0], [0.08, 0.32]]],
-  "switch-steady-stick": [[[0.1, -0.25], [0.31, 0.15], [0.52, -0.29], [0.69, 0], [1.02, -0.1]], [[0.85, 0.16], [1.02, -0.1], [0.8, -0.35]]],
-  "switch-pass-flip": [[[0.16, -0.32], [0.84, -0.32], [1.03, -0.04], [0.73, 0.3], [0.32, 0.3]], [[0.53, 0.1], [0.32, 0.3], [0.53, 0.51]]],
-  "checkpoint-tag": [[[0.21, 0], [0.42, 0]], [[0.58, 0], [0.79, 0]], [[0.96, -0.2], [0.96, 0.2]]],
-  "checkpoint-corner-cut": [[[0.22, 0], [0.59, 0], [0.72, 0.37], [1.05, 0.47]]],
-  "hot-apple-steady-grip": [[[0.09, -0.28], [0.43, -0.46], [0.76, -0.62]], [[0.09, 0.28], [0.43, 0.46], [0.76, 0.62]]],
-  "hot-apple-rattle": [[[0.25, 0], [0.44, -0.3], [0.63, 0.32], [0.81, -0.19], [0.98, 0.07]]],
-};
-
-function paintReelMiss(context, point, reach, progress) {
-  const travel = Math.min(1, progress * 2.8, (1 - progress) * 2.8);
-  const tip = reach ? reach * travel : 0.25;
-  const drop = reach ? 0 : travel * 0.48;
-  const start = point(0, 0);
-  const end = point(tip, drop);
-  const barb = point(tip - 0.2, drop + 0.17);
-  context.moveTo(start.x, start.y);
-  context.lineTo(end.x, end.y);
-  context.lineTo(barb.x, barb.y);
-}
-
-function paintMiss(frame, mark) {
-  const { context, cell } = frame;
-  const { effect, centre, step, side, progress } = mark;
-  function point(forward, lateral) {
-    return { x: centre.x + cell * (step.x * forward + side.x * lateral),
-      y: centre.y + cell * (step.y * forward + side.y * lateral) };
-  }
-  context.beginPath();
-  if (effect.kind === "action-clash") {
-    const origin = toPixels(frame, effect.apple ?? effect);
-    context.moveTo(origin.x - cell * 0.38, origin.y - cell * 0.38);
-    context.lineTo(origin.x + cell * 0.38, origin.y + cell * 0.38);
-    context.moveTo(origin.x + cell * 0.38, origin.y - cell * 0.38);
-    context.lineTo(origin.x - cell * 0.38, origin.y + cell * 0.38);
-  } else if (effect.actionId === "orchard-reel") {
-    paintReelMiss(context, point, effect.reach, progress);
-  } else {
-    const strokes = MISS_STROKES[effect.actionId];
-    if (!strokes) return;
-    for (const [first, ...others] of strokes) {
-      const start = point(...first);
-      context.moveTo(start.x, start.y);
-      for (const pair of others) {
-        const next = point(...pair);
-        context.lineTo(next.x, next.y);
-      }
-    }
-  }
-  context.stroke();
-}
-
-function paintAction(frame, effect, snakes, board) {
-  const paint = effect.kind === "action-miss" || effect.kind === "action-clash" ? paintMiss : ACTION_PAINTERS[effect.kind];
+// Tug and sync marks: short, on the floor, fully visible for the first half of --duration-effect and then fading.
+function paintAction(frame, effect, snakes) {
+  const paint = ACTION_PAINTERS[effect.kind];
   const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
   const progress = effect.age / frame.palette.effectMs;
   if (!paint || !snake || progress >= 1) return;
-  // An event's own direction wins, so a mark keeps its line for the whole effect even if the snake turns or moves.
-  const step = DIRECTIONS[effect.direction] || (effect.kind === "shed" && tailStep(snake, effect))
-    || DIRECTIONS[snake.heading] || DIRECTIONS.right;
+  const step = DIRECTIONS[effect.direction] || DIRECTIONS[snake.heading] || DIRECTIONS.right;
   const { context, cell, palette } = frame;
   context.globalAlpha = progress < 0.5 ? 1 : 2 - progress * 2;
   context.strokeStyle = effect.kind === "tug" ? palette.ink : palette.team[effect.team];
   context.lineWidth = cell * 0.1;
   context.lineCap = "round";
   context.lineJoin = "round";
-  paint(frame, {
-    centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress,
-    effect, snake, snakes, board,
-  });
+  paint(frame, { centre: toPixels(frame, effect), step, side: { x: -step.y, y: step.x }, progress, effect, snake });
   context.globalAlpha = 1;
+}
+
+// --- Team abilities (#656): Dash, Hook and Reach, each with a hit, a miss and the cooldown after a miss ---
+// The shapes and timings come from the chosen designs (design C of each). Each painter draws in a "local" space where
+// x runs along the snake's direction, y across it, and one unit is one cell. "t" is the time into the effect on the
+// timeline the designs were drawn for, so the drawings keep their timing when --duration-effect changes.
+// With reduced motion each effect is one still picture ("still"), held for one tick.
+
+const DESIGN_MS = 420;        // the effect length the designs were timed for (--duration-effect)
+const MISS_STILL = 0.42;      // the moment of a miss the reduced-motion picture shows
+const READY_POP_MS = 240;     // the "ready again" pop after a cooldown, on the designs' timeline
+const ABILITY_KINDS = ["dash", "hook", "reach", "action-miss", "action-clash"];
+
+function isAbilityEffect(effect) {
+  return ABILITY_KINDS.includes(effect.kind) && Boolean(effect.team);
+}
+
+function easeInOut(progress) {
+  const value = clamp(progress);
+  return value < 0.5 ? 2 * value * value : 1 - (2 - 2 * value) ** 2 / 2;
+}
+
+// A point "forward" cells along the step and "across" cells to the side of another point.
+function offsetPoint(frame, point, step, forward, across = 0) {
+  return {
+    x: point.x + frame.cell * (step.x * forward - step.y * across),
+    y: point.y + frame.cell * (step.y * forward + step.x * across),
+  };
+}
+
+// Draws with the canvas turned to face "step" and scaled to cells, so the shapes keep the designs' numbers.
+function inLocalSpace(frame, point, step, paintCB) {
+  const { context, cell } = frame;
+  context.save();
+  context.translate(point.x, point.y);
+  context.rotate(Math.atan2(step.y, step.x));
+  context.scale(cell, cell);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  paintCB(context);
+  context.restore();
+}
+
+function outlined(context, fill, ink, width) {
+  context.fillStyle = fill;
+  context.fill();
+  context.strokeStyle = ink;
+  context.lineWidth = width;
+  context.stroke();
+}
+
+// A point a number of cells behind the head, along the body.
+function bodyPoint(frame, snake, cellsBack) {
+  const last = snake.points.length - 1;
+  return last ? pointAlong(frame, snake.points, Math.min(1, cellsBack / last)) : snake.points[0];
+}
+
+// The tail and the direction the body leaves it in, so the rocket clips on straight even on a bent snake.
+function tailOf(snake) {
+  const tail = snake.points[snake.points.length - 1];
+  const before = snake.points[snake.points.length - 2] ?? tail;
+  const size = Math.hypot(before.x - tail.x, before.y - tail.y) || 1;
+  return { point: tail, step: { x: (before.x - tail.x) / size, y: (before.y - tail.y) / size } };
+}
+
+// Everything an ability painter needs about its effect, its snake and how far it has come.
+function abilityMark(frame, effect, snakes, board, effects) {
+  const snake = snakes.find(function isActingTeamCB(candidate) { return candidate.team === effect.team; });
+  if (!snake) return null;
+  const { palette, cell } = frame;
+  const step = DIRECTIONS[effect.direction] || DIRECTIONS[snake.heading] || DIRECTIONS.right;
+  const start = toPixels(frame, effect);
+  const head = snake.points[0];
+  const still = Boolean(effect.still);
+  const progress = still ? 1 : clamp(effect.age / palette.effectMs);
+  return {
+    frame, effect, snake, board, effects, step, start, still, progress,
+    t: progress * DESIGN_MS,
+    // How far the tick has come: the hook's apple lands one tile ahead as the head arrives.
+    tick: still ? 1 : clamp(effect.age / board.tickMs),
+    headForward: ((head.x - start.x) * step.x + (head.y - start.y) * step.y) / cell,
+    colour: palette.team[effect.team],
+    soft: palette.teamSoft[effect.team],
+  };
+}
+
+// How many cells ahead of the effect's start a cell is, along the step.
+function cellsAhead(mark, cell) {
+  const point = toPixels(mark.frame, cell);
+  return ((point.x - mark.start.x) * mark.step.x + (point.y - mark.start.y) * mark.step.y) / mark.frame.cell;
+}
+
+// Reduced motion: a dashed ring marks the tile the apple came from.
+function paintWasHere(frame, point) {
+  const { context, cell, palette } = frame;
+  context.save();
+  context.setLineDash([cell * 0.13, cell * 0.1]);
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.06;
+  context.globalAlpha = 0.6;
+  context.beginPath();
+  context.arc(point.x, point.y, cell * 0.36, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+// --- Dash: Rocket tail ---
+
+// One white puff of smoke with an ink edge, in local space.
+function paintPuff(context, size, fill, ink) {
+  const lobes = [[-0.7, 0.15, 0.75], [0.05, -0.35, 0.95], [0.75, 0.2, 0.7], [0, 0.35, 0.8]];
+  context.fillStyle = ink;
+  lobes.forEach(function inkCB([x, y, radius]) {
+    context.beginPath();
+    context.arc(x * size, y * size, radius * size + 0.045 * Math.min(1, size * 6), 0, Math.PI * 2);
+    context.fill();
+  });
+  context.fillStyle = fill;
+  lobes.forEach(function fillCB([x, y, radius]) {
+    context.beginPath();
+    context.arc(x * size, y * size, radius * size, 0, Math.PI * 2);
+    context.fill();
+  });
+}
+
+function paintNozzle(context, ink) {
+  context.beginPath();
+  context.moveTo(-0.3, -0.27);
+  context.lineTo(-0.58, -0.38);
+  context.lineTo(-0.58, 0.38);
+  context.lineTo(-0.3, 0.27);
+  context.closePath();
+  outlined(context, ink, ink, 0.06);
+}
+
+// Hit: a rocket clips onto the tail, fires once and leaves white puffs where it took off.
+function paintRocket(mark, memory) {
+  const { frame, t, still, colour, soft } = mark;
+  const { palette } = frame;
+  const tail = tailOf(mark.snake);
+  // The smoke stays where the tail was when the rocket fired.
+  if (!memory.anchors.has(mark.effect.id)) memory.anchors.set(mark.effect.id, tail);
+  const takeOff = memory.anchors.get(mark.effect.id);
+  const power = still ? 1 : clamp(t / 45) * clamp((DESIGN_MS - t) / 130);
+  [[-0.25, -0.42, 0.2, 0], [-0.8, 0.3, 0.25, 40], [-1.15, -0.34, 0.17, 80]].forEach(function puffCB([x, y, radius, late]) {
+    const life = still ? 0.45 : clamp((t - late) / 340);
+    if (life <= 0 || life >= 1) return;
+    const size = radius * (life < 0.6 ? 0.75 + life * 0.8 : 1.23 * (1 - life) / 0.4);
+    inLocalSpace(frame, offsetPoint(frame, takeOff.point, takeOff.step, x - life * 0.45, y * (1 + life)), takeOff.step, function drawCB(context) {
+      paintPuff(context, size, palette.surface, palette.ink);
+    });
+  });
+  inLocalSpace(frame, tail.point, tail.step, function drawRocketCB(context) {
+    const flicker = still ? 1 : 1 + 0.14 * Math.sin(t / 14);
+    const flame = 1.45 * power * flicker;
+    if (flame > 0.05) {
+      context.beginPath();
+      context.moveTo(-0.45, -0.3);
+      context.quadraticCurveTo(-0.7 - flame * 0.3, -0.42, -0.45 - flame, 0);
+      context.quadraticCurveTo(-0.7 - flame * 0.3, 0.42, -0.45, 0.3);
+      context.closePath();
+      outlined(context, colour, palette.ink, 0.05);
+      context.beginPath();
+      context.moveTo(-0.45, -0.15);
+      context.quadraticCurveTo(-0.5 - flame * 0.25, -0.22, -0.45 - flame * 0.58, 0);
+      context.quadraticCurveTo(-0.5 - flame * 0.25, 0.22, -0.45, 0.15);
+      context.closePath();
+      context.fillStyle = soft;
+      context.fill();
+    }
+    // The nozzle clips on and off.
+    context.scale(1, clamp(power * 1.6));
+    paintNozzle(context, palette.ink);
+  });
+}
+
+// Miss: the rocket coughs once, sags and drops a black puff.
+function paintRocketMiss(mark) {
+  const { frame, still, colour } = mark;
+  const { palette } = frame;
+  const progress = still ? MISS_STILL : mark.progress;
+  const tail = tailOf(mark.snake);
+  const life = clamp((progress - 0.12) / 0.8);
+  if (life > 0 && life < 1) {
+    const size = 0.27 * (life < 0.6 ? 0.5 + life * 0.9 : 1.04 * (1 - life) / 0.4);
+    inLocalSpace(frame, offsetPoint(frame, tail.point, tail.step, -0.95 - life * 0.35, -0.1 - life * 0.3), tail.step, function cloudCB(context) {
+      paintPuff(context, size, palette.ink, palette.ink);
+    });
+  }
+  const on = clamp(progress / 0.1) * clamp((1 - progress) / 0.25);
+  const spark = progress < 0.22 ? Math.sin(progress / 0.22 * Math.PI) : 0;
+  inLocalSpace(frame, tail.point, tail.step, function drawRocketCB(context) {
+    // It sags after one cough.
+    context.translate(-0.3, 0);
+    context.rotate(-0.5 * easeInOut((progress - 0.2) / 0.3));
+    context.translate(0.3, 0);
+    if (spark > 0.05) {
+      context.beginPath();
+      context.moveTo(-0.5, -0.2);
+      context.quadraticCurveTo(-0.6, -0.2, -0.5 - 0.4 * spark, 0);
+      context.quadraticCurveTo(-0.6, 0.2, -0.5, 0.2);
+      context.closePath();
+      outlined(context, colour, palette.ink, 0.05);
+    }
+    if (on <= 0) return;
+    context.scale(1, on);
+    paintNozzle(context, palette.ink);
+  });
+}
+
+// --- Hook: Fishing line ---
+
+// The wavy line from the snout to the hook's eye.
+function lineTo(context, from, to, wave) {
+  context.beginPath();
+  context.moveTo(from, 0);
+  const parts = 14;
+  for (let index = 1; index <= parts; index += 1) {
+    const share = index / parts;
+    context.lineTo(lerp(from, to, share), Math.sin(share * Math.PI * 2) * wave * Math.sin(share * Math.PI));
+  }
+}
+
+// The hook: the shank swings past the apple and the bend closes round its far side.
+function hookShape(context) {
+  context.beginPath();
+  context.moveTo(-0.98, 0);
+  context.bezierCurveTo(-0.7, -0.02, -0.55, -0.52, -0.05, -0.55);
+  context.arc(0, 0, 0.55, -Math.PI * 0.53, Math.PI * 0.73);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(-0.36, 0.41);
+  context.lineTo(-0.38, 0.6);
+  context.stroke();
+}
+
+// A hook on a line, with its tip "at" cells ahead of the start. Whatever reaches the mouth is swallowed (the clip).
+function paintLineAndHook(mark, at, wave, turnHook) {
+  const { frame, colour } = mark;
+  const { palette } = frame;
+  const snout = mark.headForward + 0.46;
+  inLocalSpace(frame, mark.start, mark.step, function drawCB(context) {
+    context.beginPath();
+    context.rect(snout - 0.03, -2, 20, 4);
+    context.clip();
+    const eye = at - 1;
+    if (eye > snout) {
+      context.strokeStyle = colour;
+      context.lineWidth = 0.1;
+      lineTo(context, snout, eye - 0.06, wave);
+      context.stroke();
+    }
+    context.translate(at, 0);
+    turnHook?.(context);
+    context.strokeStyle = palette.board;
+    context.lineWidth = 0.21;
+    hookShape(context);
+    context.strokeStyle = palette.ink;
+    context.lineWidth = 0.115;
+    hookShape(context);
+    context.beginPath();
+    context.arc(-1.04, 0, 0.09, 0, Math.PI * 2);
+    context.fillStyle = palette.board;
+    context.fill();
+    context.lineWidth = 0.07;
+    context.stroke();
+  });
+}
+
+// How far ahead the hooked apple is: from its cell to one tile ahead, as the tick goes by.
+function hookedAppleAt(mark) {
+  const reach = cellsAhead(mark, mark.effect.apple);
+  return lerp(reach, 1, easeInOut((mark.tick - 0.4) / 0.6));
+}
+
+// Hit: a big hook on a line flies out, catches the apple and reels it in.
+function paintFishingLine(mark) {
+  if (!mark.still && mark.tick >= 1) return;
+  const snout = mark.headForward + 0.46;
+  const target = mark.still ? cellsAhead(mark, mark.effect.apple) : hookedAppleAt(mark);
+  const at = mark.still ? target : lerp(snout + 1, target, easeOut(mark.tick / 0.4));
+  const wave = mark.still ? 0 : 0.3 * clamp(1 - mark.tick / 0.42);
+  paintLineAndHook(mark, at, wave);
+}
+
+// The apple on its way in. It stands in for the board's apple until it lands. With reduced motion the apple is
+// already eaten, so a dashed ring shows where it came from.
+function paintHookedApple(mark) {
+  if (mark.still) {
+    paintWasHere(mark.frame, toPixels(mark.frame, mark.effect.apple));
+    return;
+  }
+  if (mark.tick >= 1) return;
+  const point = offsetPoint(mark.frame, mark.start, mark.step, hookedAppleAt(mark));
+  paintPickup(mark.frame, { x: point.x / mark.frame.cell - 0.5, y: point.y / mark.frame.cell - 0.5 }, -Infinity, APPLE_ART);
+}
+
+// Miss: the hook flies out to five tiles or the first thing in the way, swings round empty and comes back on a slack line.
+function paintHookMiss(mark) {
+  const progress = mark.still ? MISS_STILL : mark.progress;
+  if (!mark.still && progress > 0.96) return;
+  const swing = progress < 0.42 ? easeOut(progress / 0.42) : 1 - easeInOut((progress - 0.42) / 0.56);
+  const snout = mark.headForward + 0.46;
+  const at = lerp(snout + 0.4, mark.effect.reach ?? 0, swing);
+  const slack = mark.still ? 0.3 : progress < 0.42 ? 0.3 * (1 - progress / 0.42) : 0.42 * clamp((progress - 0.42) / 0.18);
+  const tumble = mark.still ? 0.7 : 1.5 * easeOut((progress - 0.36) / 0.4);
+  paintLineAndHook(mark, at, slack, function swingRoundEyeCB(context) {
+    context.translate(-1, 0);
+    context.rotate(tumble);
+    context.translate(1, 0);
+  });
+}
+
+// The tug when both teams hook the same apple: the apple and both hooks shake sideways, then let go.
+function clashTug(t) {
+  return t < 120 ? 0 : Math.sin((t - 120) / 28) * 0.13 * clamp((330 - t) / 60);
+}
+
+// The first team's direction: the apple shakes along it, and the other hook follows as far as it points the same way.
+function clashStep(mark) {
+  const first = mark.effects.find(function isClashCB(effect) { return effect.kind === "action-clash"; });
+  return DIRECTIONS[first?.direction] || mark.step;
+}
+
+// Both teams hook the same apple: each hook flies out until 120 ms, tugs until 310 ms, then lets go. The apple stays.
+function paintClashLine(mark) {
+  const { t, still } = mark;
+  const reach = cellsAhead(mark, mark.effect.apple ?? mark.effect);
+  const snout = mark.headForward + 0.46;
+  const shake = clashStep(mark);
+  const tug = still ? 0 : clashTug(t) * (shake.x * mark.step.x + shake.y * mark.step.y);
+  const letGo = still ? 0 : easeInOut((t - 310) / 110);
+  let at = reach;
+  if (!still) at = t < 120 ? lerp(snout + 1, reach, easeOut(t / 120)) : lerp(reach + tug, snout - 0.4, letGo);
+  const wave = still ? 0 : t < 120 ? 0.3 * (1 - t / 120) : 0.22 * letGo;
+  paintLineAndHook(mark, at, wave);
+}
+
+// The contested apple shakes with the tug. It stands in for the board's apple during the clash.
+function paintClashApple(mark) {
+  if (mark.effect.team !== "a" && mark.effects.some(effect => effect.kind === "action-clash" && effect.team === "a")) return;
+  const shake = clashStep(mark);
+  const tug = mark.still ? 0 : clashTug(mark.t);
+  const apple = mark.effect.apple ?? mark.effect;
+  paintPickup(mark.frame, { x: apple.x + shake.x * tug, y: apple.y + shake.y * tug }, -Infinity, APPLE_ART);
+}
+
+// --- Reach: Glove ---
+
+// The white cartoon glove, fingers "open" from 0 (a fist) to 1, in local space.
+function paintGloveShape(mark, context, open) {
+  const { palette } = mark.frame;
+  function parts() {
+    context.beginPath();
+    context.roundRect(-0.2, -0.24, 0.4, 0.48, 0.16);
+    [[-0.17, -0.22], [0, 0], [0.17, 0.22]].forEach(function fingerCB([y, angle]) {
+      const length = lerp(0.12, 0.3, open);
+      context.moveTo(0.1, y);
+      context.lineTo(0.1 + Math.cos(angle * open) * length, y + Math.sin(angle * open) * length * 1.2);
+    });
+    const thumb = lerp(0.12, 0.26, open);
+    context.moveTo(-0.02, -0.2);
+    context.lineTo(-0.02 + thumb * 0.5, -0.2 - thumb * 0.8);
+  }
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 0.255;
+  parts();
+  context.stroke();
+  context.strokeStyle = palette.surface;
+  context.fillStyle = palette.surface;
+  context.lineWidth = 0.16;
+  parts();
+  context.stroke();
+  context.beginPath();
+  context.roundRect(-0.2, -0.24, 0.4, 0.48, 0.16);
+  context.fill();
+  context.beginPath();
+  context.roundRect(-0.36, -0.26, 0.14, 0.52, 0.05);
+  outlined(context, mark.soft, palette.ink, 0.05);
+}
+
+// The flag's badge in the glove: a white disc with its label, like the checkpoint on the board.
+function paintFlagBadge(frame, point, size, label) {
+  const { context, cell, palette } = frame;
+  circle(context, point.x, point.y, cell * 0.36 * size, palette.surface);
+  context.strokeStyle = palette.ink;
+  context.lineWidth = cell * 0.065 * size;
+  context.stroke();
+  if (label) paintCheckpointLabel(frame, point, label, cell * 0.34 * size);
+}
+
+// The arm from the snake's side to the hand, and the glove on it. "reach" is how far out it is, from 0 to 1.
+function paintArm(mark, reach, armEnd, drawHandCB) {
+  const { frame, colour } = mark;
+  const { context, cell, palette } = frame;
+  const shoulder = bodyPoint(frame, mark.snake, 1.05);
+  const target = toPixels(frame, mark.effect.target);
+  const hand = { x: lerp(shoulder.x, target.x, reach), y: lerp(shoulder.y, target.y, reach) };
+  const angle = Math.atan2(target.y - shoulder.y, target.x - shoulder.x);
+  const length = Math.hypot(hand.x - shoulder.x, hand.y - shoulder.y) / cell;
+  context.save();
+  context.translate(shoulder.x, shoulder.y);
+  context.rotate(angle);
+  context.scale(cell, cell);
+  context.lineCap = "butt";
+  const to = Math.max(0.3, length - armEnd);
+  context.beginPath();
+  context.moveTo(0.3, 0);
+  context.lineTo(to, 0);
+  context.strokeStyle = palette.ink;
+  context.lineWidth = 0.3;
+  context.stroke();
+  context.beginPath();
+  context.moveTo(0.24, 0);
+  context.lineTo(to, 0);
+  context.strokeStyle = colour;
+  context.lineWidth = 0.2;
+  context.stroke();
+  context.restore();
+  drawHandCB(hand, angle);
+}
+
+// Hit: an arm with a white cartoon glove pops out, grabs the flag and pulls it in.
+function paintGlove(mark) {
+  const { t, still, frame } = mark;
+  const reach = still ? 1 : t < 265 ? easeOut((t - 10) / 250) : t < 305 ? 1 : 1 - easeInOut((t - 305) / 112);
+  if (reach <= 0.03) return;
+  const taken = still || t >= 285;
+  paintArm(mark, reach, 0.62, function drawHandCB(hand, angle) {
+    if (taken) {
+      paintFlagBadge(frame, { x: hand.x + Math.cos(angle) * frame.cell * 0.06, y: hand.y + Math.sin(angle) * frame.cell * 0.06 }, 1.05, mark.effect.label);
+    }
+    frame.context.save();
+    frame.context.translate(hand.x, hand.y);
+    frame.context.rotate(angle);
+    frame.context.scale(frame.cell * 1.05, frame.cell * 1.05);
+    frame.context.lineCap = "round";
+    frame.context.lineJoin = "round";
+    frame.context.translate(taken ? -0.5 : -0.14, 0);
+    paintGloveShape(mark, frame.context, taken ? 0.15 : 1);
+    frame.context.restore();
+  });
+}
+
+// Three short ink lines round the fist: it closed on thin air.
+function paintSnapLines(context, reach, ink) {
+  context.strokeStyle = ink;
+  context.lineWidth = 0.07;
+  [-0.7, 0, 0.7].forEach(function lineCB(angle) {
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * reach, Math.sin(angle) * reach);
+    context.lineTo(Math.cos(angle) * (reach + 0.2), Math.sin(angle) * (reach + 0.2));
+    context.stroke();
+  });
+}
+
+// Miss: the glove shoots out and makes a fist round nothing.
+function paintGloveMiss(mark) {
+  const { frame, still } = mark;
+  const progress = still ? MISS_STILL : mark.progress;
+  const reach = still ? 1 : progress < 0.45 ? easeOut(progress / 0.45) : progress < 0.62 ? 1 : 1 - easeInOut((progress - 0.62) / 0.36);
+  if (reach <= 0.03 || !mark.effect.target) return;
+  paintArm(mark, reach, 0.5, function drawHandCB(hand, angle) {
+    const { context } = frame;
+    context.save();
+    context.translate(hand.x, hand.y);
+    context.rotate(angle);
+    context.scale(frame.cell * 1.05, frame.cell * 1.05);
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.translate(-0.14, 0);
+    const shut = still || (progress > 0.45 && progress < 0.8);
+    paintGloveShape(mark, context, shut ? 0.1 : 1);
+    if (shut) paintSnapLines(context, 0.5, frame.palette.ink);
+    context.restore();
+  });
+}
+
+// The painters for each effect, by layer: "floor" goes under the snakes, "apple" with the apples, "top" over the snakes.
+function abilityPainters(effect) {
+  if (effect.kind === "action-clash") return { apple: paintClashApple, top: paintClashLine };
+  if (effect.kind === "action-miss") {
+    return { dash: { floor: paintRocketMiss }, hook: { top: paintHookMiss }, reach: { top: paintGloveMiss } }[effect.actionId] ?? {};
+  }
+  return { dash: { floor: paintRocket }, hook: { apple: paintHookedApple, top: paintFishingLine }, reach: { top: paintGlove } }[effect.kind] ?? {};
+}
+
+function paintAbilities(frame, memory, layer, effects, snakes, board) {
+  effects.filter(isAbilityEffect).forEach(function paintAbilityCB(effect) {
+    const paint = abilityPainters(effect)[layer];
+    const mark = paint && abilityMark(frame, effect, snakes, board, effects);
+    if (!mark) return;
+    frame.context.save();
+    paint(mark, memory);
+    frame.context.restore();
+  });
+}
+
+// The board apples a hook or a clash is drawing itself right now, so they don't show twice.
+function appleTakenByAbility(effects, apple) {
+  return effects.some(function drawsAppleCB(effect) {
+    const drawn = (effect.kind === "hook" && !effect.still) || effect.kind === "action-clash";
+    const cells = [effect.apple, effect.to].filter(Boolean);
+    return drawn && cells.some(cell => cell.x === apple.x && cell.y === apple.y);
+  });
+}
+
+// --- Cooldown: Back badge ---
+// While a missed ability rests, a badge with its icon and a filling ring rides on the snake's back. Both abilities
+// resting show two badges. When it is ready again the badge pops and is gone. The ring fills smoothly over each tick,
+// or once per tick with reduced motion. memory.cooldowns remembers each badge between frames.
+
+function cooldownKey(team, id) {
+  return team + ":" + id;
+}
+
+// Updates what each badge shows this frame from the slots on the board, and returns the badges to draw.
+function cooldownBadges(frame, memory, board) {
+  const { now, calm } = frame;
+  const current = new Set();
+  // The snapshot also holds its id, mode and events, so read only the two teams' slot lists.
+  for (const team of ["a", "b"]) {
+    (board.abilities?.[team] ?? []).forEach(function slotCB(slot, index) {
+      const key = cooldownKey(team, slot.id);
+      const seen = memory.cooldowns.get(key);
+      if (slot.state !== "cooldown") {
+        // A badge that was resting pops when its ability is ready again. A spent ability just disappears.
+        if (seen && !seen.readyAt && slot.state !== "spent") seen.readyAt = now;
+        if (seen && slot.state === "spent") memory.cooldowns.delete(key);
+        return;
+      }
+      current.add(key);
+      const progress = slot.cooldownProgress ?? 0;
+      if (!seen || seen.readyAt) {
+        memory.cooldowns.set(key, { team, icon: slot.icon, slot: index, progress, step: 0, changedAt: now, startedAt: now, readyAt: null });
+      } else if (seen.progress !== progress) {
+        Object.assign(seen, { step: progress - seen.progress, progress, changedAt: now });
+      }
+    });
+  }
+  const popMs = READY_POP_MS * frame.palette.effectMs / DESIGN_MS;
+  for (const [key, badge] of memory.cooldowns) {
+    const gone = badge.readyAt !== null && (calm || now - badge.readyAt >= popMs);
+    if (gone || (!current.has(key) && badge.readyAt === null)) memory.cooldowns.delete(key);
+  }
+  return [...memory.cooldowns.values()].map(function shownCB(badge) {
+    const tickShare = calm ? 0 : clamp((now - badge.changedAt) / board.tickMs);
+    return { ...badge, ring: badge.readyAt === null ? Math.min(1, badge.progress + badge.step * tickShare) : 1 };
+  });
+}
+
+function paintCooldownBadge(frame, point, badge, size) {
+  const { context, cell, palette } = frame;
+  const radius = cell * 0.56 * size;
+  if (radius <= 0) return;
+  circle(context, point.x, point.y, radius + cell * 0.1 * size, palette.ink);
+  circle(context, point.x, point.y, radius, palette.surface);
+  context.save();
+  context.lineCap = "butt";
+  context.lineWidth = cell * 0.13 * size;
+  context.strokeStyle = palette.team[badge.team];
+  context.beginPath();
+  context.arc(point.x, point.y, radius - cell * 0.065 * size, -Math.PI / 2, -Math.PI / 2 + badge.ring * Math.PI * 2);
+  context.stroke();
+  context.fillStyle = palette.ink;
+  context.font = cell * 0.62 * size + "px " + palette.icons;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(badge.icon, point.x, point.y + cell * 0.01);
+  context.restore();
+}
+
+// The badge sits in the middle of the back. With two, the first ability's badge is nearer the tail.
+function paintCooldowns(frame, memory, board, snakes) {
+  const badges = cooldownBadges(frame, memory, board);
+  for (const snake of snakes) {
+    if (snake.crashed) continue;
+    const own = badges.filter(badge => badge.team === snake.team).sort((first, second) => first.slot - second.slot);
+    const middle = (snake.points.length - 1) / 2 + 0.25;
+    own.forEach(function paintBadgeCB(badge, index) {
+      const shift = own.length > 1 ? (index ? -0.72 : 0.72) : 0;
+      const since = frame.now - badge.startedAt;
+      const after = badge.readyAt === null ? -1 : (frame.now - badge.readyAt) * DESIGN_MS / frame.palette.effectMs;
+      let size = frame.calm ? 1 : popIn(clamp(since * DESIGN_MS / frame.palette.effectMs / 140));
+      if (after >= 0) size = after < 90 ? 1 + after / 90 * 0.25 : 1.25 * (1 - clamp((after - 90) / 150));
+      paintCooldownBadge(frame, bodyPoint(frame, snake, Math.max(0, middle + shift)), badge, size);
+    });
+  }
 }
 
 // --- The board, apples and snakes ---
@@ -1162,10 +1315,7 @@ function paintHead(frame, snake, colour) {
   const { context, cell, palette } = frame;
   const [head, neck] = snake.points;
   const link = neck && scaleLink(frame, head, neck);
-  // Edge hook joins the neck diagonally across the seam, but the new head faces its exit turn.
-  const hooked = link && Math.abs(link.x) > cell / 2 && Math.abs(link.y) > cell / 2
-    && (Math.abs(head.x - neck.x) > frame.boardWidth / 2 || Math.abs(head.y - neck.y) > frame.boardHeight / 2);
-  const angle = link && !hooked ? Math.atan2(-link.y, -link.x) : snake.face.facing;
+  const angle = link ? Math.atan2(-link.y, -link.x) : snake.face.facing;
   atWrappedPoint(frame, head, cell * 0.5, function paintHeadAtEdgeCB() {
     context.fillStyle = colour;
     context.beginPath();
@@ -1340,7 +1490,8 @@ function steeringObstacles(frame, board, snakes) {
   return occupied;
 }
 
-function paintSteering(frame, board, snakes) {
+// The acting team's initials hide while its ability effect plays, so they don't cover the lane.
+function paintSteering(frame, board, snakes, effects) {
   if (!snakes.some(snake => board.inputs[snake.team]?.some(direction => DIRECTIONS[direction])) && !board.flipCues?.length) return;
   const { context, cell } = frame;
   const occupied = steeringObstacles(frame, board, snakes);
@@ -1352,6 +1503,7 @@ function paintSteering(frame, board, snakes) {
   context.save();
   for (const snake of snakes) {
     if (snake.crashed || snake.frozenTicks) continue;
+    if (effects.some(effect => isAbilityEffect(effect) && effect.team === snake.team)) continue;
     const directions = board.inputs[snake.team] ?? [];
     const aims = board.playerAims?.[snake.team] ?? [];
     if (!aims.length || aims.length !== directions.filter(direction => DIRECTIONS[direction]).length) {
@@ -1809,6 +1961,12 @@ export function paintBoard(context, memory, palette, now, calm) {
     turnShare: calm ? 1 : 1 - Math.exp(-(now - (memory.lastPaintAt ?? now)) / TURN_MS),
   };
   memory.lastPaintAt = now;
+  memory.anchors ??= new Map();
+  memory.cooldowns ??= new Map();
+  // Forget where old effects started once they have left the board.
+  for (const id of memory.anchors.keys()) {
+    if (!board.effects.some(effect => effect.id === id)) memory.anchors.delete(id);
+  }
   const progress = calm ? 1 : Math.min(1, (now - memory.changedAt) / board.tickMs);
   const effects = runningEffects(memory, now, palette, calm);
   const crashes = crashEffects(frame, memory, board);
@@ -1835,14 +1993,14 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintWalls(frame, board);
   paintAppleTarget(frame, board.appleHold);
   paintRainCues(frame, board.weatherCues);
-  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes, board); });
+  effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
+  paintAbilities(frame, memory, "floor", effects, snakes, board);
   paintCrashFloor(frame, board, crashes);
   paintCheckpoints(frame, board.checkpoints);
-  // A reeled apple is drawn on its way in, so no board apple shows at either end of the lane until the slide ends.
-  const slides = reelSlides(frame, effects, board.tickMs);
-  slides.forEach(function paintSlideCB(slide) { paintReeledApple(frame, slide); });
+  // A hooked apple is drawn on its way in, so no board apple shows at either end of the lane until it lands.
+  paintAbilities(frame, memory, "apple", effects, snakes, board);
   board.apples.forEach(function paintAppleCB(apple) {
-    if (isSlideEnd(slides, apple)) return;
+    if (appleTakenByAbility(effects, apple)) return;
     const bob = calm ? 0 : Math.sin(now / 450 + apple.x) * cell * 0.04;
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
     if (apple.kind === "hot") paintHeatWaves(frame, apple, bob);
@@ -1855,7 +2013,9 @@ export function paintBoard(context, memory, palette, now, calm) {
     paintRespawnedSnake(frame, snake, respawn);
   });
   paintAppleHold(frame, board.appleHold, shown);
-  paintSteering(frame, board, shown);
+  paintSteering(frame, board, shown, effects);
+  paintCooldowns(frame, memory, board, shown);
+  paintAbilities(frame, memory, "top", effects, shown, board);
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
   paintCrashTop(frame, board, crashes);
   context.restore();

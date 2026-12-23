@@ -1,6 +1,6 @@
 // Game model: resolves possession, drops and each team's total hold time for Hot Apple.
 import {
-  COLUMNS, START_ROW, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
+  COLUMNS, START_ROW, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, pullHookedApple, startingSnakes,
 } from "./doubleSnakeRules.js";
 import { advanceHotAppleTarget, chooseHotAppleTarget, farthestAppleCell } from "./hotAppleTargets.js";
 import { driftApple } from "./demoWeather.js";
@@ -12,8 +12,6 @@ import { crashEvent } from "./crashEvents.js";
 export const HOT_APPLE_SECONDS = 90;
 // A carrier that stands still this many ticks in a row (2.4 seconds) drops the apple.
 export const HOT_APPLE_IDLE_TICKS = 6;
-// What Steady grip adds and Rattle removes, 2.4 seconds, so one call can still decide a 90-second round.
-export const HOT_APPLE_CALL_TICKS = 6;
 const TEAMS = ["a", "b"];
 
 function otherTeam(team) {
@@ -75,22 +73,40 @@ function applyMovement(round, movement, dropOrigin, walls) {
   return next;
 }
 
-// The carrier's total after this tick: one tick for holding, more for Steady grip, less for a Rattle.
-function nextHoldTotal(round, moved, actions) {
-  const { carrier, holds } = round;
-  const grip = moved && actions.some(function gripCB(action) { return action.team === carrier && action.grip; });
-  const rattled = actions.some(function rattleCB(action) { return action.team === otherTeam(carrier) && action.rattle; });
-  let total = holds[carrier] + 1;
-  if (grip) total += HOT_APPLE_CALL_TICKS;
-  if (rattled) total -= HOT_APPLE_CALL_TICKS;
-  return Math.max(0, total);
+function dashes(actions, team) {
+  return actions.some(function isDashCB(action) { return action.kind === "dash" && action.team === team; });
 }
 
+// Only the dashing teams move in a Dash's extra step, unless their first step crashed and sent them back to the start.
+// The others keep still without it counting as standing still.
+function extraStepInputs(inputs, actions, first) {
+  function takesExtraStep(team) {
+    const crashed = first.stepEvents.some(function crashCB(event) { return event.kind === "crash" && event.team === team; });
+    return dashes(actions, team) && !crashed;
+  }
+  return [
+    ...(takesExtraStep("a") ? inputs.slice(0, 2) : [null, null]),
+    ...(takesExtraStep("b") ? inputs.slice(2, 4) : [null, null]),
+  ];
+}
+
+// One tick. A Dash adds an extra step that moves, collects, drops and crashes like any other,
+// but the clock, the hold time, the idle count, a respawn wait and the wind only count once a tick.
 export function stepHotAppleRound(round, inputs, random = Math.random, actions = [], { wind, tick, wallRespawn = false } = {}) {
   if (round.outcome) return round;
+  const first = moveHotApple(pullHookedApple(round, actions), inputs, random, { wind, tick, wallRespawn, extra: false });
+  const extra = extraStepInputs(inputs, actions, first);
+  if (first.outcome || !extra.some(Boolean)) return first;
+  const second = moveHotApple(first, extra, random, { wind, tick, wallRespawn, extra: true });
+  return { ...second, stepEvents: [...first.stepEvents, ...second.stepEvents] };
+}
+
+function moveHotApple(round, inputs, random, { wind, tick, wallRespawn, extra }) {
   const movement = hotAppleMovement(round, inputs);
   const { carrier } = round;
-  const idleTicks = carrier && !movement[carrier].moved ? round.idleTicks + 1 : 0;
+  const standsStill = carrier && !movement[carrier].moved;
+  // A carrier that keeps still during the other team's extra step has not stood still for another tick.
+  const idleTicks = standsStill ? round.idleTicks + Number(!extra) : 0;
   const crashed = carrier && movement.crashed[carrier];
   const target = carrier && !crashed
     ? advanceHotAppleTarget(round.target, movement[carrier].snake.body[0], movement[carrier].moved) : null;
@@ -106,8 +122,10 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
     next.holds = { ...round.holds };
     for (const team of walls) next.holds[team] = 0;
   }
-  next.a = thaw(next.a);
-  next.b = thaw(next.b);
+  if (!extra) {
+    next.a = thaw(next.a);
+    next.b = thaw(next.b);
+  }
 
   // The drop stays neutral for this tick and only a wall crash clears a team's hold total.
   if (dropOrigin) {
@@ -125,10 +143,10 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
       const carried = placeWaitingSnakes({ ...next, apple: null, carrier: collector, lastDrop: null });
       return { ...carried, target: chooseHotAppleTarget(carried, carried[collector].body[0], random) };
     }
-    return placeWaitingSnakes(driftApple(next, wind, tick));
+    return placeWaitingSnakes(extra ? next : driftApple(next, wind, tick));
   }
 
-  const total = nextHoldTotal(round, movement[carrier].moved, actions);
+  const total = round.holds[carrier] + Number(!extra);
   return placeWaitingSnakes({ ...next, target, idleTicks, holds: { ...next.holds, [carrier]: total } });
 }
 

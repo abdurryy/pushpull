@@ -1,4 +1,5 @@
 // Model rules: count pickups from authoritative events and summarize the completed board.
+import { playerCounts } from "./teammateStats.js";
 import { HIGHLIGHT_STREAK_TICKS } from "./teamworkEvents.js";
 
 const teams = ["a", "b"];
@@ -11,15 +12,16 @@ export function countRoundApples(counts, events) {
   return next;
 }
 
-// What the phones need to save the round in their own history (#30): the outcome and each team's counts.
-// A cancel is one tug: the moment two teammates start pulling apart.
-export function sharedRoundResult(outcome, apples, teamwork) {
+// What the phones need to save the round in their own history (#30): the outcome, each team's counts,
+// and what each player did (#680). A cancel is one tug: the moment two teammates start pulling apart.
+export function sharedRoundResult(outcome, apples, teamwork, playerStats) {
   return {
     outcome,
     teams: {
       a: { apples: apples.a, cancellations: teamwork.a.tugs },
       b: { apples: apples.b, cancellations: teamwork.b.tugs },
     },
+    players: playerCounts(playerStats),
   };
 }
 

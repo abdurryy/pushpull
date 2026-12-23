@@ -1,14 +1,17 @@
 // Persistence: load the current account's profile and match history, and save changes as MobX side effects.
-import { get, limitToLast, onValue, orderByChild, query, ref, runTransaction } from "firebase/database";
+import { get, limitToLast, onValue, orderByChild, query, ref, runTransaction, startAt } from "firebase/database";
 import { compareStructural, observable, reaction, runInAction, when } from "mobx";
+import { averagePoints } from "../model/playerScore.js";
+import { titleNumbers } from "../model/playerTitles.js";
 
 // How long a sign-out waits for a profile edit on a slow or lost connection.
 const SAVE_BEFORE_SIGN_OUT_MS = 3000;
 
 function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
   const initialProfile = { ...model.profile };
-  // Only write this optional field when the player edits it, so legacy profiles and older rules still accept other edits.
+  // Only write these optional fields when the player edits them, so legacy profiles and older rules still accept other edits.
   delete initialProfile.steeringStyle;
+  delete initialProfile.snake;
   let hasSavedProfile = savedOnLoad;
   let queuedChanges = {};
   let saving = false;
@@ -140,10 +143,21 @@ export function waitForProfileSave(model) {
   return when(saveFinishedACB, { timeout: SAVE_BEFORE_SIGN_OUT_MS }).catch(tooSlowACB);
 }
 
+// What everyone can see about a player's saved games (#680). Before ten rounds there is no score, and Firebase leaves out a null.
+function gameResults(matches) {
+  const points = averagePoints(matches);
+  return {
+    wins: matches.filter(function wonCB(row) { return row.outcome === row.team; }).length,
+    score: points ? points.total : null,
+    titleNumbers: points ? titleNumbers(matches) : null,
+  };
+}
+
 export function connectLeaderboardToModel(model, database) {
   let stopRanking;
   let stopHistory;
-  const savedWins = observable.box(null);
+  // The signed-in player's own results from Firebase: { uid, results }, or null without games.
+  const savedGames = observable.box(null);
 
   const stopReading = reaction(
     function leaderboardAccountACB() { return [model.user?.uid, model.leaderboardRetry]; },
@@ -155,12 +169,13 @@ export function connectLeaderboardToModel(model, database) {
       }
       model.setLeaderboard(database ? "loading" : "error");
       if (!database) return;
-      const topPlayers = query(ref(database, "leaderboard"), orderByChild("wins"), limitToLast(10));
+      // startAt leaves out the players without a score.
+      const topPlayers = query(ref(database, "leaderboard"), orderByChild("score"), startAt(0), limitToLast(10));
       stopRanking = onValue(topPlayers, function rankedACB(snapshot) {
         const rows = [];
         snapshot.forEach(function rowCB(child) {
-          const { displayName, wins } = child.val();
-          rows.push({ id: child.key, displayName, wins });
+          const { displayName, snake, score, titleNumbers: numbers } = child.val();
+          rows.push({ id: child.key, displayName, snake: snake ?? null, score, titleNumbers: numbers });
         });
         model.setLeaderboard("loaded", rows.reverse());
       }, function loadErrorACB() { model.setLeaderboard("error"); });
@@ -170,17 +185,18 @@ export function connectLeaderboardToModel(model, database) {
 
   const stopPublishing = reaction(
     function ownRankingACB() {
-      const score = savedWins.get();
+      const games = savedGames.get();
       const saved = model.profileSaveStatus === "idle" || model.profileSaveStatus === "saved";
-      if (!model.profile || !saved || !score || score.uid !== model.user?.uid) return null;
-      return [score.uid, model.profile.displayName, score.wins];
+      if (!model.profile || !saved || !games || games.uid !== model.user?.uid) return null;
+      return [games.uid, model.profile.displayName, model.profile.snake, games.results];
     },
     function publishACB(player) {
       if (!player) return;
-      const [uid, displayName, wins] = player;
+      const [uid, displayName, snake, results] = player;
       void runTransaction(ref(database, "leaderboard/" + uid), function publishRowACB(current) {
-        if (model.user?.uid !== uid || (current && current.wins > wins)) return;
-        return { displayName, wins };
+        if (model.user?.uid !== uid || (current && current.wins > results.wins)) return;
+        // Without a snake here, keep one that another device has published. Firebase leaves out a null.
+        return { displayName, snake: snake ?? current?.snake ?? null, ...results };
       }, { applyLocally: false }).catch(function publishErrorACB() {
         // Old production rules can reject publication until the leaderboard rules are deployed.
       });
@@ -192,13 +208,14 @@ export function connectLeaderboardToModel(model, database) {
     function accountACB() { return model.user?.uid; },
     function watchSavedHistoryACB(uid) {
       stopHistory?.();
-      runInAction(function resetWinsACB() { savedWins.set(null); });
+      runInAction(function resetGamesACB() { savedGames.set(null); });
       if (!uid || !database) return;
       stopHistory = onValue(ref(database, "users/" + uid + "/matchHistory"), function historyACB(snapshot) {
         if (model.user?.uid !== uid) return;
         const matches = Object.values(snapshot.val() ?? {});
-        const wins = matches.filter(function wonCB(row) { return row.outcome === row.team; }).length;
-        runInAction(function receiveWinsACB() { savedWins.set(matches.length ? { uid, wins } : null); });
+        runInAction(function receiveGamesACB() {
+          savedGames.set(matches.length ? { uid, results: gameResults(matches) } : null);
+        });
       }, function historyErrorACB() {});
     },
     { fireImmediately: true },

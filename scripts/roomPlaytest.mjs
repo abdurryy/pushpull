@@ -47,7 +47,7 @@ const PLAYERS = [
 ];
 const STICK_OFFSETS = { left: [-40, 0], right: [40, 0], up: [0, -40], down: [0, 40] };
 const joinCaptures = process.env.PUSHPULL_JOIN_CAPTURES;
-const ACTIONS = { Dash: "dash", Shed: "shed", "Hold up": "hold" };
+const ACTIONS = { Dash: "dash", Hook: "hook" };
 const USAGE = `Usage:
   npm run test:room
   npm run test:room -- --mode all
@@ -89,6 +89,20 @@ async function signInEmulator(page, baseUrl, route, name, existing = false) {
     await popup.getByRole("button", { name: "Sign in with Google" }).click();
   }
   await page.waitForFunction(function signedInACB(player) { return window.myModel.user?.name === player; }, name);
+  if (route !== "/tv") await makeSnakeIfAsked(page);
+}
+
+// A player without a snake makes one before the join form opens (#679). The TV never asks.
+async function makeSnakeIfAsked(page) {
+  await page.waitForFunction(function profileLoadedACB() { return window.myModel.profileLoadStatus === "loaded"; });
+  if (!await page.evaluate(function needsSnakeACB() { return window.myModel.needsSnake; })) return;
+  // An account with saved games is greeted first.
+  await page.waitForFunction(function gamesCheckedACB() { return window.myModel.isReturningPlayer !== null; });
+  if (await page.evaluate(function returningACB() { return window.myModel.isReturningPlayer; })) {
+    await page.getByRole("button", { name: "Make my snake" }).click();
+  }
+  await page.getByRole("button", { name: "Use this snake" }).click();
+  await page.waitForFunction(function snakeSavedACB() { return window.myModel.profileSaveStatus === "saved"; });
 }
 
 async function openPhone(browser) {
@@ -152,6 +166,17 @@ async function captureJoinScreen(phone, name) {
   await phone.screenshot({ path: join(joinCaptures, name + ".png") });
 }
 
+
+// #680: right after a round the phone shows its points, and "See why" adds up to the same number. Leaves the modal open.
+async function openRoundPoints(phone, result) {
+  const card = await phone.getByText(/^You got \d+ points?$/).innerText();
+  await phone.getByRole("button", { name: "See why", exact: true }).tap();
+  const modal = phone.getByRole("dialog");
+  await modal.getByText(result, { exact: true }).waitFor();
+  const parts = (await modal.locator(".points-amount strong").allInnerTexts()).map(Number);
+  assert.equal(parts.length, 4);
+  assert.equal(parts[0] + parts[1] + parts[2] + parts[3], Number(card.match(/\d+/)[0]));
+}
 
 async function holdStick(phone, direction) {
   const [dx, dy] = STICK_OFFSETS[direction];
@@ -269,22 +294,22 @@ async function checkDoubleSnakeFeedback(host, phones) {
 async function checkOrchardFeedback(host, phones) {
   const [caller, partner] = phones;
   const actions = caller.getByRole("group", { name: "Actions", exact: true });
-  const sprint = actions.getByRole("button", { name: "Sprint", exact: true });
-  await sprint.and(caller.locator('[data-action-state="ready"]')).waitFor();
+  const dash = actions.getByRole("button", { name: "Dash", exact: true });
+  await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
   assert.equal(await actions.getByRole("button").count(), 2);
-  const reel = actions.getByRole("button", { name: "Reel apple", exact: true });
-  await reel.press("Enter");
+  const hook = actions.getByRole("button", { name: "Hook", exact: true });
+  await hook.press("Enter");
   await Promise.all([caller, partner].map(async function checkEmptyHookCB(phone) {
-    const button = phone.getByRole("button", { name: "Reel apple", exact: true });
+    const button = phone.getByRole("button", { name: "Hook", exact: true });
     await button.and(phone.locator('[data-action-state="cooldown"]')).waitFor();
     await button.getByText("Missed. Aim together.", { exact: true }).waitFor();
   }));
-  await host.getByRole("status", { name: "Latest event" }).getByText("Team A missed Reel apple", { exact: true }).waitFor();
-  await reel.and(caller.locator('[data-action-state="ready"]')).waitFor();
+  await host.getByRole("status", { name: "Latest event" }).getByText("Team A missed Hook", { exact: true }).waitFor();
+  await hook.and(caller.locator('[data-action-state="ready"]')).waitFor();
 
   const session = await caller.context().newCDPSession(caller);
   const stick = await caller.getByRole("group", { name: "Joystick: idle" }).boundingBox();
-  const button = await sprint.boundingBox();
+  const button = await dash.boundingBox();
   const center = { id: 1, x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 };
   const right = { ...center, x: center.x + STICK_OFFSETS.right[0] };
   const action = { id: 2, x: button.x + button.width / 2, y: button.y + button.height / 2 };
@@ -294,9 +319,9 @@ async function checkOrchardFeedback(host, phones) {
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [right] });
     await waitForRoomSticks(host, ["right", "right", null, null]);
     await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [right, action] });
-    await sprint.locator('[data-feedback="confirmed"]').waitFor();
-    await sprint.and(caller.locator('[data-action-state="spent"]')).waitFor();
-    await partner.getByRole("button", { name: "Sprint", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+    await dash.locator('[data-feedback="confirmed"]').waitFor();
+    await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
+    await partner.getByRole("button", { name: "Dash", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
     await caller.getByRole("group", { name: "Joystick: right" }).waitFor();
   } finally {
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -604,7 +629,7 @@ async function checkInterruptedInput(host, phone, usingButtons = false) {
   const session = await phone.context().newCDPSession(phone);
   const stick = phone.getByRole("group", { name: "Joystick: idle" });
   const right = directionControl(phone, "Right");
-  const actionButton = phone.getByRole("button", { name: usingButtons ? "Hold up" : "Dash", exact: true });
+  const actionButton = phone.getByRole("button", { name: "Dash", exact: true });
   const neutral = [null, null, null, null];
   const latencies = [];
 
@@ -639,8 +664,6 @@ async function checkInterruptedInput(host, phone, usingButtons = false) {
 
   try {
     await holdControllerInputs();
-    // Hold up succeeds with one direction and an idle teammate, unlike Dash, which needs both players to agree.
-    if (usingButtons) await actionButton.and(phone.locator('[data-action-state="spent"]')).waitFor();
     await sendTouch("touchEnd");
     await expectReleased();
 
@@ -1331,6 +1354,14 @@ async function playRoom(browser, baseUrl, options) {
     await waitForWallRespawn(host, "a");
     await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
+    // The winner screen comes first (#639): why Team B won and the rounds won, without a clock.
+    await host.getByText("Rounds won", { exact: true }).waitFor();
+    await host.getByText("Longest snake when time ran out.", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("timer").count(), 0);
+    await expectScore(host, 0, 1);
+    // Five seconds later the race to the trophy takes over, with the same score.
+    await host.getByText("One more win takes the match.", { exact: true }).waitFor({ timeout: 10_000 });
+    assert.equal(await host.getByText("Rounds won", { exact: true }).count(), 0);
     await expectScore(host, 0, 1);
     await phones[1].mouse.up();
   });
@@ -1355,9 +1386,15 @@ async function playRoom(browser, baseUrl, options) {
     await phones[3].waitForFunction(() => window.roomModel.inputReady && window.roomModel.phoneBetweenRounds?.phase === "results");
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
     await captureJoinScreen(phones[3], "ready-phone-wait");
+    // Kim's points are still there after the reload. Ada leaves her modal open until the vote takes over.
+    await openRoundPoints(phones[3], "Your team won.");
+    await captureJoinScreen(phones[3], "round-points");
+    await phones[3].getByRole("button", { name: "Close", exact: true }).tap();
+    await openRoundPoints(phones[0], "Your team lost.");
     const latest = phones[3].getByRole("button", { name: "Ready", exact: true });
     await latest.evaluate(button => { button.click(); button.click(); });
     await Promise.all(phones.map(phone => phone.getByRole("region", { name: "Vote for a game mode" }).waitFor()));
+    assert.equal(await phones[0].getByRole("dialog").count(), 0);
     const nextId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await delay(750);
     assert.deepEqual(await host.evaluate(() => ({
@@ -1719,6 +1756,7 @@ async function signInPhones(browser, baseUrl, hosted, startedAt, ask) {
         await phone.goto(new URL("/play/join", baseUrl).href);
         await phone.bringToFront();
         await ask(`In the browser, sign in with the designated ${player.name} test account using Continue with Google, then press Enter. `);
+        await makeSnakeIfAsked(phone);
         await expectRoomResult(phone, phone.getByRole("heading", { name: "Join a room" }));
       } else {
         await signInEmulator(phone, baseUrl, "/play/join", player.name);

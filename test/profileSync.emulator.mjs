@@ -81,7 +81,7 @@ async function checkProfile() {
 
   await eventually(() => first.model.profileLoadStatus === "loaded" && second.model.profileLoadStatus === "loaded");
   assert.deepEqual({ ...first.model.profile }, {
-    displayName: "Ada", avatar: user.photoUrl, leftHanded: false, vibration: true, steeringStyle: "drag",
+    displayName: "Ada", avatar: user.photoUrl, leftHanded: false, vibration: true, steeringStyle: "drag", snake: null,
   });
   assert.equal((await get(ref(first.db, profilePath))).exists(), false);
 
@@ -96,7 +96,7 @@ async function checkProfile() {
   fresh.model.setDisplayName("Discard this edit");
   await eventually(() => fresh.model.profileLoadStatus === "loaded");
   const expected = { displayName: "Ada Pilot", avatar: user.photoUrl, leftHanded: true, vibration: false };
-  assert.deepEqual({ ...fresh.model.profile }, { ...expected, steeringStyle: "drag" });
+  assert.deepEqual({ ...fresh.model.profile }, { ...expected, steeringStyle: "drag", snake: null });
   assert.deepEqual((await get(ref(first.db, userPath))).val().profile, expected);
   assert.equal(fresh.model.profileSaveStatus, "idle");
 
@@ -161,7 +161,7 @@ async function checkSteeringPreference() {
   await set(ref(first.db, path), legacy);
   first.model.setUser(user);
   await eventually(() => first.model.profileLoadStatus === "loaded");
-  assert.deepEqual({ ...first.model.profile }, { ...legacy, avatar: null, steeringStyle: "drag" });
+  assert.deepEqual({ ...first.model.profile }, { ...legacy, avatar: null, steeringStyle: "drag", snake: null });
 
   first.model.setSteeringStyle("invalid");
   assert.equal(first.model.profile.steeringStyle, "drag");
@@ -195,6 +195,75 @@ async function checkSteeringPreference() {
   reloaded.model.setSteeringStyle("drag");
   await eventually(() => reloaded.model.profileSaveStatus === "saved");
   assert.equal((await get(ref(first.db, path + "/steeringStyle"))).val(), "drag");
+}
+
+// #680: ten won rounds with counts, which is enough for a score.
+function addScoredRounds(model, count = 10, fields = {}) {
+  for (let round = 0; round < count; round += 1) {
+    model.addMatch({
+      id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome: "a",
+      finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0, teammate: "max",
+      counts: { pulls: 0, fixes: 1, scored: 1, teamScores: 1, landed: 3, wasted: 0, crashes: 0, lateScores: 0, turns: 4, followed: 1 },
+      ...fields,
+    });
+  }
+}
+
+// #679: a player's own snake is saved with the profile and copied to their row on the leaderboard.
+async function checkSnake() {
+  const user = { uid: "snake-" + crypto.randomUUID(), name: "Ada" };
+  const path = "users/" + user.uid + "/profile";
+  const rowPath = "leaderboard/" + user.uid;
+  const first = client(user.uid);
+  const stopFirst = connectLeaderboardToModel(first.model, first.db);
+  let stopReloaded;
+  // An old profile without a snake still loads, and this player is returning.
+  await set(ref(first.db, path), { displayName: "Ada", leftHanded: false, vibration: true });
+
+  async function eventuallySaved(expected) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if ((await get(ref(first.db, rowPath + "/snake"))).val() === expected) return;
+      await new Promise(function waitACB(resolve) { setTimeout(resolve, 50); });
+    }
+    throw new Error("Expected the snake " + expected + " on the leaderboard.");
+  }
+
+  try {
+    first.model.setUser(user);
+    await accountLoaded(first.model);
+    assert.equal(first.model.needsSnake, true);
+    assert.equal(first.model.isReturningPlayer, true);
+    addScoredRounds(first.model);
+
+    first.model.pickSnakePart("hat", "crown");
+    first.model.saveSnake("Ada Pilot");
+    assert.equal(first.model.needsSnake, false);
+    await eventually(() => first.model.profileSaveStatus === "saved");
+    const { snake } = first.model.profile;
+    assert.match(snake, /^crown\.yellow\.plain,/);
+    assert.deepEqual((await get(ref(first.db, path))).val(), {
+      displayName: "Ada Pilot", leftHanded: false, vibration: true, snake,
+    });
+    await eventuallySaved(snake);
+
+    // Another device gets the same snake, and doesn't ask for one.
+    const reloaded = client(user.uid);
+    stopReloaded = connectLeaderboardToModel(reloaded.model, reloaded.db);
+    reloaded.model.setUser(user);
+    await accountLoaded(reloaded.model);
+    assert.equal(reloaded.model.profile.snake, snake);
+    assert.equal(reloaded.model.needsSnake, false);
+    await eventually(() => reloaded.model.leaderboard.some(row => row.id === user.uid && row.snake === snake));
+
+    for (const place of [path, rowPath]) {
+      await assert.rejects(set(ref(first.db, place + "/snake"), "x".repeat(121)), /permission.denied/i);
+      await assert.rejects(set(ref(first.db, place + "/snake"), 7), /permission.denied/i);
+      await assert.rejects(set(ref(first.db, place + "/snake"), { hat: "crown" }), /permission.denied/i);
+    }
+  } finally {
+    stopFirst();
+    stopReloaded?.();
+  }
 }
 
 // #30: a finished round is saved once, survives a reload and stays private.
@@ -237,6 +306,14 @@ async function checkMatchHistory() {
   await eventually(() => reloaded.model.matchHistoryStatus === "loaded" && reloaded.model.matchHistory.length === 2);
   assert.equal(first.model.matchHistoryStatus, "loaded");
 
+  // #680: the counts are whole numbers from 0, each with a known name.
+  const counts = { pulls: 1, fixes: 2, scored: 3, teamScores: 4, landed: 2, wasted: 1, crashes: 0, lateScores: 1, turns: 5, followed: 4 };
+  const counted = { ...row, counts, teammate: "max" };
+  for (const wrong of [{ pulls: -1 }, { pulls: 0.5 }, { pulls: null }, { luck: 3 }]) {
+    await assert.rejects(set(ref(first.db, path + "/" + crypto.randomUUID()), { ...counted, counts: { ...counts, ...wrong } }), /permission.denied/i);
+  }
+  await assert.rejects(set(ref(first.db, path + "/" + crypto.randomUUID()), { ...counted, teammate: 7 }), /permission.denied/i);
+
   // The rules refuse a round from the future, so the model says it isn't saved.
   first.model.addMatch({ ...row, id: crypto.randomUUID(), finishedAt: Date.now() + 60_000 });
   await eventually(() => first.model.matchHistoryStatus === "unsaved");
@@ -270,23 +347,51 @@ async function checkLeaderboard() {
     first.model.setUser(firstUser);
     second.model.setUser(secondUser);
     await Promise.all([accountLoaded(first.model), accountLoaded(second.model)]);
-    for (const [model, outcome] of [[first.model, "a"], [first.model, "a"], [second.model, "b"]]) {
-      model.addMatch({
-        id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome,
+    // #680: Bo has more wins, but no score until the tenth round. Then the lower score comes second.
+    addScoredRounds(first.model, 10, { teamCancellations: 2 });
+    addScoredRounds(second.model, 9, { counts: { pulls: 0, fixes: 0, scored: 0, teamScores: 1, landed: 0, wasted: 0, crashes: 2, lateScores: 0, turns: 0, followed: 0 } });
+    for (let round = 0; round < 3; round += 1) {
+      second.model.addMatch({
+        id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome: "a",
         finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0,
       });
     }
     function expectedRows(model) {
       return model.leaderboard.filter(row => row.id === firstUser.uid || row.id === secondUser.uid);
     }
-    await eventually(() => expectedRows(second.model).some(row => row.id === firstUser.uid && row.wins === 2)
-      && expectedRows(second.model).some(row => row.id === secondUser.uid && row.wins === 0));
+    async function savedRow(database, uid, wins) {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const saved = (await get(ref(database, "leaderboard/" + uid))).val();
+        if (saved?.wins === wins) return saved;
+        await new Promise(function waitACB(resolve) { setTimeout(resolve, 50); });
+      }
+      throw new Error("Expected " + wins + " wins on the leaderboard.");
+    }
+    assert.deepEqual(await savedRow(second.db, secondUser.uid, 12), { displayName: "Bo", wins: 12 });
+    await eventually(() => expectedRows(second.model).length === 1);
+    addScoredRounds(second.model, 1, { outcome: "b", counts: { pulls: 0, fixes: 0, scored: 0, teamScores: 1, landed: 0, wasted: 0, crashes: 2, lateScores: 0, turns: 0, followed: 0 } });
+    await eventually(() => expectedRows(second.model).length === 2);
     assert.deepEqual(expectedRows(second.model), [
-      { id: firstUser.uid, displayName: "Ada", wins: 2 },
-      { id: secondUser.uid, displayName: "Bo", wins: 0 },
+      {
+        id: firstUser.uid, displayName: "Ada", snake: null, score: 860,
+        titleNumbers: { fixed: 0.5, landed: 3, crashes: 0, scored: 1, followed: 0.25, late: 0, teammates: 1 },
+      },
+      {
+        id: secondUser.uid, displayName: "Bo", snake: null, score: 375,
+        titleNumbers: { fixed: 0, landed: 0, crashes: 2, scored: 0, followed: 0, late: 0, teammates: 1 },
+      },
     ]);
     const row = ref(second.db, "leaderboard/" + firstUser.uid);
     await assert.rejects(set(row, { displayName: "Bo", wins: 10 }), /permission.denied/i);
+    // The database can only check that the numbers are possible.
+    const ownRow = ref(first.db, "leaderboard/" + firstUser.uid);
+    const saved = (await get(ownRow)).val();
+    for (const score of [-1, 1001, 500.5, "900", null]) {
+      await assert.rejects(set(ownRow, { ...saved, score }), /permission.denied/i);
+    }
+    for (const wrong of [{ fixed: -1 }, { landed: "3" }, { late: null }, { luck: 3 }]) {
+      await assert.rejects(set(ownRow, { ...saved, titleNumbers: { ...saved.titleNumbers, ...wrong } }), /permission.denied/i);
+    }
     await assert.rejects(set(ref(first.db, "leaderboard/" + firstUser.uid + "/email"), "private@example.test"), /permission.denied/i);
 
     first.model.setDisplayName("Ada Pilot");
@@ -339,7 +444,7 @@ async function checkAccountSwitch() {
   const boUid = await signIn(shared, bo);
   await accountLoaded(model);
   assert.deepEqual(shownData(model), {
-    displayName: "Bo", avatar: null, leftHanded: false, vibration: true, steeringStyle: "drag", games: [],
+    displayName: "Bo", avatar: null, leftHanded: false, vibration: true, steeringStyle: "drag", snake: null, games: [],
   });
   assert.equal(await savedData(boUid), null);
   model.setDisplayName("Bo Racer");
@@ -410,10 +515,11 @@ async function checkAccountSwitch() {
 try {
   await checkProfile();
   await checkSteeringPreference();
+  await checkSnake();
   await checkMatchHistory();
   await checkAccountSwitch();
   await checkLeaderboard();
-  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account switches, account isolation, leaderboard and database rules passed.");
+  console.log("Profile loading, concurrent saves, steering preference, own snakes, match history, deletion, account switches, account isolation, leaderboard and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();

@@ -77,6 +77,16 @@
   gap: var(--space-2);
 }
 
+/* The phone's own background, so the white cards show. */
+.gallery-points-cards {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--phone-max-width);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
 .gallery-image-sample {
   width: calc(var(--space-8) * 2);
   aspect-ratio: 1;
@@ -284,4 +294,28 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
 
 .gallery-trivia-lane-box {
   grid-template-rows: calc(var(--tv-score) * 2);
+}
+
+/* The players' own snakes: small pictures in rows, each with its name under it. */
+.gallery-snake-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-8) * 1.5), 1fr));
+  gap: var(--space-4) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.gallery-snake,
+.gallery-snake-face {
+  display: block;
+  width: calc(var(--space-8) + var(--space-5));
+  margin: 0 auto var(--space-2);
+  aspect-ratio: 120 / 146;
+}
+
+.gallery-snake-face {
+  margin-block-start: var(--space-3);
+  aspect-ratio: 1;
 }

@@ -55,6 +55,36 @@ test("a teammate can still confirm on the last eligible tick", function () {
   assert.deepEqual(next.missed, []);
 });
 
+test("each tap says which seat it came from, and whether the ability landed", function () {
+  const first = press("one", "a1");
+  const started = step(startRoundActions("round", fixture), 1, [first]);
+  assert.deepEqual(started.taps, []);
+  // Both teammates tapped, so both landed it.
+  assert.deepEqual(step(started.state, 2, [first, press("two", "a2")]).taps,
+    [{ seatKey: "a1", landed: true }, { seatKey: "a2", landed: true }]);
+  // Nobody helped in time, so only the player who tapped wasted it, and only once.
+  const expired = step(started.state, 1 + CALL_WINDOW_TICKS, [first]);
+  assert.deepEqual(expired.taps, [{ seatKey: "a1", landed: false }]);
+  assert.deepEqual(step(expired.state, 2 + CALL_WINDOW_TICKS, [first]).taps, []);
+  // One tap is enough for this ability, so the teammate gets nothing for it.
+  assert.deepEqual(step(startRoundActions("round", fixture), 1, [press("solo", "b2", fixtureSolo.id)]).taps,
+    [{ seatKey: "b2", landed: true }]);
+});
+
+test("a tap that is refused, or loses its teammate, is not wasted", function () {
+  const solo = press("solo", "a1", fixtureSolo.id);
+  const used = step(startRoundActions("round", fixture), 1, [solo]);
+  assert.deepEqual(step(used.state, 2, [press("cooling down", "a1", fixtureSolo.id)]).taps, []);
+
+  const first = press("one", "a1");
+  const started = step(startRoundActions("round", fixture), 1, [first]);
+  const alone = { presses: [first], seats, round, inputs: [], livePresses: true, connectedSeats: { ...seats, a: ["a1"] } };
+  const waiting = advanceRoundActions(started.state, { ...alone, tick: 2 });
+  assert.deepEqual(advanceRoundActions(waiting.state, { ...alone, tick: 1 + CALL_WINDOW_TICKS }).taps, []);
+  // Also when the teammate leaves on the very tick the time runs out.
+  assert.deepEqual(advanceRoundActions(started.state, { ...alone, tick: 1 + CALL_WINDOW_TICKS }).taps, []);
+});
+
 test("a disconnect or cleared input cannot turn into a miss", function () {
   const first = press("one", "a1");
   const started = step(startRoundActions("round", fixture), 1, [first]);

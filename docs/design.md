@@ -42,10 +42,16 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 - **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV. The lobby uses `max-height: 60rem`, because its spaces and buttons don't shrink and a 1536×864 window overlapped at full spacing.
 
 **Phone (`/play`)**:
-- Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
+- Log in, Join a room, Welcome back, the snake maker and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred. Profile is the one that also has a laptop layout, see below.
 - The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
-- Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the home page.
+- Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the player's face on the home page and the join screen.
 - **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the logo, the grid and the panel.
+- **Snake maker** (`snakeMakerView.jsx`, #679): every player makes a snake before the profile or the join form opens for the first time, and can change it from the profile. A player who is already in a room isn't asked. The snake stands on a piece of board at the top, with **Shuffle** beside it, then the name, five tabs (Hat, Eyes, Mouth, Skin, Extra) and the choices, colours and patterns of the open tab. It opens with a finished random snake, so one tap is enough. The choices are two rows that swipe sideways, or one row on a phone under 46rem high, and there the button always stays on screen. Colours or patterns that change nothing are disabled. A tab where no part can have a pattern has bigger pictures instead of that row, so nothing moves between tabs. A player with a saved profile or game sees **Welcome back** (`welcomeBackView.jsx`) first.
+- **Profile** (`profileView.jsx`, #679): the page is `--color-board` with the grid, and text straight on it covers the lines behind it. The ten players with the highest average points per round (#680) are the rows of one long snake in `--color-board-dot`, joined at alternating ends. Number one has the head, your own row is ink, and outside the top ten your row follows after the tail. The top three also show their title, and rows two and three are taller for it. An ink panel then says your place and how far it is to the next player, or how many of the 10 rounds for a score you have played, before your games, the controller settings and Sign out. While it loads, or with nobody on it, the snake is `--color-sunken`.
+- **Points for a round** (#680): under Your games, each round has a small chart with four bars and the points. The whole row is the button for the modal with the reasons. Rounds from before the points have neither. Right after a round, the phone shows the same chart in a white card with "You got 778 points" and **See why**, above **Ready**, or above the choices when the match is over. The modal belongs to that card, so it closes by itself when the next vote or round starts.
+- **How the score works** (`scoreHelp.jsx`, #680): opens from the text under the heading on the profile, and from the modal for a round. It has your average, what each part gives, and the seven titles with the face of the player who has each one. The ink row is your own title, or the one you are closest to.
+- **Profile on a laptop** (from 64rem wide): two columns, at most 1152px together. The snake is on the left, and the panel, games, settings and Sign out are on the right in a 400px column. The top row and the heading go across both.
+- **Join a room** ends with one ink card at the bottom of the screen that leads to the profile. The player's snake looks over its edge. It never waits for the leaderboard: until your place is known, it only shows the snake and the link.
 
 Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. The TV views don't need a phone layout, and the controller doesn't need a desktop layout.
 
@@ -85,6 +91,7 @@ Load the fonts and icons once, in `index.html`:
 | `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Open seats: the empty half of a lobby team snake (`TeamSnake`) |
 | `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
 | `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
+| `--color-pink` / `--color-yellow` / `--color-purple` | `#F48FB1` / `#F5B800` / `#7A3FB0` | A player's own snake only: hat, eyes, mouth, skin and extra (#679) |
 
 **Contrast** (WCAG AA: 4.5:1 for text, 3:1 for large text and UI parts), checked for every pair we use:
 
@@ -103,6 +110,7 @@ Load the fonts and icons once, in `index.html`:
 
 Rules:
 - **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
+- **A player's own snake** can be red (`--color-error`), pink, yellow, green (`--color-success`), purple, brown (`--color-warning`), ink or white. Orange and blue mean teams only, so they are never a choice. On a snake they never mean a status, and pink, yellow and purple are never text. Almost every part has an ink outline, so it shows on any body.
 - **Never use team colour alone.** A team is always named too ("Team A", a letter or the player names), so colour-blind players can follow. Orange and blue is the safest pair for the common types of colour blindness.
 
 ## Spacing, shape and depth
@@ -112,6 +120,7 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
+- **Lines:** `--hairline` (1px) for a grid, `--border` (2px) for the edge of a control and `--border-strong` (3px) for the option that is chosen.
 - **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635, `.trivia-title`, #634, `.summary-title`, #640, and `.between-title`, #633). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
@@ -152,8 +161,8 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Round won or tied | The winning team's chip grows into a banner with the team name | `win` (or `tie`) jingle | Long buzz for the winners |
 | Vote decided, next mode shown (#622) | The whole TV changes to the chosen mode, with its name as the heading (see [Between modes](#between-modes)) | `nextMode` (#676): marimba D5, A5 and D6, with a soft chord under the last note. It starts with the mode's name and plays once per round, only on the TV. It sounds finished, because `go` comes 15 seconds later | None: each phone already shows the winning mode under the vote |
 | Player joins or leaves the lobby | The seat fills with a pop, or empties | `join` or `leave` | Short buzz on the phone that joined |
-| A mode action goes through (Dash, Sprint, Edge hook…) | A short effect tied to the team's snake, objective or seat (#272), drawn under the apples and snakes. Each action has its own shape (see [Mode action effects](#mode-action-effects)), and the TV's event pill names the action and the team | The action's own cue, named by its action ID (see [Mode action sounds](#mode-action-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
-| A valid mode action runs out of time | A short team-coloured effect at the snake or intended target. The event pill names the attempt and team. See [Mode action misses](#mode-action-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
+| An ability goes through (Dash, Hook, Reach) | A short effect on the team's snake (#656). Each ability has its own picture (see [Ability effects](#ability-effects)), and the TV's event pill names the ability and the team | The ability's own cue, named by its ID (see [Ability sounds](#ability-sounds)), a fourth higher for Team B | Short buzz (Controller rule 3) |
+| A valid ability runs out of time | The ability's miss picture at the snake. The event pill names the attempt and team, and a badge on the snake's back shows the 1.2 second rest. See [Ability misses](#ability-misses). | One quiet falling wooden cue, a fourth higher for Team B | Both teammates get a short buzz, a reason and the same retry meter |
 | A press is refused or cannot be sent | No board effect | None | Keep the local feedback from Controller rule 5 |
 
 A short buzz is `--press-vibration-ms`. A long buzz is three times that.
@@ -176,81 +185,53 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 | Beat | Phase | On the TV | Motion |
 |---|---|---|---|
 | 1. Finish | `playing` ends | "Team A wins the round!" (or "Round tied.") over the frozen board | Win or tie banner (Round won or tied above) |
-| 2. Score update, in a match | `results`, `voting`, `resolving` | The snake race to the trophy (`betweenRoundsView.jsx`, #633): who won the round, one sentence on how close the match is, each team's snake one step closer per win, the wins and who has pressed Ready. The vote opens once all four phones are ready, so there is no timer and no button except **Try again** after an error. A missing player or a lost connection replaces the ready count | The round winner's snake slides one step forward and its score pops, once. A draw moves nothing. With reduced motion both are in place at once |
+| 2. Round winner, in a match | `results`, the first five seconds | The round winner screen (`roundWinnerView.jsx`, #635, #639): "Team A wins round 1", the reason, both snakes side by side and the rounds won. No clock, ring or "Voting opens in" text, and no ready count: the heading and the reason get its space. A missing player, a lost connection or **Try again** after an error still show. If all four phones are ready sooner, the vote opens at once | Nothing pops here. The score pops on the race |
+| 2. Score update, in a match | `results`, `voting`, `resolving`, after the winner screen | The snake race to the trophy (`betweenRoundsView.jsx`, #633): who won the round, one sentence on how close the match is, each team's snake one step closer per win, the wins and who has pressed Ready. The vote opens once all four phones are ready, so there is no timer and no button except **Try again** after an error. A missing player or a lost connection replaces the ready count | The round winner's snake slides one step forward and its score pops, once. A draw moves nothing. With reduced motion both are in place at once |
 | 2. Match end | `results`, when the round has `matchComplete` | Both team snakes, the winner bigger and with a trophy, and a card with "Team A wins!", the score and the phones' vote on Rematch or New teams (`matchSummaryView.jsx`, #640). The first vote starts a 15 second ring. The winning choice starts by itself | The winner's snake, each new name and each new check pop once. Nothing pops with reduced motion |
-| 2. Round winner, in keyboard play | No room phase: `/demo` has a result | "Team A wins round 3" with the reason under it, both snakes side by side at the lengths they were compared by, the rounds won, and a ring with the seconds to the next round (`roundWinnerView.jsx`, #635). A room saved before best-of matches shows it too, and says what it waits for or why the vote didn't open | Only the winner's number pops once, and the ring empties. With reduced motion the number doesn't pop |
+| 2. Round winner, in keyboard play | No room phase: `/demo` has a result | "Team A wins round 3" with the reason under it, both snakes side by side at the lengths they were compared by, the rounds won, and a ring with the seconds to the next round (`roundWinnerView.jsx`, #635) | Only the winner's number pops once, and the ring empties. With reduced motion the number doesn't pop |
 | 3. Vote result | `modeIntro`, also in a rematch | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview, one card per action and the sound button at the end of the top row (`tvBallotView.jsx`, #622). `nextMode` plays as it shows (#676) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
 | 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" in the middle of the next mode's empty board and rules card | Each number enters once (Round starts above) |
 
-On the round winner screen, length means the number that decided the round: tiles, apples, checkpoints or seconds held. After a crash the words say who hit what, and the crashed snake's eyes are crossed out. Nobody has to press anything. The next round starts by itself after ten seconds, and a button shows only when something went wrong (**Try again**).
+On the round winner screen, length means the number that decided the round: tiles, apples, checkpoints or seconds held. After a crash the words say who hit what, and the crashed snake's eyes are crossed out. In keyboard play nobody has to press anything: the next round starts by itself after ten seconds. In a match the winner screen gives way to the race after five seconds, and only the last **Ready** opens the vote, on either screen. When the race appears, focus moves to its heading, so a screen reader hears the winner and the reason first, then the race. A button shows only when something went wrong (**Try again**). The round that wins the match goes straight to the match summary.
 
 The next mode's name is the heading of the Next mode screen, and screen readers also hear it as the board's heading. Phone input opens only when the phase becomes `playing`. With reduced motion every beat shows the same words in the same order, without the motion.
 
-### Mode action effects
+### Ability effects
 
-Each confirmed action draws one short mark in the acting team's colour, in `--duration-effect`, on the floor under the apples, objectives and snakes (#272). The shape alone tells the actions apart, and the event pill names the action and the team, so a muted TV with reduced motion still says what happened. With reduced motion these short marks are skipped and the board change shows the result. Lasting gameplay markers still show.
+Every mode has two abilities (#656): **Dash** first, then **Hook** in the apple modes or **Reach** in Checkpoint Chase. Each hit plays for 420 ms on the acting team's snake, and the TV's event pill names the ability and the team, so a muted TV still says what happened. While it plays, that team's steering initials hide. With reduced motion each effect is one still picture held for one tick (400 ms).
 
-| Mode | Action | On the TV board |
+| Ability | Icon | On the TV board |
 |---|---|---|
-| Double Snake | Dash | Two streaks trail back along both sides of the body |
-| Double Snake | Shed | The released tail piece drifts away, leaving a gap |
-| Double Snake | Hold up | A stop bracket pops up in front of the head |
-| Orchard Sprint | Sprint | Two wide chevrons on the ground under the two cells the snake ran |
-| Orchard Sprint | Reel apple | The apple slides along the lane to the cell in front of the head, over a pull line from where it was with an arrow towards the head |
-| Orchard Sprint | Action crate | The crate cell's ring and the Lucky Box notice with the action's name (Lucky Box opened above) |
-| Wraparound | Edge hook | Matching corner marks on the exit edge and the landing edge, both turning the hook's way |
-| Wraparound | Slipstream | Two streaks from the landing edge into the extra cell |
-| Checkpoint Chase | Tag from here | A square stamp lands on the claimed checkpoint |
-| Checkpoint Chase | Corner cut | A right-angle trace runs into the checkpoint and out towards the exit, ending in an arrow |
-| Hot Apple | Steady grip | Two brackets close in on both sides of the carrier's head. The team's hold total under the scoreboard jumps |
-| Hot Apple | Rattle | A jagged ring shivers round the carrier's head |
-| Closing Walls | Tuck tail | A folded chevron just past the tail end, in the cells the tuck freed, pointing back into the body |
-| Closing Walls | Hold wall | A notch on the nearest warned edge and a "+1" label beside it, for the extra tick |
-| Switcheroo | Steady stick | A straight arrow ahead of the head |
-| Switcheroo | Pass the flip | Two crossing arrows above the head, with both seats labelled (A1 and A2) |
+| Dash | `rocket_launch` | Rocket tail: a rocket clips onto the tail, fires once and leaves white puffs where the snake took off |
+| Hook | `phishing` | Fishing line: a hook on a wavy line flies out, catches the apple two to five tiles ahead and reels it to the tile in front of the head |
+| Reach | `front_hand` | Glove: an arm with a white cartoon glove pops out sideways, grabs the next flag beside the head and pulls it in, with the flag's label (A2) in the glove |
+| Both teams hook one apple | `phishing` | Clash: both hooks fly out, tug the apple sideways and let go. The apple stays and neither team loses its charge |
+| Action crate (Orchard Sprint) | — | The crate cell's ring and the Lucky Box notice with the ability's name (Lucky Box opened above) |
 
-Both teams can act on the same tick: each mark sits at its own team's snake or objective. Hot Apple's two marks both ring the carrier's head, so Rattle's ring is drawn wider, outside Steady grip's brackets. Labels on the board (the "+1" and seat names) are ink, so they read for both teams.
+Both teams can act on the same tick: each effect sits at its own team's snake.
 
-An action whose result lasts past its tick also gets a word or two in the line under that team's side of the TV scoreboard. "Flip passed" stays until the flip it moved lands.
+### Ability misses
 
-### Mode action misses
+A valid attempt that uses its full confirmation window keeps its charge and rests for 1.2 seconds (three ticks). A hit has no rest. The phones show the reason: "Missed. Aim together.", "Missed. Out of reach.", "Missed. Path blocked." or "Missed. No flag beside you."
 
-Keep the attempt visible for at most `--duration-effect`. Draw under the apples and snakes. The TV's event pill and phone text show the result with reduced motion. A valid attempt that uses its full confirmation window keeps its charge and starts a short cooldown on that team's action slot. If both teams try to pull the same apple, show a clash and keep both charges.
-
-| Mode | Miss effect |
+| Ability | Miss effect |
 | --- | --- |
-| Double Snake | Dash gives a puff at the head. Shed outlines the last segment. Hold up leaves short brake marks. |
-| Orchard Sprint | Sprint shows short streaks that fade. Reel apple sends an empty hook out and back along the attempted lane, up to five cells or the first obstacle. Without shared aim, it drops at the head. |
-| Wraparound | Edge hook uncurls. Slipstream shows a trail that breaks at the edge. |
-| Closing Walls | Tuck tail outlines the last segment. Hold wall shows a brace that folds away. |
-| Switcheroo | Steady stick shows an unsteady arrow. Pass the flip sends a swap arrow that turns back. |
-| Checkpoint Chase | Tag from here draws a dashed line that falls short. Corner cut shows a bend that straightens. |
-| Hot Apple | Steady grip shows a grip opening. Rattle shows a short wave that fades before it reaches the carrier. |
+| Dash | The rocket coughs once, sags and drops a black puff |
+| Hook | The hook flies out to five tiles or the first thing in the way, swings round empty and comes back on a slack line |
+| Reach | The glove shoots out and makes a fist round nothing |
 
-### Mode action sounds
+**Cooldown: Back badge.** While a missed ability rests, a white badge with its icon and a filling ring rides on the snake's back. Two resting abilities show two badges, the first one nearer the tail. When the ability is ready again the badge pops once and is gone. With reduced motion the ring fills once per tick and nothing pops.
 
-The model adds an action event only when the host confirms the action, with the action ID as its `kind`: `{ id, kind: "orchard-sprint", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The action ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Each cue has its own rhythm or attack, and every one can be played for both teams on `/components` (Sound tests, Mode actions).
+### Ability sounds
 
-| Mode | Action (ID) | TV sound |
-|---|---|---|
-| Double Snake | Dash (`dash`) | A quick flick of air sweeping up |
-| Double Snake | Shed (`shed`) | Two dry snips |
-| Double Snake | Hold up (`hold`) | One muted wooden block with a soft kick |
-| Orchard Sprint | Sprint (`orchard-sprint`) | Two quick wooden footfalls |
-| Orchard Sprint | Reel apple (`orchard-reel`) | A pluck that drops, then pulls back up |
-| Orchard Sprint | Quick turn (`orchard-quick-turn`) | A short left-right pair of plucks |
-| Orchard Sprint | Action crate refill (`orchard-crate-refill`) | A latch and one quiet chime |
-| Orchard Sprint | Action crate replacement (`orchard-crate-replace`) | The refill with a second, higher note |
-| Wraparound | Edge hook (`wrap-edge-hook`) | A call, a tiny swoosh and a higher reply |
-| Wraparound | Slipstream (`wrap-slipstream`) | A soft whoosh ending on a sharp pluck |
-| Checkpoint Chase | Tag from here (`checkpoint-tag`) | One stamp with a ringing tail |
-| Checkpoint Chase | Corner cut (`checkpoint-corner-cut`) | Two staggered knocks at different pitches |
-| Hot Apple | Steady grip (`hot-apple-steady-grip`) | Two close plucks that settle |
-| Hot Apple | Rattle (`hot-apple-rattle`) | Three fast wooden taps |
-| Closing Walls | Tuck tail (`walls-tuck-tail`) | A soft snip and a tap |
-| Closing Walls | Hold wall (`walls-hold-wall`) | A block hit with a short held pluck |
-| Switcheroo | Steady stick (`switch-steady-stick`) | A small wobble that settles on one clear note |
-| Switcheroo | Pass the flip (`switch-pass-flip`) | Two plucks sliding up and down past each other |
+The model adds an ability event only when the host confirms it, with the ability ID as its `kind`: `{ id, kind: "hook", team, x, y }`. A pending, expired, stale or refused press adds no event, so the TV stays quiet. The ID is also the sound's name in `src/sound/actionEffects.js`, so `SoundCues` needs no lookup table. Every cue can be played for both teams on `/components` (Sound tests, Mode actions).
+
+| Ability (ID) | TV sound |
+|---|---|
+| Dash (`dash`) | A quick flick of air sweeping up |
+| Hook (`hook`) | A pluck that drops, then pulls back up |
+| Reach (`reach`) | One stamp with a ringing tail |
+| Action crate refill (`orchard-crate-refill`) | A latch and one quiet chime |
 
 ## Sound
 
@@ -354,6 +335,12 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `StatusMessage` | `kind` (`loading`, `waiting`, `searching`, `empty`, `success`, `error`), the sentence as children, `onRetry`, `retryLabel` | Every loading, empty and error state |
 | `NotificationView` | None to pass: it is mounted once, in `reactRoot.jsx`. Call `model.showNotification(text)` | Confirming a one-off action, see Notifications above. Try **Show notification** on `/components` |
 | `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
+| `SnakePortrait` | `snake` (from `snakeFromText`, which gives the plain one for a player without a snake), `shape` (`"full"`, `"head"`, or `"face"` for a round picture), `body` (a colour, default `--color-board-dot`), `viewBox`, `label`. Only `"full"` shows what sits around the neck. Its width follows the parent | A player's own snake (#679). See every part on `/components` |
+| `FaceButton` | `name`, `snake`, `label` (the full name and what it does), and `to` with optional `state` for a link or `onClick` for a button, `icon`, `disabled`. A long name ends with "…" | The way into the profile and the snake maker (#679) |
+| `SnakeLeaderboard` | `rows` (`[{ id, displayName, snake, score, title }]`), `ownId`. `PaleSnake` shows the empty one and `SnakeFollower` your row after the tail | Profile (#679, #680) |
+| `ScoreDialog` | `titleId` (the id of its heading), `onClose`, the content as children. It is open while it is rendered: from the bottom on a phone, in the middle on a laptop and a phone held sideways. The cross, Escape and a tap outside close it, and focus goes back to where it was | The modals about points (#680) |
+| `PointsList` | `points` (`{ reading, winning, scoring, abilities }`, or nothing to only say how it works), `parts` (`[{ id, most }]`), `reasons` (one sentence per part). `PointsChart` shows the same points as four small bars | The round modal, How the score works and Your games (#680) |
+| `RoundPointsCard` | `game` (a round with `points` and `counts`), `score` (from `scoreProps.js`) | The phone after a round (#680) |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
 | `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Join (#25), the keyboard demo. The TV lobby uses `TeamSnake` since #632 |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |
@@ -391,7 +378,7 @@ Players watch the TV, not their phone. In remote-control party games, on-screen 
 3. **Buzz where the phone allows it.** Call `navigator.vibrate()` with `--press-vibration-ms` (20) on each press. It works in Chrome on Android, but **Safari on iPhone has no web vibration at all**. A known workaround toggles a hidden `<input type="checkbox" switch>` to trigger the iPhone's haptic engine, but it is undocumented, only works on some iOS versions and may stop working, so we treat it as a bonus, never something we depend on.
 4. **Confirm from the TV.** When the TV has handled the action, the phone flashes a ring around the button, and the TV plays the action's sound. This is the "it counted" signal on iPhones that can't vibrate.
 5. **Show cooldowns.** If an action can't be used again yet, the button shows a ring that fills up and is dimmed until it's ready. A press during cooldown gives a short "no" buzz and a shake, not silence. The words under the action say how to use it, or why it can't be used right now, never only "unavailable" (#537).
-6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into zones, one per action, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label. Double Snake uses Dash `bolt`, Shed `content_cut` and Hold up `front_hand`.
+6. **Big zones, not small buttons.** The visible buttons are at least `--controller-button` (72px) with `--controller-gap` (16px) between them. The **whole right half** of the screen is split into zones, one per action, so a slightly missed press still counts. Each button has its Material Symbols icon and a short label. Every mode has two: Dash `rocket_launch`, then Hook `phishing`, or Reach `front_hand` in Checkpoint Chase.
 7. **Stick: drag anywhere on the left half.** Where the thumb lands becomes the centre, and a ring appears there. The drag direction is the input. A dead zone (`--stick-dead-zone`, 12% of the ring) in the middle means "idle", which lets the teammate steer. Releasing the thumb sends idle at once.
 8. **Stick and buttons at the same time.** Track each finger by its `pointerId` and use `setPointerCapture`, so a thumb sliding off a zone keeps steering, and a `pointercancel` resets the stick to idle.
 9. **Stop the browser from interfering:** `touch-action: none` (no scrolling, zoom or tap delay), `user-select: none`, `-webkit-touch-callout: none`, and block the long-press menu (`contextmenu`).

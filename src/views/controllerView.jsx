@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Countdown } from "./countdown.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { RoundPointsCard } from "./roundPointsCard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { VoteOptions } from "./voteOptions.jsx";
@@ -11,9 +12,8 @@ import { ControllerSeatSnake } from "./controllerSeatSnake.jsx";
 import "./controllerView.css";
 
 const previewButtons = [
-  { id: "dash", label: "Dash", icon: "bolt" },
-  { id: "shed", label: "Shed", icon: "content_cut" },
-  { id: "hold", label: "Hold up", icon: "front_hand" },
+  { id: "dash", label: "Dash", icon: "rocket_launch" },
+  { id: "hook", label: "Hook", icon: "phishing" },
 ];
 const directions = [
   { id: "up", label: "Up" },
@@ -26,24 +26,11 @@ const denialText = {
 };
 const missHint = {
   "aim-together": "Aim together.",
-  "tap-together": "Tap together.",
   "path-blocked": "Path blocked.",
   "out-of-reach": "Out of reach.",
-  "too-early": "Too early. Wait for the wall warning.",
-  "tail-too-short": "Your tail is too short.",
+  "no-flag": "No flag beside you.",
   frozen: "Wait until the snake moves again.",
   clash: "Both teams pulled the same apple.",
-};
-const conditionHint = {
-  "wrap-edge-hook": "Turn sideways at the edge.",
-  "wrap-slipstream": "Push together across the edge.",
-  "walls-tuck-tail": "Aim inward during the wall warning.",
-  "switch-steady-stick": "Tap while steering is flipped.",
-  "switch-pass-flip": "Both tap during the flip warning.",
-  "checkpoint-tag": "Aim from one cell away.",
-  "checkpoint-corner-cut": "Turn as you enter the checkpoint.",
-  "hot-apple-steady-grip": "You need to carry the apple.",
-  "hot-apple-rattle": "Finish beside the other carrier.",
 };
 const emptyFeedback = { confirmations: [], denial: null };
 const teams = ["a", "b"];
@@ -56,12 +43,12 @@ const seatRecovery = {
 };
 
 // What the player needs to know under an action's name: how to use it, or why it can't be used yet.
-function actionStatus({ id, state, call, missReason }, denial) {
-  if (state === "cooldown" && missReason) return "Missed. " + (missHint[missReason] ?? conditionHint[id] ?? call);
+function actionStatus({ state, call, missReason }, denial) {
+  if (state === "cooldown" && missReason) return "Missed. " + (missHint[missReason] ?? call);
   if (state === "spent" || state === "cooldown") return denialText[state];
   if (state === "pending") return "Waiting… " + call;
   if (denial?.reason === "unsent") return "Not sent. Try again.";
-  if (denial?.reason === "missed") return "Missed. " + (missHint[denial.hint] ?? conditionHint[id] ?? call);
+  if (denial?.reason === "missed") return "Missed. " + (missHint[denial.hint] ?? call);
   return call;
 }
 
@@ -159,7 +146,7 @@ function ControllerBallot({ ballot, round, voterId, team, reconnecting, onVote }
 
 // "Play again?" after a match (#308, #640): the same option cards as the mode vote. The chosen card takes the team colour
 // with a "You" avatar, and the others' avatars show who picked what. Tapping another card changes the choice.
-function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, onChoose }) {
+function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, pointsCard, onChoose }) {
   let status = hostStatus;
   if (rematch.savedChoice) status = "You picked " + rematch.savedChoice + ". " + hostStatus;
   if (rematch.pending) status = "Saving your choice…";
@@ -170,6 +157,8 @@ function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, o
       <h1 id="controller-rematch-title">Play again?</h1>
       <StatusMessage kind="waiting">{status}</StatusMessage>
       {rematch.error && <StatusMessage kind="error">{rematch.error}</StatusMessage>}
+      {/* Above the choices, or the points for the last round would be off the screen. */}
+      {pointsCard}
       <VoteOptions choices={rematch.options} waiting={rematch.waiting} waitingTitle="Still deciding"
         savedMode={rematch.savedChoice} canVote={rematch.canChoose && !reconnecting} onVote={onChoose}
         voterId={voterId} team={team} />
@@ -249,7 +238,7 @@ function ControllerSeats({ team, openSeats, roster, seatingOpen, matchFormat, bu
   );
 }
 
-function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }) {
+function ControllerRoundBreak({ round, countdown, reconnecting, error, pointsCard, onReady }) {
   const title = round.ready ? "Ready" : "Waiting for the next round";
   let detail = "Watch the TV for the scoreboard.";
   if (reconnecting) detail = "Reconnecting to the TV…";
@@ -267,6 +256,7 @@ function ControllerRoundBreak({ round, countdown, reconnecting, error, onReady }
         {round.mode && <p className="controller-round-mode">Next mode <strong>{round.mode}</strong></p>}
         <p>{detail}</p>
       </div>
+      {pointsCard}
       {round.phase === "countdown" && countdown && (
         <p className="controller-round-count numbers">Starts in <strong>{countdown}</strong></p>
       )}
@@ -334,7 +324,7 @@ export function ControllerView({
   live, seatingOpen, openSeats, roster, matchFormat, practicing, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
   rematchStatus, rematch, onChooseRematch,
-  ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady,
+  ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady, endedRound, score,
   leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
   const screen = useRef(null);
@@ -644,10 +634,13 @@ export function ControllerView({
     );
   }
 
+  // A round from an older TV has no counts, and then there are no points to show.
+  const pointsCard = endedRound?.points && <RoundPointsCard key={endedRound.id} game={endedRound} score={score} />;
+
   if (live && team && rematch && !practicing) {
     return roomController(
       <ControllerRematch rematch={rematch} team={team} voterId={voterId} hostStatus={rematchStatus}
-        reconnecting={reconnecting || hostAway} onChoose={onChooseRematch} />,
+        reconnecting={reconnecting || hostAway} pointsCard={pointsCard} onChoose={onChooseRematch} />,
     );
   }
 
@@ -674,7 +667,7 @@ export function ControllerView({
   if (betweenRounds) {
     return roomController(
       <ControllerRoundBreak round={betweenRounds} countdown={countdown}
-        reconnecting={reconnecting || hostAway} error={error} onReady={onReady} />,
+        reconnecting={reconnecting || hostAway} error={error} pointsCard={pointsCard} onReady={onReady} />,
     );
   }
 

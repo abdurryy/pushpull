@@ -2,9 +2,13 @@
 import { observer } from "mobx-react-lite";
 import { controllerModel } from "../model/ControllerModel.js";
 import { ControllerView } from "../views/controllerView.jsx";
+import { scoreProps } from "./scoreProps.js";
 
 export const ControllerPresenter = observer(function ControllerPresenter({ app, room, controller = controllerModel }) {
   const hasTeam = room?.role === "player" && (room.side === "a" || room.side === "b");
+  // The round that just ended is already in the player's own games, so its points come from there (#680).
+  const endedRoundId = hasTeam && room.liveMatch?.phase === "results" ? room.liveMatch.activeRoundId : null;
+  const endedRound = app.recentMatches.find(function hasEndedCB({ id }) { return id === endedRoundId; });
   return (
     <ControllerView
       direction={controller.stick}
@@ -51,6 +55,8 @@ export const ControllerPresenter = observer(function ControllerPresenter({ app, 
       inputRoundId={hasTeam ? room.steeringRoundId : null}
       betweenRounds={hasTeam ? room.phoneBetweenRounds : null}
       onReady={hasTeam ? room.setReady : undefined}
+      endedRound={endedRound}
+      score={scoreProps(app)}
       playingMode={hasTeam && room.liveMatch?.phase === "playing" ? room.winningModeLabel : null}
       onStick={controller.setStick}
       onHoldDirection={controller.holdDirection}
