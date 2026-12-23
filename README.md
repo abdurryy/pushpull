@@ -376,7 +376,7 @@ _What works in the released app._
 
 **Release checks**
 - The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for the released modes.
-- The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. [#108](https://github.com/abdurryy/pushpull/issues/108) tracks follow-up checks.
+- The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. The [follow-up](docs/user-testing/2026-12-21-playtest-follow-up.md) lists what we changed because of it.
 - The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 
 ## Third-party components
