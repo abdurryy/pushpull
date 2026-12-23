@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { ControllerActions } from "./controllerActions.jsx";
 import { ControllerHead } from "./controllerHead.jsx";
 import { ControllerMessage } from "./controllerMessage.jsx";
-import { Countdown } from "./countdown.jsx";
 import { CountdownRing } from "./countdownRing.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -14,10 +13,11 @@ import { ControllerSeatSnake } from "./controllerSeatSnake.jsx";
 import "./controllerView.css";
 
 const previewButtons = [
-  { id: "dash", label: "Dash", icon: "rocket_launch" },
-  { id: "hook", label: "Hook", icon: "phishing" },
+  { id: "dash", label: "Dash", icon: "rocket_launch", call: "Move one extra tile" },
+  { id: "hook", label: "Hook", icon: "phishing", call: "Pull an apple toward you" },
 ];
 const emptyFeedback = { confirmations: [], denial: null };
+const FEEDBACK_MS = 1_000;
 const teams = ["a", "b"];
 const rematchIcons = { rematch: "replay", shuffle: "shuffle" };
 // What the phone says when a saved seat can't be used. "retry" has its own button, so it isn't here.
@@ -314,8 +314,8 @@ function releaseCaptures(pointers) {
 function switcherooStatus(cue) {
   if (!cue) return null;
   const { activeSeat, warningSeat, seat } = cue;
-  const active = activeSeat == null ? "" : activeSeat === seat ? "All your directions are reversed." : "All your teammate’s directions are reversed.";
-  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "Your directions reverse next." : "Your teammate’s directions reverse next.";
+  const active = activeSeat == null ? "" : activeSeat === seat ? "Your steering is reversed." : "Your teammate's steering is reversed.";
+  const upcoming = warningSeat == null ? "" : warningSeat === seat ? "You're next." : "Your teammate is next.";
   return [active, upcoming].filter(Boolean).join(" ");
 }
 
@@ -417,6 +417,12 @@ export function ControllerView({
     if (vibration) vibrateAction(Boolean(denial && !denial.hint));
   }, [actionFeedback, actionDenial, active, inputPaused, waitingForNextMatch, vibration]);
 
+  useEffect(function hideFeedbackLaterACB() {
+    if (shownFeedback === emptyFeedback) return;
+    const timer = setTimeout(function hideFeedbackACB() { setShownFeedback(emptyFeedback); }, FEEDBACK_MS);
+    return function cancelACB() { clearTimeout(timer); };
+  }, [shownFeedback]);
+
   async function enterACB() {
     if (isInstalled()) {
       setMode("active");
@@ -459,9 +465,9 @@ export function ControllerView({
     const dx = event.clientX - pointer.startX;
     const dy = event.clientY - pointer.startY;
     const distance = Math.hypot(dx, dy);
-    const thumbTravel = pointer.radius / 2;
-    const ratio = distance > thumbTravel ? thumbTravel / distance : 1;
-    setStick({ ...pointer.point, dx: dx * ratio, dy: dy * ratio });
+    // The drawn thumb follows the finger until it is one radius away. dx and dy are shares of that, from -1 to 1.
+    const reach = Math.max(distance, pointer.radius);
+    setStick({ ...pointer.point, dx: dx / reach, dy: dy / reach });
     if (distance <= pointer.deadZone) {
       onStick("idle");
     } else if (Math.abs(dx) >= Math.abs(dy)) {
@@ -562,6 +568,8 @@ export function ControllerView({
   }
 
   function pressActionACB(name) {
+    // A new press starts over. The old answer would otherwise look like the answer to this one.
+    setShownFeedback(emptyFeedback);
     if (!inputPaused && !waitingForNextMatch && onAction(name, true) && vibration) vibrateAction();
   }
 
@@ -572,20 +580,26 @@ export function ControllerView({
     setMode("active");
   }
 
-  function roomController(content, headerStatus) {
+  const fullscreenButton = team && mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
+    <button className="button button-text controller-fullscreen" type="button" onClick={enterACB}>Fullscreen</button>
+  );
+  const leaveButton = (
+    <button className="button button-text" type="button" disabled={reconnecting || leaving || Boolean(changingSide)}
+      onClick={onLeave}>Leave room</button>
+  );
+
+  // The room bar is hidden on a sideways phone while playing, and its two buttons sit above the actions instead.
+  function roomController(content, playing) {
     return (
-      <main ref={screen} className="controller controller-live" data-team={team} aria-label="Push/Pull room controller">
+      <main ref={screen} className="controller controller-live" data-team={team} data-playing={playing}
+        aria-label="Push/Pull room controller">
         <header className="controller-room-bar">
           <div className="controller-room-identity">
             {team && <TeamChip team={team} />}
             <span className="numbers">Room {roomCode}</span>
           </div>
-          {headerStatus}
-          {team && mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
-            <button className="button button-text controller-fullscreen" type="button" onClick={enterACB}>Fullscreen</button>
-          )}
-          <button className="button button-text" type="button" disabled={reconnecting || leaving || Boolean(changingSide)}
-            onClick={onLeave}>Leave room</button>
+          {fullscreenButton}
+          {leaveButton}
         </header>
         <div className="controller-room-body">{content}</div>
       </main>
@@ -657,8 +671,8 @@ export function ControllerView({
       text: "The host resumes it on the TV. Keep your phone sideways." });
   }
 
+  const home = <Link className="button button-text" to="/">Back to home</Link>;
   if (!active) {
-    const home = <Link className="button button-text" to="/">Back to home</Link>;
     return (
       <main ref={screen} className="controller" aria-label="Push/Pull controller preview">
         {mode === "fallback" ? (
@@ -674,10 +688,10 @@ export function ControllerView({
     );
   }
 
-  const roomStatus = error || voteStatus || switcherooStatus(switcherooCue)
-    || (roundResumed ? "Ready to steer." : playingMode) || (practicing ? "Practice steering" : null);
-  const statusRole = error ? "alert" : "status";
   const go = countdown === "Go!";
+  const headMessage = error || (go ? countdown : switcherooStatus(switcherooCue));
+  // Only screen readers get this one. A player who looks at the phone sees the head and the actions.
+  const quietStatus = voteStatus || (roundResumed ? "Ready to steer." : playingMode);
   let turnText = "The round is on!";
   if (practicing || !live) turnText = "Then you can steer.";
   if (countdown && !go) turnText = "Starts in " + countdown;
@@ -686,9 +700,10 @@ export function ControllerView({
       <div className="controller-portrait">
         <ControllerMessage icon="screen_rotation" heading="Turn your phone sideways" text={turnText} team={team ?? "a"} />
       </div>
-      <div className="controller-landscape controller-inputs" data-left-handed={leftHanded} onContextMenu={contextMenuACB}>
+      <div className="controller-landscape controller-inputs" data-team={team ?? "a"} data-left-handed={leftHanded}
+        onContextMenu={contextMenuACB}>
         <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad}
-          disabled={buttonSteering ? directionsDisabled : inputPaused}
+          message={headMessage} failed={Boolean(error)} disabled={buttonSteering ? directionsDisabled : inputPaused}
           buttonHandlers={buttonSteering ? {
             onPointerDown: directionDownACB, onPointerUp: directionReleaseACB,
             onPointerCancel: directionReleaseACB, onLostPointerCapture: directionReleaseACB,
@@ -697,28 +712,20 @@ export function ControllerView({
           pointerHandlers={buttonSteering ? undefined : {
             onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
             onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
-          }}>
-          {!buttonSteering && roomStatus && <p className="controller-room-status" role={statusRole}>{roomStatus}</p>}
-        </ControllerHead>
+          }} />
         <ControllerActions buttons={buttons} heldActions={heldActions} feedback={shownFeedback}
-          disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} showEmpty={!practicing && !roundPaused}
-          countdown={go ? null : countdown}
+          disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} countdown={go ? null : countdown}
+          practicing={practicing} links={live ? <>{fullscreenButton}{leaveButton}</> : home}
           handlers={{
             onClick: actionClickACB, onPointerDown: actionDownACB, onPointerUp: actionReleaseACB,
             onPointerCancel: actionReleaseACB, onLostPointerCapture: actionReleaseACB,
             onKeyDown: actionKeyDownACB, onKeyUp: actionKeyUpACB, onBlur: actionBlurACB,
           }} />
+        <p className="visually-hidden" role="status">{!error && headMessage} {quietStatus}</p>
       </div>
     </>
   );
-  const steeringStatus = buttonSteering && roomStatus && (
-    <span className={roomStatus === playingMode ? "visually-hidden" : "controller-room-steering-status"}
-      role={statusRole}>{roomStatus}</span>
-  );
-  return live ? roomController(controls, <>
-    {go && <div className="controller-room-go"><Countdown value={countdown} compact /></div>}
-    {steeringStatus}
-  </>) : (
+  return live ? roomController(controls, true) : (
     <main ref={screen} className="controller" aria-label="Push/Pull controller preview">{controls}</main>
   );
 }

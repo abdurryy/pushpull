@@ -1,4 +1,4 @@
-// View: draws the snake head and joystick from the controller's existing input state.
+// View: the snake's head on the phone, with the stick or the direction buttons in it and eyes that look where you steer.
 import "./controllerHead.css";
 
 const directions = [
@@ -8,42 +8,59 @@ const directions = [
   { id: "down", label: "Down" },
 ];
 
-export function ControllerHead({ direction, team, stick, padRef, disabled, pointerHandlers, buttonHandlers, children }) {
-  const buttons = Boolean(buttonHandlers);
-  const ringStyle = stick ? {
-    "--stick-x": stick.x + "px",
-    "--stick-y": stick.y + "px",
-    "--stick-dx": stick.dx + "px",
-    "--stick-dy": stick.dy + "px",
+function DirectionIcon({ id }) {
+  return <span className={"icon controller-chevron controller-chevron-" + id} translate="no" aria-hidden="true">{"keyboard_arrow_" + id}</span>;
+}
+
+// The base is drawn where the thumb landed. x and y are pixels in the head, dx and dy are from -1 to 1.
+function Stick({ stick }) {
+  const place = stick ? {
+    "--stick-x": stick.x + "px", "--stick-y": stick.y + "px", "--stick-dx": stick.dx, "--stick-dy": stick.dy,
   } : undefined;
   return (
+    <>
+      <div className="controller-stick-base" style={place} aria-hidden="true">
+        {directions.map(function chevronCB({ id }) { return <DirectionIcon key={id} id={id} />; })}
+        <span className="controller-stick-thumb" />
+      </div>
+      {!stick && <p className="controller-stick-label">Drag to steer</p>}
+    </>
+  );
+}
+
+function DirectionButtons({ direction, disabled, handlers }) {
+  return (
+    <div className="controller-directions">
+      {directions.map(function directionCB({ id, label }) {
+        return (
+          <button key={id} type="button" className="controller-direction" value={id}
+            aria-pressed={direction === id} disabled={disabled} {...handlers}>
+            <DirectionIcon id={id} />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// message takes the team name's place, and failed makes it an error. It is a status in ControllerView, so it isn't read twice.
+export function ControllerHead({ direction, team, stick, padRef, message, failed, disabled, pointerHandlers, buttonHandlers }) {
+  const buttons = Boolean(buttonHandlers);
+  return (
     <div className="controller-stick" role="group" aria-label={buttons ? "Direction buttons" : "Joystick: " + direction}
-      aria-disabled={disabled} data-dragging={Boolean(stick)} {...pointerHandlers}>
-      <div className="controller-head" data-team={team} data-look={direction} data-buttons={buttons} ref={padRef}>
-        <div className="controller-head-eyes" aria-hidden="true">
-          <span className="controller-head-eye"><span className="controller-head-pupil" /></span>
-          <span className="controller-head-eye"><span className="controller-head-pupil" /></span>
+      aria-disabled={disabled} {...pointerHandlers}>
+      <div className="controller-head" data-look={direction} data-buttons={buttons} ref={padRef}>
+        <div className="controller-eyes" aria-hidden="true">
+          <span className="controller-eye"><span className="controller-pupil" /></span>
+          <span className="controller-eye"><span className="controller-pupil" /></span>
         </div>
-        {buttons ? (
-          <div className="controller-directions">
-            {directions.map(function directionCB({ id, label }) {
-              return (
-                <button key={id} type="button" className="controller-direction" value={id} aria-label={label}
-                  data-held={direction === id} disabled={disabled} {...buttonHandlers}>
-                  <span className="icon" translate="no" aria-hidden="true">{"keyboard_arrow_" + id}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <>
-            <span className="controller-stick-ring" style={ringStyle} aria-hidden="true">
-              <span className="controller-stick-thumb" />
-            </span>
-            <span className="controller-stick-label">Drag to steer</span>
-          </>
-        )}
-        {children}
+        {buttons
+          ? <DirectionButtons direction={direction} disabled={disabled} handlers={buttonHandlers} />
+          : <Stick stick={stick} />}
+        {!message && team && <p className="controller-head-team">Team {team.toUpperCase()}</p>}
+        {message && !failed && <p className="controller-head-message" aria-hidden="true">{message}</p>}
+        {message && failed && <p className="controller-head-message" data-failed="true" role="alert">{message}</p>}
       </div>
     </div>
   );

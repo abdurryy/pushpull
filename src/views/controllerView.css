@@ -18,21 +18,6 @@
   height: 100%;
 }
 
-.controller-room-status {
-  position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline: var(--space-3);
-  justify-self: center;
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.controller-room-status[role="alert"] { color: var(--color-error); }
-
 .controller-live {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -111,7 +96,6 @@
   transition: none;
 }
 
-
 @media (orientation: landscape) {
   .controller-room-bar .controller-fullscreen { display: inline-flex; }
 
@@ -129,9 +113,13 @@
 
   .controller-ready .icon { font-size: var(--controller-button); }
 
+  /* The Play screen has no bar. Fullscreen and Leave room sit above the actions. */
+  .controller-live[data-playing="true"] { grid-template-rows: minmax(0, 1fr); }
+  .controller-live[data-playing="true"] .controller-room-bar { display: none; }
+
   .controller-inputs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 54% minmax(0, 1fr);
     box-sizing: border-box;
     width: 100%;
     height: 100%;
@@ -140,36 +128,20 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
+
+  .controller-inputs[data-left-handed="true"] { grid-template-columns: minmax(0, 1fr) 54%; }
 }
 
-/* Leave room for the eyes while keeping the ability zones separate. */
-@media (orientation: landscape) {
-  .controller-inputs {
-    grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
-  }
-
-  .controller-inputs[data-left-handed="true"] {
-    grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
-  }
+/* The head and the action tiles have the player's team colour. */
+.controller-inputs {
+  --play-team: var(--color-team-a);
+  --play-team-ink: var(--color-team-a-ink);
 }
 
-.controller-room-go .countdown { position: static; }
-
-.controller-room-go .countdown-value {
-  min-width: 0;
-  aspect-ratio: auto;
-  padding: var(--space-1) var(--space-2);
-  background: var(--color-ink);
-  color: var(--color-surface);
-  font-size: var(--text-body);
-  animation: none;
+.controller-inputs[data-team="b"] {
+  --play-team: var(--color-team-b);
+  --play-team-ink: var(--color-team-b-ink);
 }
-
-.controller-room-steering-status {
-  overflow-wrap: anywhere;
-}
-
-.controller-room-steering-status[role="alert"] { color: var(--color-error); }
 
 @media (prefers-reduced-motion: reduce) {
   .controller :is(.button, .controller-ready):active:not(:disabled) { transform: none; }
