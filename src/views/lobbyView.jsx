@@ -25,6 +25,9 @@ export function LobbyView(props) {
   // The host can't remove anyone while the room is closing, offline, starting a round or already removing someone.
   const removeDisabled = props.closing || !props.connected || props.roundStarting || Boolean(props.removingId);
 
+  // One sound button for the lobby and the vote.
+  const soundToggle = <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />;
+
   // The loudest thing: the QR code, with the address and the room code for typing it in by hand.
   function renderJoinCard() {
     return (
@@ -137,7 +140,7 @@ export function LobbyView(props) {
   // The shared vote and the winning mode take the lobby's place on the whole TV.
   function renderBallot() {
     return (
-      <TvBallotView ballot={props.ballot} error={props.roomError}>
+      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle}>
         <MusicTrack name="lobby" muted={!props.soundOn} />
       </TvBallotView>
     );
@@ -157,7 +160,7 @@ export function LobbyView(props) {
             weatherPlaceRequiresSelection={props.weatherPlaceRequiresSelection} selectedWeatherPlaceId={props.selectedWeatherPlaceId}
             onCityChange={props.onCityChange} onSearchWeather={props.onSearchWeather} onChoosePlace={props.onChoosePlace}
             onRetryLocalWeather={props.onRetryLocalWeather} />
-          {props.hasRoom && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
+          {props.hasRoom && soundToggle}
           {props.hasRoom && <CloseRoomButton disabled={props.closing || !props.connected} onCloseRoom={props.onCloseRoom} />}
         </div>
       </header>

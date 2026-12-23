@@ -105,10 +105,13 @@ export function TvGameView(props) {
   const seconds = props.interrupted ? null : props.seconds;
   const warning = seconds !== null && seconds <= WARNING_SECONDS && playing && !props.matchPaused;
 
+  // One sound button for the board and the vote.
+  const soundToggle = <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />;
+
   // The shared vote and the winning mode take the board's place on the whole TV.
   function renderBallot() {
     return (
-      <TvBallotView ballot={props.ballot} error={props.roomError}>
+      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle}>
         <MusicTrack name={musicFor(playing, round)} muted={!props.soundOn} />
       </TvBallotView>
     );
@@ -212,7 +215,7 @@ export function TvGameView(props) {
               {props.matchPaused ? "Resume" : "Pause"}
             </button>
           )}
-          {showSound && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
+          {showSound && soundToggle}
         </div>
       </header>
     </main>
