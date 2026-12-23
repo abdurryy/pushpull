@@ -246,12 +246,14 @@ function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onRe
   );
 }
 
+// After a round the player presses "I'm ready", and turning the phone doesn't undo it. In the wait before the next round
+// a sideways phone is ready by itself (autoReady), and an upright one isn't.
 function useBetweenRoundReady(roundId, autoReady, active, paused, onReady) {
   useEffect(function watchReadinessACB() {
     if (!roundId || !onReady) return;
     const landscape = window.matchMedia("(orientation: landscape)");
     function updateReadyACB() {
-      if (!active || paused || document.hidden || !landscape.matches) onReady(false);
+      if (!active || paused || document.hidden || (autoReady && !landscape.matches)) onReady(false);
       else if (autoReady) onReady(true);
     }
     function clearReadyACB() { onReady(false); }
