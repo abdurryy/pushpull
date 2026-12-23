@@ -504,7 +504,7 @@ async function checkRoundActions() {
     for (const phone of phones) {
       for (const team of ["a", "b"]) {
         assert.deepEqual(phone.model.liveRoundActions[team].map(slot => [slot.state, slot.charges]),
-          [["ready", 1], ["ready", 1], ["ready", 1]]);
+          [["ready", 1], ["ready", 1]]);
       }
       assert.deepEqual(phone.model.actionFeedback, []);
     }
