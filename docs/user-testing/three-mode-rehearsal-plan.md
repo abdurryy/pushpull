@@ -98,14 +98,14 @@ We did not hold a separate rehearsal. The second formative evaluation on 22 Dece
 | Task | What happened | Follow-up |
 |---|---|---|
 | 1. Get into two teams and start a match | All four joined and played a full match. We did not note which match length the host picked. | none |
-| 2. Find the next vote after a round | Players found the vote, but after a tie they could not tell that the winner was picked at random, and they wanted a countdown. They also wanted the losing mode to disappear, and they found the wait after the vote too long. | [PR #637](https://github.com/abdurryy/pushpull/pull/637), [PR #666](https://github.com/abdurryy/pushpull/pull/666). The phones still list all modes: [#641](https://github.com/abdurryy/pushpull/issues/641) |
+| 2. Find the next vote after a round | Players found the vote, but after a tie they could not tell that the winner was picked at random, and they wanted a countdown. They also wanted the losing mode to disappear, and they found the wait after the vote too long. | [PR #637](https://github.com/abdurryy/pushpull/pull/637), [PR #666](https://github.com/abdurryy/pushpull/pull/666). The phone screens were rebuilt after that in [PR #705](https://github.com/abdurryy/pushpull/pull/705) |
 | 2. Move on to the next round | Players wanted the next round to start when everyone was ready, not after a countdown. | [PR #665](https://github.com/abdurryy/pushpull/pull/665) |
 | 3. A phone returns between rounds | Not tested. No phone lost its connection, and we did not ask anyone to reload. | A phone without internet for about 10 seconds got its seat back in the [23 December retest](2026-12-22-formative-evaluation.md#retest-with-four-phones-23-december-2026) |
 | 4. Three different modes | Not recorded. The feedback is about Hot Apple and In Sync, so at least those were played. A three-mode playlist gave only one choice in the vote. | [PR #636](https://github.com/abdurryy/pushpull/pull/636), [PR #670](https://github.com/abdurryy/pushpull/pull/670), [PR #674](https://github.com/abdurryy/pushpull/pull/674) |
 | 4. A handoff with sound off and reduced motion | Not tested. | Still not tested with players |
-| 5. Play again with the same teams | The players' end-of-match votes did nothing, and the host had to press Rematch. Rematch then gave the same mode again instead of a new vote. The score was shown twice on the end screen. | [PR #663](https://github.com/abdurryy/pushpull/pull/663), [PR #658](https://github.com/abdurryy/pushpull/pull/658). The score still shows twice between rounds: [#633](https://github.com/abdurryy/pushpull/issues/633) |
+| 5. Play again with the same teams | The players' end-of-match votes did nothing, and the host had to press Rematch. Rematch then gave the same mode again instead of a new vote. The score was shown twice on the end screen. | [PR #663](https://github.com/abdurryy/pushpull/pull/663), [PR #658](https://github.com/abdurryy/pushpull/pull/658). The screen between rounds was rebuilt in [PR #686](https://github.com/abdurryy/pushpull/pull/686) |
 
-No problem stopped the match. Every follow-up above is merged or has an open issue, so we found no new release blocker.
+No problem stopped the match. Every follow-up above was merged by 23 December, so we found no new release blocker.
 
 ## Completion checklist
 
