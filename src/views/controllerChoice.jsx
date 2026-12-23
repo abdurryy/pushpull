@@ -1,5 +1,6 @@
 // View: a phone screen to choose on, with a heading, whole cards to tap and one status line under them (#641).
 import { useId } from "react";
+import { Stays, StaysFace } from "./screenChange.jsx";
 import "./controllerChoice.css";
 import "./teamChip.css";
 
@@ -26,6 +27,12 @@ function voterNames(voters, voterId) {
   return voters.map(function nameCB(voter) { return voter.id === voterId ? "You" : voter.name; }).join(", ");
 }
 
+// The first and the last card keep their names on every screen, so two teams can turn into three modes.
+function cardName(index, count) {
+  if (index === 0) return "card-first";
+  return index === count - 1 ? "card-last" : "card-" + index;
+}
+
 // aside sits under the heading upright and beside it sideways. children take the place of the cards.
 export function ControllerChoice({
   heading, line, aside, options = [], team, voterId, status, error, action, onPick, slideHandlers, children,
@@ -43,28 +50,34 @@ export function ControllerChoice({
       {children}
       {options.length > 0 && (
         <div className="controller-choice-cards" data-count={options.length} role="group" aria-labelledby={titleId} {...slideHandlers}>
-          {options.map(function optionCB(option) {
+          {/* "I'm ready" fills this space. It turns into this empty layer, so the cards under it take taps at once. */}
+          <Stays name="cards"><span className="controller-choice-layer" /></Stays>
+          {options.map(function optionCB(option, index) {
             const { id, label, detail, note, icon, voters = [], selected = false, disabled, full, content } = option;
             const descriptionId = titleId + "-" + id;
             const corner = selected ? "check_circle" : icon;
             // Pick a side already has the team's strong colour in its snake, so its chosen card is the soft one.
             const look = content ? "seat" : "vote";
             return (
-              <button key={id} type="button" className="controller-choice-card" value={id}
-                aria-label={label} aria-describedby={descriptionId} aria-pressed={selected}
-                disabled={disabled} data-full={full} data-look={look} data-team={team} onClick={onPick}>
-                <span className="controller-choice-card-heading">
-                  <span>{label}</span>
-                  {corner && <span className="icon" translate="no" aria-hidden="true">{corner}</span>}
-                  {!corner && note && <span className="controller-choice-card-note">{note}</span>}
-                </span>
-                {detail && <span className="controller-choice-card-detail">{detail}</span>}
-                {content}
-                {voters.length > 0 && <Voters voters={voters} voterId={voterId} team={team} selected={selected} />}
-                <span id={descriptionId} className="visually-hidden">
-                  {option.description ?? [detail, voterNames(voters, voterId)].filter(Boolean).join(" ")}
-                </span>
-              </button>
+              <Stays key={id} name={"tile-" + label}>
+                <button type="button" className="controller-choice-card" value={id}
+                  aria-label={label} aria-describedby={descriptionId} aria-pressed={selected}
+                  disabled={disabled} data-full={full} data-look={look} data-team={team} onClick={onPick}>
+                  <StaysFace name={cardName(index, options.length)} className="controller-choice-face">
+                    <span className="controller-choice-card-heading">
+                      <Stays name={"title-" + label} kind="text"><span>{label}</span></Stays>
+                      {corner && <span className="icon" translate="no" aria-hidden="true">{corner}</span>}
+                      {!corner && note && <span className="controller-choice-card-note">{note}</span>}
+                    </span>
+                    {detail && <span className="controller-choice-card-detail">{detail}</span>}
+                    {content}
+                    {voters.length > 0 && <Voters voters={voters} voterId={voterId} team={team} selected={selected} />}
+                  </StaysFace>
+                  <span id={descriptionId} className="visually-hidden">
+                    {option.description ?? [detail, voterNames(voters, voterId)].filter(Boolean).join(" ")}
+                  </span>
+                </button>
+              </Stays>
             );
           })}
         </div>

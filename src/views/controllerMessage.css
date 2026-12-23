@@ -58,6 +58,8 @@
 
 .controller-message p strong { display: block; }
 
+.controller-message .controller-message-sideways { display: none; }
+
 .controller-message-actions {
   display: grid;
   gap: var(--space-2);
@@ -89,5 +91,8 @@
   .controller-message-copy { max-inline-size: 28ch; }
   .controller-message h1 { font-size: var(--text-title); }
   .controller-message p strong { display: inline-block; }
+  .controller-message .controller-message-upright { display: none; }
+  .controller-message .icon.controller-message-sideways { display: block; }
+  .controller-message strong.controller-message-sideways { display: inline-block; }
   .controller-message-actions { justify-items: center; }
 }

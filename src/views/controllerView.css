@@ -18,9 +18,12 @@
   height: 100%;
 }
 
+.controller > .screen-change { block-size: 100%; }
+
 .controller-live {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  block-size: 100%;
 }
 
 .controller-room-bar {
@@ -70,15 +73,11 @@
 .controller-ready {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
   min-block-size: var(--controller-button);
-  padding: var(--space-3);
+  padding: 0;
   border: 0;
   border-radius: var(--radius);
-  background: var(--color-ink);
+  background: transparent;
   color: var(--color-surface);
   font: var(--weight-display) var(--text-hero) / 1.15 var(--font-display);
   cursor: pointer;
@@ -86,8 +85,25 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Its look is on the face inside it, because that's the part that moves (screenChange.jsx). */
+.controller-ready-face {
+  display: grid;
+  flex: 1;
+  border-radius: var(--radius);
+  background: var(--color-ink);
+}
+
+.controller-ready-face-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
 .controller-ready .icon { font-size: calc(2 * var(--space-7)); }
-.controller-ready[data-ready="true"] { background: var(--color-success); }
+.controller-ready[data-ready="true"] .controller-ready-face { background: var(--color-success); }
 .controller-ready:disabled { cursor: default; }
 
 .controller-ready:active:enabled {
@@ -100,9 +116,7 @@
 
   .controller-portrait { display: none; }
 
-  .controller-next-sideways { block-size: 100%; }
-
-  .controller-ready {
+  .controller-ready-face-words {
     flex-direction: row;
     gap: var(--space-4);
   }

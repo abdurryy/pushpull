@@ -6,6 +6,7 @@ import { FaceButton } from "./faceButton.jsx";
 import { AppleArt, HomeModeArt } from "./homeModeArt.jsx";
 import { ModePreviewBoard, PREVIEW_TICK_MS, useSceneStep } from "./modePreviewBoard.jsx";
 import { PushMark } from "./pushMark.jsx";
+import { ScreenChange, Stays } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { modeName } from "./modeCopy.js";
 import { titleBoard, previews } from "./homeScenes.js";
@@ -219,42 +220,45 @@ export function HomeView(props) {
   }
 
   return (
-    <main className="home" ref={home}>
-      <TitleBoard paused={guide !== null} />
-      <header className="home-header">
-        <PushMark variant="entry" />
-        <button className="button button-secondary" type="button" onClick={howToPlayACB}>How to play</button>
-        {renderAccountAction()}
-      </header>
+    <ScreenChange name="home">
+      <main className="home" ref={home}>
+        <TitleBoard paused={guide !== null} />
+        <header className="home-header">
+          <PushMark variant="entry" />
+          <button className="button button-secondary" type="button" onClick={howToPlayACB}>How to play</button>
+          {renderAccountAction()}
+        </header>
 
-      <section className="home-start" aria-labelledby="home-title">
-        <h1 id="home-title" translate="no">PUSH/PULL</h1>
-        <p className="home-hook">Grab three friends and pair up.<br />Two phones steer each snake.</p>
-        <nav className="home-choices" aria-label="Choose this device’s role">
-          <Link className="button" to="/tv">Host on TV <span aria-hidden="true">→</span></Link>
-          <Link className="button button-secondary" to="/play/join">Join on phone <span aria-hidden="true">→</span></Link>
-        </nav>
-      </section>
+        <section className="home-start" aria-labelledby="home-title">
+          <h1 id="home-title" translate="no">PUSH/PULL</h1>
+          <p className="home-hook">Grab three friends and pair up.<br />Two phones steer each snake.</p>
+          <nav className="home-choices" aria-label="Choose this device’s role">
+            {/* Each button grows into the card on its next screen. */}
+            <Stays name="main"><Link className="button" to="/tv">Host on TV <span aria-hidden="true">→</span></Link></Stays>
+            <Stays name="join"><Link className="button button-secondary" to="/play/join">Join on phone <span aria-hidden="true">→</span></Link></Stays>
+          </nav>
+        </section>
 
-      <button className="button button-secondary home-explore" type="button" onClick={exploreACB}>
-        Explore {previews.length} game modes <span aria-hidden="true">↗</span>
-      </button>
+        <button className="button button-secondary home-explore" type="button" onClick={exploreACB}>
+          Explore {previews.length} game modes <span aria-hidden="true">↗</span>
+        </button>
 
-      <dialog className="home-guide" ref={dialog} onClose={closeACB} aria-labelledby="home-guide-title">
-        {guide === "setup" && (
-          <section className="home-steps">
-            <CloseGuide />
-            <h2 id="home-guide-title">How to play</h2>
-            <ol>
-              <li><strong>Host on one screen.</strong> Open Push/Pull on a TV or laptop, sign in and create a room.</li>
-              <li><strong>Join on four phones.</strong> Scan the QR code or enter the room code. Sign in and pair up.</li>
-              <li><strong>Steer together.</strong> You share a snake with your teammate. Pull opposite ways and you stop.</li>
-            </ol>
-            <button type="button" className="button" onClick={exploreACB}>Explore the modes →</button>
-          </section>
-        )}
-        {guide === "modes" && <ModePreview />}
-      </dialog>
-    </main>
+        <dialog className="home-guide" ref={dialog} onClose={closeACB} aria-labelledby="home-guide-title">
+          {guide === "setup" && (
+            <section className="home-steps">
+              <CloseGuide />
+              <h2 id="home-guide-title">How to play</h2>
+              <ol>
+                <li><strong>Host on one screen.</strong> Open Push/Pull on a TV or laptop, sign in and create a room.</li>
+                <li><strong>Join on four phones.</strong> Scan the QR code or enter the room code. Sign in and pair up.</li>
+                <li><strong>Steer together.</strong> You share a snake with your teammate. Pull opposite ways and you stop.</li>
+              </ol>
+              <button type="button" className="button" onClick={exploreACB}>Explore the modes →</button>
+            </section>
+          )}
+          {guide === "modes" && <ModePreview />}
+        </dialog>
+      </main>
+    </ScreenChange>
   );
 }

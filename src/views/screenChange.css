@@ -1,0 +1,148 @@
+/* View styles: how the browser draws the change from one screen to the next (design.md, Between screens).
+   The browser's own animations don't read our tokens, so these rules replace them. */
+
+/* The page itself is never a picture, so the new screen is live and takes taps from the first moment. */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+
+::view-transition-group(*) {
+  animation-duration: var(--duration-screen);
+  animation-timing-function: var(--ease-screen);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--duration-screen);
+  animation-timing-function: linear;
+  mix-blend-mode: normal;
+}
+
+/* The rest: the old one fades out first, then the new one fades in. */
+::view-transition-old(.screen-rest) { animation-name: screen-rest-out; }
+::view-transition-new(.screen-rest) { animation-name: screen-rest-in; }
+
+/* The fade only lasts as long as the change. If the browser stops it, because the phone turned, "none" ends the fade
+   too, and the new screen is there at once. */
+.screen-change { transition: none; }
+
+:root:active-view-transition .screen-change {
+  transition: opacity calc(var(--duration-screen) * .48) linear calc(var(--duration-screen) * .22);
+}
+
+/* A screen inside a screen fades by itself, so only the innermost one does. At 0 the browser wouldn't draw anything in
+   the new screen yet, and the countdown number has to show from the first moment. */
+@starting-style {
+  :root:active-view-transition .screen-change:not(:has(.screen-change), .screen-outside, .screen-under) { opacity: .01; }
+}
+
+/* Outside the match nothing moves: the old page fades out over the new one, which is already there. */
+::view-transition-old(.screen-outside),
+:root:has(.screen-outside)::view-transition-old(.screen-rest) {
+  background: var(--color-bg);
+  animation-name: screen-outside-out;
+  animation-duration: var(--duration);
+}
+
+/* A part that stays: the old look turns into the new one while its box moves. plus-lighter adds the two up, so what
+   looks the same on both screens doesn't change at all. */
+::view-transition-old(.screen-part),
+::view-transition-new(.screen-part) {
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: plus-lighter;
+}
+
+::view-transition-old(.screen-part) { animation-name: screen-part-out; }
+::view-transition-new(.screen-part) { animation-name: screen-part-in; }
+
+/* When the same part is hidden on one of the two screens, it fades with the rest. */
+::view-transition-old(.screen-part):only-child { animation-name: screen-rest-out; }
+::view-transition-new(.screen-part):only-child { animation-name: screen-rest-in; }
+
+/* picture: a board or a card. It fills its box, and the box cuts off the rest. */
+::view-transition-group(.screen-picture),
+::view-transition-group(.screen-box) {
+  overflow: clip;
+  border-radius: var(--radius);
+}
+
+::view-transition-old(.screen-picture),
+::view-transition-new(.screen-picture) { object-fit: cover; }
+
+/* picture-swap: two cards that become one button. The cards keep their size and leave first, so their words don't grow. */
+::view-transition-old(.screen-picture-swap) {
+  object-fit: none;
+  animation-name: screen-rest-out;
+}
+
+/* same: a bar that looks the same on both screens, so it needs no rule. The team tag in it goes on top. */
+::view-transition-group(team),
+::view-transition-group(team-words) { z-index: 1; }
+
+/* fit: a part with its own shape, such as a snake or a chip. All of it shows, over the pictures. */
+::view-transition-group(.screen-fit),
+::view-transition-group(.screen-text) { z-index: 1; }
+
+::view-transition-old(.screen-fit),
+::view-transition-new(.screen-fit) { object-fit: contain; }
+
+::view-transition-old(.screen-fit-left),
+::view-transition-new(.screen-fit-left) { object-position: left; }
+::view-transition-old(.screen-fit-right),
+::view-transition-new(.screen-fit-right) { object-position: right; }
+
+/* text: one line of words that starts at the left and is as tall as its box. */
+::view-transition-old(.screen-text),
+::view-transition-new(.screen-text) { width: auto; }
+
+/* box: a button that becomes a card, or a card that becomes a button. The two have different shapes, so their words
+   would stretch. The box keeps its old colour (the word after "box") while the old words leave and the new look comes. */
+::view-transition-image-pair(.screen-box-ink) { background: var(--color-ink); }
+
+::view-transition-old(.screen-box) {
+  object-fit: none;
+  mix-blend-mode: normal;
+  animation-name: screen-rest-out;
+}
+
+::view-transition-new(.screen-box) {
+  object-fit: cover;
+  mix-blend-mode: normal;
+  animation-name: screen-box-in;
+}
+
+/* words: the words on a box that changes shape. They keep their size: the old ones leave before the new ones come. */
+::view-transition-old(.screen-words),
+::view-transition-new(.screen-words) {
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(.screen-words) { animation-name: screen-rest-out; }
+::view-transition-new(.screen-words) { animation-name: screen-box-in; }
+
+::view-transition-old(.screen-words-center),
+::view-transition-new(.screen-words-center) { object-position: center; }
+
+/* words-steady: words that are often the same on both screens. The new ones come while the old ones leave, so words that
+   don't change don't blink. */
+::view-transition-old(.screen-words-steady),
+::view-transition-new(.screen-words-steady) { object-position: center; }
+::view-transition-new(.screen-words-steady) { animation-name: screen-words-steady-in; }
+
+/* clock: the countdown number shows from the first moment, and nothing covers it. */
+::view-transition-group(.screen-clock) { z-index: 2; }
+::view-transition-old(.screen-clock) { opacity: 0; animation: none; }
+
+::view-transition-new(.screen-clock) {
+  object-fit: contain;
+  animation: none;
+}
+
+@keyframes screen-rest-out { 30%, 100% { opacity: 0; } }
+@keyframes screen-words-steady-in { 0% { opacity: 0; } 30%, 100% { opacity: 1; } }
+@keyframes screen-outside-out { to { opacity: 0; } }
+@keyframes screen-rest-in { 0%, 22% { opacity: 0; } 70%, 100% { opacity: 1; } }
+@keyframes screen-part-out { 0%, 22% { opacity: 1; } 52%, 100% { opacity: 0; } }
+@keyframes screen-part-in { 0%, 22% { opacity: 0; } 52%, 100% { opacity: 1; } }
+@keyframes screen-box-in { 0%, 35% { opacity: 0; } 75%, 100% { opacity: 1; } }

@@ -1,6 +1,7 @@
 // View: the TV screen between two rounds of a best-of match, drawn as a snake race to the trophy (#123, #633).
 import { Link } from "react-router-dom";
 import { ScoreCell } from "./scoreCell.jsx";
+import { Stays } from "./screenChange.jsx";
 import { SeriesRace } from "./seriesRace.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { TeamChip } from "./teamChip.jsx";
@@ -73,13 +74,22 @@ function Players({ team, players, readyPlayerIds }) {
 
 // One team's end of the bottom row, from the outside in: its wins, its name and its players.
 // Team B's markup runs the other way, so both read from the screen's edge towards the middle.
+// It has two names: it comes from the team's score on the last screen and becomes the team's names in the vote.
 function TeamSide({ team, wins, pop, players, readyPlayerIds }) {
   const parts = [
     <span key="wins" className="between-wins"><ScoreCell team={team} score={wins} pop={pop} /></span>,
     <TeamChip key="chip" team={team} />,
     players && <Players key="players" team={team} players={players} readyPlayerIds={readyPlayerIds} />,
   ];
-  return <div className={"between-side between-side-" + team}>{team === "a" ? parts : parts.reverse()}</div>;
+  return (
+    <Stays name={"team-" + team}>
+      <div className="between-end">
+        <Stays name={"score-" + team} kind={team === "a" ? "fit-left" : "fit-right"}>
+          <div className={"between-side between-side-" + team}>{team === "a" ? parts : parts.reverse()}</div>
+        </Stays>
+      </div>
+    </Stays>
+  );
 }
 
 // headingLevel lets a page that embeds the screen (the /components gallery) keep its heading order.
@@ -92,12 +102,14 @@ export function BetweenRoundsView({ result, series, roundNumber, teams, readyPla
   return (
     <section className="between" aria-labelledby="results-title">
       <div className="between-tools">
-        <Link to={inRoom ? "/tv" : "/"}>{inRoom ? "Back to lobby" : "Back to home"}</Link>
+        <Stays name="back" kind="fit"><Link to={inRoom ? "/tv" : "/"}>{inRoom ? "Back to lobby" : "Back to home"}</Link></Stays>
         <SoundToggle muted={!soundOn} onToggle={onToggleSound} />
       </div>
       <div className="between-top">
         <div className="between-heading">
-          <Heading id="results-title" className="between-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</Heading>
+          <Stays name="title" kind="text">
+            <Heading id="results-title" className="between-title" tabIndex={-1} ref={headingRef}>{headline(winner, roundNumber)}</Heading>
+          </Stays>
           <p className="between-sentence">{raceSentence(winner, score, winsNeeded)}</p>
           {winner && correctAnswer && (
             <p className="between-trivia" role="status">{teamName(winner)} answered correctly. The answer was {correctAnswer}.</p>
@@ -106,7 +118,7 @@ export function BetweenRoundsView({ result, series, roundNumber, teams, readyPla
         <Status players={players} readyPlayerIds={readyPlayerIds} readyWait={readyWait} waitingForPlayers={waitingForPlayers}
           roomError={roomError} replayDisabled={replayDisabled} onReplay={onReplay} />
       </div>
-      <SeriesRace score={score} winsNeeded={winsNeeded} winner={winner} />
+      <Stays name="main"><SeriesRace score={score} winsNeeded={winsNeeded} winner={winner} /></Stays>
       <div className="between-bottom">
         {/* Only the team that just won the round pops. The other score did not change. */}
         <TeamSide team="a" wins={score.a} pop={winner === "a"} players={teams?.a} readyPlayerIds={readyPlayerIds} />

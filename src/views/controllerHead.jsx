@@ -1,4 +1,5 @@
 // View: the snake's head on the phone, with the stick or the direction buttons in it and eyes that look where you steer.
+import { Stays } from "./screenChange.jsx";
 import "./controllerHead.css";
 
 const directions = [
@@ -50,18 +51,24 @@ export function ControllerHead({ direction, team, stick, padRef, message, failed
   return (
     <div className="controller-stick" role="group" aria-label={buttons ? "Direction buttons" : "Joystick: " + direction}
       aria-disabled={disabled} {...pointerHandlers}>
-      <div className="controller-head" data-look={direction} data-buttons={buttons} ref={padRef}>
-        <div className="controller-eyes" aria-hidden="true">
-          <span className="controller-eye"><span className="controller-pupil" /></span>
-          <span className="controller-eye"><span className="controller-pupil" /></span>
+      <Stays name="team">
+        <div className="controller-head" data-look={direction} data-buttons={buttons} ref={padRef}>
+          <Stays name="team-words" kind="words-center">
+            <div className="controller-head-face">
+              <div className="controller-eyes" aria-hidden="true">
+                <span className="controller-eye"><span className="controller-pupil" /></span>
+                <span className="controller-eye"><span className="controller-pupil" /></span>
+              </div>
+              {buttons
+                ? <DirectionButtons direction={direction} disabled={disabled} handlers={buttonHandlers} />
+                : <Stick stick={stick} />}
+              {!message && team && <p className="controller-head-team">Team {team.toUpperCase()}</p>}
+              {message && !failed && <p className="controller-head-message" aria-hidden="true">{message}</p>}
+              {message && failed && <p className="controller-head-message" data-failed="true" role="alert">{message}</p>}
+            </div>
+          </Stays>
         </div>
-        {buttons
-          ? <DirectionButtons direction={direction} disabled={disabled} handlers={buttonHandlers} />
-          : <Stick stick={stick} />}
-        {!message && team && <p className="controller-head-team">Team {team.toUpperCase()}</p>}
-        {message && !failed && <p className="controller-head-message" aria-hidden="true">{message}</p>}
-        {message && failed && <p className="controller-head-message" data-failed="true" role="alert">{message}</p>}
-      </div>
+      </Stays>
     </div>
   );
 }

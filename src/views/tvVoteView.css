@@ -1,5 +1,5 @@
 /* View styles: the vote status sits beside three equal mode cards. */
-.tv-ballot[data-voting="true"] {
+.tv-ballot:has(.tv-vote) {
   padding-block: min(var(--tv-safe), 5svh);
 }
 

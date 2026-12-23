@@ -107,6 +107,8 @@
   gap: var(--space-5);
 }
 
+.between-end { min-width: 0; }
+
 .between-side {
   display: flex;
   align-items: center;

@@ -1,7 +1,7 @@
 // View component: the Double Snake board, drawn on a canvas so snakes glide between ticks and the board feels alive
 // (design.md, Board). The model says where everything is. This View only remembers the last board, to slide between
 // the two, and when effects and apples appeared. That is UI-only state, which the course allows in a View.
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { paintBoard, readPalette } from "./boardPainter.js";
 import { appleTargetLabel } from "./roundCopy.js";
 import { playerInitials } from "./playerInitials.js";
@@ -60,8 +60,9 @@ export function GameBoard(props) {
   }));
   const memory = useRef({ board: null, previousBoard: null, changedAt: 0, effectStarts: new Map(), appleBirths: new Map(), boxBornAt: 0, faces: {}, faceImages: new Map(), anchors: new Map(), cooldowns: new Map() });
 
+  // Both effects are layout effects, because the browser takes its picture of a new screen before the others run.
   // After every render: store the newest board. When the snakes moved, the old board becomes "previous" to slide from.
-  useEffect(function rememberBoardACB() {
+  useLayoutEffect(function rememberBoardACB() {
     const now = performance.now();
     const remembered = memory.current;
     const snakes = (props.snakes || []).filter(function hasBodyCB(snake) { return snake.body.length > 0; });
@@ -102,7 +103,7 @@ export function GameBoard(props) {
   });
 
   // Once: paint a frame on every screen refresh, and keep the canvas as sharp as the screen when it changes size.
-  useEffect(function startPaintingACB() {
+  useLayoutEffect(function startPaintingACB() {
     const element = canvas.current;
     const context = element.getContext("2d");
     const palette = readPalette(element);
@@ -124,7 +125,7 @@ export function GameBoard(props) {
     const resizeObserver = new ResizeObserver(resizeACB);
     resizeObserver.observe(element);
     resizeACB();
-    frameId = requestAnimationFrame(paintACB);
+    paintACB(performance.now());
 
     return function stopPaintingACB() {
       cancelAnimationFrame(frameId);

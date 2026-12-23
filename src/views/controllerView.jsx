@@ -6,6 +6,7 @@ import { ControllerHead } from "./controllerHead.jsx";
 import { ControllerMessage } from "./controllerMessage.jsx";
 import { CountdownRing } from "./countdownRing.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
+import { ScreenChange, Stays, StaysFace } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { ControllerChoice } from "./controllerChoice.jsx";
@@ -125,6 +126,18 @@ function MissingSeat({ authChecked, seatRestore, roomCode, removedRoomCode, clos
   return <ControllerMessage {...message} button={<Link className="button" to="/play/join">{action}</Link>} />;
 }
 
+// The player's team in the room bar. The tag grows into the snake's head, and back after the round. The bar is hidden
+// while playing, and then the head has the names, because only one part can have each.
+function RoomTeam({ team, playing }) {
+  return (
+    <Stays name={playing ? undefined : "team"}>
+      <TeamChip team={team}>
+        <Stays name={playing ? undefined : "team-words"} kind="words-steady"><span>Team {team.toUpperCase()}</span></Stays>
+      </TeamChip>
+    </Stays>
+  );
+}
+
 // The vote for a mode. A playlist has only one, and then a tap says that you're in.
 function ControllerBallot({ ballot, voterId, team, leaving, disabled, error, onVote }) {
   const single = ballot.choices.length === 1;
@@ -240,8 +253,10 @@ function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onRe
     <ControllerChoice heading={"Round " + round.number + " is over"} line="The score is on the TV." aside={pointsCard}
       status={status} error={error}>
       <button className="controller-ready" type="button" data-ready={round.ready} disabled={disabled || round.ready} onClick={readyACB}>
-        <span className="icon" translate="no" aria-hidden="true">{round.ready ? "check" : "thumb_up"}</span>
-        {round.ready ? "You're ready" : "I'm ready"}
+        <StaysFace name="cards" kind="picture-swap" className="controller-ready-face" wordsKind="words-center">
+          <span className="icon" translate="no" aria-hidden="true">{round.ready ? "check" : "thumb_up"}</span>
+          {round.ready ? "You're ready" : "I'm ready"}
+        </StaysFace>
       </button>
     </ControllerChoice>
   );
@@ -250,27 +265,16 @@ function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onRe
 // The mode that won the vote. Upright the phone asks to be turned, and sideways it's set for the round.
 function ControllerNextMode({ mode, error }) {
   const { seconds, share } = mode.timeLeft;
-  const start = (
-    <>
+
+  return (
+    <ControllerMessage icon="screen_rotation" heading={mode.label} text={mode.detail} note="Turn your phone sideways."
+      sideways={{ icon: "check", note: "You're set." }}>
       <div className="controller-next-start">
         <span aria-hidden="true"><CountdownRing seconds={seconds} share={share} /></span>
         <strong className="numbers">Starts in {seconds} {seconds === 1 ? "second" : "seconds"}</strong>
       </div>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-    </>
-  );
-
-  return (
-    <>
-      <div className="controller-portrait">
-        <ControllerMessage icon="screen_rotation" heading={mode.label} text={mode.detail} note="Turn your phone sideways.">
-          {start}
-        </ControllerMessage>
-      </div>
-      <div className="controller-landscape controller-next-sideways">
-        <ControllerMessage icon="check" heading={mode.label} text={mode.detail} note="You're set.">{start}</ControllerMessage>
-      </div>
-    </>
+    </ControllerMessage>
   );
 }
 
@@ -321,7 +325,7 @@ function switcherooStatus(cue) {
 
 export function ControllerView({
   onClear, onClearActions, onStick, onHoldDirection, onReleaseDirection, onAction, direction,
-  roomCode, closedRoomCode, removedRoomCode, team, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
+  roomCode, closedRoomCode, removedRoomCode, team: savedTeam, unavailable, reconnecting, hostAway, error, voteStatus, playingMode,
   authChecked, seatRestore, seatRestoreCode, onRestoreSeat, offline, nextMode, matchScore,
   live, seatingOpen, openSeats, roster, matchFormat, practicing, changingSide, leaving, onPickSide, onLeave,
   actionPanel, actionFeedback, actionDenial, switcherooCue,
@@ -329,6 +333,9 @@ export function ControllerView({
   ballot, onVote, voterId, countdown, roundPaused, matchPaused, roundResumed, inputRoundId, betweenRounds, onReady, endedRound, score,
   leftHanded = false, steeringStyle = "drag", vibration = true, heldActions = {}
 }) {
+  // Someone who leaves their team is out at once. If the team tag went away a moment later, when the server has answered,
+  // the browser would stop the change to the lobby halfway.
+  const team = changingSide === "center" ? null : savedTeam;
   const screen = useRef(null);
   const stickPad = useRef(null);
   const stickPointer = useRef(null);
@@ -589,143 +596,167 @@ export function ControllerView({
   );
 
   // The room bar is hidden on a sideways phone while playing, and its two buttons sit above the actions instead.
-  function roomController(content, playing) {
+  function roomScreen(content, playing) {
     return (
-      <main ref={screen} className="controller controller-live" data-team={team} data-playing={playing}
-        aria-label="Push/Pull room controller">
-        <header className="controller-room-bar">
-          <div className="controller-room-identity">
-            {team && <TeamChip team={team} />}
-            <span className="numbers">Room {roomCode}</span>
-          </div>
-          {fullscreenButton}
-          {leaveButton}
-        </header>
+      <div className="controller-live" data-team={team} data-playing={playing}>
+        <Stays name="room-bar" kind="same">
+          <header className="controller-room-bar">
+            <div className="controller-room-identity">
+              {team && <RoomTeam team={team} playing={playing} />}
+              <span className="numbers">Room {roomCode}</span>
+            </div>
+            {fullscreenButton}
+            {leaveButton}
+          </header>
+        </Stays>
         <div className="controller-room-body">{content}</div>
-      </main>
+      </div>
     );
   }
 
   function roomMessage(message) {
-    return roomController(
+    return roomScreen(
       <ControllerMessage {...message}>{error && <StatusMessage kind="error">{error}</StatusMessage>}</ControllerMessage>,
     );
   }
 
-  if (unavailable) {
-    return (
-      <main ref={screen} className="controller" aria-label="Push/Pull room controller">
-        <MissingSeat authChecked={authChecked} seatRestore={seatRestore} roomCode={seatRestoreCode}
-          removedRoomCode={removedRoomCode} closedRoomCode={closedRoomCode} onRestoreSeat={onRestoreSeat} />
-      </main>
-    );
-  }
-
-  if (live && offline) {
-    return roomMessage({ icon: "wifi_off", heading: "Reconnecting…", text: "Your seat is saved." });
-  }
-  if (live && hostAway) {
-    return roomMessage({ icon: "tv_off", heading: "Lost the TV",
-      text: "Stay here. Your seat is saved, and the match comes back when the TV does." });
-  }
-  if (live && !team && !seatingOpen) {
-    return roomMessage({ icon: "hourglass_top", heading: "Round in progress", text: "You can pick a side as soon as it ends." });
-  }
-
+  const home = <Link className="button button-text" to="/">Back to home</Link>;
   // A round from an older TV has no counts, and then there are no points to show.
   const pointsCard = endedRound?.points && <RoundPointsCard key={endedRound.id} game={endedRound} score={score} />;
 
-  if (live && team && rematch && !practicing) {
-    return roomController(
+  function renderUnavailable() {
+    return (
+      <MissingSeat authChecked={authChecked} seatRestore={seatRestore} roomCode={seatRestoreCode}
+        removedRoomCode={removedRoomCode} closedRoomCode={closedRoomCode} onRestoreSeat={onRestoreSeat} />
+    );
+  }
+
+  function renderOffline() {
+    return roomMessage({ icon: "wifi_off", heading: "Reconnecting…", text: "Your seat is saved." });
+  }
+
+  function renderHostAway() {
+    return roomMessage({ icon: "tv_off", heading: "Lost the TV",
+      text: "Stay here. Your seat is saved, and the match comes back when the TV does." });
+  }
+
+  function renderPaused() {
+    return roomMessage({ icon: "pause", heading: "Match paused",
+      text: "The host resumes it on the TV. Keep your phone sideways." });
+  }
+
+  function renderWaiting() {
+    return roomMessage({ icon: "hourglass_top", heading: "Round in progress", text: "You can pick a side as soon as it ends." });
+  }
+
+  function renderRematch() {
+    return roomScreen(
       <ControllerRematch rematch={rematch} matchScore={matchScore} team={team} voterId={voterId} hostStatus={rematchStatus}
         leaving={leaving} disabled={connectionPaused} error={error} pointsCard={pointsCard} onChoose={onChooseRematch} />,
     );
   }
 
-  if (live && (!team || (seatingOpen && !practicing))) {
-    return roomController(
+  function renderSeats() {
+    return roomScreen(
       <ControllerSeats team={team} openSeats={openSeats} roster={roster} matchFormat={matchFormat}
         busy={leaving ? "leave" : changingSide} disabled={connectionPaused} error={error}
         playerId={voterId} onPickSide={onPickSide} />,
     );
   }
 
-  if (nextMode) return roomController(<ControllerNextMode mode={nextMode} error={error} />);
+  function renderNextMode() { return roomScreen(<ControllerNextMode mode={nextMode} error={error} />); }
 
-  if (ballot) {
-    return roomController(
+  function renderBallot() {
+    return roomScreen(
       <ControllerBallot ballot={ballot} voterId={voterId} team={team} leaving={leaving} disabled={connectionPaused}
         error={error} onVote={onVote} />,
     );
   }
 
-  if (betweenRounds?.phase === "results") {
-    return roomController(
+  function renderRoundOver() {
+    return roomScreen(
       <ControllerRoundOver round={betweenRounds} leaving={leaving} disabled={connectionPaused} error={error}
         pointsCard={pointsCard} onReady={onReady} />,
     );
   }
 
-  if (matchPaused) {
-    return roomMessage({ icon: "pause", heading: "Match paused",
-      text: "The host resumes it on the TV. Keep your phone sideways." });
-  }
-
-  const home = <Link className="button button-text" to="/">Back to home</Link>;
-  if (!active) {
+  function renderPreview() {
+    if (mode === "fallback") {
+      return (
+        <ControllerMessage icon="open_in_phone" heading="Fullscreen on iPhone"
+          text="In Safari, choose Share, then Add to Home Screen." link={home}
+          button={<button className="button" type="button" onPointerDown={continueACB} onClick={continueACB}>Continue in browser</button>} />
+      );
+    }
     return (
-      <main ref={screen} className="controller" aria-label="Push/Pull controller preview">
-        {mode === "fallback" ? (
-          <ControllerMessage icon="open_in_phone" heading="Fullscreen on iPhone"
-            text="In Safari, choose Share, then Add to Home Screen." link={home}
-            button={<button className="button" type="button" onPointerDown={continueACB} onClick={continueACB}>Continue in browser</button>} />
-        ) : (
-          <ControllerMessage icon="sports_esports" heading="Try the controller"
-            text="Test steering and the actions on this phone." link={home}
-            button={<button className="button" type="button" onClick={enterACB}>Open the controller</button>} />
-        )}
-      </main>
+      <ControllerMessage icon="sports_esports" heading="Try the controller"
+        text="Test steering and the actions on this phone." link={home}
+        button={<button className="button" type="button" onClick={enterACB}>Open the controller</button>} />
     );
   }
 
-  const go = countdown === "Go!";
-  const headMessage = error || (go ? countdown : switcherooStatus(switcherooCue));
-  // Only screen readers get this one. A player who looks at the phone sees the head and the actions.
-  const quietStatus = voteStatus || (roundResumed ? "Ready to steer." : playingMode);
-  let turnText = "The round is on!";
-  if (practicing || !live) turnText = "Then you can steer.";
-  if (countdown && !go) turnText = "Starts in " + countdown;
-  const controls = (
-    <>
-      <div className="controller-portrait">
-        <ControllerMessage icon="screen_rotation" heading="Turn your phone sideways" text={turnText} team={team ?? "a"} />
-      </div>
-      <div className="controller-landscape controller-inputs" data-team={team ?? "a"} data-left-handed={leftHanded}
-        onContextMenu={contextMenuACB}>
-        <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad}
-          message={headMessage} failed={Boolean(error)} disabled={buttonSteering ? directionsDisabled : inputPaused}
-          buttonHandlers={buttonSteering ? {
-            onPointerDown: directionDownACB, onPointerUp: directionReleaseACB,
-            onPointerCancel: directionReleaseACB, onLostPointerCapture: directionReleaseACB,
-            onKeyDown: directionKeyDownACB, onKeyUp: directionKeyUpACB, onBlur: directionBlurACB,
-          } : undefined}
-          pointerHandlers={buttonSteering ? undefined : {
-            onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
-            onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
-          }} />
-        <ControllerActions buttons={buttons} heldActions={heldActions} feedback={shownFeedback}
-          disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} countdown={go ? null : countdown}
-          practicing={practicing} links={live ? <>{fullscreenButton}{leaveButton}</> : home}
-          handlers={{
-            onClick: actionClickACB, onPointerDown: actionDownACB, onPointerUp: actionReleaseACB,
-            onPointerCancel: actionReleaseACB, onLostPointerCapture: actionReleaseACB,
-            onKeyDown: actionKeyDownACB, onKeyUp: actionKeyUpACB, onBlur: actionBlurACB,
-          }} />
-        <p className="visually-hidden" role="status">{!error && headMessage} {quietStatus}</p>
-      </div>
-    </>
-  );
-  return live ? roomController(controls, true) : (
-    <main ref={screen} className="controller" aria-label="Push/Pull controller preview">{controls}</main>
+  function renderControls() {
+    const go = countdown === "Go!";
+    const headMessage = error || (go ? countdown : switcherooStatus(switcherooCue));
+    // Only screen readers get this one. A player who looks at the phone sees the head and the actions.
+    const quietStatus = voteStatus || (roundResumed ? "Ready to steer." : playingMode);
+    let turnText = "The round is on!";
+    if (practicing || !live) turnText = "Then you can steer.";
+    if (countdown && !go) turnText = "Starts in " + countdown;
+    const controls = (
+      <>
+        <div className="controller-portrait">
+          <ControllerMessage icon="screen_rotation" heading="Turn your phone sideways" text={turnText} team={team ?? "a"} />
+        </div>
+        <div className="controller-landscape controller-inputs" data-team={team ?? "a"} data-left-handed={leftHanded}
+          onContextMenu={contextMenuACB}>
+          <ControllerHead direction={direction} team={team} stick={stick} padRef={stickPad}
+            message={headMessage} failed={Boolean(error)} disabled={buttonSteering ? directionsDisabled : inputPaused}
+            buttonHandlers={buttonSteering ? {
+              onPointerDown: directionDownACB, onPointerUp: directionReleaseACB,
+              onPointerCancel: directionReleaseACB, onLostPointerCapture: directionReleaseACB,
+              onKeyDown: directionKeyDownACB, onKeyUp: directionKeyUpACB, onBlur: directionBlurACB,
+            } : undefined}
+            pointerHandlers={buttonSteering ? undefined : {
+              onPointerDown: stickDownACB, onPointerMove: stickMoveACB, onPointerUp: stickReleaseACB,
+              onPointerCancel: stickReleaseACB, onLostPointerCapture: stickReleaseACB,
+            }} />
+          <ControllerActions buttons={buttons} heldActions={heldActions} feedback={shownFeedback}
+            disabled={inputPaused || waitingForNextMatch} loading={actionPanel?.loading} countdown={go ? null : countdown}
+            practicing={practicing} links={live ? <>{fullscreenButton}{leaveButton}</> : home}
+            handlers={{
+              onClick: actionClickACB, onPointerDown: actionDownACB, onPointerUp: actionReleaseACB,
+              onPointerCancel: actionReleaseACB, onLostPointerCapture: actionReleaseACB,
+              onKeyDown: actionKeyDownACB, onKeyUp: actionKeyUpACB, onBlur: actionBlurACB,
+            }} />
+          <p className="visually-hidden" role="status">{!error && headMessage} {quietStatus}</p>
+        </div>
+      </>
+    );
+    return live ? roomScreen(controls, true) : controls;
+  }
+
+  // The first line that fits decides. The four connection screens and the pause show at once, also when they end.
+  function chooseScreen() {
+    if (unavailable) return { name: "unavailable", instant: true, render: renderUnavailable };
+    if (live && offline) return { name: "offline", instant: true, render: renderOffline };
+    if (live && hostAway) return { name: "hostAway", instant: true, render: renderHostAway };
+    if (live && !team && !seatingOpen) return { name: "waiting", render: renderWaiting };
+    if (live && team && rematch && !practicing) return { name: "rematch", render: renderRematch };
+    if (live && (!team || (seatingOpen && !practicing))) return { name: "seats", render: renderSeats };
+    if (nextMode) return { name: "nextMode", render: renderNextMode };
+    if (ballot) return { name: "ballot", render: renderBallot };
+    if (betweenRounds?.phase === "results") return { name: "roundOver", render: renderRoundOver };
+    if (matchPaused) return { name: "paused", instant: true, render: renderPaused };
+    if (!active) return { name: "preview", instant: true, render: renderPreview };
+    return { name: "controls", render: renderControls };
+  }
+
+  const shown = chooseScreen();
+  return (
+    <main ref={screen} className="controller" data-team={live ? team : undefined}
+      aria-label={"Push/Pull " + (live || unavailable ? "room controller" : "controller preview")}>
+      <ScreenChange name={shown.name} instant={shown.instant}>{shown.render()}</ScreenChange>
+    </main>
   );
 }
