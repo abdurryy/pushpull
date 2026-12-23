@@ -62,6 +62,7 @@ const USAGE = `Usage:
   npm run test:room -- --pause-resume
   npm run test:room -- --seat-restore
   npm run test:room -- --tied-vote
+  npm run test:room -- --team-choice
   npm run test:room -- --room CODE [--headed]
   npm run test:room -- --room CODE --preview-url https://YOUR_PREVIEW.web.app`;
 
@@ -105,7 +106,7 @@ async function expectRoomResult(phone, success) {
   if (await error.isVisible()) throw new Error(await error.innerText());
 }
 
-async function joinTeam(phone, baseUrl, invite, player, manual = false) {
+async function enterRoom(phone, baseUrl, invite, manual = false) {
   const inviteUrl = new URL(invite, baseUrl);
   if (manual) {
     await phone.goto(new URL(inviteUrl.pathname, baseUrl).href);
@@ -119,6 +120,10 @@ async function joinTeam(phone, baseUrl, invite, player, manual = false) {
   await expectRoomResult(phone, phone.getByRole("heading", { name: "Pick a side" }));
   assert.equal(new URL(phone.url()).pathname, "/play/room-controller");
   await phone.locator(".controller-room-identity").getByText("Room " + inviteUrl.searchParams.get("code"), { exact: true }).waitFor();
+}
+
+async function joinTeam(phone, baseUrl, invite, player, manual = false) {
+  await enterRoom(phone, baseUrl, invite, manual);
   const team = phone.getByRole("button", { name: `Team ${player.team}`, exact: true });
   // The last seat can fill between reading the roster and tapping the button.
   const fullTeam = team.and(phone.locator('[data-full="true"]'));
@@ -996,6 +1001,99 @@ async function checkTiedVote(host, phones, baseUrl) {
   assert.deepEqual(seen, new Set(modes.map(mode => mode.id)));
 }
 
+async function checkChoiceFits(phone, width, height) {
+  await phone.setViewportSize({ width, height });
+  const choice = phone.getByRole("region", { name: /Pick a side|You're in!/ });
+  assert.equal(await choice.evaluate(panel => panel.scrollHeight <= panel.clientHeight + 1
+    && panel.scrollWidth <= panel.clientWidth + 1), true, `Team choice fits at ${width}×${height}`);
+}
+
+async function slideBetweenTeams(phone, from, to) {
+  const session = await phone.context().newCDPSession(phone);
+  try {
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await touchCenter(from, 1)] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [await touchCenter(to, 1)] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
+}
+
+async function checkTeamChoice(browser, host, baseUrl, invite) {
+  const longName = "MaximilianaOxenstierna";
+  const names = [longName, "Max", "Bo", "Kim"];
+  const phones = [];
+  for (const name of names) {
+    const phone = await openPhone(browser);
+    await signInEmulator(phone, baseUrl, "/play/join", name);
+    await enterRoom(phone, baseUrl, invite);
+    phones.push(phone);
+  }
+
+  function card(phone, side, pressed) {
+    return phone.getByRole("button", { name: "Team " + side, exact: true, pressed });
+  }
+
+  const [first, second, third, fourth] = phones;
+  const start = host.getByRole("button", { name: "Start match", exact: true });
+  assert.equal(await start.isDisabled(), true);
+  for (const phone of phones) {
+    for (const side of ["A", "B"]) {
+      await card(phone, side, false).getByText("2 open seats", { exact: true })
+        .and(phone.locator(".controller-choice-card-detail")).waitFor();
+      assert.equal(await card(phone, side).isEnabled(), true);
+    }
+  }
+  await checkChoiceFits(first, 390, 844);
+  await captureJoinScreen(first, "team-choice-empty");
+  await checkChoiceFits(first, 360, 640);
+  await card(first, "A").tap();
+  await card(first, "A", true).getByText("You", { exact: true }).and(first.locator(".controller-snake-name")).waitFor();
+  await card(second, "A").getByText("1 open seat", { exact: true }).waitFor();
+  const longLabel = card(second, "A").locator(".controller-snake-name").getByText(longName, { exact: true });
+  assert.equal(await longLabel.evaluate(label => label.scrollWidth > label.clientWidth
+    && getComputedStyle(label).textOverflow === "ellipsis"), true, "The name truncates before the eyes");
+  const descriptionId = await card(second, "A").getAttribute("aria-describedby");
+  assert.match(await second.evaluate(id => document.getElementById(id)?.textContent, descriptionId), /MaximilianaOxenstierna/);
+  await captureJoinScreen(second, "team-choice-long-name");
+  await slideBetweenTeams(second, card(second, "B"), card(second, "A"));
+  await card(second, "A", true).waitFor();
+  await card(third, "A").and(third.locator('[data-full="true"]:disabled')).waitFor();
+  await captureJoinScreen(third, "team-choice-full-opponent");
+
+  await card(third, "B").press("Enter");
+  await card(third, "B", true).waitFor();
+  await first.getByText("Waiting for 1 more player on Team B…", { exact: true }).waitFor();
+  await checkChoiceFits(first, 390, 844);
+  await captureJoinScreen(first, "team-choice-waiting");
+  assert.equal(await start.isDisabled(), true);
+  await card(fourth, "B").tap();
+  await card(fourth, "B", true).waitFor();
+  await start.and(host.locator(":enabled")).waitFor();
+
+  for (const phone of phones) {
+    await phone.getByText("Everyone's in. The host starts the match on the TV.", { exact: true }).waitFor();
+  }
+  await captureJoinScreen(first, "team-choice-everyone");
+  for (const [width, height] of [[360, 640], [844, 390], [667, 375], [640, 320]]) {
+    await checkChoiceFits(first, width, height);
+  }
+  await captureJoinScreen(first, "team-choice-landscape");
+
+  // Give the first player a free spot on Team B, then switch teams with a sideways swipe.
+  await card(fourth, "B", true).waitFor();
+  await fourth.getByRole("button", { name: "Leave the team", exact: true }).tap();
+  await fourth.getByRole("heading", { name: "Pick a side" }).waitFor();
+  await card(first, "B").getByText("1 open seat", { exact: true }).waitFor();
+  await slideBetweenTeams(first, card(first, "A"), card(first, "B"));
+  await card(first, "B", true).waitFor();
+  const rosterB = host.getByRole("region", { name: "Team B" });
+  await rosterB.getByText(longName, { exact: true }).waitFor();
+  assert.equal(await start.isDisabled(), true);
+  await card(fourth, "A").tap();
+  await start.and(host.locator(":enabled")).waitFor();
+}
+
 async function playRoom(browser, baseUrl, options) {
   const host = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   host.setDefaultTimeout(MODE_INTRO_MS + 10_000);
@@ -1015,6 +1113,14 @@ async function playRoom(browser, baseUrl, options) {
     return href;
   });
   const code = invite.slice(-4);
+
+  if (options["team-choice"]) {
+    await step("Pick, fill, leave and switch teams with four phones", function teamChoiceACB() {
+      return checkTeamChoice(browser, host, baseUrl, invite);
+    });
+    await closeRoom(host);
+    return;
+  }
 
   const phones = [];
   for (const player of PLAYERS) {
@@ -1855,9 +1961,9 @@ async function playModeRoom(browser, baseUrl, mode, seed, seatRestore = false) {
           await captureModeACB(phone, "full-team-portrait");
           const other = phone.getByRole("button", { name: "Team B", exact: true });
           await other.tap();
-          await phone.getByText("You're on Team B.", { exact: true }).waitFor();
+          await phone.getByRole("button", { name: "Team B", exact: true, pressed: true }).waitFor();
           await phone.getByRole("button", { name: "Team A", exact: true }).tap();
-          await phone.getByText("You're on Team A.", { exact: true }).waitFor();
+          await phone.getByRole("button", { name: "Team A", exact: true, pressed: true }).waitFor();
           await phone.context().setOffline(true);
           try {
             await phone.getByText("Reconnecting… Your seat is saved.", { exact: true }).waitFor();
@@ -1989,6 +2095,7 @@ async function main() {
     "pause-resume": { type: "boolean" },
     "seat-restore": { type: "boolean" },
     "tied-vote": { type: "boolean" },
+    "team-choice": { type: "boolean" },
     "preview-url": { type: "string" },
     headed: { type: "boolean" },
     help: { type: "boolean", short: "h" },
@@ -2015,6 +2122,10 @@ async function main() {
     && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"]
     && !values["direction-buttons"] && !values["pause-resume"]),
   "--tied-vote starts its own emulator room.");
+  assert.ok(!values["team-choice"] || (!code && !hosted && !values.mode
+    && !values["seat-restore"] && !values["input-timing"] && !values["action-feedback"]
+    && !values["direction-buttons"] && !values["pause-resume"] && !values["tied-vote"]),
+  "--team-choice starts its own emulator room.");
   let previewUrl;
   if (hosted) {
     assert.ok(code, "--preview-url requires --room.");

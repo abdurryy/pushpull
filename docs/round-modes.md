@@ -79,7 +79,7 @@ A wall crash clears the affected team's progress for the round without awarding 
 | Closing Walls | Return to three cells inside the current safe area, including after a wall catches only the tail. The next contraction stays on schedule. | Longer snake wins. |
 | Orchard Sprint, including the crate pilot | Return to three cells and zero apples for that team. The crate and action charges continue normally. | More apples wins. |
 | Checkpoint Chase | Return to three cells and zero cleared checkpoints. The first marker is the next target on the same course. | More cleared checkpoints wins. |
-| Hot Apple | Return to three cells and zero the team's hold time. A carrier drops the apple near the crash. | Longer total hold wins. |
+| Hot Apple | Return to three cells and zero the team's hold time. A carrier drops the apple far from the crash. | Longer total hold wins. |
 | Wraparound | Crossing an edge wraps to the opposite side. | Longer snake wins. |
 
 The start search tries the original inward-facing row first. If it is occupied, it tries the nearest usable row on the team's side, with the upper row first on a tie. Closing Walls moves the starting columns just far enough inward for the body and first step to fit. The search keeps clear of snakes, apples, crates and checkpoints. If both teams hit walls, each successful placement is reserved before the other team is placed.
@@ -154,14 +154,16 @@ With the Firebase Auth and Database emulators running, use `npm run test:room --
 
 One apple starts in the middle. Steer onto its cell to pick it up, then keep it for as long as you can. Rounds last 90 seconds, and the team with the most total hold time wins when the clock runs out. Equal totals are a tie. The score bar shows both totals in seconds, and a badge on the board marks the snake that has the apple.
 
-Each tick with the apple adds one tick (0.4 seconds) to the carrier's total. The pickup tick adds nothing. The carrier drops the apple on a nearby open cell when it crashes, or when it hasn't moved for six ticks in a row (2.4 seconds). The ring beside the carrier is full while it moves and empties while it stands still. An ordinary drop keeps accrued time. A wall crash sends the snake back and clears its team's accrued time. A head-on contest for the neutral apple leaves it free.
+On pickup, the board highlights one of the other reachable quarters. The carrier has the shortest route around occupied cells at pickup plus four extra moves. Only a completed move spends the allowance. The snake's head can reach the target on its last move. Once inside, it must keep moving inside the marked area. The dashed edge becomes solid when the head reaches it.
+
+Each tick with the apple adds 0.4 seconds to the carrier's total. The pickup and drop ticks add nothing. Missing or leaving the target, crashing, or standing still for six ticks in a row drops the apple in one of the farthest free cells. The ring beside the carrier shows the separate idle limit. A wall crash clears the crashed team's accrued time. The other drops keep it. A head-on contest for the neutral apple leaves it free.
 
 Wind only moves loose apples, after both snakes have moved and any pickup or drop has resolved. A freshly dropped apple can start drifting on a later fifth tick. The shared tick and hold totals follow the same rules in calm and windy rounds.
 
 The numbers are `HOT_APPLE_SECONDS`, `HOT_APPLE_IDLE_TICKS` and `HOT_APPLE_CALL_TICKS` in [hotAppleRules.js](../src/model/hotAppleRules.js).
 
-- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (2.4 seconds). A crash drops the apple before the extra time counts.
-- **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. The carrier keeps the apple. If both teams call on the same tick, the two cancel out.
+- **Steady grip.** While carrying, both teammates steer the same way and one calls Grip. A safe move adds six extra hold ticks (2.4 seconds) while possession continues. A drop takes precedence.
+- **Rattle.** While chasing, both teammates steer the same way and one calls Rattle. Finish the move safely one edge away from the carrier to remove six hold ticks from the carrier's total, never below zero. If the carrier keeps the apple, the deduction applies. If both teams call on the same tick, the two cancel out.
 
 Each action starts with one charge and a six-tick request window. An expired request keeps its charge. Replay puts the apple back in the middle, clears both totals and restores both charges.
 
@@ -171,8 +173,9 @@ Each action starts with one charge and a six-tick request window. An expired req
 2. Use Steady grip on a clear step and again just before a crash. Check that the safe move adds 2.4 seconds and a wall crash drops the apple and clears the team's hold time.
 3. Try a wide Rattle, then end safely beside the carrier as it moves. Check that the carrier's total goes down and that it keeps the apple.
 4. Hold the apple and stand still. Check that the ring empties and the apple drops after 2.4 seconds, with the total kept.
-5. Let the timer run out and check that the longer total wins.
-6. Replay and check the neutral apple, empty totals and fresh charges. Start Double Snake next and check that its apples and scoring are back.
+5. Try a direct route and a four-move detour. Enter on the last move, then leave the quarter or miss on purpose. Check the TV counts moves and stops showing the target when the apple drops.
+6. Let the timer run out and check that the longer total wins.
+7. Replay and check the neutral apple, empty totals and fresh charges. Start Double Snake next and check that its apples and scoring are back.
 
 ## From phone to TV
 

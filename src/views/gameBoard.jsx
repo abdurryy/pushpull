@@ -3,6 +3,7 @@
 // the two, and when effects and apples appeared. That is UI-only state, which the course allows in a View.
 import { useEffect, useRef } from "react";
 import { paintBoard, readPalette } from "./boardPainter.js";
+import { appleTargetLabel } from "./roundCopy.js";
 import { playerInitials } from "./playerInitials.js";
 import "./gameBoard.css";
 
@@ -130,7 +131,7 @@ export function GameBoard(props) {
   });
   const inputLabels = Object.entries(playerAims).flatMap(([team, aims]) => aims.map(aim =>
     "Team " + team.toUpperCase() + " " + aim.name + " aims " + aim.direction));
-  const boardLabel = [props.label || "Game board", ...weatherLabel, ...checkpointLabels, ...inputLabels].join(". ");
+  const boardLabel = [props.label || "Game board", appleTargetLabel(props.appleHold), ...weatherLabel, ...checkpointLabels, ...inputLabels].filter(Boolean).join(". ");
 
   return (
     <div className="game-board" style={{ "--columns": props.columns, "--rows": props.rows }}>
