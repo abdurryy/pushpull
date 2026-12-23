@@ -85,6 +85,7 @@ const ROOM = {
     },
   },
 };
+const COUNTS = { pulls: 1, fixes: 2, scored: 3, teamScores: 4, landed: 2, wasted: 1, crashes: 0, lateScores: 1, turns: 5, followed: 4 };
 
 test("a room gives each player a row for the team they played on, and none for an interrupted round", function () {
   // Ada has switched to Team A since, but played this round on Team B.
@@ -93,6 +94,18 @@ test("a room gives each player a row for the team they played on, and none for a
   }]);
   assert.deepEqual(finishedRoundsFor(ROOM, "someone-else"), []);
   assert.deepEqual(finishedRoundsFor(null, "ada"), []);
+});
+
+test("a player's row keeps their own counts and who they played with", function () {
+  const round = ROOM.match.rounds.finished;
+  const room = {
+    ...ROOM,
+    match: { rounds: { finished: { ...round, eligible: { ...round.eligible, s4: { uid: "kim", team: "b" } } } } },
+    roundResults: { finished: { ...ROOM.roundResults.finished, players: { ada: COUNTS, kim: { ...COUNTS, pulls: 9 } } } },
+  };
+  const [row] = finishedRoundsFor(room, "ada");
+  assert.deepEqual([row.counts, row.teammate], [COUNTS, "kim"]);
+  assert.equal(finishedRoundsFor(room, "kim")[0].counts.pulls, 9);
 });
 
 test("a finished round reaches the phone's history but not the TV's", function () {

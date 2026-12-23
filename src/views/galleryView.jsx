@@ -14,8 +14,14 @@ import { ScoreBar } from "./scoreBar.jsx";
 import { TvScoreboard } from "./tvScoreboard.jsx";
 import { EventPill } from "./eventPill.jsx";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
+import { SeriesRace } from "./seriesRace.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
+import { GalleryController } from "./galleryController.jsx";
+import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
+import { GalleryScoreSamples } from "./galleryScoreSamples.jsx";
+import { GalleryPoints } from "./galleryPoints.jsx";
+import { GallerySnakes } from "./gallerySnakes.jsx";
 import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -38,16 +44,34 @@ const SAMPLE_SNAKES = [
 ];
 const SAMPLE_APPLES = [{ x: 10, y: 5 }, { x: 11, y: 8 }];
 const SAMPLE_BOX = { x: 9, y: 7 };
-const LUCKY_SAMPLES = {
-  growth: { amount: 3 },
-  shrink: { amount: 2, kind: "luckyLoss" },
-  steal: { amount: 2 },
-  snip: { amount: 2 },
-  swap: { amount: -2, kind: "luckyTrade" },
-  bonusApple: {},
-  freeze: {},
-  appleDelivery: { amount: 1 },
+// The board a tick after each team drove onto the sample crate, so the preview starts like a real pickup.
+const OPENING_SNAKES = {
+  a: [
+    { team: "a", heading: "right", body: [{ x: 9, y: 7 }, { x: 8, y: 7 }, { x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }] },
+    { team: "b", heading: "left", body: [{ x: 11, y: 3 }, { x: 12, y: 3 }, { x: 13, y: 3 }, { x: 13, y: 4 }] },
+  ],
+  b: [
+    { team: "a", heading: "right", body: [{ x: 6, y: 3 }, { x: 5, y: 3 }, { x: 4, y: 3 }, { x: 3, y: 3 }, { x: 3, y: 4 }] },
+    { team: "b", heading: "left", body: [{ x: 9, y: 7 }, { x: 10, y: 7 }, { x: 11, y: 7 }, { x: 12, y: 7 }] },
+  ],
 };
+const DELIVERED_APPLES = [{ x: 7, y: 5 }];
+const ACTION_CRATE = { outcome: "refill", kind: "orchard-crate-refill" };
+// Every result a crate can give, and two where nothing changes.
+const CRATE_SAMPLES = [
+  { outcome: "growth", amount: 3 },
+  { outcome: "shrink", amount: 2, kind: "luckyLoss" },
+  { outcome: "steal", amount: 2 },
+  { outcome: "snip", amount: 2 },
+  { outcome: "swap", amount: -1, kind: "luckyTrade" },
+  { outcome: "bonusApple" },
+  { outcome: "freeze" },
+  { outcome: "appleDelivery", amount: 1 },
+  { ...ACTION_CRATE, actionId: "dash", label: "Dash", icon: "rocket_launch" },
+  { ...ACTION_CRATE, actionId: "hook", label: "Hook", icon: "phishing" },
+  { outcome: "snip", amount: 0, kind: "luckyTrade", name: "Nothing to snip" },
+  { outcome: "steal", amount: 0, kind: "luckyTrade", targetWaiting: true, name: "Rival is waiting" },
+];
 // Team A's teammates push the same way (a double chevron), Team B's push apart (they cancel out).
 const SAMPLE_INPUTS = { a: ["down", "down"], b: ["up", "down"] };
 const SAMPLE_WEATHER = {
@@ -80,26 +104,26 @@ function crashTeamBCB(snake) {
 function describeSnakeCB(snake) {
   return "Team " + snake.team.toUpperCase() + "'s snake is " + snake.body.length + " long" + (snake.crashed ? " and crashed" : "");
 }
-// Every mode action in the release roster (#27, #83 to #89). The id is the kind of the event the model sends
-// when an action goes through, and also the sound's name, so each button plays the cue a round will play.
+// Every team ability (#656), by where it is used. The id is the kind of the event the model sends when an ability
+// goes through, and also the sound's name, so each button plays the cue a round will play.
 const MODE_ACTIONS = [
-  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
-  { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
-  { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
-  { mode: "Checkpoint Chase", actions: [{ id: "checkpoint-tag", label: "Tag from here" }, { id: "checkpoint-corner-cut", label: "Corner cut" }] },
-  { mode: "Hot Apple", actions: [{ id: "hot-apple-steady-grip", label: "Steady grip" }, { id: "hot-apple-rattle", label: "Rattle" }] },
-  { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
-  { mode: "Switcheroo", actions: [{ id: "switch-steady-stick", label: "Steady stick" }, { id: "switch-pass-flip", label: "Pass the flip" }] },
+  { mode: "Every mode", actions: [{ id: "dash", label: "Dash" }] },
+  { mode: "Apple modes", actions: [{ id: "hook", label: "Hook" }] },
+  { mode: "Checkpoint Chase", actions: [{ id: "reach", label: "Reach" }] },
+  { mode: "Orchard Sprint crates", actions: [{ id: "orchard-crate-refill", label: "Crate refill" }] },
 ];
-// The actions the board draws (#272). Quick turn hasn't shipped, and the action crate shows the Lucky Box ring and
-// notice, so those three only have sound buttons.
-const SOUND_ONLY_ACTIONS = ["orchard-quick-turn", "orchard-crate-refill", "orchard-crate-replace"];
-const BOARD_ACTIONS = MODE_ACTIONS.map(function boardActionsCB(group) {
-  return {
-    mode: group.mode,
-    actions: group.actions.filter(function isDrawnCB(action) { return !SOUND_ONLY_ACTIONS.includes(action.id); }),
-  };
-});
+// The abilities the board draws, each as a hit and as a miss. The crate refill is with the other crate results,
+// so here it only has a sound button.
+const BOARD_ACTIONS = MODE_ACTIONS.filter(group => group.actions[0].id !== "orchard-crate-refill");
+// Both snakes in one row with the apple between them, for two teams hooking the same apple.
+const CLASH_SNAKES = [
+  { team: "a", heading: "right", body: [{ x: 7, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 5 }, { x: 4, y: 5 }] },
+  { team: "b", heading: "left", body: [{ x: 13, y: 5 }, { x: 14, y: 5 }, { x: 15, y: 5 }, { x: 15, y: 4 }] },
+];
+const CLASH_APPLE = { x: 10, y: 5 };
+// A missed ability rests for three ticks (1.2 seconds) before it is ready again.
+const COOLDOWN_TICKS = 3;
+const SAMPLE_ICONS = { dash: "rocket_launch", hook: "phishing", reach: "front_hand" };
 // Who acts when a board action button is pressed. "Both teams" shows two effects on one tick, as in a busy round.
 const BOARD_TEAMS = { a: "Team A", b: "Team B", both: "Both teams" };
 
@@ -143,7 +167,7 @@ const OBJECTIVE_STILLS = [
   {
     id: "checkpoints",
     name: "Checkpoint Chase",
-    symbol: "Next checkpoint: filled ring in aim brackets. Later ones: small dashed rings.",
+    symbol: "Next checkpoint: a solid coin with its label. Later ones: small dashed rings.",
     board: {
       snakes: [
         { team: "a", heading: "up", body: [{ x: 5, y: 4 }, { x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }] },
@@ -175,7 +199,7 @@ const OBJECTIVE_STILLS = [
   {
     id: "hot-loose",
     name: "Hot Apple, loose",
-    symbol: "The apple to grab has a wavy heat line on each side.",
+    symbol: "The apple to grab stands in a flame.",
     board: { snakes: START_SNAKES, apples: [{ x: 7, y: 4, kind: "hot" }] },
   },
   {
@@ -201,37 +225,49 @@ const OBJECTIVE_STILLS = [
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 // One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
 const SAMPLE_INTRO_ACTIONS = [
-  { id: "sprint", icon: "sprint", label: "Sprint", call: "Both aim down the same lane", when: "when the way to the apple is clear." },
+  { id: "dash", icon: "rocket_launch", label: "Dash", call: "Move one extra tile", when: "when you both steer the same way." },
+  { id: "hook", icon: "phishing", label: "Hook", call: "Pull an apple toward you", when: "when it is two to five cells ahead." },
 ];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];
 
 const AYA = { id: "u1", name: "Aya" };
 const BO = { id: "u2", name: "Bo" };
-const LONG_NAME = { id: "u3", name: "Maximiliana Oxenstierna" };
-// An 80-character name: it wraps to two lines on its half of the TV lobby snake and ends in "…".
-const NAME_80 = { id: "u4", name: "Maximiliana Oxenstierna af Södermanland och Wisborg, grevinna på Rosersberg gård" };
+const LONG_NAME = { id: "u3", name: "Christabella" };
+// The widest letters in 12 characters, the limit (playerName.js). In the tightest spots it ends in "…".
+const WIDE_NAME = { id: "u4", name: "Mohammad Wim" };
 const IMAGE_PREVIEW_DELAY_MS = 350;
 
-// The between-rounds scorecard in the states a seated player must read at a glance (#126).
-function sampleRound(index, outcome) { return { id: "r" + index, index, outcome }; }
-// Four seated players for the scorecard's ready row, with one long name to test the seat width.
-const SCORECARD_TEAMS = {
-  a: [{ id: "ada", name: "Ada" }, { id: "max", name: "Maximiliana Oxenstierna" }],
-  b: [{ id: "bo", name: "Bo" }, { id: "cy", name: "Cy" }],
+// The between-rounds snake race (#633) in the states of the approved pictures. Ada and Sam have pressed Ready.
+const RACE_TEAMS = {
+  a: [{ id: "ada", name: "Ada" }, { id: "max", name: "Max" }],
+  b: [{ id: "bo", name: "Bo" }, { id: "sam", name: "Sam" }],
 };
+const READY_WAIT = { names: "Max and Bo", text: "Waiting for Max and Bo to press Ready." };
+
+function raceSeries(bestOf, a, b) { return { bestOf, winsNeeded: (bestOf + 1) / 2, score: { a, b } }; }
+
+// The snake race between rounds (#633) for every match length: first to 1, 2, 3 and 4 wins.
+const RACE_SAMPLES = [
+  { winsNeeded: 1, score: { a: 0, b: 0 }, winner: null },
+  { winsNeeded: 2, score: { a: 1, b: 0 }, winner: "a" },
+  { winsNeeded: 3, score: { a: 2, b: 2 }, winner: "b" },
+  { winsNeeded: 4, score: { a: 3, b: 1 }, winner: "a" },
+];
+
+function renderRaceCB(sample) {
+  return <SeriesRace key={sample.winsNeeded} {...sample} />;
+}
 
 // The room game's floating scoreboard (#616): each action state, a mode's line per team, and the red last seconds.
 const TV_SLOTS = {
   a: [
-    { id: "dash", label: "Dash", icon: "bolt", charges: 0, state: "spent" },
-    { id: "shed", label: "Shed", icon: "content_cut", charges: 1, state: "cooldown" },
-    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+    { id: "dash", label: "Dash", icon: "rocket_launch", charges: 0, state: "spent" },
+    { id: "hook", label: "Hook", icon: "phishing", charges: 1, state: "cooldown", cooldownProgress: 0.33 },
   ],
   b: [
-    { id: "dash", label: "Dash", icon: "bolt", charges: 1, state: "ready" },
-    { id: "shed", label: "Shed", icon: "content_cut", charges: 0, state: "spent" },
-    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+    { id: "dash", label: "Dash", icon: "rocket_launch", charges: 1, state: "ready" },
+    { id: "hook", label: "Hook", icon: "phishing", charges: 0, state: "spent" },
   ],
 };
 const TV_SCOREBOARDS = [
@@ -260,32 +296,23 @@ const SCOREBOARD_SAMPLES = {
 };
 
 const SCORECARD_SAMPLES = {
-  Leading: {
-    roundNumber: 1, winner: "a", readyPlayerIds: [],
-    series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 0 }, results: [sampleRound(1, "a")] },
+  "One win away": { roundNumber: 1, winner: "a", series: raceSeries(3, 1, 0) },
+  // A drawn round gives no win, so both snakes stay where they were.
+  Draw: { roundNumber: 2, winner: null, series: raceSeries(3, 1, 0) },
+  "Next win decides": { roundNumber: 4, winner: "b", series: raceSeries(5, 2, 2) },
+  // A wide name on its chip.
+  "First to 4, long name": {
+    roundNumber: 3, winner: "b", series: raceSeries(7, 1, 2),
+    teams: { a: [WIDE_NAME, RACE_TEAMS.a[1]], b: RACE_TEAMS.b }, readyPlayerIds: [WIDE_NAME.id, "sam"],
   },
-  Tied: {
-    roundNumber: 2, winner: "b", readyPlayerIds: ["ada"],
-    series: { bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
+  "After trivia": { roundNumber: 2, winner: "b", series: raceSeries(3, 1, 1), correctAnswer: "Mercury" },
+  // Sam left the room, so the vote waits for a fourth player instead of counting who is ready.
+  "Player left": {
+    roundNumber: 1, winner: "a", series: raceSeries(3, 1, 0), teams: { a: RACE_TEAMS.a, b: [RACE_TEAMS.b[0]] },
+    readyPlayerIds: ["ada"], readyWait: null, waitingForPlayers: "Waiting for 1 more player on Team B…",
   },
-  "Match point": {
-    roundNumber: 4, winner: "a", readyPlayerIds: ["ada", "bo", "cy"],
-    series: {
-      bestOf: 5, winsNeeded: 3, score: { a: 2, b: 1 },
-      results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie"), sampleRound(4, "a")],
-    },
-  },
-  "Both on match point": {
-    roundNumber: 2, winner: "b", readyPlayerIds: ["ada", "max", "bo", "cy"],
-    series: { bestOf: 3, winsNeeded: 2, score: { a: 1, b: 1 }, results: [sampleRound(1, "a"), sampleRound(2, "b")] },
-  },
-  // A drawn round gives no point, so the score stays and the headline says so.
-  "Round drawn": {
-    roundNumber: 3, winner: null, readyPlayerIds: ["bo"],
-    series: {
-      bestOf: 5, winsNeeded: 3, score: { a: 1, b: 1 },
-      results: [sampleRound(1, "a"), sampleRound(2, "b"), sampleRound(3, "tie")],
-    },
+  "Vote error": {
+    roundNumber: 1, winner: "a", series: raceSeries(3, 1, 0), roomError: "Couldn’t open the vote. Check the TV’s connection.",
   },
 };
 
@@ -348,7 +375,7 @@ const LANE_SAMPLES = [
   { label: "Wrong", answer: "Venus", direction: "down", wrong: true, snakes: { b: { head: "Aryan", tail: "Faraz", state: "wrong" } } },
   {
     label: "Long names", answer: "The Mother Superior of Calumet City", direction: "left",
-    snakes: { a: { head: LONG_NAME.name, tail: "Casper", state: "joined", ticks: 1 }, b: { head: "Aryan", tail: NAME_80.name, state: "alone" } },
+    snakes: { a: { head: LONG_NAME.name, tail: "Casper", state: "joined", ticks: 1 }, b: { head: "Aryan", tail: WIDE_NAME.name, state: "alone" } },
   },
   { label: "Loading", answer: null, direction: "right", snakes: {} },
 ];
@@ -409,12 +436,12 @@ const TRIVIA_SAMPLES = {
   "Long question": {
     triviaQuestion: BLUES_BROTHERS,
     cursors: { a: triviaCursor(0, 1), b: triviaCursor() }, triviaInputs: { a: ["up", "up"], b: ["right", "down"] },
-    teams: { ...TRIVIA_TEAMS, a: [{ id: "p5", name: "Maximiliana Oxenstierna" }, TRIVIA_TEAMS.a[1]] },
+    teams: { ...TRIVIA_TEAMS, a: [{ id: "p5", name: "Christabella" }, TRIVIA_TEAMS.a[1]] },
   },
   "Longest texts": {
     triviaQuestion: LONGEST,
     cursors: { a: triviaCursor(1, 2), b: triviaCursor() }, triviaInputs: { a: ["left", "left"], b: ["left", null] },
-    teams: { a: [NAME_80, TRIVIA_TEAMS.a[1]], b: [TRIVIA_TEAMS.b[0], NAME_80] },
+    teams: { a: [WIDE_NAME, TRIVIA_TEAMS.a[1]], b: [TRIVIA_TEAMS.b[0], WIDE_NAME] },
   },
   "Loading": { triviaStatus: "loading" },
   "Next question": { triviaStatus: "idle", retryIn: 3, triviaRematch: true },
@@ -452,12 +479,12 @@ const WINNER_SAMPLES = {
   "Draw, same length": { modeId: "double-snake", winner: null, endCause: { kind: "timeout", lengths: { a: 7, b: 7 } } },
   "Draw, both crashed": { modeId: "double-snake", winner: null, endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 } },
   "One second left": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } }, seconds: 1 },
-  // Only a room saved before best-of matches can show these two. It links back to the lobby.
-  "Waiting for a player": {
+  // These two only happen in a phone match, so they always show it.
+  "Phone match, player left": {
     modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
     room: { waitingForPlayers: "Waiting for 1 more player on Team B." },
   },
-  "Vote error": {
+  "Phone match, room error": {
     modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
     room: { roomError: "Couldn't open the vote. Check your internet." },
   },
@@ -470,9 +497,10 @@ export function GalleryView(props) {
   const [score, setScore] = useState({ a: 2, b: 1 });
   const [secondsLeft, setSecondsLeft] = useState(42);
   const [scoreboardName, setScoreboardName] = useState("Tied");
-  const [scorecardName, setScorecardName] = useState("Match point");
+  const [scorecardName, setScorecardName] = useState("One win away");
   const [matchName, setMatchName] = useState("Voting");
   const [winnerName, setWinnerName] = useState("Longest snake");
+  const [winnerPhoneMatch, setWinnerPhoneMatch] = useState(false);
   const [triviaName, setTriviaName] = useState("Locking in");
   const [buttonPending, setButtonPending] = useState(false);
   const [introModeId, setIntroModeId] = useState("orchard-sprint");
@@ -493,6 +521,8 @@ export function GalleryView(props) {
   const [snakes, setSnakes] = useState(SAMPLE_SNAKES);
   const [weatherName, setWeatherName] = useState("clear");
   const [imagePreviewPending, setImagePreviewPending] = useState(false);
+  // The cooldown sample: which team's abilities are resting and how many ticks have passed.
+  const [cooldown, setCooldown] = useState(null);
 
   const addEvent = useCallback(function addEventACB(event) {
     lastEventId.current += 1;
@@ -536,10 +566,11 @@ export function GalleryView(props) {
   function teamAEatsACB() { addEvent({ kind: "eat", team: "a", x: 10, y: 5, amount: 1 }); }
   function teamBEatsACB() { addEvent({ kind: "eat", team: "b", x: 11, y: 8, amount: 1 }); }
   // The effect goes where Team B's head is now, which moves after Step snakes.
+  // A crash into itself, so the "?!" bubble shows. The Crash effects section below has every kind of crash.
   function crashACB() {
-    const head = snakes.find(isTeamBCB).body[0];
+    const snake = snakes.find(isTeamBCB);
     setSnakes(snakes.map(crashTeamBCB));
-    addEvent({ kind: "crash", team: "b", x: head.x, y: head.y });
+    addEvent({ kind: "crash", team: "b", ...snake.body[0], cause: "self", heading: snake.heading, body: snake.body, endsRound: true });
   }
   // The shared steering moments (#149) at the heads, along the sample sticks: Team A pushes down together, Team B pulls apart.
   function teamASyncACB() {
@@ -556,16 +587,26 @@ export function GalleryView(props) {
     setLuckyPreview(null);
   }
 
-  function previewLuckyACB(event) {
-    const outcome = event.currentTarget.dataset.outcome;
-    const preview = addEvent({ ...SAMPLE_BOX, team: soundTeam, outcome, kind: "luckyGain", ...LUCKY_SAMPLES[outcome] });
-    setLuckyPreview(preview);
+  // The model marks a frozen snake and a Triple bite on the snakes themselves, so the preview does too.
+  function openCrateACB(event) {
+    const sample = CRATE_SAMPLES[event.currentTarget.dataset.sample];
+    const team = boardTeam === "b" ? "b" : "a";
+    setSnakes(OPENING_SNAKES[team].map(function markSnakeCB(snake) {
+      const isOpener = snake.team === team;
+      return {
+        ...snake,
+        frozenTicks: sample.outcome === "freeze" && !isOpener ? 5 : 0,
+        bonusApples: sample.outcome === "bonusApple" && isOpener ? 1 : 0,
+      };
+    }));
+    setLuckyPreview(addEvent({ kind: "luckyGain", ...sample, ...SAMPLE_BOX, team }));
   }
 
-  function renderLuckyButtonCB([outcome, result]) {
+  function renderCrateButtonCB(sample, index) {
     return (
-      <button className="button button-secondary" key={outcome} type="button" data-outcome={outcome} onClick={previewLuckyACB}>
-        <LuckyBoxIcon outcome={outcome} /> {result.label}
+      <button className="button button-secondary" key={index} type="button" data-sample={index} onClick={openCrateACB}>
+        <LuckyBoxIcon outcome={sample.outcome} icon={sample.icon} team={boardTeam === "b" ? "b" : "a"} />
+        {sample.name ?? (sample.label ? sample.label + " refill" : luckyResults[sample.outcome].label)}
       </button>
     );
   }
@@ -652,11 +693,14 @@ export function GalleryView(props) {
   }
 
   function renderResultSample() {
-    const sample = SCORECARD_SAMPLES[scorecardName];
+    // Every sample starts from the first picture: Ada and Sam ready, waiting for Max and Bo.
+    const { teams = RACE_TEAMS, readyPlayerIds = ["ada", "sam"], readyWait = READY_WAIT, ...sample } = SCORECARD_SAMPLES[scorecardName];
     return (
       <BetweenRoundsView key={scorecardName} result={{ winner: sample.winner }} series={sample.series} roundNumber={sample.roundNumber}
-        teams={SCORECARD_TEAMS} readyPlayerIds={sample.readyPlayerIds} seconds={8} headingLevel={4}
-        onReplay={function noReplayACB() {}} />
+        teams={teams} readyPlayerIds={readyPlayerIds} readyWait={readyWait}
+        waitingForPlayers={sample.waitingForPlayers ?? readyWait?.text} roomError={sample.roomError}
+        correctAnswer={sample.correctAnswer} inRoom headingLevel={4}
+        soundOn={!soundOff} onToggleSound={toggleSoundACB} onReplay={function noReplayACB() {}} />
     );
   }
 
@@ -664,8 +708,11 @@ export function GalleryView(props) {
   function renderWinnerButtonCB(name) {
     return <button className="button button-secondary" key={name} type="button" data-winner={name} aria-pressed={winnerName === name} onClick={winnerClickACB}>{name}</button>;
   }
+  function winnerPhoneMatchACB() { setWinnerPhoneMatch(!winnerPhoneMatch); }
   function renderWinnerSample() {
-    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7, room } = WINNER_SAMPLES[winnerName];
+    const sample = WINNER_SAMPLES[winnerName];
+    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7 } = sample;
+    const room = sample.room ?? (winnerPhoneMatch ? {} : null);
     // The winner has one round more, as after two rounds that went one each.
     const score = { a: winner === "a" ? 2 : 1, b: winner === "b" ? 2 : 1 };
     return (
@@ -722,11 +769,45 @@ export function GalleryView(props) {
     setLastSound(kind + " · Team " + soundTeam.toUpperCase());
   }
 
-  // The model works out where the action happens (the head, the released tail cell, a checkpoint...), and the board
-  // draws it (#272). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
-  function playAction(action, team) {
+  // The model works out where the ability happens (the head, the apple, the flag beside the head...), and the board
+  // draws it (#272, #656). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
+  function playAction(action, team, missed = false) {
     const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
-    addEvent({ ...props.actionEvent(action, team, body), actionId: action });
+    if (missed) addEvent(props.missEvent(action, team, body));
+    else addEvent({ ...props.actionEvent(action, team, body), actionId: action });
+  }
+
+  // The cooldown ring fills one tick at a time, like the snapshot the TV gets from the model, then the badge pops.
+  useEffect(function stepCooldownACB() {
+    if (!cooldown) return undefined;
+    const timer = setTimeout(function nextTickACB() {
+      setCooldown(cooldown.ticks < COOLDOWN_TICKS ? { ...cooldown, ticks: cooldown.ticks + 1 } : null);
+    }, props.tickMs);
+    return function stopCooldownACB() { clearTimeout(timer); };
+  }, [cooldown, props.tickMs]);
+
+  function cooldownSlots(team) {
+    const ids = ["dash", "hook"];
+    return ids.map(function slotCB(id) {
+      const resting = cooldown?.team === team && cooldown.ids.includes(id);
+      const ready = !resting || cooldown.ticks >= COOLDOWN_TICKS;
+      return { id, icon: SAMPLE_ICONS[id], state: ready ? "ready" : "cooldown", cooldownProgress: resting ? cooldown.ticks / COOLDOWN_TICKS : 0 };
+    });
+  }
+  function cooldownClickACB(event) {
+    const ids = event.currentTarget.dataset.ids.split(",");
+    const team = boardTeam === "b" ? "b" : "a";
+    ids.forEach(function missCB(id) { playAction(id, team, true); });
+    setCooldown({ team, ids, ticks: 0 });
+  }
+  function clashClickACB() {
+    setSnakes(CLASH_SNAKES);
+    CLASH_SNAKES.forEach(function clashCB(snake) {
+      const hook = props.actionEvent("hook", snake.team, snake.body);
+      addEvent({ ...hook, kind: "action-clash", actionId: "hook", reason: "clash", apple: CLASH_APPLE });
+    });
+    const text = "Both teams hooked the same apple.";
+    setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
   }
   function actionClickACB(event) {
     const { action, label } = event.currentTarget.dataset;
@@ -734,13 +815,13 @@ export function GalleryView(props) {
     setLastSound("Team " + soundTeam.toUpperCase() + " used " + label);
   }
   function boardActionClickACB(event) {
-    const { action, label } = event.currentTarget.dataset;
+    const { action, label, missed } = event.currentTarget.dataset;
     const teams = boardTeam === "both" ? ["a", "b"] : [boardTeam];
-    teams.forEach(function playForTeamCB(team) { playAction(action, team); });
-    setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
+    teams.forEach(function playForTeamCB(team) { playAction(action, team, Boolean(missed)); });
+    setLastSound(BOARD_TEAMS[boardTeam] + (missed ? " missed " : " used ") + label);
     // Written out too, so the preview says what happened with sound off and reduced motion.
     // The count changes on every press, so a screen reader announces a repeated action too.
-    const text = BOARD_TEAMS[boardTeam] + " used " + label + ".";
+    const text = BOARD_TEAMS[boardTeam] + (missed ? " missed " : " used ") + label + ".";
     setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
   }
   function boardTeamClickACB(event) { setBoardTeam(event.currentTarget.dataset.team); }
@@ -753,10 +834,16 @@ export function GalleryView(props) {
   }
   function renderBoardActionButtonCB(action) {
     return (
-      <button className="button button-secondary" key={action.id} type="button" data-action={action.id}
-        data-label={action.label} onClick={boardActionClickACB}>
-        {"Show " + action.label}
-      </button>
+      <span className="gallery-row" key={action.id}>
+        <button className="button button-secondary" type="button" data-action={action.id}
+          data-label={action.label} onClick={boardActionClickACB}>
+          {"Show " + action.label}
+        </button>
+        <button className="button button-secondary" type="button" data-action={action.id}
+          data-label={action.label} data-missed="true" onClick={boardActionClickACB}>
+          {action.label + " misses"}
+        </button>
+      </span>
     );
   }
   function renderBoardActionsCB(group, index) {
@@ -805,13 +892,19 @@ export function GalleryView(props) {
         <ScoreBar key={scoreboardName} {...SCOREBOARD_SAMPLES[scoreboardName]} />
       </section>
 
+      <section className="gallery-section gallery-tv" aria-labelledby="gallery-race">
+        <h3 id="gallery-race">Snake race</h3>
+        <p className="gallery-note">The match between rounds: each win moves a team's snake one step closer to the trophy. First to 1, 2, 3 and 4 wins. The round winner's snake slides in once.</p>
+        <div className="gallery-races">{RACE_SAMPLES.map(renderRaceCB)}</div>
+      </section>
+
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
         <h3 id="gallery-scorecard">Between rounds</h3>
-        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles, and who is ready.</p>
+        <p className="gallery-note">The match as a snake race to the trophy, with who is ready for the vote. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
         <div className="gallery-row" role="group" aria-label="Result state">
           {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
         </div>
-        {renderResultSample()}
+        <div className="gallery-full-screen">{renderResultSample()}</div>
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-match">
@@ -825,9 +918,12 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-winner">
         <h3 id="gallery-winner">Round winner</h3>
-        <p className="gallery-note">After a round in keyboard play, for each way a round can end. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <p className="gallery-note">After a round, for each way a round can end. Keyboard play counts down to the next round. A phone match has no clock, links back to the lobby and shows the race (Between rounds, above) after five seconds. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
         <div className="gallery-row" role="group" aria-label="Round winner state">
           {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
+        </div>
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" aria-pressed={winnerPhoneMatch} onClick={winnerPhoneMatchACB}>Phone match</button>
         </div>
         <div className="gallery-full-screen">{renderWinnerSample()}</div>
       </section>
@@ -868,7 +964,7 @@ export function GalleryView(props) {
           <TeamSnake team="a" players={[]} />
           <TeamSnake team="b" players={[AYA]} onRemove={function noRemoveACB() {}} />
           <TeamSnake team="a" players={[BO, LONG_NAME]} removingId={BO.id} removeDisabled onRemove={function noRemoveACB() {}} />
-          <TeamSnake team="b" players={[NAME_80, AYA]} onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="b" players={[WIDE_NAME, AYA]} onRemove={function noRemoveACB() {}} />
           <TeamSnake team="a" players={[AYA, BO]} votedIds={[AYA.id]} outcome="won" />
           <TeamSnake team="b" players={[LONG_NAME, BO]} votedIds={[LONG_NAME.id]} outcome="lost" />
         </div>
@@ -878,6 +974,10 @@ export function GalleryView(props) {
 
   const phoneSamples = (
     <>
+      <GallerySnakes {...props.ownSnakes} />
+      <GalleryPoints {...props.points} />
+      <GalleryController />
+
       <section className="gallery-section" aria-labelledby="gallery-buttons">
         <h3 id="gallery-buttons">Buttons</h3>
         <p className="gallery-note">One primary button per screen. A disabled button has its reason next to it, and a waiting button says what it is doing.</p>
@@ -980,12 +1080,14 @@ export function GalleryView(props) {
           secondsLeft={secondsLeft}
         />
         <div className="gallery-pickup-preview">
-          <LuckyBoxNotice event={luckyPreview} box={!luckyPreview && SAMPLE_BOX} />
+          <LuckyBoxNotice event={luckyPreview} box={!luckyPreview && SAMPLE_BOX} refill={luckyPreview?.outcome === "refill"} />
           <div className="gallery-board">
-            <GameBoard columns={props.columns} rows={props.rows} snakes={snakes} apples={SAMPLE_APPLES}
+            <GameBoard columns={props.columns} rows={props.rows} snakes={snakes}
+              apples={luckyPreview?.outcome === "appleDelivery" ? DELIVERED_APPLES : SAMPLE_APPLES}
               box={luckyPreview ? null : SAMPLE_BOX}
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
+              abilities={{ a: cooldownSlots("a"), b: cooldownSlots("b") }}
               label={snakes.map(describeSnakeCB).join(", ")} />
             {revealRun > 0 && (
               <ModeIntro goal="Reach five apples first, or lead when time runs out." rule="Race for the apples."
@@ -996,9 +1098,8 @@ export function GalleryView(props) {
             <Countdown value={COUNTDOWN_STEPS[countdownStep]} introKey={introRun || null} />
           </div>
         </div>
-        <div className="gallery-row" role="group" aria-label="Preview Lucky Box outcomes">
-          {Object.entries(luckyResults).map(renderLuckyButtonCB)}
-        </div>
+        <p className="gallery-note">What comes out of a crate: the eight Lucky Box results, the action crate's two refills and two results that change nothing. The acting team below opens it. Each result pops up once beside the crate, shows the change where it happens and stands still for about a second.</p>
+        <div className="gallery-row" role="group" aria-label="Crate results">{CRATE_SAMPLES.map(renderCrateButtonCB)}</div>
         <div className="gallery-row">
           <button className="button button-secondary" type="button" onClick={teamAEatsACB}>Team A eats</button>
           <button className="button button-secondary" type="button" onClick={teamBEatsACB}>Team B eats</button>
@@ -1018,17 +1119,26 @@ export function GalleryView(props) {
         <div className="gallery-row" role="group" aria-label="Weather">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
-        <h4>Mode actions on the board</h4>
-        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the event pill below the buttons still names the action, as on the TV.</p>
+        <h4>Abilities on the board</h4>
+        <p className="gallery-note">Each ability's hit and miss, as the TV draws them. Pick both teams to see two at once. A miss then rests for 1.2 seconds with a badge on the snake's back. With reduced motion each effect is one still picture, held for a tick.</p>
         <div className="gallery-row" role="group" aria-label="Acting team">
           {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
         <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
+        <div className="gallery-row" role="group" aria-label="Hook clash and cooldown">
+          <button className="button button-secondary" type="button" onClick={clashClickACB}>Both teams hook the same apple</button>
+          <button className="button button-secondary" type="button" data-ids="dash" onClick={cooldownClickACB}>Dash cooldown</button>
+          <button className="button button-secondary" type="button" data-ids="dash,hook" onClick={cooldownClickACB}>Both cooling down</button>
+        </div>
         <EventPill events={events} actions={props.modes.flatMap(function actionsCB(mode) { return mode.actions; })} />
         <p className="gallery-note" role="status">
           {lastBoardAction.count > 0 && lastBoardAction.text + " Preview " + lastBoardAction.count + "."}
         </p>
       </section>
+
+      <GalleryCrashSamples columns={props.columns} rows={props.rows} tickMs={props.tickMs} />
+
+      <GalleryScoreSamples columns={props.columns} rows={props.rows} tickMs={props.tickMs} actionEvent={props.actionEvent} />
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
         <h3 id="gallery-objectives">Mode objectives on the board</h3>

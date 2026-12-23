@@ -1,5 +1,5 @@
 // View: shows the open mode ballot, the voters and the count on the TV.
-import { VoteAvatar } from "./accountAvatar.jsx";
+import { PlayerAvatar } from "./accountAvatar.jsx";
 import { previews } from "./homeScenes.js";
 import { ModePreviewBoard } from "./modePreviewBoard.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -10,7 +10,7 @@ function Voters({ players }) {
   return (
     <ul className="tv-vote-voters">
       {players.map(function playerCB(player) {
-        return <li key={player.id}><VoteAvatar name={player.name} team={player.team} /><span>{player.name}</span></li>;
+        return <li key={player.id}><PlayerAvatar name={player.name} team={player.team} snake={player.snake} /><span>{player.name}</span></li>;
       })}
     </ul>
   );
@@ -34,7 +34,7 @@ function ModeVoteCard({ choice }) {
   );
 }
 
-export function TvVoteView({ ballot, error }) {
+export function TvVoteView({ ballot, error, soundToggle }) {
   const { choices, waiting, counting } = ballot;
   const votes = choices.reduce((count, choice) => count + choice.voters.length, 0);
   const total = votes + waiting.length;
@@ -42,10 +42,13 @@ export function TvVoteView({ ballot, error }) {
   return (
     <div className="tv-vote">
       <div className="tv-vote-status">
-        <span className="tv-vote-badge" data-complete={allVoted}>
-          <span className="icon" translate="no" aria-hidden="true">{allVoted ? "check" : "how_to_vote"}</span>
-          {allVoted ? "All votes in" : "Vote now"}
-        </span>
+        <div className="tv-ballot-top">
+          <span className="tv-vote-badge" data-complete={allVoted}>
+            <span className="icon" translate="no" aria-hidden="true">{allVoted ? "check" : "how_to_vote"}</span>
+            {allVoted ? "All votes in" : "Vote now"}
+          </span>
+          {soundToggle}
+        </div>
         <h1 id="tv-ballot-title" aria-live="polite">
           {counting || allVoted ? "Counting votes…" : choices.length === 1 ? "Confirm the next mode" : "Pick the next mode"}
         </h1>

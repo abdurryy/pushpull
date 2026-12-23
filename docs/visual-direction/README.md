@@ -24,7 +24,7 @@ The page is a design reference, not part of the app: `vite build` doesn't includ
 ## The direction in eight rules
 
 1. **The same frame on every TV screen.** A quiet **rail** on top (logo, where we are in the match, sound), one **stage** in the middle, and a **next step** row at the bottom (status in words on the left, the one primary button on the right). The game itself is the exception: there the score bar is the rail and the board is the stage.
-2. **One loudest thing per screen,** clearly bigger than everything else: the room code in the lobby, the mode name on the intro, the series score on the scoreboard, the board during play, and the room code boxes on the phone.
+2. **One loudest thing per screen,** clearly bigger than everything else: the room code in the lobby, the mode name on the intro, the race to the trophy on the scoreboard, the board during play, and the room code boxes on the phone.
 3. **Team A is always on the left and Team B on the right,** on every TV screen: rosters, scores, the score bar. On the phone, Team A comes first.
 4. **Read it from the sofa.** Anything a player *must* read from 2–3 m (their own name, the status next to the primary action, the score, what's next) is `--tv-title` or bigger. `--tv-text` is only for supporting details. Check by shrinking the 1080p screenshot to a quarter, as on the comparison sheet.
 5. **The next step always sits in the same place:** bottom right on the TV, at the end of the column on the phone. When it can't be pressed yet, the status line next to it says why ("Waiting for 1 more player on Team B…").
@@ -70,7 +70,7 @@ The QR code in the lobby is `min(20vw, 35svh)` wide: 378px at 1080p and 165px in
 |---|---|---|
 | Lobby | A name pops into its half of the team snake once (`TeamSnake`) with the `join` sound. | The name simply appears, with the same words and sound. |
 | Mode intro | The board stays alive (gliding snakes, bobbing apples). Then the existing round intro clash plays and the countdown starts. | The board is still. Numbers change without the intro. |
-| Scoreboard | Only the score that changed pops once (`--pop-scale`). | No pop. The headline says what changed. |
+| Scoreboard | The round winner's snake slides one step forward and its score pops (`--pop-scale`), once. | Both are in place at once. The heading says what changed. |
 | Match end | The winner's snake, a new name and a new check pop once. | No pop. The names, the checks and the status say the same. |
 | Phone join | Presses show instantly (shared buttons). The status mark animates while waiting. | Same, with a still mark. |
 
@@ -120,19 +120,18 @@ When the countdown starts, the board becomes the stage:
 
 ### 3. TV scoreboard between modes
 
-![TV scoreboard at match point](images/scoreboard-match-point.png)
+#633 replaced the scorecard with a snake race to the trophy, so the sofa sees who won, who is ahead and what the TV waits for without reading a table. The picture is the real screen at 1920 × 1080.
 
-**Loudest:** the series score. **Primary action:** Continue.
+![TV between rounds: Team A's snake is one win from the trophy](images/between-rounds-race.png)
 
-1. **Rail:** "Round 3 of 5 done · First to 3 wins". The win target is always shown.
-2. **Tally:** two soft team panels, scores facing the middle so "2 – 1" reads as one, at the hero size. Only the score that just changed pops.
-3. **Headline in words:** match point, deciding round, tie. Colour or size alone never carries the state.
-4. **Round strip:** one cell per round with the mode and a team chip for the winner. The next round has an ink outline, and later rounds say "Not played".
-5. **Next step:** the next mode's name at `--tv-title`, and Continue with the focus ring.
+**Loudest:** the heading and the race. **Primary action:** none on the TV. The vote opens when the last phone presses Ready.
 
-The deciding-round state, where both teams are on match point:
+1. **Top row:** Back to lobby and the sound button.
+2. **Heading:** who won the round, and one sentence on how close the match is ("One more win takes the match."). After a trivia tie-break, the answer goes under it. On the right, "2 of 4 ready" and who we wait for. A missing player or a lost connection replaces the count, and an error shows its message with Try again.
+3. **Board:** each win moves a team's snake one step towards the trophy. A dashed box marks each win still to get.
+4. **Bottom row:** each team's wins, its chip and its players, green with a check when ready. "First to 2 wins" sits in the middle.
 
-![TV scoreboard, deciding round](images/scoreboard-deciding.png)
+`/components` shows the screen in every state under **Between rounds**, and the race alone for first to 1, 2, 3 and 4 wins under **Snake race**. The older reference prototype is still at the routes in the table above.
 
 ### TV match end
 
@@ -156,7 +155,7 @@ The deciding-round state, where both teams are on match point:
 1. **Header:** the logo and the signed-in name, which ends in "…" when it's long. It's the same row as on the homepage.
 2. **Step line and title:** "Step 1 of 2" in small bold muted text, then the title in the display font.
 3. **Room code:** the shared `RoomCodeInput` with its visible label, then a full-width Join room button with the focus ring.
-4. **Pick a side:** two big toggles (the shared secondary button with `aria-pressed`), each with the team chip, "2 of 2" and who's on it. The TV lists all players, so the phone doesn't repeat the rosters. Both steps fit on a 360 × 640 phone without scrolling.
+4. **Pick a side:** the picture is the first draft. #641 made it the first screen of the [phone controller](#6-phone-controller), with a snake for each team.
 5. **Status and I'm ready:** the status says what we wait for, and the primary button is the last thing in the column, within thumb reach.
 
 ### 5. TV trivia tie-break
@@ -184,6 +183,41 @@ While the question loads, the lanes stay in place with pale arrows, and the word
 A 1280 × 720 laptop window gets the same layout with closer rows:
 
 ![Trivia tie-break at 1280 × 720](images/trivia-laptop.png)
+
+### 6. Phone controller
+
+#641 rebuilt every phone screen around one idea: during a round, the left part of the phone is your snake's head. The pictures are the real Views with sample data. The [rules](../design.md#controller-phone-landscape) are in design.md.
+
+![The phone during a round. The left part is the head of an orange snake with a stick held to the right and two big eyes that look right. On the right are two white cards, Dash and Hook](images/phone-play.png)
+
+**Loudest:** the head during a round, then the cards. **Primary action:** steering during a round, and one tap on a card before and after it.
+
+1. **Head:** the stick sits in it and the eyes look where you steer. "Drag to steer" shows until you touch the stick.
+2. **Actions:** one whole card each. The card itself says if the press waits for the teammate, counted, missed or has to rest.
+
+![Four phones: nobody touching the stick, steering up as Team B, steering left and steering down](images/phone-steering.png)
+
+![Six phones: a pressed action, waiting for the teammate, counted with a green ring, missed with a red ring, cooling down beside no charges left, and Go!](images/phone-actions.png)
+
+![Eight phones: the countdown, waiting for the actions, two Switcheroo messages, direction buttons with and without a message, left-handed, and left-handed with direction buttons](images/phone-play-other.png)
+
+![The play screen at 667 by 375, 640 by 320, 640 by 320 with direction buttons and 932 by 430](images/phone-play-sizes.png)
+
+Everything around the round is something to choose or something to read:
+
+![Four upright phones: picking a side, on a team, everyone in, and a long name](images/phone-pick-a-side.png)
+
+![Four upright phones: before your vote, after your vote as Team A and as Team B, and a vote with one mode](images/phone-vote.png)
+
+![Four upright phones: the next mode with a ring at 12 seconds, a request to turn the phone, the big I'm ready button, and the same button in green after the tap](images/phone-around-a-round.png)
+
+![Three upright phones: You won 3–1 before your vote and after it, and You lost 3–1 with a vote that wasn't saved](images/phone-play-again.png)
+
+![Eight upright phones: paused, TV disconnected, joined mid-round, room closed, seat not restored, restoring the seat, the controller preview and fullscreen on iPhone](images/phone-messages.png)
+
+The same screens sideways:
+
+![Eight phones sideways: pick a side, on a team, vote, after a round, play again, next mode, paused and the controller preview](images/phone-sideways.png)
 
 ## Token changes
 

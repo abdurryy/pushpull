@@ -2,10 +2,11 @@
 .join {
   --recovery-title-size: var(--text-hero);
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-6);
   max-width: var(--phone-max-width);
+  min-height: 100svh;
   margin-inline: auto;
   padding: max(var(--space-4), env(safe-area-inset-top))
     max(var(--space-4), env(safe-area-inset-right))
@@ -20,17 +21,48 @@
   gap: var(--space-3);
 }
 
-.join-header .button {
+.join-header .button-text {
   flex: none;
   font-family: var(--font-display);
   text-decoration: none;
 }
 
-.join-name {
-  overflow: hidden;
-  color: var(--color-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* One link at the bottom of the screen: the snake, and a dark box that hides the rest of its body. */
+.join-card {
+  display: block;
+  margin-block-start: auto;
+  border-radius: var(--radius);
+  color: var(--color-surface);
+  text-decoration: none;
+}
+
+.join-card-snake {
+  display: block;
+  width: calc(var(--space-8) * 2);
+  aspect-ratio: 120 / 117;
+  margin-inline: auto var(--space-4);
+}
+
+.join-card-text {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.join-card-title {
+  font: var(--weight-display) var(--text-title) / 1.35 var(--font-display);
+}
+
+.join-card-link {
+  font-weight: var(--weight-bold);
+  text-decoration: underline;
+}
+
+.join-card-title ~ .join-card-link {
+  margin-block-start: var(--space-3);
 }
 
 .join-content,
@@ -74,4 +106,9 @@
 
 .join-form .room-code-input-boxes {
   max-width: none;
+}
+
+/* A smaller snake keeps the whole card on a short phone. */
+@media (max-height: 46rem) {
+  .join-card-snake { width: calc(var(--space-8) * 1.5); }
 }

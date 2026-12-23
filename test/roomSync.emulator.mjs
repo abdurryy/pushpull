@@ -1,5 +1,5 @@
 // Integration check: run against the local Realtime Database emulator only.
-import { CLOSING_WALLS, HOLD_WALL, SHRINK_INTERVAL, TUCK_TAIL, WARNING_TICKS } from "../src/model/closingWallsRules.js";
+import { CLOSING_WALLS, SHRINK_INTERVAL, WARNING_TICKS } from "../src/model/closingWallsRules.js";
 import assert from "node:assert/strict";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
@@ -12,9 +12,9 @@ import { makeControllerModel } from "../src/model/ControllerModel.js";
 import { connectMatchPause, connectRematchVote, connectRoundActionSync, makeDemoModel } from "../src/model/DemoModel.js";
 import { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X } from "../src/model/doubleSnakeRules.js";
 import { DOUBLE_SNAKE, getRoundMode, ORCHARD_SPRINT, roundVoteChoices, WRAPAROUND } from "../src/model/roundModes.js";
-import { EDGE_HOOK, SLIPSTREAM } from "../src/model/wraparoundRules.js";
 import { openVote } from "../src/model/roomVoting.js";
 import { finishedRoundsFor } from "../src/model/matchHistory.js";
+import { playerCounts } from "../src/model/teammateStats.js";
 import { fixture, fixtureDuo, fixtureSolo } from "./fixtures/roundMode.js";
 
 const apps = [];
@@ -41,7 +41,7 @@ async function checkClosingWalls() {
     for (const phone of phones) {
       assert.equal(phone.model.liveRoundActions.modeId, CLOSING_WALLS);
       assert.deepEqual(phone.model.liveRoundActions[phone.model.side].map(({ label, state }) => [label, state]),
-        [["Tuck tail", "ready"], ["Hold wall", "ready"]]);
+        [["Dash", "ready"], ["Hook", "ready"]]);
     }
     return id;
   }
@@ -65,36 +65,31 @@ async function checkClosingWalls() {
     const caller = makeControllerModel(phones[0].model);
     const partner = makeControllerModel(phones[1].model);
     caller.setStick("right");
-    caller.setActionHeld(TUCK_TAIL, true);
-    await eventually(() => host.model.steering[0] === "right" && host.model.roundActionPresses.some(press => press.actionId === TUCK_TAIL));
+    caller.setActionHeld("dash", true);
+    await eventually(() => host.model.steering[0] === "right" && host.model.roundActionPresses.some(press => press.actionId === "dash"));
     game.tick();
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "pending"));
     partner.setStick("right");
     await eventually(() => host.model.steering[1] === "right");
+    const before = game.round.a.body[0].x;
     game.tick();
+    assert.equal(game.round.a.body[0].x, before + 2);
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"));
     caller.setStick("idle");
     partner.setStick("idle");
     await eventually(() => host.model.steering.every(stick => !stick));
 
-    while (game.ticks < SHRINK_INTERVAL - 1) game.tick();
-    for (const phone of phones) phone.model.pressButton(HOLD_WALL);
-    await eventually(() => host.model.roundActionPresses.filter(press => press.actionId === HOLD_WALL).length === 4);
-    game.tick();
-    assert.equal(game.round.safeArea.left, 0);
-    assert.equal(game.round.wallDelayed, true);
-    await eventually(() => phones.every(phone => phone.model.actionFeedback[0]?.actionId === HOLD_WALL
-      && phone.model.liveRoundActions?.a[1]?.state === "spent" && phone.model.liveRoundActions?.b[1]?.state === "spent"));
-    game.tick();
+    // The walls close on time: no ability can hold them any more.
+    while (game.ticks < SHRINK_INTERVAL) game.tick();
     assert.equal(game.round.safeArea.left, 1);
-    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), [TUCK_TAIL, HOLD_WALL, HOLD_WALL]);
+    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), ["dash"]);
 
     game.interruptRound();
     await eventually(() => host.model.liveMatch?.phase === "results");
     assert.notEqual(await startWalls(), firstId);
     assert.equal(game.round.safeArea.left, 0);
     await host.model.departRoom();
-    console.log("Closing Walls passed: four room clients, pending tail tuck, both teams holding one boundary, and fresh replay.");
+    console.log("Closing Walls passed: four room clients, a pending Dash, the walls closing on time, and fresh replay.");
   } finally {
     game.leaveDemo();
     disconnectActions();
@@ -294,6 +289,12 @@ async function check() {
   console.log("Room sync passed: access rules, reconnect, concurrent admission and team picks, seat reuse, team steering and closure.");
 }
 
+// The published ability snapshot with the team's first slot cooling down after a miss for this reason.
+function withMissedSlot(snapshot, team, reason) {
+  const slots = snapshot[team].map((slot, index) => index ? slot : { ...slot, state: "cooldown", cooldownProgress: 0.5, missReason: reason });
+  return { ...snapshot, [team]: slots };
+}
+
 async function checkRoundActions() {
   const host = client("round-tv", "round-tv", () => [DOUBLE_SNAKE, fixture.id]);
   const phones = ["a1", "a2", "b1", "b2"].map(uid => client("round-" + uid));
@@ -429,6 +430,16 @@ async function checkRoundActions() {
     await assert.rejects(set(ref(first.db, path + "/inputs/" + phones[1].session.user.uid + pressPath), forged));
     await assert.rejects(set(ref(first.db, path + "/roundActions"), game.actionSnapshot));
     await assert.rejects(set(ref(first.db, path + "/inputs/" + first.session.user.uid + pressPath), forged));
+
+    // The TV can save a missed Reach ("no-flag") for either team (#712). An unknown reason is still refused.
+    const actionsRef = ref(host.db, path + "/roundActions");
+    const published = (await get(actionsRef)).val();
+    for (const team of ["a", "b"]) {
+      await set(actionsRef, withMissedSlot(published, team, "no-flag"));
+      await assert.rejects(set(actionsRef, withMissedSlot(published, team, "no-such-reason")), /permission.denied/i);
+    }
+    await set(actionsRef, published);
+
     first.model.setStick("up");
     await eventually(() => host.model.steering[0] === "up");
 
@@ -482,26 +493,18 @@ async function checkRoundActions() {
     assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].id),
       [confirmed[0].id, confirmed[0].id, confirmed[1].id, confirmed[1].id]);
 
-    phones[1].model.setStick("idle");
-    phones[2].model.setStick("up");
-    phones[3].model.setStick("up");
-    await eventually(() => host.model.steering.join() === "right,,up,up");
-    first.model.pressButton("hold");
-    phones[2].model.pressButton("shed");
-    await eventually(() => currentPresses().length === 4);
-    game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: START_ROW });
-    assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X - 2, y: START_ROW - 1 });
-    assert.equal(game.round.b.body.length, 2);
-    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[2]?.state === "spent"
-      && phone.model.liveRoundActions.b[1]?.state === "spent"));
-    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["hold", "hold", "shed", "shed"]);
-    game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 2, y: START_ROW });
-    phones[1].model.setStick("right");
-    await eventually(() => host.model.steering.join() === "right,right,up,up");
+    // Team A hooks an apple three cells ahead while Team B waits. Normal movement eats it the same tick.
+    phones[2].model.setStick("idle");
+    phones[3].model.setStick("idle");
+    await eventually(() => host.model.steering.join() === "right,right,,");
+    runInAction(() => { game.round = { ...game.round, apple: { x: TEAM_A_START_X + 5, y: START_ROW }, box: null }; });
+    first.model.pressButton("hook");
+    await eventually(() => currentPresses().length === 3);
     game.tick();
     assert.deepEqual(game.round.a.body[0], { x: TEAM_A_START_X + 3, y: START_ROW });
+    assert.deepEqual(game.events.at(-1).actionId, "hook");
+    await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[1]?.state === "spent"));
+    assert.deepEqual(phones.slice(0, 2).map(phone => phone.model.actionFeedback[0].actionId), ["hook", "hook"]);
     assert.equal(game.events.filter(event => event.actionId === "dash").length, 2);
     runInAction(() => { game.deadline = 0; });
     game.tick();
@@ -518,7 +521,7 @@ async function checkRoundActions() {
     for (const phone of phones) {
       for (const team of ["a", "b"]) {
         assert.deepEqual(phone.model.liveRoundActions[team].map(slot => [slot.state, slot.charges]),
-          [["ready", 1], ["ready", 1], ["ready", 1]]);
+          [["ready", 1], ["ready", 1]]);
       }
       assert.deepEqual(phone.model.actionFeedback, []);
     }
@@ -636,7 +639,7 @@ async function checkWraparoundActions() {
     for (const phone of phones) {
       assert.equal(phone.model.liveRoundActions.modeId, WRAPAROUND);
       assert.deepEqual(phone.model.liveRoundActions[phone.model.side].map(({ label, state, charges }) => [label, state, charges]),
-        [["Edge hook", "ready", 1], ["Slipstream", "ready", 1]]);
+        [["Dash", "ready", 1], ["Hook", "ready", 1]]);
     }
     return id;
   }
@@ -665,31 +668,33 @@ async function checkWraparoundActions() {
     for (let tick = 0; tick < START_ROW; tick += 1) game.tick();
     await steer("right", "right", null, null);
     for (let tick = TEAM_A_START_X; tick < COLUMNS - 1; tick += 1) game.tick();
+    // Team A's teammates steer apart at the edge, so its Dash waits for them.
     await steer("right", "left", null, null);
-    controllers[0].setActionHeld(EDGE_HOOK, true);
-    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === EDGE_HOOK));
+    controllers[0].setActionHeld("dash", true);
+    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === "dash"));
     game.tick();
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "pending"));
     assert.deepEqual(game.actionSnapshot.a[0].charges, 1);
 
-    await steer("up", "up", "up", "up");
-    controllers[2].setActionHeld(SLIPSTREAM, true);
-    await eventually(() => host.model.roundActionPresses.some(press => press.actionId === SLIPSTREAM));
+    // Both teams Dash across an edge on the same tick.
+    await steer("right", "right", "up", "up");
+    controllers[2].setActionHeld("dash", true);
+    await eventually(() => host.model.roundActionPresses.filter(press => press.actionId === "dash").length === 2);
     game.tick();
-    assert.deepEqual(game.round.a.body[0], { x: 0, y: START_ROW - 1 });
+    assert.deepEqual(game.round.a.body[0], { x: 1, y: START_ROW });
     assert.deepEqual(game.round.b.body[0], { x: TEAM_B_START_X, y: ROWS - 2 });
     await eventually(() => phones.every(phone => phone.model.liveRoundActions?.a[0]?.state === "spent"
-      && phone.model.liveRoundActions?.b[1]?.state === "spent" && phone.model.actionFeedback.length === 1));
-    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), [EDGE_HOOK, EDGE_HOOK, SLIPSTREAM, SLIPSTREAM]);
+      && phone.model.liveRoundActions?.b[0]?.state === "spent" && phone.model.actionFeedback.length === 1));
+    assert.deepEqual(phones.map(phone => phone.model.actionFeedback[0].actionId), ["dash", "dash", "dash", "dash"]);
     await steer(null, null, null, null);
     game.tick();
-    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), [EDGE_HOOK, SLIPSTREAM]);
+    assert.deepEqual(game.events.filter(event => event.actionId).map(event => event.actionId), ["dash", "dash"]);
 
     game.interruptRound();
     await eventually(() => host.model.liveMatch?.phase === "results");
     assert.notEqual(await startWraparound(), firstId);
     await host.model.departRoom();
-    console.log("Wraparound passed: four room clients, pending calls, both actions, single feedback and fresh replay.");
+    console.log("Wraparound passed: four room clients, a pending Dash, two Dashes across an edge, single feedback and fresh replay.");
   } finally {
     game.leaveDemo();
     disconnectActions();
@@ -806,6 +811,16 @@ async function checkHostedRematch() {
   const completedId = host.model.liveMatch.activeRoundId;
   game.setMatchLength(1);
   assert.equal(game.startRound(ORCHARD_SPRINT, null, host.model, null, completedId), true);
+  game.tick();
+  // #680: a player's counts are whole numbers from 0, each with a known name.
+  const noScore = { apples: 0, cancellations: 0 };
+  const counts = playerCounts(game.playerStats)[phones[0].session.user.uid];
+  for (const wrong of [{ pulls: -1 }, { pulls: 0.5 }, { pulls: "1" }, { pulls: null }, { luck: 3 }]) {
+    await assert.rejects(set(ref(host.db, "rooms/" + code + "/roundResults/" + completedId), {
+      outcome: "a", finishedAt: serverTimestamp(), teams: { a: noScore, b: noScore },
+      players: { [phones[0].session.user.uid]: { ...counts, ...wrong } },
+    }), /permission.denied/i);
+  }
   runInAction(function bLeadsACB() {
     game.round = { ...game.round, pickups: { a: 0, b: 2 } };
     game.deadline = 0;
@@ -834,6 +849,8 @@ async function checkHostedRematch() {
   const rows = phones.map(phone => finishedRoundsFor(phone.model.room, phone.session.user.uid));
   assert.deepEqual(rows.map(([row]) => [row.modeId, row.team, row.outcome]),
     ["a", "a", "b", "b"].map(team => [ORCHARD_SPRINT, team, "b"]));
+  assert.deepEqual(rows.map(([row]) => row.teammate), [1, 0, 3, 2].map(index => phones[index].session.user.uid));
+  assert.ok(rows.every(([row]) => row.counts.pulls === 0));
   const resultPath = "rooms/" + code + "/roundResults/";
   const result = { outcome: "a", finishedAt: serverTimestamp(), teams: { a: { apples: 1, cancellations: 0 }, b: { apples: 0, cancellations: 0 } } };
   await assert.rejects(set(ref(host.db, resultPath + completedId), result), /permission.denied/i);
@@ -952,7 +969,8 @@ async function checkHostedRematch() {
     await eventually(() => phones.every(phone => phone.model.canChooseRematch));
     await Promise.all(phones.map(phone => phone.model.chooseRematch("shuffle")));
     await eventually(() => host.model.liveMatch?.phase === "lobby" && host.model.teams.center.length === 4);
-    await eventually(() => phones.every(phone => phone.model.side === "center" && !phone.model.pendingSide));
+    // A phone that hasn't heard that the others left their team still sees it as full, and then refuses to join it.
+    await eventually(() => phones.every(phone => phone.model.teams.center.length === 4 && !phone.model.pendingSide));
     assert.equal(host.model.liveMatch.activeRoundId, rematchId);
     assert.equal(host.model.error, null);
 
@@ -1091,6 +1109,46 @@ async function checkRoomDisplayName() {
   console.log("Room display names passed: profile name, Google fallback, and stable existing seats.");
 }
 
+async function checkRoomSnake() {
+  const host = client("room-snake-host");
+  const withSnake = client("room-snake-made", "Ada");
+  const withoutSnake = client("room-snake-none", "Bo");
+  await eventually(() => host.model.connected && withSnake.model.connected && withoutSnake.model.connected);
+  await host.model.createRoom();
+  const { code } = host.model;
+  await eventually(() => host.model.actionHostEpoch);
+  const snake = "cowboy.brown.plain,normal.ink,smile.ink,plain,none";
+  runInAction(() => { withSnake.session.profile = { displayName: "Ada", snake }; });
+  await withSnake.model.joinRoom(code);
+  await withoutSnake.model.joinRoom(code);
+  await eventually(() => host.model.teams.center.length === 2);
+  const playerPath = "rooms/" + code + "/players/" + withSnake.session.user.uid;
+  assert.equal((await get(ref(host.db, playerPath))).val().snake, snake);
+  // A player without a snake joins as before, with no snake saved.
+  const otherPath = "rooms/" + code + "/players/" + withoutSnake.session.user.uid;
+  assert.equal((await get(ref(host.db, otherPath))).val().snake, undefined);
+  // Joining again without a snake writes nothing. Joining again after making one saves it (#700).
+  // A join while the room is still loading is ignored, so each one waits for the room first.
+  await eventually(() => !withoutSnake.model.loading);
+  await withoutSnake.model.joinRoom(code);
+  await eventually(() => !withoutSnake.model.loading);
+  assert.equal((await get(ref(host.db, otherPath))).val().snake, undefined);
+  const madeLater = "crown.yellow.plain,wink.ink,grin.white,plain,none";
+  runInAction(() => { withoutSnake.session.profile = { displayName: "Bo", snake: madeLater }; });
+  await withoutSnake.model.joinRoom(code);
+  // The host's own copy of the room catches up a moment later, so wait for the TV's teams to show the new snake.
+  const boUid = withoutSnake.session.user.uid;
+  await eventually(() => host.model.teams.center.find(player => player.id === boUid)?.snake?.hat.id === "crown");
+  assert.equal((await get(ref(host.db, otherPath))).val().snake, madeLater);
+
+  // The snake must be short text.
+  await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), 42), /permission.denied/i);
+  await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), "x".repeat(121)), /permission.denied/i);
+  await set(ref(withSnake.db, playerPath + "/snake"), "x".repeat(120));
+  await host.model.departRoom();
+  console.log("Room snakes passed: a saved snake joins with the player, joining again saves a new one, no snake still joins, long or non-text snakes are refused.");
+}
+
 async function checkMatchFormat() {
   const host = client("format-host", "format-host");
   const phone = client("format-phone", "format-phone");
@@ -1131,6 +1189,7 @@ async function checkMatchFormat() {
 try {
   await checkMatchFormat();
   await checkRoomDisplayName();
+  await checkRoomSnake();
   await checkPracticeSession();
   await check();
   await checkRoundActions();

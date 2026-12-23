@@ -2,8 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
-import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
+import { END_PAUSE_MS, connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
+import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, SWITCHEROO, getRoundMode } from "../src/model/roundModes.js";
+import { TICK_MS } from "../src/model/doubleSnakeRules.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishWithTeamBLead(game) {
@@ -106,10 +107,142 @@ test("a crash keeps both snakes' lengths, with growth that hasn't shown on the b
   });
   game.changeKey("KeyA", true);
   game.changeKey("KeyF", true);
-  game.tick();
+  game.tick(1000);
+  game.tick(1000 + END_PAUSE_MS);
   assert.deepEqual(game.roundResult.endCause, { kind: "crash", teams: { a: "self", b: null } });
   assert.deepEqual(game.snakeLengths, { a: 6, b: 5 });
 });
+
+// Starts a Double Snake round whose snakes are about to crash, with the clock at 1000 ms.
+function startCrashRound(game, room, a, b) {
+  game.startRound(DOUBLE_SNAKE, null, room, null, room ? "round" : null);
+  runInAction(function placeSnakesACB() {
+    game.deadline = 60_000;
+    game.round = { ...game.round, apple: { x: 0, y: 8 }, box: null, a, b };
+  });
+}
+
+test("a crash that ends the round keeps the board up for 1.2 seconds before the winner screen", function () {
+  const published = [];
+  const room = makeAutoObservable({
+    code: "PLAY", canStart: true, steering: ["up", "up", null, null],
+    publishRoundResult(id, result) { published.push([id, result.outcome]); },
+  });
+  const game = makeDemoModel();
+  // Rooms respawn after a wall crash, so team A runs into team B's body to end the round.
+  startCrashRound(game, room,
+    { heading: "right", body: [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
+    { heading: "up", body: [{ x: 6, y: 2 }, { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 }] });
+  runInAction(function steerRightACB() { room.steering = ["right", "right", null, null]; });
+  game.tick(1000);
+  assert.equal(game.round.outcome, "b");
+  assert.equal(game.endPaused, true);
+  assert.equal(game.roundResult, null, "The board stays up while the crash plays");
+  assert.deepEqual(published, []);
+  assert.equal(game.events.some(event => event.kind === "win"), false);
+  assert.equal(game.events.find(event => event.kind === "crash").cause, "rival");
+
+  game.tick(1000 + END_PAUSE_MS - TICK_MS);
+  assert.equal(game.roundResult, null);
+  game.tick(1000 + END_PAUSE_MS);
+  assert.equal(game.endPaused, false);
+  assert.equal(game.roundResult.winner, "b");
+  assert.deepEqual(published, [["round", "b"]]);
+  assert.equal(game.events.at(-1).kind, "win");
+});
+
+test("a head-on crash keeps the board up for 1.2 seconds before trivia opens", function () {
+  const game = makeDemoModel(getRoundMode, async function noTriviaACB() { return null; });
+  startCrashRound(game, null,
+    { heading: "right", body: [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
+    { heading: "left", body: [{ x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 }] });
+  game.changeKey("KeyD", true);
+  game.changeKey("KeyH", true);
+  game.changeKey("KeyJ", true);
+  game.changeKey("ArrowLeft", true);
+  game.tick(1000);
+  assert.equal(game.round.outcome, "tie");
+  assert.equal(game.pendingTie, false);
+  assert.equal(game.triviaPromiseState.promise, null);
+  game.tick(1000 + END_PAUSE_MS);
+  assert.equal(game.pendingTie, true);
+  assert.ok(game.triviaPromiseState.promise, "Trivia starts once the pause is over");
+});
+
+// A round where each team's next pickup is one step ahead. A tick at 1000 ms with the sticks held takes it.
+function startFifthRound(game, modeId, room, changes) {
+  game.startRound(modeId, null, room, null, room ? "round" : null);
+  runInAction(function placeSnakesACB() {
+    game.deadline = 60_000;
+    game.round = {
+      ...game.round, ...changes,
+      a: { heading: "right", body: [{ x: 5, y: 4 }, { x: 4, y: 4 }, { x: 3, y: 4 }] },
+      b: { heading: "left", body: [{ x: 10, y: 6 }, { x: 11, y: 6 }, { x: 12, y: 6 }] },
+    };
+  });
+}
+
+test("the fifth apple keeps the board up for 1.2 seconds before the winner screen", function () {
+  const published = [];
+  const room = makeAutoObservable({
+    code: "PLAY", canStart: true, steering: ["right", "right", null, null],
+    publishRoundResult(id, result) { published.push([id, result.outcome]); },
+  });
+  const game = makeDemoModel();
+  startFifthRound(game, ORCHARD_SPRINT, room, { apple: { x: 6, y: 4 }, pickups: { a: 4, b: 2 } });
+  game.tick(1000);
+  assert.equal(game.round.outcome, "a");
+  assert.equal(game.endPaused, true);
+  assert.equal(game.roundResult, null, "The board stays up while the five apples count");
+  assert.deepEqual(published, [], "The phones hear the result when the TV shows it");
+  assert.deepEqual(game.events.slice(-3).map(event => event.kind), ["eat", "five", "win"], "The jingle plays with the count");
+
+  game.tick(1000 + END_PAUSE_MS - TICK_MS);
+  assert.equal(game.roundResult, null);
+  game.tick(1000 + END_PAUSE_MS - 5);
+  assert.equal(game.endPaused, false, "A tick that comes a few ms early still ends the pause");
+  assert.equal(game.roundResult.winner, "a");
+  assert.deepEqual(game.roundResult.score, { a: 1, b: 0 });
+  assert.deepEqual(published, [["round", "a"]]);
+  assert.equal(game.events.filter(event => event.kind === "win").length, 1, "The jingle plays once");
+});
+
+test("both teams claiming their fifth checkpoint keeps the board up for 1.2 seconds before trivia opens", function () {
+  const game = makeDemoModel(getRoundMode, async function noTriviaACB() { return null; });
+  const rest = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 1 }];
+  startFifthRound(game, CHECKPOINT_CHASE, null, {
+    course: { a: [...rest, { x: 6, y: 4 }], b: [...rest, { x: 9, y: 6 }] }, progress: { a: 4, b: 4 },
+  });
+  for (const key of ["KeyD", "KeyH", "KeyJ", "ArrowLeft"]) game.changeKey(key, true);
+  game.tick(1000);
+  assert.equal(game.round.outcome, "tie");
+  assert.equal(game.endPaused, true);
+  assert.equal(game.pendingTie, false);
+  assert.equal(game.triviaPromiseState.promise, null);
+  assert.deepEqual(game.events.slice(-3).map(({ kind, team }) => [kind, team]), [["five", "a"], ["five", "b"], ["tie", undefined]]);
+  game.tick(1000 + END_PAUSE_MS);
+  assert.equal(game.pendingTie, true);
+  assert.ok(game.triviaPromiseState.promise, "Trivia starts once the pause is over");
+  assert.equal(game.events.filter(event => event.kind === "tie").length, 1);
+});
+
+for (const modeId of [DOUBLE_SNAKE, ORCHARD_SPRINT, CHECKPOINT_CHASE, HOT_APPLE]) {
+  test("a " + modeId + " round that ends on time opens the winner screen at once", function () {
+    const game = makeDemoModel();
+    game.startRound(modeId, null);
+    // Team B leads by whatever this mode counts when the clock runs out.
+    runInAction(function leadACB() {
+      const { round } = game;
+      const lead = { a: 1, b: 2 };
+      game.round = { ...round, pickups: round.pickups && lead, progress: round.progress && lead, holds: round.holds && lead,
+        b: { ...round.b, body: [...round.b.body, round.b.body.at(-1)] } };
+      game.deadline = 1000;
+    });
+    game.tick(1000);
+    assert.equal(game.endPaused, false);
+    assert.equal(game.roundResult.winner, "b");
+  });
+}
 
 test("host loss discards the round and the lobby can start it again", function () {
   const room = makeAutoObservable({
@@ -197,7 +330,7 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
   assert.notEqual(model.actionSnapshot.id, firstRound);
   assert.equal(model.mode.id, DOUBLE_SNAKE);
-  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "shed", "hold"]);
+  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "hook"]);
   assert.deepEqual(model.actionSnapshot.events, {});
   model.leaveDemo();
 });
@@ -403,6 +536,60 @@ test("hosted results wait past their former deadline until the room can open a v
   assert.equal(votes, 1, "The fourth Ready starts one vote even when the game clock ticks twice");
 });
 
+// A best-of-3 phone match after round 1, where the vote opens only when room.canOpenVote is true.
+function hostedRoundOver(canOpenVote) {
+  const room = makeAutoObservable({
+    code: "W1NR",
+    canStart: true,
+    canOpenVote,
+    votes: 0,
+    steering: [null, null, null, null],
+    openRoundVote() { this.votes += 1; return true; },
+  });
+  const game = makeDemoModel();
+  game.setMatchLength(3);
+  game.startRound(DOUBLE_SNAKE, null, room);
+  finishWithTeamBLead(game);
+  return { game, room, shownAt: game.resultsUntil - 10_000 };
+}
+
+test("a phone match shows the round winner for five seconds, then the race, and waits for every Ready", function () {
+  const { game, room, shownAt } = hostedRoundOver(false);
+  assert.equal(game.showsRoundWinner, true);
+  game.tick(shownAt + 4_900);
+  assert.equal(game.showsRoundWinner, true, "The winner and the reason stay up for five seconds");
+  assert.ok(game.roundResult.endCause, "The reason for the win is still there to show");
+  game.tick(shownAt + 5_000);
+  assert.equal(game.showsRoundWinner, false, "Then the race to the trophy");
+  game.tick(shownAt + 30_000);
+  assert.equal(game.showsRoundWinner, false);
+  assert.equal(room.votes, 0, "Three of four ready still wait after 30 seconds");
+  assert.equal(game.roundResult.winner, "b");
+});
+
+test("in a phone match the last Ready opens the vote at once, even on the winner screen", function () {
+  const { game, room, shownAt } = hostedRoundOver(false);
+  game.tick(shownAt + 1_000);
+  runInAction(function fourthReadyACB() { room.canOpenVote = true; });
+  game.tick(shownAt + 2_000);
+  assert.equal(room.votes, 1);
+  assert.equal(game.showsRoundWinner, true, "No clock holds the vote back for the race");
+});
+
+test("keyboard play keeps the winner screen for all ten seconds, then starts the next round", function () {
+  const game = makeDemoModel();
+  game.startRound(DOUBLE_SNAKE, null);
+  finishWithTeamBLead(game);
+  const shownAt = game.resultsUntil - 10_000;
+  game.tick(shownAt + 9_000);
+  assert.equal(game.showsRoundWinner, true);
+  assert.equal(game.resultSeconds, 1);
+  assert.equal(game.playing, false);
+  game.tick(shownAt + 10_000);
+  assert.equal(game.playing, true);
+  assert.equal(game.roundNumber, 2);
+});
+
 test("the hosted rematch keeps the result visible until a fresh round resets the score and actions", function () {
   const game = makeDemoModel();
   const finishes = [];
@@ -451,6 +638,31 @@ test("a rematch ignores a score recovered from legacy room progress", function (
   assert.equal(game.matchSeries.playlist, undefined);
 });
 
+test("a round counts what each player does, with Switcheroo's reversed stick turned the right way", function () {
+  const game = makeDemoModel();
+  const room = makeAutoObservable({ code: "CNTS", canStart: true, steering: ["up", "up", null, null] });
+  game.startRound(DOUBLE_SNAKE, null, room);
+  function tick(...sticks) {
+    runInAction(function steerACB() { if (sticks.length) room.steering = [...sticks, null, null]; });
+    game.tick(game.deadline - 50000);
+  }
+  tick();
+  tick("up", "left");
+  tick("up", "up");
+  assert.deepEqual([game.playerStats.a1.pulls, game.playerStats.a2.pulls, game.playerStats.a2.fixes], [0, 1, 1]);
+  game.leaveDemo();
+
+  // The first seat's stick is reversed from tick 24, so holding still starts the pulling for that player.
+  game.startRound(SWITCHEROO, null, room);
+  assert.deepEqual(game.playerStats, {});
+  runInAction(function reversedNextACB() { game.ticks = 22; });
+  tick();
+  assert.equal(game.playerStats.a1.pulls, 0);
+  tick();
+  assert.equal(game.teamInputs.a[0], "down");
+  assert.deepEqual([game.playerStats.a1.pulls, game.playerStats.a2.pulls], [1, 0]);
+});
+
 test("a finished room round shares its outcome, apples and cancels with the phones once", function () {
   const game = makeDemoModel();
   const shared = [];
@@ -458,6 +670,7 @@ test("a finished room round shares its outcome, apples and cancels with the phon
     code: "SHRE",
     canStart: true,
     steering: ["left", "right", "up", null],
+    roundActionSeats: { a: ["s1:ada", "s2:max"], b: ["s3:bo", "s4:kim"] },
     publishRoundResult(id, result) { shared.push([id, result]); },
   };
   game.startRound(DOUBLE_SNAKE, null, room, null, "shared-round");
@@ -467,10 +680,16 @@ test("a finished room round shares its outcome, apples and cancels with the phon
   runInAction(function aLeadsACB() { game.appleCounts = { a: 3, b: 1 }; });
   room.steering = ["left", null, null, null];
   finishWithTeamBLead(game);
-  assert.deepEqual(shared, [["shared-round", {
+  assert.equal(shared.length, 1);
+  const [[id, { players, ...result }]] = shared;
+  assert.equal(id, "shared-round");
+  assert.deepEqual(result, {
     outcome: "b",
     teams: { a: { apples: 3, cancellations: 1 }, b: { apples: 1, cancellations: 0 } },
-  }]]);
+  });
+  // The counts belong to the players' accounts, so their phones can find them.
+  assert.deepEqual(Object.keys(players), ["ada", "max", "bo", "kim"]);
+  assert.equal(players.bo.turns, 1);
 });
 
 test("the lobby's match settings follow the host's choice and lock once the match starts", function () {
@@ -583,5 +802,5 @@ test("a call that eats an apple on the same tick is the newest event, so the TV 
   runInAction(function placeAppleACB() { game.round = { ...game.round, apple: { x: x + 2, y } }; });
   for (const key of ["KeyD", "KeyH", "Digit1"]) game.changeKey(key, true);
   game.tick();
-  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "orchard-sprint"]);
+  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "dash"]);
 });

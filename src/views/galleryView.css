@@ -77,6 +77,40 @@
   gap: var(--space-2);
 }
 
+/* The phone's own background, so the white cards show. */
+.gallery-points-cards {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--phone-max-width);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+/* A phone held sideways, 844 x 390. On a narrow window the samples scroll sideways inside their own box. */
+.gallery-phones {
+  display: grid;
+  justify-content: start;
+  gap: var(--space-5);
+  overflow-x: auto;
+}
+
+.gallery-phone {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.gallery-phone-screen {
+  position: relative;
+  inline-size: 52.75rem;
+  block-size: 24.375rem;
+  border-radius: var(--radius);
+}
+
+/* The phone's own space under a heading, which the gallery's rule for headings takes away. */
+.gallery-phone-screen .controller-message h1 { margin-block-end: var(--space-3); }
+
 .gallery-image-sample {
   width: calc(var(--space-8) * 2);
   aspect-ratio: 1;
@@ -161,6 +195,14 @@
   overflow-x: auto;
 }
 
+/* The race fills its row on the TV. Here each sample gets the picture's own shape. */
+.gallery-races {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.gallery-races .race { aspect-ratio: 1770 / 600; }
+
 /* A screen that fills the TV is shown at its real size, from one edge of the window to the other. */
 .gallery-full-screen {
   width: 100vw;
@@ -172,6 +214,19 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
 
 .gallery-board {
   position: relative;
+}
+
+/* One crash or scoring sample: its board, what it shows and its buttons (#664, #669). The rows keep their own height,
+   because a board that stretches to match a taller neighbour also gets wider than its column. */
+.gallery-crash {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.gallery-crash > .button {
+  justify-self: start;
 }
 
 .gallery-pickup-preview {
@@ -225,19 +280,6 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   .gallery-tv .score-bar-team-b {
     grid-area: team-b;
   }
-
-  /* The scorecard is a TV screen too: on a phone its columns stack so nothing runs off the side. */
-  .gallery-tv .between {
-    padding: var(--space-4);
-  }
-
-  .gallery-tv :is(.between-race, .between-bottom) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .gallery-tv .between-seats {
-    grid-auto-flow: row;
-  }
 }
 
 @media (min-width: 60rem) {
@@ -278,4 +320,28 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
 
 .gallery-trivia-lane-box {
   grid-template-rows: calc(var(--tv-score) * 2);
+}
+
+/* The players' own snakes: small pictures in rows, each with its name under it. */
+.gallery-snake-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-8) * 1.5), 1fr));
+  gap: var(--space-4) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.gallery-snake,
+.gallery-snake-face {
+  display: block;
+  width: calc(var(--space-8) + var(--space-5));
+  margin: 0 auto var(--space-2);
+  aspect-ratio: 120 / 146;
+}
+
+.gallery-snake-face {
+  margin-block-start: var(--space-3);
+  aspect-ratio: 1;
 }

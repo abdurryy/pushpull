@@ -1,25 +1,16 @@
-// View component: shows an account photo or an initial alongside the player's name.
-import { ImageSkeleton } from "./imageSkeleton.jsx";
+// View component: a player's own snake face in a circle, in their team's colour once they have a team.
+// A player without a snake gets their initials instead, like on the board.
 import { playerInitials } from "./playerInitials.js";
+import { SnakePortrait } from "./snakePortrait.jsx";
 import "./accountAvatar.css";
-import "./loginView.css";
 
-export function AccountAvatar({ name, photoUrl }) {
-  const [initial] = name?.trim() || "?";
-
+// The name is always written next to it, so screen readers skip the picture.
+export function PlayerAvatar({ name, team, snake }) {
   return (
-    <ImageSkeleton
-      className="login-avatar"
-      src={photoUrl}
-      alt=""
-      referrerPolicy="no-referrer"
-      fallback={<span className="login-avatar-letter" aria-hidden="true">{initial}</span>}
-    />
+    <span className="player-avatar" data-team={team} aria-hidden="true">
+      {snake
+        ? <SnakePortrait snake={snake} shape="face" body={team && "var(--color-team-" + team + ")"} />
+        : playerInitials(name)}
+    </span>
   );
-}
-
-export function VoteAvatar({ name, team, you }) {
-  return <span className="vote-avatar" data-team={team} data-you={you} aria-hidden="true">
-    {you ? "You" : playerInitials(name)}
-  </span>;
 }

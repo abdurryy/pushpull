@@ -11,6 +11,7 @@
           "leftHanded": { ".validate": "newData.isBoolean()" },
           "vibration": { ".validate": "newData.isBoolean()" },
           "steeringStyle": { ".validate": "newData.val() == 'drag' || newData.val() == 'buttons'" },
+          "snake": { ".validate": "newData.isString() && newData.val().length <= 120" },
           "$other": { ".validate": false }
         },
         "matchHistory": {
@@ -23,6 +24,11 @@
             "finishedAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
             "teamApples": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
             "teamCancellations": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+            "teammate": { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "counts": {
+              ".validate": "newData.hasChildren(['pulls', 'fixes', 'scored', 'teamScores', 'landed', 'wasted', 'crashes', 'lateScores', 'turns', 'followed'])",
+              "$count": { ".validate": "$count.matches(/^(pulls|fixes|scored|teamScores|landed|wasted|crashes|lateScores|turns|followed)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 == 0" }
+            },
             "$other": { ".validate": false }
           }
         }
@@ -30,12 +36,18 @@
     },
     "leaderboard": {
       ".read": true,
-      ".indexOn": ["wins"],
+      ".indexOn": ["score"],
       "$uid": {
         ".write": "auth != null && auth.uid == $uid",
-        ".validate": "newData.hasChildren(['displayName', 'wins'])",
+        ".validate": "newData.hasChildren(['displayName', 'wins']) && newData.hasChild('score') == newData.hasChild('titleNumbers')",
         "displayName": { ".validate": "newData.isString() && newData.val().length <= 80 && newData.val().matches(/^[^ ](.*[^ ])?$/)" },
         "wins": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 == 0" },
+        "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 == 0" },
+        "titleNumbers": {
+          ".validate": "newData.hasChildren(['fixed', 'landed', 'crashes', 'scored', 'followed', 'late', 'teammates'])",
+          "$title": { ".validate": "$title.matches(/^(fixed|landed|crashes|scored|followed|late|teammates)$/) && newData.isNumber() && newData.val() >= 0" }
+        },
+        "snake": { ".validate": "newData.isString() && newData.val().length <= 120" },
         "$other": { ".validate": false }
       }
     },
@@ -255,7 +267,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.parent().child('state').val() == 'cooldown'"
               },
               "missReason": {
-                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'tail-too-short' || newData.val() == 'too-early' || newData.val() == 'check-conditions')"
+                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'tail-too-short' || newData.val() == 'too-early' || newData.val() == 'check-conditions' || newData.val() == 'no-flag')"
               },
               "$other": {
                 ".validate": false
@@ -290,7 +302,7 @@
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.parent().child('state').val() == 'cooldown'"
               },
               "missReason": {
-                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'tail-too-short' || newData.val() == 'too-early' || newData.val() == 'check-conditions')"
+                ".validate": "newData.parent().child('state').val() == 'cooldown' && (newData.val() == 'aim-together' || newData.val() == 'tap-together' || newData.val() == 'path-blocked' || newData.val() == 'out-of-reach' || newData.val() == 'frozen' || newData.val() == 'tail-too-short' || newData.val() == 'too-early' || newData.val() == 'check-conditions' || newData.val() == 'no-flag')"
               },
               "$other": {
                 ".validate": false
@@ -339,6 +351,12 @@
                 "$other": { ".validate": false }
               }
             },
+            "players": {
+              "$uid": {
+                ".validate": "newData.hasChildren(['pulls', 'fixes', 'scored', 'teamScores', 'landed', 'wasted', 'crashes', 'lateScores', 'turns', 'followed'])",
+                "$count": { ".validate": "$count.matches(/^(pulls|fixes|scored|teamScores|landed|wasted|crashes|lateScores|turns|followed)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 == 0" }
+              }
+            },
             "$other": { ".validate": false }
           }
         },
@@ -367,6 +385,7 @@
             ".validate": "newData.hasChildren(['name', 'side', 'seat'])",
             "seat": { ".validate": "newData.isString() && newData.val().matches(/^s[1-4]$/) && (!data.exists() || data.val() == newData.val()) && newData.parent().parent().parent().child('seats').child(newData.val()).val() == $uid" },
             "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+            "snake": { ".validate": "newData.isString() && newData.val().length <= 120" },
             "side": { ".validate": "newData.val() == 'center' || ((newData.val() == 'a' || newData.val() == 'b') && (newData.val() == data.val() || ((newData.parent().parent().parent().child('seats/s1').exists() && newData.parent().parent().parent().child('players').child(newData.parent().parent().parent().child('seats/s1').val()).child('side').val() == newData.val()) ? 1 : 0) + ((newData.parent().parent().parent().child('seats/s2').exists() && newData.parent().parent().parent().child('players').child(newData.parent().parent().parent().child('seats/s2').val()).child('side').val() == newData.val()) ? 1 : 0) + ((newData.parent().parent().parent().child('seats/s3').exists() && newData.parent().parent().parent().child('players').child(newData.parent().parent().parent().child('seats/s3').val()).child('side').val() == newData.val()) ? 1 : 0) + ((newData.parent().parent().parent().child('seats/s4').exists() && newData.parent().parent().parent().child('players').child(newData.parent().parent().parent().child('seats/s4').val()).child('side').val() == newData.val()) ? 1 : 0) <= 2))" },
             "$other": { ".validate": false }
           }
@@ -379,7 +398,7 @@
             "hostInputEpoch": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/)" },
             "stickRoundId": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9-]{36}$/) && (newData.val() == data.val() || (!(root.child('rooms').child($code).child('match').child('phase').val() == 'paused') && (!root.child('rooms').child($code).child('match').child('activeRoundId').exists() || !root.child('rooms').child($code).child('match').child('rounds').child(root.child('rooms').child($code).child('match').child('activeRoundId').val()).child('inputId').exists() || newData.val() == root.child('rooms').child($code).child('match').child('rounds').child(root.child('rooms').child($code).child('match').child('activeRoundId').val()).child('inputId').val())))" },
             "readyRoundId": { ".validate": "newData.isString() && (newData.val() == data.val() || (newData.val() == root.child('rooms').child($code).child('match/activeRoundId').val() && newData.parent().child('hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val() && root.child('rooms').child($code).child('match/hostInputEpoch').val() == root.child('rooms').child($code).child('hostInputEpoch').val() && (((root.child('rooms').child($code).child('match/phase').val() == 'modeIntro' || root.child('rooms').child($code).child('match/phase').val() == 'countdown') && root.child('rooms').child($code).child('match/rounds').child(newData.val()).child('number').val() > 1 && !root.child('rooms').child($code).child('match/rounds').child(newData.val()).child('rematchOf').exists()) || (root.child('rooms').child($code).child('match/phase').val() == 'results' && root.child('rooms').child($code).child('match/rounds').child(newData.val()).child('matchComplete').val() != true)) && (root.child('rooms').child($code).child('players').child($uid).child('side').val() == 'a' || root.child('rooms').child($code).child('players').child($uid).child('side').val() == 'b')))" },
-            "button": { ".validate": "newData.val() == 'dash' || newData.val() == 'ping' || newData.val() == 'shed' || newData.val() == 'hold'" },
+            "button": { ".validate": "newData.val() == 'dash' || newData.val() == 'hook' || newData.val() == 'reach'" },
             "buttonAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
             "heldAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
             "actionPresses": {

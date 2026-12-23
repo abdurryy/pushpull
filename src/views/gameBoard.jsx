@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { paintBoard, readPalette } from "./boardPainter.js";
 import { appleTargetLabel } from "./roundCopy.js";
 import { playerInitials } from "./playerInitials.js";
+import { makeFaceImage } from "./steeringFace.jsx";
 import "./gameBoard.css";
 
 const DEFAULT_TICK_MS = 240;
@@ -32,17 +33,32 @@ function rememberStarts(starts, keys, now) {
   });
 }
 
+// Each player's face as an image (#678). It is made once per team and snake and then kept, so the painter
+// only draws it on every frame. A player without a snake keeps the initials.
+function addFaceImages(playerAims, images, element) {
+  function teamFacesCB([team, aims]) {
+    function faceCB(aim) {
+      if (!aim.snake) return aim;
+      const key = team + JSON.stringify(aim.snake);
+      if (!images.has(key)) images.set(key, makeFaceImage(element, team, aim.snake));
+      return { ...aim, face: images.get(key) };
+    }
+    return [team, aims.map(faceCB)];
+  }
+  return Object.fromEntries(Object.entries(playerAims).map(teamFacesCB));
+}
+
 export function GameBoard(props) {
   const canvas = useRef(null);
   const playerAims = Object.fromEntries(Object.entries(props.inputs ?? {}).map(function teamAimsCB([team, directions]) {
     const aims = directions.flatMap(function aimCB(direction, seat) {
       const player = props.inputPlayers?.[team]?.[seat];
       if (!inputDirections.includes(direction) || !player?.name?.trim()) return [];
-      return [{ name: player.name, initials: playerInitials(player.name), direction }];
+      return [{ name: player.name, initials: playerInitials(player.name), snake: player.snake ?? null, direction }];
     });
     return [team, aims];
   }));
-  const memory = useRef({ board: null, previousBoard: null, changedAt: 0, effectStarts: new Map(), appleBirths: new Map(), boxBornAt: 0, faces: {} });
+  const memory = useRef({ board: null, previousBoard: null, changedAt: 0, effectStarts: new Map(), appleBirths: new Map(), boxBornAt: 0, faces: {}, faceImages: new Map(), anchors: new Map(), cooldowns: new Map() });
 
   // After every render: store the newest board. When the snakes moved, the old board becomes "previous" to slide from.
   useEffect(function rememberBoardACB() {
@@ -60,12 +76,14 @@ export function GameBoard(props) {
       box: props.box ?? null,
       effects: props.effects || [],
       flipCues: props.flipCues ?? [],
-      playerAims,
+      playerAims: addFaceImages(playerAims, remembered.faceImages, canvas.current),
       weather: props.weather || null,
       weatherCues: props.weatherCues,
       safeArea: props.safeArea,
       nextSafeArea: props.nextSafeArea,
       inputs: props.inputs || {},
+      // Each team's ability slots, for the cooldown badge on its snake's back (#656).
+      abilities: props.abilities ?? {},
       tickMs: props.tickMs || DEFAULT_TICK_MS,
     };
     // Events that were already there when the board first appeared are old news: they don't play.

@@ -19,10 +19,17 @@
   --color-board: #FFFCF6;
   --color-board-dot: #E3CFB3;
   --color-apple: var(--color-error);
+  --color-lucky: #F5C258;       /* the Lucky Box, and the flame round a hot apple */
+  --color-refill: #93CDA9;      /* the action crate */
 
   --color-success: #17703D;
   --color-warning: #8F5400;
   --color-error: #C62828;
+
+  /* Only for a player's own snake: its hat, eyes, mouth, skin and extra (#679) */
+  --color-pink: #F48FB1;
+  --color-yellow: #F5B800;
+  --color-purple: #7A3FB0;
 
   /* Fonts */
   --font-display: "Unbounded", "Arial Black", system-ui, sans-serif;
@@ -65,6 +72,9 @@
   --shadow: none;
   --focus-ring: 3px solid var(--color-ink);
   --focus-offset: 2px;
+  --hairline: 1px;              /* grid lines, and seams between shapes that should look like one */
+  --border: 2px;                /* a control's own edge */
+  --border-strong: 3px;         /* the edge of the chosen option */
 
   /* Board: snake blocks are inset in their cell and rounded */
   --tile-inset: 8%;
@@ -76,11 +86,17 @@
   --duration-loading: 900ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /* From one screen to the next (docs/design.md, "Between screens") */
+  --duration-screen: 500ms;
+  --ease-screen: cubic-bezier(0.4, 0, 0.1, 1);
+
   /* Effects for game events (docs/design.md, "Game feel") */
   --duration-effect: 420ms;     /* bursts, pops and shakes: shorter than two ticks */
   --pop-scale: 1.25;            /* a number that just changed grows to this, then settles */
   --shake-distance: 6px;        /* how far the board moves when a snake crashes */
   --burst-distance: 90%;        /* how far apple burst dots fly, measured in cells */
+  --result-hold: 1400ms;        /* how long a crate's result stays on the board. It mostly stands still, so
+                                   reduced motion keeps it */
 
   /* Touch */
   --hit-min: 48px;
@@ -99,6 +115,7 @@
     --duration-fast: 0ms;
     --duration: 0ms;
     --duration-loading: 0ms;
+    --duration-screen: 0ms;
     --duration-effect: 0ms;
     --pop-scale: 1;
     --shake-distance: 0px;

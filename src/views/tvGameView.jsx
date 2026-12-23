@@ -1,5 +1,5 @@
 // View: the room game on the TV. The board fills the screen, and the scoreboard, the event pill and Pause float on it (#616).
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { GameBoard } from "./gameBoard.jsx";
 import { Countdown } from "./countdown.jsx";
@@ -7,7 +7,7 @@ import { EventPill } from "./eventPill.jsx";
 import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
-import { SoundCues } from "./soundCues.jsx";
+import { NextModeSound, SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
@@ -15,10 +15,12 @@ import { TvScoreboard } from "./tvScoreboard.jsx";
 import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
-import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
+// The longest coin or flames, after an ability (400 ms) and with a little room, are over by now.
+const SCORE_EFFECT_MS = 1000;
 // The columns and row each floating control covers, with room for its widest text.
 const SCOREBOARD_AREA = { left: 2, right: 13, row: 0 };
 const CONTROLS_AREA = { left: 14, right: 15, row: 0 };
@@ -48,11 +50,7 @@ function boardFlipCues(cue, players) {
 // Switcheroo: whose steering is reversed, or who is next. The warning comes first, because it is what to prepare for.
 function flipText(props, team) {
   const { activeSeat, warningSeat, warningSeconds } = props.switcherooCue[team];
-  const [passed] = teamActionStates(props.round, props.switcherooCue, team);
-  if (warningSeat !== null) {
-    const name = nameForSeat(props.teams, team, warningSeat);
-    return (passed ? passed.text + " · " + name + " in " : name + " flips in ") + warningSeconds + "s";
-  }
+  if (warningSeat !== null) return nameForSeat(props.teams, team, warningSeat) + " flips in " + warningSeconds + "s";
   return activeSeat === null ? "Normal steering" : nameForSeat(props.teams, team, activeSeat) + " · reversed";
 }
 
@@ -90,8 +88,24 @@ function scoreboardSlots(props) {
   return { a: ready, b: ready };
 }
 
+// The events without the coins and flames that have finished, so the scoreboard can go back to its place.
+// Which ones are over is UI-only state, like in EventPill. The fifth pickup stays, because the round ends with it.
+function useCurrentEvents(events) {
+  function isShortCB({ kind }) { return kind === "checkpoint" || kind === "grab"; }
+  const newestId = events.findLast(isShortCB)?.id ?? 0;
+  const [clearedId, setClearedId] = useState(newestId);
+
+  useEffect(function clearLaterACB() {
+    const timer = setTimeout(function clearACB() { setClearedId(newestId); }, SCORE_EFFECT_MS);
+    return function stopACB() { clearTimeout(timer); };
+  }, [newestId]);
+
+  return events.filter(function isCurrentCB(event) { return !isShortCB(event) || event.id > clearedId; });
+}
+
 export function TvGameView(props) {
   const { onExit, playing, round } = props;
+  const currentEvents = useCurrentEvents(props.events);
 
   // Leaving the board ends the room round on this screen, like the keyboard board does.
   useEffect(function leaveOnUnmountACB() {
@@ -105,9 +119,13 @@ export function TvGameView(props) {
   const seconds = props.interrupted ? null : props.seconds;
   const warning = seconds !== null && seconds <= WARNING_SECONDS && playing && !props.matchPaused;
 
-  if (props.ballot && !props.reconnecting) {
+  // One sound button for the board and the vote.
+  const soundToggle = <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />;
+
+  // The shared vote and the winning mode take the board's place on the whole TV.
+  function renderBallot() {
     return (
-      <TvBallotView ballot={props.ballot} error={props.roomError}>
+      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle} teams={props.teams}>
         <MusicTrack name={musicFor(playing, round)} muted={!props.soundOn} />
       </TvBallotView>
     );
@@ -128,7 +146,8 @@ export function TvGameView(props) {
   }
 
   const message = renderMessage();
-  const cells = playing ? visibleCells(props) : [];
+  // During the end pause the board is still up, so the scoreboard keeps clear of what ended the round.
+  const cells = playing || props.endPaused ? visibleCells({ ...props, events: currentEvents }) : [];
   function placeOf(area) { return " tv-game-at-" + overlayPlace(cells, area, props.rows); }
 
   function renderNews() {
@@ -156,6 +175,7 @@ export function TvGameView(props) {
           flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
           inputs={playing ? props.inputs : {}}
           inputPlayers={props.teams}
+          abilities={playing ? props.actionSlots : null}
           weather={playing ? props.weather : null}
           weatherCues={playing ? props.weatherCues : null}
           safeArea={round?.safeArea}
@@ -176,7 +196,8 @@ export function TvGameView(props) {
             </StatusMessage>
           </div>
         )}
-        {round?.outcome && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+        {/* The words wait for the pause, so they never hide the crash (#664) or the fifth pickup (#669). */}
+        {round?.outcome && !props.endPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
         {props.matchPaused && !props.reconnecting ? (
           <div className="tv-game-overlay tv-game-pause">
             <StatusMessage kind="waiting">
@@ -191,6 +212,7 @@ export function TvGameView(props) {
           <TvScoreboard
             score={score}
             slots={scoreboardSlots(props)}
+            refill={props.events.findLast(event => event.outcome === "refill")}
             status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
             title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
             weather={playing ? weatherParts(props.weather).map(part => part.text).join(" · ") : null}
@@ -209,15 +231,16 @@ export function TvGameView(props) {
               {props.matchPaused ? "Resume" : "Pause"}
             </button>
           )}
-          {showSound && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
+          {showSound && soundToggle}
         </div>
       </header>
     </main>
   );
   return (
     <>
+      <NextModeSound ballot={props.ballot} />
       <SoundCues cues={props.events} />
-      {props.results || board}
+      {props.ballot && !props.reconnecting ? renderBallot() : props.results || board}
     </>
   );
 }

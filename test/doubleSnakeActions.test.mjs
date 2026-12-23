@@ -1,4 +1,4 @@
-// Rules regressions: run Double Snake's confirmations and effects through the shared mode interface.
+// Rules regressions: run Dash and Hook (#656) through Double Snake and the shared mode interface.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
@@ -9,7 +9,6 @@ const mode = getRoundMode(DOUBLE_SNAKE);
 const seats = keyboardTeamSeats();
 const random = () => 0;
 const right = ["right", "right", null, null];
-const up = ["up", "up", null, null];
 const idle = [null, null, null, null];
 
 function setup() {
@@ -91,65 +90,29 @@ test("an agreed Dash still crashes into a rival who has finished moving", () => 
   assert.equal(slots[0].charges, 0);
 });
 
-test("Double Snake ignores an old Ping request and exposes the three current actions", () => {
-  const { accepted, slots } = tick(setup(), 1, right, [tap("ping")]);
+test("Double Snake ignores retired action IDs and exposes Dash and Hook", () => {
+  const retired = ["ping", "shed", "hold", "orchard-sprint", "orchard-reel"].map(id => tap(id));
+  const { accepted, slots } = tick(setup(), 1, right, retired);
   assert.deepEqual(accepted, []);
-  assert.deepEqual(slots.map(slot => [slot.id, slot.state, slot.charges]),
-    [["dash", "ready", 1], ["shed", "ready", 1], ["hold", "ready", 1]]);
+  assert.deepEqual(slots.map(slot => [slot.id, slot.state, slot.charges]), [["dash", "ready", 1], ["hook", "ready", 1]]);
 });
 
-test("Shed needs a tight turn and leaves the two-cell minimum intact", () => {
-  const short = setup();
-  short.round.a.body = short.round.a.body.slice(0, 2);
-  assert.equal(tick(short, 1, up, [tap("shed")]).slots[1].charges, 1);
-  const straight = tick(setup(), 1, right, [tap("shed")]);
-  assert.equal(straight.slots[1].charges, 1);
-  const turn = tick(straight, 2, up);
-  assert.deepEqual(turn.accepted[0], { kind: "shed", actionId: "shed", team: "a", x: 2, y: 4, direction: "right" });
-  assert.equal(turn.round.a.body.length, 2);
-  assert.equal(turn.slots[1].charges, 0);
-  assert.equal(mode.timeout(turn.round).outcome, "b");
-});
-
-test("Shed clears a cell before checking the other team's movement", () => {
+test("Hook pulls the apple in Double Snake and the snake grows as it eats it", () => {
   const game = setup();
-  game.round.a.body = [{ x: 3, y: 4 }, { x: 2, y: 4 }, { x: 1, y: 4 }, { x: 0, y: 4 }];
-  game.round.a.growth = 1;
-  game.round.b.body = [{ x: 0, y: 3 }, { x: 0, y: 2 }, { x: 0, y: 1 }];
-  const inputs = ["up", "up", "down", "down"];
-  assert.equal(tick(game, 1, inputs).round.outcome, "a");
-  const shed = tick(game, 1, inputs, [tap("shed")]);
-  assert.equal(shed.round.outcome, null);
-  assert.deepEqual(shed.round.b.body[0], { x: 0, y: 4 });
+  game.round.apple = { x: 7, y: 4 };
+  const { round, accepted, slots } = tick(game, 1, right, [tap("hook")]);
+  assert.deepEqual(accepted.map(({ kind, to }) => [kind, to]), [["hook", { x: 4, y: 4 }]]);
+  assert.deepEqual(round.a.body[0], { x: 4, y: 4 });
+  assert.deepEqual(round.stepEvents.map(({ kind, team }) => [kind, team]), [["eat", "a"]]);
+  assert.equal(slots[1].charges, 0);
 });
 
-test("Hold up brakes for one whole wet tick, while the other snake and wind keep going", () => {
-  const game = setup();
-  const press = tap("hold", "a2");
-  const waiting = tick(game, 4, idle, [press]);
-  assert.equal(waiting.slots[2].charges, 1);
-  assert.deepEqual(tick(game, 4, ["right", null, null, null], [press]).accepted, []);
-  assert.deepEqual(tick(game, 4, right, [press]).accepted, []);
-  const inputs = [null, "right", "left", "left"];
-  const weather = { wet: true, wind: "right" };
-  const stopped = tick(waiting, 5, inputs, [], weather);
-  assert.deepEqual(stopped.round.a.body, waiting.round.a.body);
-  assert.equal(stopped.round.b.body[0].x, TEAM_B_START_X - 1);
-  assert.deepEqual(stopped.round.apple, { x: 2, y: 1 });
-  assert.equal(stopped.slots[2].charges, 0);
-  const resumed = tick(stopped, 6, ["right", "right", "left", "left"], [press], weather);
-  assert.equal(resumed.round.a.body[0].x, 4);
-  assert.deepEqual(resumed.accepted, []);
-});
-
-test("a frozen snake preserves its Dash, Shed and Hold up charges", () => {
+test("a frozen snake preserves its Dash and Hook charges", () => {
   const game = setup();
   game.round.a.frozenTicks = 2;
-  const frozen = tick(game, 1, up, [tap("dash"), tap("shed")]);
+  game.round.apple = { x: 7, y: 4 };
+  const frozen = tick(game, 1, right, [tap("dash"), tap("hook")]);
   assert.deepEqual(frozen.accepted, []);
   assert.equal(frozen.slots[0].charges, 1);
   assert.equal(frozen.slots[1].charges, 1);
-  const hold = tick(game, 1, ["right", null, null, null], [tap("hold")]);
-  assert.deepEqual(hold.accepted, []);
-  assert.equal(hold.slots[2].charges, 1);
 });

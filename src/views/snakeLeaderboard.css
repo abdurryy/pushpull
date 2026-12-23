@@ -1,0 +1,192 @@
+/* View styles: rows that are joined at alternating ends, so together they look like one long snake. */
+.snake-board {
+  --snake: var(--color-board-dot);
+  --turn: var(--hit-min);        /* how wide the snake is where it goes down to the next row */
+  --row-gap: calc(var(--space-1) * 1.5);
+  --bend: calc(var(--turn) / 2);
+  --head-inset: var(--space-4);
+  --head-width: calc(var(--space-8) * 2.3);
+}
+
+.snake-board-pale { --snake: var(--color-sunken); }
+
+.snake-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An even row comes in on the left and leaves on the right. The corners at those two ends are square. */
+.snake-row {
+  position: relative;
+  border-radius: 0 var(--bend);
+  background: var(--snake);
+}
+
+.snake-row:nth-child(odd) { border-radius: var(--bend) 0; }
+
+.snake-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(100% - var(--hairline));
+  inset-inline-end: 0;
+  width: var(--turn);
+  height: calc(var(--row-gap) + 2 * var(--hairline));
+  background: var(--snake);
+}
+
+.snake-row:nth-child(odd):not(:last-child)::after { inset-inline: 0 auto; }
+
+.snake-row-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: var(--turn);
+  padding: 0 var(--space-4) 0 var(--space-3);
+}
+
+/* The second and third row have a title under the name, so they are taller. */
+.snake-row:nth-child(2) .snake-row-content,
+.snake-row:nth-child(3) .snake-row-content {
+  gap: var(--space-3);
+  min-height: calc(var(--turn) * 1.5);
+}
+
+.snake-row:nth-child(2) .snake-row-face,
+.snake-row:nth-child(3) .snake-row-face {
+  width: var(--hit-min);
+}
+
+/* Your own row is a dark pill on top of the snake. */
+.snake-row[data-own="true"] .snake-row-content {
+  border-radius: var(--bend);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+/* The first row is the neck: taller, and with the head standing on its right end. */
+.snake-row:first-child {
+  --bend: var(--turn);
+  --head-room: calc(var(--head-width) * 68 / 120 + var(--space-3));
+  margin-inline-end: var(--head-inset);
+}
+
+.snake-row:first-child .snake-row-content {
+  gap: var(--space-4);
+  min-height: calc(var(--turn) * 2);
+  padding: var(--space-3) var(--head-room) var(--space-3) var(--space-5);
+}
+
+/* When you are number one the pill stops before the head, so the neck still runs into the row. */
+.snake-row:first-child[data-own="true"] .snake-row-content {
+  --bend: var(--space-6);
+  min-height: calc(var(--turn) * 2 - var(--space-4));
+  margin-inline-end: var(--head-room);
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
+}
+
+.snake-row:first-child[data-own="true"] {
+  padding: var(--space-2);
+}
+
+.snake-row-content .icon {
+  flex: none;
+  font-size: calc(var(--space-6) + var(--space-1));
+}
+
+/* 120 drawing units wide, of which the body is 68. The body's right edge is the row's right edge. */
+.snake-row-head {
+  position: absolute;
+  z-index: 2;
+  inset-block-end: calc(100% - var(--head-width) * 0.17);
+  inset-inline-end: calc(var(--head-width) * -26 / 120);
+  width: var(--head-width);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.snake-row-first {
+  display: grid;
+  min-width: 0;
+}
+
+.snake-row-first .snake-row-name {
+  font: var(--weight-display) var(--text-large) / 1.35 var(--font-display);
+}
+
+.snake-row-number,
+.snake-row-score {
+  flex: none;
+  font-family: var(--font-numbers);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+}
+
+.snake-row-number { min-width: 1.4em; }
+
+.snake-row-face {
+  --snake-disc: var(--color-bg);
+  flex: none;
+  width: calc(var(--space-6) + var(--space-1));
+  aspect-ratio: 1;
+}
+
+.snake-row-player {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.snake-row-name {
+  overflow: hidden;
+  min-width: 0;
+  font-weight: var(--weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snake-tail {
+  display: block;
+  width: calc(var(--turn) * 128 / 48);
+  margin-block-start: calc(-1 * var(--hairline));
+  margin-inline-start: auto;
+  fill: var(--snake);
+}
+
+.snake-tail[data-side="left"] {
+  margin-inline: 0 auto;
+  transform: scaleX(-1);
+}
+
+.snake-follower {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--hit-min);
+  padding: 0 var(--space-5) 0 var(--space-3);
+  border-radius: var(--radius-round);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-weight: var(--weight-bold);
+}
+
+.snake-follower > :last-child { flex: none; }
+
+/* A laptop has room for a bigger head. */
+@media (min-width: 64rem) {
+  .snake-board {
+    --head-inset: var(--space-6);
+    --head-width: calc(var(--space-8) * 3);
+  }
+
+  .snake-row-first .snake-row-name { font-size: var(--text-title); }
+}

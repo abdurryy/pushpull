@@ -23,7 +23,7 @@ Only token colours, the same ones the live board uses. The export script reads t
 | Team A and Team B snakes | `--color-team-a`, `--color-team-b` |
 | Team areas and tallies | `--color-team-a-soft`, `--color-team-b-soft` |
 | Eyes, marks and outlines | `--color-surface`, `--color-ink`, `--color-muted` |
-| Apples | The apple from `src/views/pickupArt.js` (`--color-apple`, `--color-success`) |
+| Apples | The apple from `src/views/pickupArt.js` (`--color-apple`, `--color-success`), and the flame behind a hot one (`--color-lucky`) |
 | Walls | `--color-sunken` with `--color-muted` stripes |
 
 Team A is always orange and Team B always blue, as on every screen. The art never uses colour as the only clue: each mechanic also has a shape (a dashed line, an arrow, a ring, stripes).
@@ -36,6 +36,8 @@ The stills reuse a small set of marks, so a player learns them once.
 |---|---|---|
 | Snake: a thick rounded line with a snout and two eyes | A team's snake, the head shows where it goes | All |
 | Apple | Something to eat or carry. Like the model, a board has one apple at a time. | Every mode but Checkpoint Chase |
+| Flame behind the apple | This apple is hot: carry it, don't eat it | Hot Apple |
+| Round coin with an ink edge | A checkpoint, the same shape as on the live board | Checkpoint Chase |
 | Small chevron next to a head | One player's stick | Switcheroo |
 | Dashed line | Something that will happen: a route, the next wall | Checkpoint Chase, Closing Walls |
 | Striped cells | A wall you can't enter | Closing Walls |
@@ -50,8 +52,8 @@ Each still shows the one thing that only that mode has. It never shows a rule th
 | Double Snake | Two snakes head to head, racing to the same apple. |
 | Orchard Sprint | Each team's start area and a five-apple tally per team, with both snakes racing for the apple. |
 | Wraparound | Both snakes cut in two by the edges: one leaves on the right and comes back on the left, the other leaves at the bottom and comes back at the top. |
-| Checkpoint Chase | Ringed checkpoints with dots for their order, a dashed route and a chequered finish. |
-| Hot Apple | Team A carries the apple with a hold timer around it, and Team B chases right behind. |
+| Checkpoint Chase | Checkpoint coins with dots for their order, a dashed route and a chequered finish. |
+| Hot Apple | Team A carries the burning apple with a hold timer around it, and Team B chases right behind. |
 | Closing Walls | Striped walls around the edge, and a dashed line where the wall closes in next. |
 | Switcheroo | A swap badge over Team A's snake, its sticks pointing opposite ways, and the zigzag it leaves behind. |
 

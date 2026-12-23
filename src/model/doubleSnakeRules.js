@@ -1,7 +1,8 @@
 // Game model rules: each tick returns a new board from the same pair of team inputs.
 import { COLUMNS, ROWS, directions, startingSnakes } from "./boardGrid.js";
-import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
+import { advanceLuckyBox, freeCells, hasCell, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
+import { crashEvent } from "./crashEvents.js";
 
 export { COLUMNS, ROWS, START_ROW, TEAM_A_START_X, TEAM_B_START_X, directions, startingSnakes } from "./boardGrid.js";
 
@@ -93,13 +94,14 @@ export function finishRound(round, outcome, endCause) {
   };
 }
 
-function finishCrash(round, crashed, endCause) {
+// causes says what each crashed snake hit, and moves says which way each one was going.
+function finishCrash(round, crashed, endCause, causes, moves) {
   let outcome = "tie";
   if (crashed.length === 1) outcome = crashed[0] === "a" ? "b" : "a";
   return {
     ...finishRound(round, outcome, endCause),
     stepEvents: crashed.map(function crashEventCB(team) {
-      return { kind: "crash", team, ...round[team].body[0] };
+      return crashEvent(team, round[team], causes[team], moves[team].snake.heading, true);
     }),
   };
 }
@@ -132,14 +134,16 @@ export function stepSnakeMovement(round, [moveA, moveB], random, wallRespawn = f
   const b = applySnakeMove(round.b, moveB, round.apple);
 
   // Check both proposed positions before either team can collect a pickup.
-  if (headsCollide(round, a, b)) return finishCrash(round, ["a", "b"], { kind: "headOn" });
+  if (headsCollide(round, a, b)) {
+    return finishCrash(round, ["a", "b"], { kind: "headOn" }, { a: "headOn", b: "headOn" }, { a, b });
+  }
   const causes = { a: crashCause(a, b, round.safeArea), b: crashCause(b, a, round.safeArea) };
   const crashed = ["a", "b"].filter(function crashedCB(team) { return causes[team]; });
   if (crashed.length && (!wallRespawn || crashed.some(team => causes[team] !== "wall"))) {
-    return finishCrash(round, crashed, { kind: "crash", teams: causes });
+    return finishCrash(round, crashed, { kind: "crash", teams: causes }, causes, { a, b });
   }
 
-  let next = queueWallRespawns({ ...round, a: a.snake, b: b.snake, stepEvents: [] }, round, crashed);
+  let next = queueWallRespawns({ ...round, a: a.snake, b: b.snake, stepEvents: [] }, round, crashed, { a, b });
   if ((a.ate && !causes.a) || (b.ate && !causes.b)) {
     const team = a.ate && !causes.a ? "a" : "b";
     next.apple = spawnApple(next, random);
@@ -159,14 +163,17 @@ export function stepSnakeMovement(round, [moveA, moveB], random, wallRespawn = f
   return next.apple || next.box ? next : { ...timeOutRound(next, "fullBoard"), stepEvents: next.stepEvents };
 }
 
+// A Dash takes one extra step this tick.
 function movesThisTick(action) {
-  if (action?.kind === "hold") return 0;
   return action?.kind === "dash" ? 2 : 1;
 }
 
-function shedTail(snake, action) {
-  if (action?.kind !== "shed" || snake.body.length <= MIN_LENGTH) return snake;
-  return { ...snake, body: snake.body.slice(0, -1) };
+// Hook moves the loose apple to the cell in front of the caller's head before anyone moves,
+// if it is still where the call saw it. Normal movement then eats it.
+export function pullHookedApple(round, actions = []) {
+  const hook = actions.find(function isHookCB(action) { return action.kind === "hook"; });
+  if (!hook || !round.apple || !sameCell(round.apple, hook.apple)) return round;
+  return { ...round, apple: hook.to };
 }
 
 export function stepRound(round, inputs, random = Math.random, { actions = [], crates = true, wallRespawn = false } = {}) {
@@ -175,8 +182,7 @@ export function stepRound(round, inputs, random = Math.random, { actions = [], c
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
   const aMoves = movesThisTick(aAction);
   const bMoves = movesThisTick(bAction);
-  // Trim both tails before either team's movement or collisions are evaluated.
-  let next = { ...round, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
+  let next = pullHookedApple(round, actions);
   const events = [];
   // Each substep checks both snakes together, including when a Dash overtakes a stationary rival.
   for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {

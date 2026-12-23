@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AccountSignIn } from "./accountSignIn.jsx";
+import { FaceButton } from "./faceButton.jsx";
 import { AppleArt, HomeModeArt } from "./homeModeArt.jsx";
 import { ModePreviewBoard, PREVIEW_TICK_MS, useSceneStep } from "./modePreviewBoard.jsx";
 import { PushMark } from "./pushMark.jsx";
@@ -210,7 +211,10 @@ export function HomeView(props) {
 
   function renderAccountAction() {
     if (!props.authChecked) return <StatusMessage>Checking sign-in…</StatusMessage>;
-    if (props.user) return <Link className="button button-secondary" to="/profile">View profile</Link>;
+    if (props.user) {
+      const name = props.displayName || props.user.name || "Player";
+      return <FaceButton name={name} snake={props.snake} to="/profile" label={name + ", your profile"} />;
+    }
     return <AccountSignIn status={props.status} error={props.error} onSignIn={props.onSignIn} label="Sign in" secondary />;
   }
 

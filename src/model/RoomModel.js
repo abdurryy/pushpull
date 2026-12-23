@@ -6,6 +6,8 @@ import { BALLOT_SLOTS, shuffleBallot } from "./ballot.js";
 import { DOUBLE_SNAKE, getRoundMode, roundModeLabel, roundVoteChoices } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
+import { playerName } from "./playerName.js";
+import { snakeFromText } from "./snakeParts.js";
 import {
   acceptVote, activeVote, cancelVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
   voteOutcome,
@@ -13,7 +15,7 @@ import {
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
-const BUTTONS = ["dash", "shed", "hold"];
+const BUTTONS = ["dash", "hook", "reach"];
 // A phone confirms a held direction every second. After three silent seconds the TV lets go of it.
 const HOLD_SIGNAL_MS = 1000;
 const HOLD_TIMEOUT_MS = 3000;
@@ -38,6 +40,9 @@ function seatOrderCB(first, second) {
 function morePlayers(count) {
   return count + (count === 1 ? " more player" : " more players");
 }
+
+// "Max, Bo and Kim", for every line that says who the room is waiting for.
+function nameList(names) { return new Intl.ListFormat("en-GB").format(names); }
 
 // Most recent lobby events kept for the TV's sounds. The View plays each new id once, so a short list is enough.
 const LOBBY_EVENT_LIMIT = 8;
@@ -125,6 +130,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     savedRoom: undefined,
     seatRestoreRequested: false,
     seatRestore: null,
+    seatRestoreCode: null,
 
     get user() { return appModel.user; },
 
@@ -138,12 +144,14 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     get activeTest() { return activeRoomTest(this.room, this.testTime); },
 
     // The room's players grouped by the side they picked, in seat order: { a, b, center }.
+    // Each has the parts of their own snake, or null when they joined without one (#678).
     get teams() {
       if (this.activeTest) return TEST_TEAMS;
       const teams = { a: [], b: [], center: [] };
       const players = this.room?.players || {};
       function toPlayerCB(uid) {
-        return { id: uid, name: players[uid].name, side: players[uid].side, seat: players[uid].seat };
+        const { name, side, seat, snake } = players[uid];
+        return { id: uid, name, side, seat, snake: typeof snake === "string" ? snakeFromText(snake) : null };
       }
       function addToTeamCB(player) {
         teams[player.side]?.push(player);
@@ -257,7 +265,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const waiting = [...this.teams.a, ...this.teams.b]
         .filter(player => !ready.includes(player.id))
         .map(player => player.name);
-      return waiting.length ? { names: new Intl.ListFormat("en").format(waiting) } : null;
+      if (!waiting.length) return null;
+      // The names as a list, and the sentence the TV shows under the ready count (#633).
+      const names = nameList(waiting);
+      return { names, text: "Waiting for " + names + " to press Ready." };
     },
 
     get phoneBetweenRounds() {
@@ -268,6 +279,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         roundId,
         phase,
+        number: this.votedRound.number,
+        waiting: this.readyWait?.names ?? null,
         mode: phase === "results" ? null : this.winningModeLabel,
         ready: this.readyRoundId === roundId && this.inputReady && this.readyPlayerIds.includes(this.user.uid),
       };
@@ -333,13 +346,16 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const round = this.votedRound;
       if (!round || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
       const winnerMode = phase === "modeIntro" ? findMode(round.voteResult?.modeId) : null;
+      const players = [...this.teams.a, ...this.teams.b, ...this.teams.center];
       const voters = Object.entries(round.eligible).map(([seat, { uid, team }]) => ({
         id: uid,
         team,
         name: this.room.players?.[uid]?.name ?? "Player " + seat.slice(1),
+        snake: players.find(player => player.id === uid)?.snake ?? null,
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
+        roundId: this.liveMatch.activeRoundId,
         choices: BALLOT_SLOTS.filter(slot => round.choices[slot]).map(function modeOptionCB(slot) {
           const id = round.choices[slot];
           const mode = findMode(id);
@@ -363,6 +379,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return {
         ...display,
         bestOf: this.votedRound.bestOf,
+        waitingNames: nameList(display.waiting.map(function nameCB(player) { return player.name; })),
         savedMode: display.choices.find(option => option.id === this.playerVote)?.label,
         winner: phase === "modeIntro" ? this.winningModeLabel : null,
         counting: phase === "resolving",
@@ -370,6 +387,13 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         error: this.ballotError,
         canVote: this.canCastVote,
       };
+    },
+
+    // Phone: the mode that won, its rule and the time until Go, shown before every round (#641).
+    get nextMode() {
+      const { winnerMode, timeLeft } = this.voteDisplay ?? {};
+      if (!this.joined || !winnerMode) return null;
+      return { label: winnerMode.label, detail: winnerMode.rule, timeLeft };
     },
 
     get canCastVote() {
@@ -527,7 +551,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
     get rematchWaitingNames() {
       const names = (this.rematchDisplay?.waiting ?? []).map(function nameCB(player) { return player.name; });
-      return new Intl.ListFormat("en").format(names);
+      return nameList(names);
     },
 
     // Nobody has voted yet ("none"), someone has ("voting"), or everyone in a seat has ("done").
@@ -582,6 +606,26 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       return (side === "a" || side === "b") && this.room.seats?.[seat] === this.user.uid;
     },
 
+    // Phone: the finished match in rounds won, for "You won 3–1!" (#641). Null until the last round's result arrives.
+    get matchScore() {
+      const { roundResults, match } = this.room ?? {};
+      if (!this.rematchResult || !this.joined || !roundResults?.[match.activeRoundId]) return null;
+      const finished = Object.entries(roundResults).sort(function oldestFirstCB([, first], [, second]) {
+        return first.finishedAt - second.finishedAt;
+      });
+      // The room keeps every round. This match starts after the last round of the match before it.
+      const previousEnd = finished.findLastIndex(function endedMatchCB([id]) {
+        return id !== match.activeRoundId && match.rounds[id]?.matchComplete;
+      });
+      const own = this.side;
+      const other = own === "a" ? "b" : "a";
+      const outcomes = finished.slice(previousEnd + 1).map(function outcomeCB([, result]) { return result.outcome; });
+      return {
+        own: outcomes.filter(function ownWinCB(outcome) { return outcome === own; }).length,
+        other: outcomes.filter(function otherWinCB(outcome) { return outcome === other; }).length,
+      };
+    },
+
     // What the phone shows: the same rows as the TV plus this player's own choice and how saving it went.
     get playerRematch() {
       const display = this.rematchDisplay;
@@ -612,7 +656,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       } catch {
         runInAction(function reportRematchErrorACB() {
           if (model.requestId === requestId && model.liveMatch?.activeRoundId === roundId) {
-            model.rematchSubmission = { roundId, error: "Couldn't save your choice. Try again." };
+            model.rematchSubmission = { roundId, error: "Couldn't save your vote. Tap again." };
           }
         });
         return false;
@@ -839,7 +883,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (this.practiceActive || this.practicePending) return "End steering practice to start a match.";
       // The roster on screen still shows the guest being removed, so a round must wait for the removal.
       if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
-      return this.teamStartBlockedReason ?? (this.readyWait ? "Waiting for " + this.readyWait.names + " to press Ready." : null);
+      return this.teamStartBlockedReason ?? this.readyWait?.text ?? null;
     },
 
     get teamStartBlockedReason() {
@@ -933,6 +977,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
 
       const request = this.beginRequest();
       this.seatRestore = "checking";
+      this.seatRestoreCode = code;
       try {
         // A fresh tab starts disconnected while Firebase opens its first connection.
         if (!this.connected) await when(() => this.connected || this.requestId !== request, { timeout: 5000 });
@@ -943,6 +988,8 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
           this.failSeatRestore(this.connected ? status : "retry");
           return;
         }
+        // The player may have made or changed their snake since they took the seat (#700).
+        await sync.saveSnake(code, uid, appModel.profile?.snake);
         await sync.openInput(code, uid);
         if (this.requestId === request && this.user?.uid === uid) this.openRoom(code, "player");
       } catch {
@@ -1387,7 +1434,9 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     try {
       const selected = role === "host"
         ? await sync.createRoom(user.uid)
-        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || user.name });
+        : await sync.joinRoom(code, {
+          ...user, name: appModel.profile?.displayName || playerName(user.name), snake: appModel.profile?.snake,
+        });
       if (model.requestId === request && model.user?.uid === user.uid) model.openRoom(selected, role);
     } catch (error) {
       if (model.requestId === request) model.setError(error);
@@ -1592,10 +1641,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
   let countdownTimer;
   const stopCountdownClock = reaction(
     function countdownVisibleACB() {
-      // Only the TV shows the time left during the mode intro, so phones don't run a clock for it.
-      const introOnTv = model.role === "host" && model.liveMatch?.phase === "modeIntro";
+      // The TV and the phones show the same seconds left before the round.
+      const introClock = model.liveMatch?.phase === "modeIntro";
       const rematchClock = model.rematchVoteClosesAt > model.countdownTime;
-      return !model.reconnectingHost && (introOnTv || rematchClock || model.countdownInputPaused
+      return !model.reconnectingHost && (introClock || rematchClock || model.countdownInputPaused
         || (model.liveMatch?.phase === "playing" && model.goUntil > model.countdownTime) || model.roundResumed);
     },
     function updateCountdownClockACB(visible) {

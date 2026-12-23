@@ -1,13 +1,11 @@
-/* View styles: stacked team cards upright and a side-by-side choice in landscape. */
+/* View styles: a phone choice. Upright the cards are stacked at a fixed height. Sideways they share the width and fill the height. */
 .controller-choice {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   box-sizing: border-box;
   block-size: 100%;
-  max-inline-size: var(--phone-max-width);
-  margin-inline: auto;
-  overflow: auto;
+  overflow-y: auto;
   padding: var(--space-5) max(var(--space-4), var(--controller-safe-right))
     max(var(--space-5), var(--controller-safe-bottom)) max(var(--space-4), var(--controller-safe-left));
 }
@@ -23,49 +21,68 @@
   text-wrap: balance;
 }
 
-.controller-choice-heading p {
+.controller-choice-heading > p {
   margin: 0;
   font-size: var(--text-large);
 }
 
+.controller-choice-aside { margin-block-start: var(--space-2); }
+
 .controller-choice-cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  --card-block-size: min(calc(5 * var(--hit-min)), 27svh);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+  min-block-size: 0;
   user-select: none;
+  -webkit-user-select: none;
 }
 
+.controller-choice-cards[data-count="3"] { --card-block-size: min(calc(11 * var(--space-4)), 20.5svh); }
+
 .controller-choice-card {
-  position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--space-3);
+  --choice-bg: var(--color-surface);
+  display: flex;
+  flex: 0 1 var(--card-block-size);
+  flex-direction: column;
+  gap: var(--space-1);
   box-sizing: border-box;
+  inline-size: 100%;
   min-inline-size: 0;
   min-block-size: var(--controller-button);
-  block-size: min(calc(5 * var(--hit-min)), 27svh);
+  overflow: hidden;
   padding: var(--space-4);
   border: 0;
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--choice-bg);
   color: var(--color-ink);
   text-align: start;
   font: inherit;
+  line-height: 1.4;
   cursor: pointer;
   /* Keep a contact that slides between cards, including between stacked cards. */
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.controller-choice-card[data-team="a"] { --choice-selected-bg: var(--color-team-a-soft); }
-.controller-choice-card[data-team="b"] { --choice-selected-bg: var(--color-team-b-soft); }
+.controller-choice-card[aria-pressed="true"][data-look="vote"][data-team="a"] {
+  --choice-bg: var(--color-team-a);
+  color: var(--color-team-a-ink);
+}
 
-.controller-choice-card[aria-pressed="true"] { background: var(--choice-selected-bg, var(--color-sunken)); }
+.controller-choice-card[aria-pressed="true"][data-look="vote"][data-team="b"] {
+  --choice-bg: var(--color-team-b);
+  color: var(--color-team-b-ink);
+}
 
-.controller-choice-card:disabled { cursor: not-allowed; }
+.controller-choice-card[aria-pressed="true"][data-look="seat"][value="a"] { --choice-bg: var(--color-team-a-soft); }
+.controller-choice-card[aria-pressed="true"][data-look="seat"][value="b"] { --choice-bg: var(--color-team-b-soft); }
+
+.controller-choice-card:active:enabled { --choice-bg: var(--color-sunken); }
+.controller-choice-card:disabled { cursor: default; }
 
 .controller-choice-card[data-full="true"] {
-  background: var(--color-sunken);
+  --choice-bg: var(--color-sunken);
   color: var(--color-muted);
 }
 
@@ -76,79 +93,151 @@
 
 .controller-choice-card-heading {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  column-gap: var(--space-2);
-  font: var(--weight-display) var(--text-title) / 1.2 var(--font-display);
+  gap: var(--space-2);
+  min-block-size: var(--space-6);
+  font: var(--weight-display) var(--text-title) / 1.15 var(--font-display);
 }
 
-.controller-choice-card-heading .icon { font-size: var(--text-title); }
-.controller-choice-card-detail { font: var(--weight-regular) var(--text-body) / 1.2 var(--font-text); }
+.controller-choice-card-heading > :first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.controller-choice-card-heading .icon { font-size: var(--text-hero); }
+.controller-choice-card-note { font: var(--weight-regular) var(--text-body) / 1.4 var(--font-text); }
+
+.controller-choice-card .controller-seat-snake {
+  flex: 1;
+  margin-block-start: var(--space-2);
+}
+
+.controller-choice-voters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: auto;
+  font-size: var(--text-body);
+  line-height: 1.45;
+}
+
+.controller-choice-voters .team-chip {
+  display: block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.controller-choice-you {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.controller-choice-mate {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
 
 .controller-choice-footer {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: start;
-  gap: var(--space-2);
 }
 
-.controller-choice-summary {
+.controller-choice-status {
   margin: 0;
   font-size: var(--text-large);
   font-weight: var(--weight-bold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
+
+.controller-choice-error {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--color-error);
+}
+
+.controller-choice-error .icon { font-size: var(--text-large); }
 
 @media (orientation: landscape) {
   .controller-choice {
-    max-inline-size: none;
+    gap: var(--space-3);
     padding-block: var(--space-3) max(var(--space-3), var(--controller-safe-bottom));
   }
 
   .controller-choice-heading {
     display: flex;
-    align-items: baseline;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    align-items: baseline;
+    column-gap: var(--space-4);
   }
 
   .controller-choice-heading h1 { font-size: var(--text-title); }
-  .controller-choice-cards {
-    flex: 1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  /* The points become one line beside the heading, so the cards keep their height. "See why" still has the rest. */
+  .controller-choice-aside {
+    align-self: center;
+    margin-block: calc(-1 * var(--space-3));
+    margin-inline-start: auto;
   }
 
-  .controller-choice-card {
-    block-size: auto;
-    min-block-size: calc(3 * var(--hit-min));
-    padding: var(--space-4);
+  .controller-choice-aside .points-card {
+    grid-template-columns: repeat(3, auto);
+    padding: 0;
+    background: transparent;
   }
+
+  .controller-choice-aside .points-chart { block-size: var(--space-5); }
+  .controller-choice-aside .points-card > p .points-reason { display: none; }
+
+  .controller-choice-cards {
+    flex: 1;
+    flex-direction: row;
+  }
+
+  .controller-choice-card { flex: 1 1 0; }
 
   .controller-choice-footer {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+
+  /* The link keeps its 48px touch height without making the cards lower than on the other choice screens. */
+  .controller-choice-footer .button-text {
+    flex: none;
+    margin-block: calc(-1 * var(--space-3));
   }
 }
 
-@media (orientation: portrait) and (max-height: 44rem) {
-  .controller-choice {
-    padding-block: var(--space-3) max(var(--space-3), var(--controller-safe-bottom));
+
+/* Small phones: smaller words, so three modes with their votes still fit without scrolling. */
+@media (orientation: portrait) and (max-height: 44rem), (orientation: landscape) and (max-height: 22rem),
+  (orientation: landscape) and (max-width: 44rem) {
+  .controller-choice-card { padding: var(--space-3); }
+  .controller-choice-card-heading { font-size: var(--text-large); }
+  .controller-choice-card-detail { font-size: var(--text-small); }
+
+  .controller-choice-voters {
+    gap: var(--space-1);
+    font-size: var(--text-small);
   }
 
-  .controller-choice-card { block-size: 25svh; }
-  .controller-choice-summary { font-size: var(--text-body); }
+  .controller-choice-voters .team-chip { padding: 0 var(--space-2); }
 }
 
 @media (orientation: landscape) and (max-height: 22rem) {
-  .controller-choice { gap: var(--space-2); }
+  .controller-choice-status { font-size: var(--text-body); }
+}
 
-  .controller-choice-card {
-    min-block-size: calc(2 * var(--hit-min) + var(--space-5));
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .controller-choice-summary { font-size: var(--text-body); }
+@media (orientation: landscape) and (max-width: 44rem) {
+  /* No room for both the line and the points beside the heading. */
+  .controller-choice-heading:has(.controller-choice-aside) > p { display: none; }
+  .controller-choice-cards[data-count="3"] .controller-choice-card-heading { font-size: var(--text-body); }
 }

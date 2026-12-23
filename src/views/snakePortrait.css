@@ -1,0 +1,22 @@
+/* View styles: a player's own snake. The parent sets the size, and can give the round picture another disc colour. */
+.snake-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.snake-portrait-part {
+  stroke: var(--color-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The hat may stick out above the disc. */
+.snake-portrait-face {
+  overflow: visible;
+}
+
+.snake-portrait-disc {
+  fill: var(--snake-disc, var(--color-sunken));
+}

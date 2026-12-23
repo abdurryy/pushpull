@@ -16,6 +16,7 @@ import {
   advanceRoundActions, clearPendingRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
 import { checkTestRound, testSticks } from "./roomTestScenario.js";
+import { startTeammateStats, teammateStats } from "./teammateStats.js";
 import { startTeamwork, teamworkEvents } from "./teamworkEvents.js";
 
 export const keyGroups = [
@@ -24,11 +25,8 @@ export const keyGroups = [
   { player: "B1", keys: ["I", "J", "K", "L"], codes: ["KeyI", "KeyJ", "KeyK", "KeyL"] },
   { player: "B2", keys: ["↑", "←", "↓", "→"], codes: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"] },
 ];
-// Each player has a row of four keys, one column per action slot.
-const actionKeys = [
-  ["Digit1", "Digit5", "KeyZ", "KeyB"], ["Digit2", "Digit6", "KeyX", "KeyN"],
-  ["Digit3", "Digit7", "KeyC", "KeyM"], ["Digit4", "Digit8", "KeyV", "Comma"],
-];
+// Each player has a row of two keys, one per ability: 1 to 4 for Dash, 5 to 8 for Hook or Reach.
+const actionKeys = [["Digit1", "Digit5"], ["Digit2", "Digit6"], ["Digit3", "Digit7"], ["Digit4", "Digit8"]];
 export const roundActionKeys = actionKeys.flat();
 export const roundActionKeyLabels = actionKeys[0].map(function labelsForSlotCB(_code, slot) {
   return actionKeys.map(function labelForPlayerCB(keys) { return keys[slot].replace(/^(Digit|Key)/, ""); });
@@ -37,7 +35,11 @@ const directionsByKey = ["up", "left", "down", "right"];
 const KEPT_EVENTS = 8;
 const LUCKY_NOTICE_TICKS = 18;
 const RESULT_SECONDS = 10;
+// In a phone match the winner screen shows this long after a round, then the race to the trophy (#639).
+const ROUND_WINNER_SECONDS = 5;
 const TRIVIA_COOLDOWN_MS = 5000;
+// The board stays still this long (three ticks) after a crash (#664) or a fifth pickup (#669) ends the round, so everybody sees it.
+export const END_PAUSE_MS = 1200;
 
 // True when two teammates choose different directions, so their snake stops.
 function sticksCancel(combineSticks, first, second) {
@@ -46,6 +48,16 @@ function sticksCancel(combineSticks, first, second) {
 
 function outcomeEvent(outcome) {
   return outcome === "tie" ? { kind: "tie" } : { kind: "win", team: outcome };
+}
+
+// True when a crash ended the round, so the board should stay up for a moment first.
+function endedByCrash(round) {
+  return round.endCause?.kind === "crash" || round.endCause?.kind === "headOn";
+}
+
+// True when a team's fifth apple or checkpoint ended the round.
+function endedByFive(round) {
+  return round.endCause?.kind === "orchardFive" || round.endCause?.kind === "checkpointFinish";
 }
 
 export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBreakQuestion) {
@@ -104,11 +116,14 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     events: [],
     // What each team's two players did last tick, for the tug and in-sync moments (#149).
     teamwork: startTeamwork(),
+    // What each player has done this round, for their own points (#680).
+    playerStats: startTeammateStats(),
     eventCount: 0,
     luckyResult: null,
     crashed: [],
     appleCounts: { a: 0, b: 0 },
     resultsUntil: 0,
+    endPauseUntil: 0,
     resultSeconds: 0,
     autoVoteRequested: false,
     nextWeatherSource: null,
@@ -155,8 +170,20 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       }
     },
 
+    // True while the board shows the crash or the fifth pickup that ended the round, before the results or trivia open.
+    get endPaused() {
+      return Boolean(this.endPauseUntil);
+    },
+
     get roundResult() {
-      return this.testId ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
+      return this.testId || this.endPaused ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
+    },
+
+    // True while the TV shows who won the round and why. Keyboard play keeps it for all ten seconds. A phone match
+    // switches to the race after five seconds, but only the room's Ready rule opens the vote (#646, #639).
+    get showsRoundWinner() {
+      if (!this.remoteRoom) return true;
+      return this.resultSeconds > RESULT_SECONDS - ROUND_WINNER_SECONDS;
     },
 
     // Both snakes' lengths for the round winner picture (#635). endCause only has them when length decided the round.
@@ -190,7 +217,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     // and whether a round was running. A running round then ends without a point, as after a lost connection (#92).
     get roomProgress() {
       const code = this.remoteRoom?.code;
-      if (!code || this.testId) return null;
+      // During the end pause the round has a result but no recorded match score yet, so nothing new is saved.
+      if (!code || this.testId || this.endPaused) return null;
       if (this.interruptedRoomRound?.code === code) return { ...this.interruptedRoomRound, interrupted: true };
       if (!this.round) return null;
       const finished = Boolean(this.round.outcome && !this.pendingTie);
@@ -416,7 +444,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     startRound(modeId, weatherResult, remoteRoom = null, nextWeatherSource = null, votedRoundId = null) {
       const mode = findMode(modeId);
-      if (!mode || this.playing || this.pendingTie) return;
+      if (!mode || this.playing || this.endPaused || this.pendingTie) return;
       if (remoteRoom && !remoteRoom.canStart) return;
       const test = remoteRoom?.activeTest;
       if (test && test.phase !== "ready") return;
@@ -476,6 +504,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.roundNumber = !test && this.matchSeries ? this.matchSeries.nextRoundIndex : previousIndex + 1;
       this.crashed = [];
       this.teamwork = startTeamwork();
+      this.playerStats = startTeammateStats();
       this.luckyResult = null;
       this.appleCounts = { a: 0, b: 0 };
       this.addEvents([{ kind: "go" }]);
@@ -583,7 +612,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         options: MATCH_LENGTHS,
         bestOf,
         winsNeeded: (bestOf + 1) / 2,
-        locked: Boolean(running) || this.playing || this.pendingTie,
+        locked: Boolean(running) || this.playing || this.endPaused || this.pendingTie,
       };
     },
 
@@ -658,12 +687,16 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = this.mode.timeout(this.round);
       } else {
         const inputs = this.inputs;
+        const seats = this.remoteRoom?.roundActionSeats ?? keyboardTeamSeats();
+        const before = this.round;
         this.ticks += 1;
         if (this.luckyResult?.until <= this.ticks) this.luckyResult = null;
-        const { state, accepted: actions, missed: attempts } = advanceRoundActions(this.roundActions, {
-          inputs, round: this.round, tick: this.ticks, tickMs: this.mode.tickMs,
+        // A mode that changes steering (Switcheroo) shows the actions the sticks it moves by.
+        const actionInputs = this.mode.actionInputs?.(this.round, inputs, this.ticks) ?? inputs;
+        const { state, accepted: actions, missed: attempts, taps } = advanceRoundActions(this.roundActions, {
+          inputs: actionInputs, round: this.round, tick: this.ticks, tickMs: this.mode.tickMs,
           livePresses: Boolean(this.remoteRoom?.roundActionPresses), connectedSeats: this.remoteRoom?.roundActionConnectedSeats,
-          seats: this.remoteRoom?.roundActionSeats ?? keyboardTeamSeats(),
+          seats,
           presses: this.remoteRoom?.roundActionPresses ?? this.keyboardPresses,
         });
         this.keyboardPresses = [];
@@ -677,6 +710,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         const respawning = round.stepEvents.filter(event => event.kind === "crash" && event.cause === "wall");
         this.roundActions = grantRoundActions(clearPendingRoundActions(state, respawning.map(event => event.team)), actionGrants);
         const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks, this.seconds);
+        this.playerStats = teammateStats(this.playerStats, {
+          seats, taps, before, round, inputs: this.teamInputs, seconds: this.seconds,
+          teamwork: this.teamwork, nextTeamwork: teamwork.state,
+        });
         this.teamwork = teamwork.state;
         moments = teamwork.events;
       }
@@ -687,9 +724,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
           this.stopTestRound();
           return;
         }
+      } else if (endedByCrash(this.round) || endedByFive(this.round)) {
+        this.endPauseUntil = now + END_PAUSE_MS;
       } else if (this.round.outcome) {
-        if (this.pendingTie) this.startTieBreak(now);
-        else this.showResults(now);
+        this.openRoundEnd(now);
       }
       // The TV names the newest event, so a call that worked comes after the apple it helped to eat.
       const apples = this.round.stepEvents.filter(function isEatCB(event) { return event.kind === "eat"; });
@@ -700,11 +738,29 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       // A crash says enough: the crashed team's tug or in-sync moment would only cover it.
       const crashed = this.crashed;
       events.push(...moments.filter(function notCrashedCB(moment) { return !crashed.includes(moment.team); }));
-      if (this.round.outcome) events.push(outcomeEvent(this.round.outcome));
+      // After a crash the win or tie event waits for the pause, so its sound and text don't hide the crash.
+      // After a fifth pickup it comes at once: its jingle is the sound of the count on the board.
+      if (this.round.outcome && !(this.endPaused && endedByCrash(this.round))) events.push(outcomeEvent(this.round.outcome));
       if (events.length) this.addEvents(events);
     },
 
+    // The winner screen, or trivia after a tie.
+    openRoundEnd(now) {
+      if (this.pendingTie) this.startTieBreak(now);
+      else this.showResults(now);
+    },
+
+    // Ends the pause once its time is up, then opens the results or trivia as after any other round.
+    tickEndPause(now) {
+      // The pause is three ticks long. A real tick can come a few ms early, so the nearest tick ends it.
+      if (now < this.endPauseUntil - this.mode.tickMs / 2) return;
+      this.endPauseUntil = 0;
+      this.openRoundEnd(now);
+      if (endedByCrash(this.round)) this.addEvents([outcomeEvent(this.round.outcome)]);
+    },
+
     resetResults() {
+      this.endPauseUntil = 0;
       this.resultsUntil = 0;
       this.resultSeconds = 0;
       this.autoVoteRequested = false;
@@ -719,11 +775,11 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = { ...this.round, score: this.matchSeries.score };
       }
       this.regularScore = this.round.score;
-      const result = sharedRoundResult(this.round.outcome, this.appleCounts, this.teamwork);
+      const result = sharedRoundResult(this.round.outcome, this.appleCounts, this.teamwork, this.playerStats);
       this.remoteRoom?.publishRoundResult?.(this.roundActions.id, result);
       this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner), true);
       if (this.matchSeries?.winner) return;
-      this.resultSeconds = this.remoteRoom?.openRoundVote ? 0 : RESULT_SECONDS;
+      this.resultSeconds = RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
     },
 
@@ -816,9 +872,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     },
 
     tickResults(now) {
-      if (this.pendingTie) {
+      if (this.endPaused) {
+        this.tickEndPause(now);
+      } else if (this.pendingTie) {
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
+        // Counts down in both cases. In a phone match it only switches the winner screen to the race.
+        this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
         if (this.remoteRoom?.openRoundVote) {
           if (!this.remoteRoom.canOpenVote || this.autoVoteRequested || this.remoteRoom.error) return;
           this.autoVoteRequested = true;
@@ -826,10 +886,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
             this.autoVoteRequested = false;
           }.bind(this)));
           return;
-        } else {
-          this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-          if (this.resultSeconds) return;
         }
+        if (this.resultSeconds) return;
         this.playNextRound();
       }
     },
@@ -943,7 +1001,7 @@ const stopHostRecovery = reaction(
   },
 );
 const stopClock = reaction(
-  function readPlayingACB() { return demoModel.playing || Boolean(demoModel.roundResult); },
+  function readPlayingACB() { return demoModel.playing || demoModel.endPaused || Boolean(demoModel.roundResult); },
   function syncClockACB(playing) {
     clearInterval(clock);
     if (playing) clock = setInterval(demoModel.tick, demoModel.mode.tickMs);

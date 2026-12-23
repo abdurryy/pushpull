@@ -1,7 +1,9 @@
 // Game model rules for Orchard Sprint (#83): the first team to eat five apples wins, and a crash sends a snake back to its start.
-import { COLUMNS, ROWS, combineSticks, headsCollide, nextSnakeMove, startingSnakes } from "./doubleSnakeRules.js";
-import { freeCells, hasCell, pickCell, sameCell, spawnBox, thaw } from "./luckyBoxRules.js";
-import { orchardSprintActions } from "./orchardSprintActions.js";
+import { COLUMNS, ROWS, combineSticks, crashCause, headsCollide, nextSnakeMove, pullHookedApple, startingSnakes } from "./doubleSnakeRules.js";
+import { crashEvent } from "./crashEvents.js";
+import { scoreEvent } from "./scoreEvents.js";
+import { freeCells, pickCell, sameCell, spawnBox, thaw } from "./luckyBoxRules.js";
+import { APPLE_ABILITIES } from "./teamAbilities.js";
 import { findSafeSpawn } from "./safeSpawn.js";
 import { placeWaitingSnakes, queueWallRespawns, RESPAWN_TICKS } from "./wallRespawn.js";
 
@@ -16,10 +18,6 @@ const TEAMS = ["a", "b"];
 
 function otherTeam(team) {
   return team === "a" ? "b" : "a";
-}
-
-function onBoard({ x, y }) {
-  return x >= 0 && x < COLUMNS && y >= 0 && y < ROWS;
 }
 
 // Keep the current fallback while the modes still require a body on every tick.
@@ -66,13 +64,6 @@ function moveSnake(snake, heading, apple) {
   return { snake: { ...snake, heading, body }, ate, moved: true };
 }
 
-// True when this move ends on a wall, the snake's own body or the other snake.
-function crashes(move, rival) {
-  if (!move.moved) return false;
-  const [head, ...body] = move.snake.body;
-  return !onBoard(head) || hasCell(body, head) || hasCell(rival.snake.body, head);
-}
-
 function finishRound(round, outcome, endCause) {
   return {
     ...round,
@@ -109,14 +100,17 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
   };
 
   // Check both proposed positions before either team can collect the apple.
+  // What each snake hit: "wall", "self", "rival", "headOn", or null when its move is safe.
   const headOn = headsCollide(round, moves.a, moves.b);
-  const crashed = TEAMS.filter(function crashedCB(team) {
-    return headOn || crashes(moves[team], moves[otherTeam(team)]);
-  });
+  const causes = {
+    a: headOn ? "headOn" : crashCause(moves.a, moves.b),
+    b: headOn ? "headOn" : crashCause(moves.b, moves.a),
+  };
+  const crashed = TEAMS.filter(function crashedCB(team) { return causes[team]; });
 
-  const walls = wallRespawn ? crashed.filter(team => !onBoard(moves[team].snake.body[0])) : [];
+  const walls = wallRespawn ? crashed.filter(team => causes[team] === "wall") : [];
   const next = queueWallRespawns(
-    { ...round, a: moves.a.snake, b: moves.b.snake, pickups: { ...round.pickups }, stepEvents: [] }, round, walls,
+    { ...round, a: moves.a.snake, b: moves.b.snake, pickups: { ...round.pickups }, stepEvents: [] }, round, walls, moves,
   );
   // A crash never scores: the crashed snake goes back to its start and the apple stays where it is.
   // Its team also loses the apples it had this round (#428), so a crash costs progress towards the goal.
@@ -124,7 +118,7 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
   for (const team of crashed) {
     next.pickups[team] = 0;
     if (walls.includes(team)) continue;
-    next.stepEvents.push({ kind: "crash", team, ...round[team].body[0] });
+    next.stepEvents.push(crashEvent(team, round[team], causes[team], moves[team].snake.heading));
     next[team] = round[team];
   }
   for (const team of crashed) {
@@ -145,7 +139,9 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
     next.pickups[eater] += 1;
     next.stepEvents.push({ kind: "eat", team: eater, ...next[eater].body[0], amount: 1 });
     if (next.pickups[eater] >= WINNING_PICKUPS) {
-      return finishRound(next, eater, { kind: "orchardFive", pickups: next.pickups });
+      next.stepEvents.push(scoreEvent("five", eater, next[eater].body[0]));
+      // The board stays up for a moment, so the eaten apple must not lie under the winner's head.
+      return finishRound({ ...next, apple: null }, eater, { kind: "orchardFive", pickups: next.pickups });
     }
     next.apple = spawnApple(next, random, wet);
   }
@@ -154,21 +150,21 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
 
 // The first spent slot in the order the buttons are shown, or -1 when both actions are still ready.
 function firstSpentSlot(spent) {
-  return orchardSprintActions.findIndex(function isSpentCB(action) { return spent.includes(action.id); });
+  return APPLE_ABILITIES.findIndex(function isSpentCB(action) { return spent.includes(action.id); });
 }
 
 // A crate restores one charge to a spent slot and then disappears. A team with both actions ready
 // leaves it on the board for later. A crash on the crate never opens it.
-// The "refill" outcome lets the TV announce it with the same crate notice and opening burst as a Lucky Box.
+// The "refill" outcome lets the TV announce it like a Lucky Box, with the ability's own icon.
 function openCrate(round, team) {
   const slot = firstSpentSlot(round.spent[team]);
   if (slot === -1) return {};
-  const { id, label } = orchardSprintActions[slot];
+  const { id, label, icon } = APPLE_ABILITIES[slot];
   const stillSpent = round.spent[team].filter(function otherActionCB(actionId) { return actionId !== id; });
   return {
     box: null,
     spent: { ...round.spent, [team]: stillSpent },
-    stepEvents: [...round.stepEvents, { kind: CRATE_REFILL, outcome: "refill", team, slot, actionId: id, label, ...round.box }],
+    stepEvents: [...round.stepEvents, { kind: CRATE_REFILL, outcome: "refill", team, slot, actionId: id, label, icon, ...round.box }],
   };
 }
 
@@ -185,24 +181,17 @@ function recordSpent(round, actions) {
   return { ...round, spent };
 }
 
-// Reel apple moves the apple to the cell in front of the caller's head before anyone moves, if it is still where the call saw it.
-function reelApple(round, actions) {
-  const reel = actions.find(function isReelCB(action) { return action.kind === "orchard-reel"; });
-  if (!reel || !round.apple || !sameCell(round.apple, reel.apple)) return round;
-  return { ...round, apple: reel.to };
-}
-
-function sprints(actions, team) {
-  return actions.some(function isSprintCB(action) { return action.kind === "orchard-sprint" && action.team === team; });
+function dashes(actions, team) {
+  return actions.some(function isDashCB(action) { return action.kind === "dash" && action.team === team; });
 }
 
 // crates turns on the Lucky Box pilot. tick is the game tick, which decides when the crate drops.
 export function stepOrchardRound(round, inputs, random = Math.random, actions = [], { crates = false, tick = 0, weather, wallRespawn = false } = {}) {
   if (round.outcome) return round;
-  const steps = { a: 1 + Number(sprints(actions, "a")), b: 1 + Number(sprints(actions, "b")) };
-  let next = reelApple(recordSpent(round, actions), actions);
+  const steps = { a: 1 + Number(dashes(actions, "a")), b: 1 + Number(dashes(actions, "b")) };
+  let next = pullHookedApple(recordSpent(round, actions), actions);
   const events = [];
-  // A Sprint takes a second substep. Each substep checks both snakes for apples and crashes.
+  // A Dash takes a second substep. Each substep checks both snakes for apples and crashes.
   for (let step = 0; step < Math.max(steps.a, steps.b) && !next.outcome; step += 1) {
     next = moveRound(next, inputs, random, { a: step < steps.a, b: step < steps.b }, weather?.wet, wallRespawn);
     events.push(...next.stepEvents);

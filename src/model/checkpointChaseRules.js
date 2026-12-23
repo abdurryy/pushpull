@@ -4,13 +4,15 @@ import {
 } from "./doubleSnakeRules.js";
 import { sameCell, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
+import { crashEvent } from "./crashEvents.js";
+import { scoreEvent } from "./scoreEvents.js";
 
 const TEAMS = ["a", "b"];
 export const CHECKPOINT_COUNT = 5;
 
 function makeCourse(random, previousCourse) {
   const entryX = TEAM_A_START_X + 2;
-  // Two rows above the entry, so one Corner cut can never collect both.
+  // Two rows above the entry, so the snake has room to turn between them.
   const upperY = START_ROW - 2;
   const farX = entryX + 1 + Math.floor(random() * 2);
   const lowerY = 6 + Math.floor(random() * 2);
@@ -33,6 +35,10 @@ export function nextCheckpoint(round, team) {
   return round.course[team][round.progress[team]] ?? null;
 }
 
+function checkpointLabel(team, number) {
+  return team.toUpperCase() + number;
+}
+
 // What the board shows (#148): every checkpoint a team still has to clear, labelled "A1", "A2"…
 // Only the next one is active, so the painter never works out the order itself.
 export function checkpointMarkers(round) {
@@ -40,7 +46,7 @@ export function checkpointMarkers(round) {
     const cleared = round.progress[team];
     return round.course[team].slice(cleared).map(function markerCB(cell, index) {
       const number = cleared + index + 1;
-      return { ...cell, team, number, label: team.toUpperCase() + number, active: index === 0 };
+      return { ...cell, team, number, label: checkpointLabel(team, number), active: index === 0 };
     });
   });
 }
@@ -57,36 +63,40 @@ export function createCheckpointRound(score = { a: 0, b: 0 }, random = Math.rand
   };
 }
 
-function collectCheckpoint(round, team, head) {
+// by is the ability that brought the snake there, if there was one.
+function collectCheckpoint(round, team, head, by) {
   const marker = nextCheckpoint(round, team);
-  if (marker && sameCell(marker, head)) round.progress[team] += 1;
+  if (!marker || !sameCell(marker, head)) return;
+  round.progress[team] += 1;
+  round.stepEvents.push({ ...scoreEvent("checkpoint", team, marker, by), label: checkpointLabel(team, round.progress[team]) });
 }
 
 function finishCheckpointRound(round, outcome, endCause) {
   return { ...finishRound(round, outcome, endCause), stepEvents: round.stepEvents };
 }
 
-function moveBoth(round, headings, wallRespawn) {
+function moveBoth(round, headings, wallRespawn, by) {
   const a = moveSnake(round.a, headings.a, null);
   const b = moveSnake(round.b, headings.b, null);
   const headOn = headsCollide(round, a, b);
   const causes = { a: crashCause(a, b), b: crashCause(b, a) };
+  const moves = { a, b };
   const crashed = TEAMS.filter(function crashedCB(team) { return headOn || causes[team]; });
   if (crashed.length && (!wallRespawn || headOn || crashed.some(team => causes[team] !== "wall"))) {
     const outcome = crashed.length === 2 ? "tie" : crashed[0] === "a" ? "b" : "a";
     const endCause = headOn ? { kind: "headOn" } : { kind: "crash", teams: causes };
     const stepEvents = crashed.map(function crashEventCB(team) {
-      return { kind: "crash", team, ...round[team].body[0] };
+      return crashEvent(team, round[team], headOn ? "headOn" : causes[team], moves[team].snake.heading, true);
     });
     return finishCheckpointRound({ ...round, stepEvents }, outcome, endCause);
   }
 
   const next = queueWallRespawns(
-    { ...round, a: a.snake, b: b.snake, progress: { ...round.progress }, stepEvents: [] }, round, crashed,
+    { ...round, a: a.snake, b: b.snake, progress: { ...round.progress }, stepEvents: [] }, round, crashed, moves,
   );
   for (const team of crashed) next.progress[team] = 0;
-  if (a.moved && !causes.a) collectCheckpoint(next, "a", a.snake.body[0]);
-  if (b.moved && !causes.b) collectCheckpoint(next, "b", b.snake.body[0]);
+  if (a.moved && !causes.a) collectCheckpoint(next, "a", a.snake.body[0], by);
+  if (b.moved && !causes.b) collectCheckpoint(next, "b", b.snake.body[0], by);
   return next;
 }
 
@@ -96,33 +106,53 @@ function finishByProgress(round, kind) {
   return finishCheckpointRound(round, outcome, { kind, progress });
 }
 
-function firstHeading(action, first, second, heading) {
-  if (action?.tag) return null;
-  return action?.entry ?? combineSticks(first, second, heading);
+// The claim that finished a team's course becomes its "five" event, with every label for the count on the board.
+function finishEvents(round) {
+  return round.stepEvents.map(function finishCB(event) {
+    const last = event.kind === "checkpoint" && event.label === checkpointLabel(event.team, CHECKPOINT_COUNT);
+    if (!last || round.progress[event.team] !== CHECKPOINT_COUNT) return event;
+    const labels = round.course[event.team].map(function labelCB(_cell, index) { return checkpointLabel(event.team, index + 1); });
+    return { ...scoreEvent("five", event.team, event, event.by), labels };
+  });
+}
+
+function teamAction(actions, team, kind) {
+  return actions.find(function matchesCB(action) { return action.team === team && action.kind === kind; });
+}
+
+// Reach collects the flag beside the head, once the snake has safely made the move the call planned.
+// A normal pickup on the same move comes first, so one move never clears two flags.
+function collectReach(next, before, team, reach) {
+  if (!reach || next[team].waitingForSpawn || next.progress[team] !== before.progress[team]) return;
+  if (!sameCell(next[team].body[0], reach)) return;
+  collectCheckpoint(next, team, reach.target, "reach");
+}
+
+// A Dash takes one more step in the same direction, if the first step moved the snake safely.
+function extraHeading(before, next, team, heading, dash) {
+  if (!dash || next[team].waitingForSpawn || sameCell(before[team].body[0], next[team].body[0])) return null;
+  return heading;
 }
 
 export function stepCheckpointRound(round, inputs, actions = [], wallRespawn = false) {
   if (round.outcome) return round;
-  const a = actions.find(function teamACB(action) { return action.team === "a"; });
-  const b = actions.find(function teamBCB(action) { return action.team === "b"; });
-  let next = moveBoth(round, {
-    a: firstHeading(a, inputs[0], inputs[1], round.a.heading),
-    b: firstHeading(b, inputs[2], inputs[3], round.b.heading),
-  }, wallRespawn);
+  const headings = { a: combineSticks(inputs[0], inputs[1]), b: combineSticks(inputs[2], inputs[3]) };
+  let next = moveBoth(round, headings, wallRespawn);
   if (next.outcome) return next;
-  if (a?.tag && !next.a.waitingForSpawn) collectCheckpoint(next, "a", a.tag);
-  if (b?.tag && !next.b.waitingForSpawn) collectCheckpoint(next, "b", b.tag);
-  const exitA = a?.exit && !next.a.waitingForSpawn && !sameCell(round.a.body[0], next.a.body[0]) ? a.exit : null;
-  const exitB = b?.exit && !next.b.waitingForSpawn && !sameCell(round.b.body[0], next.b.body[0]) ? b.exit : null;
-  if (exitA || exitB) {
+  for (const team of TEAMS) collectReach(next, round, team, teamAction(actions, team, "reach"));
+  const extra = {
+    a: extraHeading(round, next, "a", headings.a, teamAction(actions, "a", "dash")),
+    b: extraHeading(round, next, "b", headings.b, teamAction(actions, "b", "dash")),
+  };
+  if (extra.a || extra.b) {
     const firstEvents = next.stepEvents;
-    next = moveBoth(next, { a: exitA, b: exitB }, wallRespawn);
+    next = moveBoth(next, extra, wallRespawn, "dash");
     next.stepEvents = [...firstEvents, ...next.stepEvents];
   }
 
   // Score after both substeps, so a safe finish on the same tick ties.
   if (!next.outcome && Math.max(next.progress.a, next.progress.b) === CHECKPOINT_COUNT) {
-    return finishByProgress(next, "checkpointFinish");
+    return finishByProgress({ ...next, stepEvents: finishEvents(next) }, "checkpointFinish");
   }
   return placeWaitingSnakes({ ...next, a: thaw(next.a), b: thaw(next.b) });
 }
