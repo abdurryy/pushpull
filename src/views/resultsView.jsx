@@ -90,7 +90,8 @@ export function ResultsView(props) {
   const keyboardTrivia = !props.roomCode && props.pendingTie;
   // Retry disappears as soon as the request starts. Restore focus for shared keyboard input.
   const questionReady = props.triviaStatus === "done";
-  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady]);
+  // In a phone match the race replaces the winner screen, so focus moves to its heading and a screen reader reads it next.
+  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady, props.showsRoundWinner]);
 
   function steerACB(event, down) {
     const gameKey = props.keyGroups.some(function matchesCB(group) { return group.codes.includes(event.code); });
@@ -113,20 +114,6 @@ export function ResultsView(props) {
     );
   }
 
-  // A round outside a best-of match, as in keyboard play, has its own full screen (#635).
-  if (!props.summary && !props.series) {
-    return (
-      <main aria-labelledby="winner-title">
-        <MusicTrack name="results" muted={!props.soundOn} />
-        <RoundWinnerView result={props.result} snakeLengths={props.snakeLengths} modeId={props.modeId} roundNumber={props.roundNumber}
-          correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
-          seconds={props.seconds} waitingForPlayers={props.waitingForPlayers} roomError={props.roomError}
-          replayDisabled={props.replayDisabled} onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
-          soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
-      </main>
-    );
-  }
-
   if (props.summary) {
     return (
       <main aria-labelledby="results-title">
@@ -139,7 +126,22 @@ export function ResultsView(props) {
     );
   }
 
-  // Between two rounds of a match: the snake race to the trophy (#633), with the trivia answer after a tie-break.
+  // Who won the round and why (#635). Keyboard play shows it until the next round. A phone match shows it
+  // for five seconds before the race, unless every phone pressed Ready first and the vote already opened (#639).
+  if (!props.series || props.showsRoundWinner) {
+    return (
+      <main aria-labelledby="winner-title">
+        <MusicTrack name="results" muted={!props.soundOn} />
+        <RoundWinnerView result={props.result} snakeLengths={props.snakeLengths} modeId={props.modeId} roundNumber={props.roundNumber}
+          correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
+          seconds={props.seconds} waitingForPlayers={props.waitingForPlayers} readyWait={props.readyWait} roomError={props.roomError}
+          replayDisabled={props.replayDisabled} onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
+          soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
+      </main>
+    );
+  }
+
+  // Then the snake race to the trophy (#633) until every phone is ready, with the trivia answer after a tie-break.
   return (
     <main aria-labelledby="results-title">
       <MusicTrack name="results" muted={!props.soundOn} />
