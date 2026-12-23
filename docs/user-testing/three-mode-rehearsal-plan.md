@@ -1,6 +1,6 @@
 # Three-mode match rehearsal plan
 
-[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Target 22 December 2026 · Session pending
+[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Target 22 December 2026 · Session held 22 December 2026 (see [Group session](#group-session-22-december-2026))
 
 ## Goal
 
@@ -42,7 +42,7 @@ A phone reloaded after Round 1 and returned to the same room, team and seat. Clo
 
 The host chose Rematch. Switcheroo started again at 0-0 with the same room and four seats. The run produced one rematch.
 
-The group session is pending. Use the tasks below to see how first-time players interpret the transitions and whether they can move through the match without help.
+The group session took place on 22 December 2026. The result is under [Group session](#group-session-22-december-2026).
 
 ## Ask after the match
 
@@ -53,28 +53,43 @@ The group session is pending. Use the tasks below to see how first-time players 
 5. With sound and motion reduced, what told you it was time to steer?
 6. What did you expect to happen when you chose to play again?
 
-## Record the result
+## Group session, 22 December 2026
 
-- Date and actual duration:
-- Hosted URL and commit:
-- Host route, phone routes and device/browser details:
-- Facilitator, note-taker and number of participants:
+We did not hold a separate rehearsal. The second formative evaluation on 22 December covered the same flow: four players finished a match and pressed Rematch. Its full write-up is in [2026-12-22-formative-evaluation.md](2026-12-22-formative-evaluation.md). Here we check that session against the plan above.
 
-| Round | Mode that won the vote | Mode that started | Score after the round | What we observed |
-|---|---|---|---|---|
-| | | | | |
+- **Date and length:** 22 December 2026, 30 minutes
+- **Version:** not written down. The players saw the vote screen as it was before [PR #637](https://github.com/abdurryy/pushpull/pull/637) went live at 20:25 that evening.
+- **Devices:** one shared screen and four iPhones in Chrome, each with the game saved to the home screen. No Android phone.
+- **Players:** the same four classmates as on 21 December, two on each team. They were not first-time players.
+- **Notes:** we wrote down the feedback for the whole group, not per player, and did not note the time of each comment. We do not have a round-by-round record of modes and scores.
 
-| Time and task | What players did or said | Players affected | Severity | Follow-up issue |
-|---|---|---|---|---|
-| | | | | |
+### What we saw, task by task
 
-Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. Record any help we gave. Link each release blocker to its issue.
+| Task | What happened | Follow-up |
+|---|---|---|
+| 1. Get into two teams and start a match | All four joined and played a full match. We did not note which match length the host picked. | none |
+| 2. Find the next vote after a round | Players found the vote, but after a tie they could not tell that the winner was picked at random, and they wanted a countdown. They also wanted the losing mode to disappear, and they found the wait after the vote too long. | [PR #637](https://github.com/abdurryy/pushpull/pull/637), [PR #666](https://github.com/abdurryy/pushpull/pull/666). The phones still list all modes: [#641](https://github.com/abdurryy/pushpull/issues/641) |
+| 2. Move on to the next round | Players wanted the next round to start when everyone was ready, not after a countdown. | [PR #665](https://github.com/abdurryy/pushpull/pull/665) |
+| 3. A phone returns between rounds | Not tested. No phone lost its connection, and we did not ask anyone to reload. | Retest on 23 December |
+| 4. Three different modes | Not recorded. The feedback is about Hot Apple and In Sync, so at least those were played. A three-mode playlist gave only one choice in the vote. | [PR #636](https://github.com/abdurryy/pushpull/pull/636), [PR #670](https://github.com/abdurryy/pushpull/pull/670), [PR #674](https://github.com/abdurryy/pushpull/pull/674) |
+| 4. A handoff with sound off and reduced motion | Not tested. | Retest on 23 December |
+| 5. Play again with the same teams | The players' end-of-match votes did nothing, and the host had to press Rematch. Rematch then gave the same mode again instead of a new vote. The score was shown twice on the end screen. | [PR #663](https://github.com/abdurryy/pushpull/pull/663), [PR #658](https://github.com/abdurryy/pushpull/pull/658). The score still shows twice between rounds: [#633](https://github.com/abdurryy/pushpull/issues/633) |
+
+No problem stopped the match. Every follow-up above is merged or has an open issue, so we found no new release blocker.
 
 ## Completion checklist
 
-- [ ] The host and players explained Best of 5 and identified voting, the mode reveal, live play and results.
-- [ ] Three distinct modes started and finished in a hosted match. Scores carried over between rounds.
-- [ ] The returning phone recovered its team and seat. The match advanced once.
-- [ ] One handoff was readable with game sound off and reduced motion enabled.
-- [ ] The same room and teams started a rematch at 0-0.
-- [ ] The write-up records the tested build, routes, actual outcomes and links to any blockers. The PR links to that write-up.
+- [ ] The host and players explained Best of 5 and identified voting, the mode reveal, live play and results. *They identified voting, live play and results. We did not ask them to explain the match length.*
+- [ ] Three distinct modes started and finished in a hosted match. Scores carried over between rounds. *Not recorded.*
+- [ ] The returning phone recovered its team and seat. The match advanced once. *Not tested on 22 December. Covered by the technical rehearsal on 20 December, and planned for the 23 December retest.*
+- [ ] One handoff was readable with game sound off and reduced motion enabled. *Not tested with players. Covered by the technical rehearsal on 20 December.*
+- [ ] The same room and teams started a rematch at 0-0. *They started a rematch, but it kept the same mode, and we did not note the score. Rematch now opens a new vote and starts at 0-0 ([PR #658](https://github.com/abdurryy/pushpull/pull/658)).*
+- [ ] The write-up records the tested build, routes, actual outcomes and links to any blockers. The PR links to that write-up. *Outcomes and follow-ups are recorded. The build was not written down.*
+
+## What this session could not show
+
+- **First-time players.** These four had played the day before, so they already knew how to join and steer.
+- **Android.** All four phones were iPhones.
+- **A returning phone and reduced motion.** We did not try either with players.
+
+The retest planned for 23 December in the [formative evaluation](2026-12-22-formative-evaluation.md#retest-with-four-phones) covers the returning phone and the new Ready, vote and Rematch flow. It does not cover Android or reduced motion yet.
