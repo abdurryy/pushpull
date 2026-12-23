@@ -74,6 +74,17 @@ test("teams group players by side in seat order", async function () {
   assert.deepEqual(model.teams.center.map(function nameCB(p) { return p.name; }), ["Max"]);
 });
 
+test("teams pass on each player's own snake, and null for a player without one", async function () {
+  const model = await hostWithPlayers({
+    ada: { ...player("Ada", "a", "s1"), snake: "cowboy.brown.plain,normal.ink,smile.ink,plain,none" },
+    max: player("Max", "a", "s2"),
+  });
+  const [ada, max] = model.teams.a;
+  assert.equal(ada.snake.hat.id, "cowboy");
+  assert.equal(ada.snake.eyes.id, "normal");
+  assert.equal(max.snake, null);
+});
+
 test("Start round explains what is missing", async function () {
   const empty = await hostWithPlayers({});
   assert.equal(empty.startBlockedReason, "Waiting for 2 more players on Team A and 2 on Team B…");
