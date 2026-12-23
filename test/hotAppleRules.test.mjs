@@ -9,6 +9,7 @@ import { hasCell } from "../src/model/luckyBoxRules.js";
 import { getRoundMode, HOT_APPLE } from "../src/model/roundModes.js";
 
 const idle = [null, null, null, null];
+const topRight = { left: 8, right: 15, top: 0, bottom: 3 };
 
 function snake(x, y, heading = "right") {
   return { heading, body: [{ x, y }] };
@@ -170,12 +171,12 @@ test("a dropped apple stays off both bodies even when the previous head cell is 
 });
 
 test("the last move can reach the target, but exiting drops the apple before scoring", function () {
-  const target = { quarter: "top-right", movesLeft: 1, reached: false };
+  const target = { area: topRight, movesLeft: 1, reached: false };
   const approaching = { ...createHotAppleRound(), a: snake(7, 2), carrier: "a", apple: null, target, holds: { a: 10, b: 4 } };
   const waiting = stepHotAppleRound(approaching, idle, () => 0);
   assert.deepEqual(waiting.target, target);
   const arrived = stepHotAppleRound(waiting, ["right", "right", null, null], () => 0);
-  assert.deepEqual(arrived.target, { quarter: "top-right", movesLeft: 0, reached: true });
+  assert.deepEqual(arrived.target, { area: topRight, movesLeft: 0, reached: true });
   assert.equal(arrived.holds.a, 12);
   const inside = stepHotAppleRound(arrived, ["down", "down", null, null], () => 0);
   assert.deepEqual(inside.target, arrived.target);
@@ -188,7 +189,7 @@ test("the last move can reach the target, but exiting drops the apple before sco
 
 test("missing a target uses one move per step and drops without same-tick collection or scoring", function () {
   const round = { ...createHotAppleRound(), b: snake(10, 5, "left"), carrier: "b", apple: null,
-    target: { quarter: "top-right", movesLeft: 2, reached: false }, holds: { a: 5, b: 10 } };
+    target: { area: topRight, movesLeft: 2, reached: false }, holds: { a: 5, b: 10 } };
   const input = [null, null, "left", "left"];
   const first = stepHotAppleRound(round, input, () => 0);
   assert.deepEqual(first.target, { ...round.target, movesLeft: 1 });

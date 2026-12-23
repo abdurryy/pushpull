@@ -68,7 +68,13 @@ export async function playCheckpointChase({ host, phones, step, holdStick, waitF
     firstRoundId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await host.evaluate(async function observeCheckpointChaseACB() {
       const { demoModel } = await import("/src/model/DemoModel.js");
-      const { reaction } = await import("/node_modules/.vite/deps/mobx.js");
+      const { reaction, runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      // The real course is random. This one turns once per flag, so each leg is one straight drive.
+      runInAction(function fixCourseCB() {
+        const a = [{ x: 5, y: 4 }, { x: 5, y: 2 }, { x: 6, y: 2 }, { x: 6, y: 6 }, { x: 2, y: 6 }];
+        const b = a.map(({ x, y }) => ({ x: demoModel.mode.columns - 1 - x, y }));
+        demoModel.round = { ...demoModel.round, course: { a, b } };
+      });
       window.readCheckpointChase = function readCourseACB() {
         const { a, b, progress, endCause } = demoModel.round;
         return { heads: { a: { ...a.body[0] }, b: { ...b.body[0] } }, progress: { ...progress }, endCause };

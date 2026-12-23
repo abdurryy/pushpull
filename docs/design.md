@@ -370,6 +370,7 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 | Closing Walls | Cells closing next | Sparse ink hatching leaning the other way, inside the dashed `--color-warning` line |
 | Hot Apple | Loose apple | The apple in front of a `--color-lucky` flame. It keeps the flame on Hook's line and in the carrier's badge |
 | Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring is full while the carrier moves and empties while it stands still. Empty means the apple drops |
+| Hot Apple | Marked zone | A rectangle of random size and place in the carrier's soft team colour, with ink hatching. The ink edge is dashed until the head is inside, then solid |
 | Orchard Sprint (crates) | Action crate | The same tub in `--color-refill` with a return arrow on its front instead of the Lucky Box question mark |
 
 **Score bar (`/demo`).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.

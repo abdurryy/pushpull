@@ -1,7 +1,6 @@
 // Model: owns the keyboard demo state and starts the clock as a MobX side effect.
 import { action, makeAutoObservable, observableRef, reaction } from "mobx";
 import { ROUND_SECONDS } from "./doubleSnakeRules.js";
-import { hotAppleQuarterArea } from "./hotAppleTargets.js";
 import { holdSeconds } from "./hotAppleRules.js";
 import { snakeLength } from "./luckyBoxRules.js";
 import { roundWeather } from "./demoWeather.js";
@@ -286,8 +285,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       const { carrier, idleTicks, holds, target, lastDrop, dropPending } = this.round;
       return {
         team: carrier, ticksLeft: limit - idleTicks, limit, seconds: holdSeconds(holds),
-        target: target ? { ...target, area: hotAppleQuarterArea(target.quarter) } : null,
-        lastDrop, waitingForApple: Boolean(dropPending),
+        target, lastDrop, waitingForApple: Boolean(dropPending),
       };
     },
 

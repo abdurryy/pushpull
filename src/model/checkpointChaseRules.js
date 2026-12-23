@@ -1,8 +1,8 @@
 // Game model: runs the mirrored Checkpoint Chase course and decides its round result.
 import {
-  COLUMNS, START_ROW, TEAM_A_START_X, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
+  COLUMNS, ROWS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
-import { sameCell, thaw } from "./luckyBoxRules.js";
+import { hasCell, pickCell, sameCell, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 import { crashEvent } from "./crashEvents.js";
 import { scoreEvent } from "./scoreEvents.js";
@@ -10,23 +10,37 @@ import { scoreEvent } from "./scoreEvents.js";
 const TEAMS = ["a", "b"];
 export const CHECKPOINT_COUNT = 5;
 
+// The next checkpoint is at least this many moves from the one before it, so a team always has to travel.
+const MIN_CHECKPOINT_MOVES = 3;
+
+function movesBetween(a, b) {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+// Team A's half of the board, without the cells along the walls and the ones its snake starts on.
+function courseCells(snake) {
+  const cells = [];
+  for (let y = 1; y < ROWS - 1; y += 1) {
+    for (let x = 1; x < COLUMNS / 2; x += 1) {
+      if (!hasCell(snake.body, { x, y })) cells.push({ x, y });
+    }
+  }
+  return cells;
+}
+
+// Draws each checkpoint from the whole half. Team B gets the mirrored course, so both teams travel equally far.
 function makeCourse(random, previousCourse) {
-  const entryX = TEAM_A_START_X + 2;
-  // Two rows above the entry, so the snake has room to turn between them.
-  const upperY = START_ROW - 2;
-  const farX = entryX + 1 + Math.floor(random() * 2);
-  const lowerY = 6 + Math.floor(random() * 2);
-  const finishX = entryX - 3 + Math.floor(random() * 3);
-  // A switchback stays inside each team's half, with room to turn after every leg.
-  const a = [
-    { x: entryX, y: START_ROW },
-    { x: entryX, y: upperY },
-    { x: farX, y: upperY },
-    { x: farX, y: lowerY },
-    { x: finishX, y: lowerY },
-  ];
-  if (previousCourse && a.every(function sameMarkerCB(cell, index) { return sameCell(cell, previousCourse[index]); })) {
-    a[4].x = finishX === entryX - 2 ? entryX - 1 : entryX - 2;
+  const snake = startingSnakes().a;
+  const cells = courseCells(snake);
+  const a = [];
+  while (a.length < CHECKPOINT_COUNT) {
+    const from = a.at(-1) ?? snake.body[0];
+    const last = previousCourse?.[a.length];
+    const open = cells.filter(function canPlaceCB(cell) {
+      const sameAsLastRound = last && sameCell(cell, last);
+      return !sameAsLastRound && !hasCell(a, cell) && movesBetween(from, cell) >= MIN_CHECKPOINT_MOVES;
+    });
+    a.push(pickCell(open, random));
   }
   return { a, b: a.map(function mirrorCB({ x, y }) { return { x: COLUMNS - 1 - x, y }; }) };
 }

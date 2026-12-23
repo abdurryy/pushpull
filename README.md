@@ -34,7 +34,7 @@ There are seven game modes. In a room the phones vote on one before each round. 
 | **Closing Walls** | The board shrinks. Keep your whole snake inside the dashed line |
 | **Switcheroo** | Now and then all four directions reverse for one teammate |
 | **Checkpoint Chase** | Clear your five checkpoints in order before the other team does |
-| **Hot Apple** | Carry the apple to the marked quarter of the board and keep moving inside it. The longest total hold wins |
+| **Hot Apple** | Carry the apple to the marked zone and keep moving inside it. The longest total hold wins |
 | **Wraparound** | Leave the board at one edge and come back on the opposite side |
 
 Each team has two abilities in a round: **Dash**, and **Hook** or, in Checkpoint Chase, **Reach**. The [mode guide](docs/round-modes.md) has the full rules.
