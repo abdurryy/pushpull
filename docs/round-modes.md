@@ -56,21 +56,14 @@ At round start the model filters the host's local or selected city forecast thro
 | Double Snake | Rain is visible on the floor. Wind can move an apple one cell downwind every fifth tick if the destination is on the board and free of snakes and crates. Night dims the floor and leaves light near the heads and crate. Normal movement is one cell per 400 ms tick in all conditions. |
 | Orchard Sprint | Rain places the first and later apples in a free cell in the two centre columns whenever possible. A full centre falls back to any free cell, like clear weather. |
 | Hot Apple | Wind can move a loose apple one cell downwind every fifth tick when the destination is free. Pickups and drops resolve first. |
-| Checkpoint Chase, Closing Walls, In Sync, Switcheroo and Wraparound | Clear in every forecast. |
-| Orchard Sprint with crates (opt-in pilot) | Clear in every forecast. |
+| Closing Walls | Rain marks the cells outside the next safe area with a puddle pattern during a wall warning. The existing warning length, boundary and contraction rule stay the same. |
+| Wraparound | Rain outlines the opposite-edge tile for a snake that is about to cross an edge under normal steering. |
+| Checkpoint Chase | At night the next checkpoint for each team is lit. The checkpoint order and positions stay the same. |
+| Switcheroo | At night the light around the warned team's head widens during the pre-flip warning. |
+| In Sync | Rain adds a ripple under a snake's head when both teammates hold the same direction and the snake can move. |
+| Orchard Sprint with crates (opt-in pilot) | Rain uses the same centre-first placement as Orchard Sprint and leaves the crate's cell free of apples. |
 
-### Proposals for group review ([#548](https://github.com/abdurryy/pushpull/issues/548))
-
-| Mode | Condition | Proposed effect |
-| --- | --- | --- |
-| Wraparound | Rain | Show a puddle outline on the opposite-edge tile where a normal outward move would land. Show it only while a head is at the edge and the team aims outward. Actual landings, collisions and action effects follow the existing rules. |
-| Closing Walls | Rain | Use a puddle pattern on the outer ring of cells that will become unsafe during the current wall warning. Keep the existing warning length, countdown and boundary line. |
-| In Sync | Rain | Show a small ripple around a snake's head when both teammates hold the same valid direction. This reinforces the agreement cue with the same movement rule. |
-| Switcheroo | Night | Light the ground around a team's snake head during its pre-flip warning so players can pick out the upcoming flip cue. Keep the existing warning duration, seat order and direction changes. |
-| Checkpoint Chase | Night | Light each team's next checkpoint. Keep the other numbered markers readable and keep all marker positions and their order. |
-| Orchard Sprint with crates (opt-in pilot) | Rain | Use the same apple-placement rule as Orchard Sprint, with the crate's cell excluded. |
-
-The proposals keep the 400 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Use the same rule for both teams and keep information readable in reduced motion with a static version of each cue. The group should agree on these effects before implementation.
+These effects keep the 400 ms tick, ordinary movement distance, steering agreement, round deadlines and special-action movement. Puddles, ripples and extra light are visible with reduced motion. The TV scoreboard lists the active weather during play.
 
 In `/components`, use **Objective weather preview** under **Mode objectives on the board** to compare clear, rain, wind and night on the same sample boards. This preview applies weather to the shared painter so you can check markers and wall lines in both motion settings. Reduced motion keeps the same objectives, with still rain strokes and directional wind arrows.
 

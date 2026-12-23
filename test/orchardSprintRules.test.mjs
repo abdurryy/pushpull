@@ -69,14 +69,17 @@ test("in rain, a new apple skips occupied centre cells and falls back when both 
   assert.equal(next.pickups.a, 1);
 });
 
-test("the Orchard Sprint crate pilot still uses all free cells in a rainy forecast", () => {
+test("rain favours the centre in the crate pilot without spawning an apple on the crate", () => {
   const mode = getRoundMode(ORCHARD_SPRINT_CRATES);
   const weather = { wet: true };
   const round = mode.setup(undefined, random, { weather });
-  assert.deepEqual(mode.weather, []);
-  assert.deepEqual(round.apple, { x: 0, y: 0 });
-  const next = mode.step({ ...round, apple: { x: TEAM_A_START_X + 1, y: START_ROW } }, { inputs: right, random, weather });
-  assert.deepEqual(next.apple, { x: 0, y: 0 });
+  const centre = COLUMNS / 2;
+  assert.deepEqual(mode.weather, ["wet"]);
+  assert.deepEqual(round.apple, { x: centre - 1, y: 0 });
+  assert.deepEqual(mode.setup(undefined, random).apple, { x: 0, y: 0 });
+  const next = mode.step({ ...round, box: { x: centre - 1, y: 0 },
+    apple: { x: TEAM_A_START_X + 1, y: START_ROW } }, { inputs: right, random, weather });
+  assert.deepEqual(next.apple, { x: centre, y: 0 });
 });
 
 test("a solo crash resets that snake to its start, clears only its apples and keeps the match wins", () => {

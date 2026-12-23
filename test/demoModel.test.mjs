@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode, listRoundModes } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishWithTeamBLead(game) {
@@ -202,28 +202,21 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   model.leaveDemo();
 });
 
-test("switching from Double Snake to a calm mode drops rain, wind and night", function () {
+test("switching from Double Snake to a night-only mode filters out rain and wind", function (t) {
   const forecast = {
     city: { name: "Stockholm" },
     weather: { precipitation: 1, windSpeed: 3, windDirection: 90, isDay: false },
   };
   const model = makeDemoModel();
-  for (const mode of listRoundModes({ includePilots: true })) {
-    if (mode.weather.length) continue;
-    try {
-      model.startRound(DOUBLE_SNAKE, forecast);
-      assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
-      runInAction(function giveTeamALeadACB() { model.round.a.growth = 1; });
-      model.tick(model.deadline);
-      assert.equal(model.round.outcome, "a");
-      model.startRound(mode.id, forecast);
-      assert.equal(model.mode.id, mode.id);
-      assert.equal(model.weather, null, mode.label);
-      assert.equal(model.nextRoundWeather, null, mode.label);
-    } finally {
-      model.leaveDemo();
-    }
-  }
+  t.after(() => model.leaveDemo());
+  model.startRound(DOUBLE_SNAKE, forecast);
+  assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
+  runInAction(function giveTeamALeadACB() { model.round.a.growth = 1; });
+  model.tick(model.deadline);
+  assert.equal(model.round.outcome, "a");
+  model.startRound("checkpoint-chase", forecast);
+  assert.deepEqual(model.weather, { city: "Stockholm", wet: false, wind: null, night: true });
+  assert.equal(model.boardWeatherCues.lightCells.length, 2);
 });
 
 test("a rainy forecast reaches Orchard Sprint's first apple and filters out wind and night", function (t) {
