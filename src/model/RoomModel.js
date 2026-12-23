@@ -346,10 +346,12 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const round = this.votedRound;
       if (!round || !["voting", "resolving", "modeIntro"].includes(phase)) return null;
       const winnerMode = phase === "modeIntro" ? findMode(round.voteResult?.modeId) : null;
+      const players = [...this.teams.a, ...this.teams.b, ...this.teams.center];
       const voters = Object.entries(round.eligible).map(([seat, { uid, team }]) => ({
         id: uid,
         team,
         name: this.room.players?.[uid]?.name ?? "Player " + seat.slice(1),
+        snake: players.find(player => player.id === uid)?.snake ?? null,
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
