@@ -4,9 +4,9 @@
   --cell: calc(var(--space-7) + var(--space-2));
   --grid-line: color-mix(in srgb, var(--color-board-dot) 32%, transparent);
   background:
-    radial-gradient(circle, var(--color-board-dot) calc(var(--cell) * 0.045), transparent calc(var(--cell) * 0.045 + 0.5px)),
-    linear-gradient(var(--grid-line) 1px, transparent 0),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 0),
+    radial-gradient(circle, var(--color-board-dot) calc(var(--cell) * 0.045), transparent calc(var(--cell) * 0.045 + var(--hairline))),
+    linear-gradient(var(--grid-line) var(--hairline), transparent 0),
+    linear-gradient(90deg, var(--grid-line) var(--hairline), transparent 0),
     var(--color-board);
   background-position: top center;
   background-size: var(--cell) var(--cell);

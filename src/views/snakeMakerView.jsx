@@ -125,7 +125,9 @@ export function SnakeMakerView(props) {
         {canHavePatterns && (
           <div className="snake-maker-patterns" role="group" aria-label="Pattern">{props.patterns.map(renderPatternCB)}</div>
         )}
-        <button className="button" type="submit">{props.changing ? "Save snake" : "Use this snake"}</button>
+        <div className="snake-maker-save">
+          <button className="button" type="submit">{props.changing ? "Save snake" : "Use this snake"}</button>
+        </div>
       </form>
     </main>
   );

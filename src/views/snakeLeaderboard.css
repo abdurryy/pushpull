@@ -31,10 +31,10 @@
 .snake-row:not(:last-child)::after {
   content: "";
   position: absolute;
-  inset-block-start: calc(100% - 1px);
+  inset-block-start: calc(100% - var(--hairline));
   inset-inline-end: 0;
   width: var(--turn);
-  height: calc(var(--row-gap) + 2px);
+  height: calc(var(--row-gap) + 2 * var(--hairline));
   background: var(--snake);
 }
 
@@ -137,7 +137,7 @@
 .snake-tail {
   display: block;
   width: calc(var(--turn) * 128 / 48);
-  margin-block-start: -1px;
+  margin-block-start: calc(-1 * var(--hairline));
   margin-inline-start: auto;
   fill: var(--snake);
 }
