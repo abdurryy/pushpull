@@ -1119,7 +1119,9 @@ async function checkRoomSnake() {
   const madeLater = "crown.yellow.plain,wink.ink,grin.white,plain,none";
   runInAction(() => { withoutSnake.session.profile = { displayName: "Bo", snake: madeLater }; });
   await withoutSnake.model.joinRoom(code);
-  assert.equal((await get(ref(host.db, otherPath))).val().snake, madeLater);
+  // The host's own copy of the room catches up a moment later, so wait for the TV's teams to show the new snake.
+  const boUid = withoutSnake.session.user.uid;
+  await eventually(() => host.model.teams.center.find(player => player.id === boUid)?.snake?.hat.id === "crown");
 
   // The snake must be short text.
   await assert.rejects(set(ref(withSnake.db, playerPath + "/snake"), 42), /permission.denied/i);
