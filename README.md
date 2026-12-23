@@ -19,7 +19,7 @@ If the lookup is unavailable, the demo shows a status message and you can still 
 
 ## Course submission
 
-See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md) and the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the seven released modes and their controls.
+See the [submission checklist](docs/submission.md), the [prototype evaluation](docs/user-testing/2026-12-10-prototype-evaluation.md), the [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) and the [second formative evaluation](docs/user-testing/2026-12-22-formative-evaluation.md). The [mode guide](docs/round-modes.md) lists the seven released modes and their controls.
 
 ## About
 
@@ -413,6 +413,7 @@ _What works in the released app._
 **Release checks**
 - The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for the released modes.
 - The [formative evaluation](docs/user-testing/2026-12-21-formative-evaluation.md) records the first-time setup and match test. The [follow-up](docs/user-testing/2026-12-21-playtest-follow-up.md) lists what we changed because of it.
+- The [second formative evaluation](docs/user-testing/2026-12-22-formative-evaluation.md) records the same players' second session, what we changed and the retest with four real phones on 23 December.
 - The [three-mode rehearsal](docs/user-testing/three-mode-rehearsal-plan.md) describes the longer scoring, mode change and rematch scenario.
 
 ## Third-party components
