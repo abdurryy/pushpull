@@ -1,6 +1,7 @@
 // Game model rules for Orchard Sprint (#83): the first team to eat five apples wins, and a crash sends a snake back to its start.
 import { COLUMNS, ROWS, combineSticks, crashCause, headsCollide, nextSnakeMove, pullHookedApple, startingSnakes } from "./doubleSnakeRules.js";
 import { crashEvent } from "./crashEvents.js";
+import { scoreEvent } from "./scoreEvents.js";
 import { freeCells, pickCell, sameCell, spawnBox, thaw } from "./luckyBoxRules.js";
 import { APPLE_ABILITIES } from "./teamAbilities.js";
 import { findSafeSpawn } from "./safeSpawn.js";
@@ -138,6 +139,7 @@ function moveRound(round, inputs, random, moving, wet, wallRespawn) {
     next.pickups[eater] += 1;
     next.stepEvents.push({ kind: "eat", team: eater, ...next[eater].body[0], amount: 1 });
     if (next.pickups[eater] >= WINNING_PICKUPS) {
+      next.stepEvents.push(scoreEvent("five", eater, next[eater].body[0]));
       return finishRound(next, eater, { kind: "orchardFive", pickups: next.pickups });
     }
     next.apple = spawnApple(next, random, wet);
