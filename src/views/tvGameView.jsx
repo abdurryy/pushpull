@@ -185,7 +185,8 @@ export function TvGameView(props) {
             </StatusMessage>
           </div>
         )}
-        {round?.outcome && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+        {/* The words wait for the crash pause, so they never hide the crash (#664). */}
+        {round?.outcome && !props.crashPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
         {props.matchPaused && !props.reconnecting ? (
           <div className="tv-game-overlay tv-game-pause">
             <StatusMessage kind="waiting">
