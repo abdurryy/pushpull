@@ -117,7 +117,7 @@ async function listJobs(page, wanted) {
     return { effects: SOUND_NAMES, actions: Object.keys(actionEffects), tracks: Object.keys(tracks) };
   });
   const jobs = [];
-  const teamEffects = ["eat", "point", "join", "leave", ...names.actions];
+  const teamEffects = ["eat", "grab", "point", "checkpoint", "join", "leave", ...names.actions];
   names.effects.forEach(function addEffectCB(name) {
     jobs.push({ kind: "effect", name, team: "a", file: name });
     if (teamEffects.includes(name) || name.startsWith("lucky")) {
