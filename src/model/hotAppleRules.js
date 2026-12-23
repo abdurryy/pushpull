@@ -2,6 +2,7 @@
 import {
   COLUMNS, ROWS, START_ROW, TICK_MS, combineSticks, crashCause, finishRound, headsCollide, moveSnake, startingSnakes,
 } from "./doubleSnakeRules.js";
+import { chooseHotAppleTarget } from "./hotAppleTargets.js";
 import { driftApple } from "./demoWeather.js";
 import { freeCells, pickCell, sameCell, thaw } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
@@ -25,6 +26,7 @@ export function createHotAppleRound(score = { a: 0, b: 0 }, random = Math.random
     score,
     apple: pickCell([{ x: centre - 1, y: START_ROW }, { x: centre, y: START_ROW }], random),
     carrier: null,
+    target: null,
     holds: { a: 0, b: 0 },
     idleTicks: 0,
     outcome: null,
@@ -114,7 +116,10 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
     const collector = TEAMS.find(function collectsCB(team) {
       return round.apple && movement[team].moved && !movement.crashed[team] && sameCell(next[team].body[0], round.apple);
     });
-    if (collector) return placeWaitingSnakes({ ...next, apple: null, carrier: collector });
+    if (collector) {
+      const carried = placeWaitingSnakes({ ...next, apple: null, carrier: collector });
+      return { ...carried, target: chooseHotAppleTarget(carried, carried[collector].body[0], random) };
+    }
     return placeWaitingSnakes(driftApple(next, wind, tick));
   }
 

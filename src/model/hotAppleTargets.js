@@ -1,0 +1,52 @@
+// Model: selects Hot Apple destinations using the occupied cells on the current board.
+import { COLUMNS, ROWS, directions } from "./boardGrid.js";
+import { freeCells, pickCell } from "./luckyBoxRules.js";
+
+const extraMoves = 4;
+const steps = Object.values(directions);
+
+export function hotAppleQuarter({ x, y }) {
+  // The middle row of the odd-height board belongs to the lower half.
+  const row = y < Math.floor(ROWS / 2) ? "top" : "bottom";
+  const column = x < Math.floor(COLUMNS / 2) ? "left" : "right";
+  return row + "-" + column;
+}
+
+function cellKey({ x, y }) { return y * COLUMNS + x; }
+
+// Count shortest paths on this board snapshot. Body cells, including the neck, are blocked.
+function routeDistances(origin, open) {
+  const available = new Set(open.map(cellKey));
+  const distances = new Map([[cellKey(origin), 0]]);
+  const queue = [origin];
+  for (let index = 0; index < queue.length; index += 1) {
+    const cell = queue[index];
+    const distance = distances.get(cellKey(cell)) + 1;
+    for (const step of steps) {
+      const next = { x: cell.x + step.x, y: cell.y + step.y };
+      if (next.x < 0 || next.x >= COLUMNS || next.y < 0 || next.y >= ROWS) continue;
+      const key = cellKey(next);
+      if (!available.has(key) || distances.has(key)) continue;
+      distances.set(key, distance);
+      queue.push(next);
+    }
+  }
+  return distances;
+}
+
+export function chooseHotAppleTarget(round, head, random) {
+  const startingQuarter = hotAppleQuarter(head);
+  const open = freeCells(round, COLUMNS, ROWS);
+  const distances = routeDistances(head, open);
+  const byQuarter = new Map();
+  for (const cell of open) {
+    const quarter = hotAppleQuarter(cell);
+    const distance = distances.get(cellKey(cell));
+    if (quarter === startingQuarter || distance === undefined) continue;
+    if (!byQuarter.has(quarter) || distance < byQuarter.get(quarter)) byQuarter.set(quarter, distance);
+  }
+  const picked = pickCell([...byQuarter], random);
+  if (!picked) return null;
+  const [quarter, distance] = picked;
+  return { quarter, movesLeft: distance + extraMoves, reached: false };
+}
