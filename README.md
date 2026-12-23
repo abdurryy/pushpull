@@ -25,7 +25,19 @@ See the [submission checklist](docs/submission.md), the [prototype evaluation](d
 
 Push/Pull turns a large screen into a game board and phones into controllers. Four players split into two teams. **Both players in a team steer the same snake with their own joystick.** Pushing the same way moves the snake, opposite directions cancel, and an idle stick lets the partner steer.
 
-The first game mode is **Double Snake**: eat apples to grow and make the other team crash into you.
+There are seven game modes. In a room the phones vote on one before each round. In the keyboard demo you pick one yourself.
+
+| Mode | What it's about |
+|---|---|
+| **Double Snake** | Eat apples to grow and don't hit a snake. The longer snake wins when time runs out |
+| **Orchard Sprint** | Be first to five apples. A crash takes you back to zero |
+| **Closing Walls** | The board shrinks. Keep your whole snake inside the dashed line |
+| **Switcheroo** | Now and then all four directions reverse for one teammate |
+| **Checkpoint Chase** | Clear your five checkpoints in order before the other team does |
+| **Hot Apple** | Carry the apple to the marked quarter of the board and keep moving inside it. The longest total hold wins |
+| **Wraparound** | Leave the board at one edge and come back on the opposite side |
+
+The [mode guide](docs/round-modes.md) has the full rules and each mode's team actions.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
 - **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain is shown on the board, and night darkens the board.
@@ -360,7 +372,7 @@ _What works in the released app._
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV shows the match as a snake race to the trophy, counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
 - A rematch keeps the room, teams and match length, starts at 0–0 and opens a new vote between three modes, without the one just played. The TV and phones show which team is short a player if a seat opens.
 - When a match ends, the phones vote on **Rematch** or **New teams**. The TV shows the two team snakes, the score and who picked what. The first vote starts a 15 second clock, and the winning choice starts by itself: a rematch at 0–0 with a new mode vote, or the lobby where everyone picks a side again. With an open seat the TV shows the room code and the rematch starts when the seat is filled.
-- Orchard Sprint, Switcheroo, Checkpoint Chase and Hot Apple can run in a hosted room. Checkpoint Chase and Hot Apple are also available in the keyboard demo.
+- All seven modes can be played in a hosted room and in the keyboard demo. Pick the mode under **Game mode** on `/demo`.
 
 **Release checks**
 - The [mode test matrix](docs/user-testing/mode-matrix.md) records keyboard, simulated room and real-phone checks for the released modes.
