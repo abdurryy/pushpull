@@ -25,7 +25,7 @@ const PLAY_SAMPLES = [
 ];
 
 const VOTE_OPTIONS = [
-  { id: "hot-apple", label: "Hot Apple", detail: "Carry the apple to the marked quarter.", selected: true,
+  { id: "hot-apple", label: "Hot Apple", detail: "Carry the apple to the marked zone.", selected: true,
     voters: [{ id: "ada", name: "Ada", team: "a" }, { id: "max", name: "Max", team: "a" }] },
   { id: "wraparound", label: "Wraparound", detail: "Cross an edge to come out on the opposite side.",
     voters: [{ id: "bo", name: "Bo", team: "b" }] },

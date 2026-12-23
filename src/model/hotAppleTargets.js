@@ -3,25 +3,17 @@ import { COLUMNS, ROWS, directions } from "./boardGrid.js";
 import { freeCells, pickCell } from "./luckyBoxRules.js";
 
 const extraMoves = 4;
+// The smallest zone still lets a snake of three cells turn around inside it.
+const ZONE_WIDTH = { min: 3, max: 7 };
+const ZONE_HEIGHT = { min: 3, max: 5 };
 const steps = Object.values(directions);
 
-export function hotAppleQuarter({ x, y }) {
-  // The middle row of the odd-height board belongs to the lower half.
-  const row = y < Math.floor(ROWS / 2) ? "top" : "bottom";
-  const column = x < Math.floor(COLUMNS / 2) ? "left" : "right";
-  return row + "-" + column;
+function randomSize({ min, max }, random) {
+  return min + Math.floor(random() * (max - min + 1));
 }
 
-export function hotAppleQuarterArea(quarter) {
-  const [row, column] = quarter.split("-");
-  const middleX = Math.floor(COLUMNS / 2);
-  const middleY = Math.floor(ROWS / 2);
-  return {
-    left: column === "left" ? 0 : middleX,
-    right: column === "left" ? middleX - 1 : COLUMNS - 1,
-    top: row === "top" ? 0 : middleY,
-    bottom: row === "top" ? middleY - 1 : ROWS - 1,
-  };
+function isInside({ left, right, top, bottom }, { x, y }) {
+  return x >= left && x <= right && y >= top && y <= bottom;
 }
 
 function cellKey({ x, y }) { return y * COLUMNS + x; }
@@ -46,27 +38,37 @@ function routeDistances(origin, open) {
   return distances;
 }
 
-export function chooseHotAppleTarget(round, head, random) {
-  const startingQuarter = hotAppleQuarter(head);
-  const open = freeCells(round, COLUMNS, ROWS);
-  const distances = routeDistances(head, open);
-  const byQuarter = new Map();
-  for (const cell of open) {
-    const quarter = hotAppleQuarter(cell);
-    const distance = distances.get(cellKey(cell));
-    if (quarter === startingQuarter || distance === undefined) continue;
-    if (!byQuarter.has(quarter) || distance < byQuarter.get(quarter)) byQuarter.set(quarter, distance);
+// The fewest moves from the head to any cell in the zone. Infinity when no open route leads there.
+function movesToZone(area, distances) {
+  let fewest = Infinity;
+  for (let y = area.top; y <= area.bottom; y += 1) {
+    for (let x = area.left; x <= area.right; x += 1) {
+      fewest = Math.min(fewest, distances.get(cellKey({ x, y })) ?? Infinity);
+    }
   }
-  const picked = pickCell([...byQuarter], random);
-  if (!picked) return null;
-  const [quarter, distance] = picked;
-  return { quarter, movesLeft: distance + extraMoves, reached: false };
+  return fewest;
+}
+
+// Draws a size first, then one of the places where a zone of that size is reachable and not already under the head.
+export function chooseHotAppleTarget(round, head, random) {
+  const width = randomSize(ZONE_WIDTH, random);
+  const height = randomSize(ZONE_HEIGHT, random);
+  const distances = routeDistances(head, freeCells(round, COLUMNS, ROWS));
+  const targets = [];
+  for (let top = 0; top <= ROWS - height; top += 1) {
+    for (let left = 0; left <= COLUMNS - width; left += 1) {
+      const area = { left, right: left + width - 1, top, bottom: top + height - 1 };
+      const moves = movesToZone(area, distances);
+      if (moves > 0 && moves < Infinity) targets.push({ area, movesLeft: moves + extraMoves, reached: false });
+    }
+  }
+  return pickCell(targets, random);
 }
 
 // A final allowed move into the target counts. Once inside, leaving ends possession.
 export function advanceHotAppleTarget(target, head, moved) {
   if (!target || !moved) return target;
-  if (hotAppleQuarter(head) === target.quarter) {
+  if (isInside(target.area, head)) {
     return target.reached ? target : { ...target, movesLeft: 0, reached: true };
   }
   if (target.reached || target.movesLeft === 1) return null;
