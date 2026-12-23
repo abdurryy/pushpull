@@ -9,7 +9,8 @@ import {
 import { boxResults, deliveredApple, paintBonusTags, paintBoxResults, paintFrozen, resultAreas } from "./boxResults.js";
 import { APPLE_ART, CRATE_ART, FLAME_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
 import {
-  GLOVE_GRABS_MS, currentGrab, isAppleInRing, isAppleWaiting, paintCoinFlips, paintOnFire, scoringEffects, shownCheckpoints,
+  GLOVE_GRABS_MS, currentGrab, isAppleInRing, isAppleWaiting, paintCoinFlips, paintCountToFive, paintOnFire, scoringEffects,
+  shownCheckpoints,
 } from "./scoringEffects.js";
 import { faceArt, placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
 
@@ -1869,5 +1870,6 @@ export function paintBoard(context, memory, palette, now, calm) {
   paintAbilities(frame, memory, "top", effects, shown, board);
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
   paintCrashTop(frame, board, crashes);
+  paintCountToFive(frame, board, scores, shown);
   context.restore();
 }

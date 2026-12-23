@@ -36,6 +36,24 @@ function fireBoards({ spot, ability }) {
   };
 }
 
+// The fifth apple also makes the snake one cell longer and keeps its burst.
+function fiveApplesBoards({ spot, ability }) {
+  const floor = ability?.apple ?? spot;
+  return {
+    before: { apples: [{ x: floor.x, y: floor.y }] },
+    after: { apples: [] },
+    events: [{ kind: "eat" }, { kind: "five" }],
+  };
+}
+
+function fiveCheckpointsBoards({ spot }) {
+  return {
+    before: { checkpoints: [{ ...spot, team: "a", label: "A5", active: true }] },
+    after: { checkpoints: [] },
+    events: [{ kind: "five", labels: ["A1", "A2", "A3", "A4", "A5"] }],
+  };
+}
+
 // Every case is Team A's, with the head where it ends up. Team B gets the same case mirrored.
 const SCORE_SAMPLES = [
   {
@@ -59,6 +77,26 @@ const SCORE_SAMPLES = [
       { id: "second", label: "On the second row", heading: "right", head: { x: 6, y: 1 } },
       { id: "dash", label: "With Dash", heading: "right", head: { x: 6, y: 4 }, by: "dash" },
       { id: "hook", label: "With Hook", heading: "right", head: { x: 6, y: 4 }, by: "hook" },
+    ],
+  },
+  {
+    id: "five-apples", title: "The fifth apple", boards: fiveApplesBoards,
+    text: "All five apples pop out of the head one by one and then jump once. The board stays up for 1.2 seconds.",
+    cases: [
+      { id: "drive", label: "Drive over", heading: "right", head: { x: 6, y: 5 }, length: 6 },
+      { id: "top", label: "Near the top", heading: "right", head: { x: 6, y: 1 }, length: 6 },
+      { id: "edge", label: "Beside a side wall", heading: "left", head: { x: 0, y: 5 }, length: 6 },
+      { id: "hook", label: "With Hook", heading: "right", head: { x: 6, y: 5 }, length: 6, by: "hook" },
+    ],
+  },
+  {
+    id: "five-checkpoints", title: "The fifth checkpoint", boards: fiveCheckpointsBoards,
+    text: "All five labels pop out of the head one by one and then jump once. There is no coin this time.",
+    cases: [
+      { id: "drive", label: "Drive over", heading: "left", head: { x: 4, y: 6 } },
+      { id: "both", label: "Both teams", heading: "left", head: { x: 4, y: 6 }, both: true },
+      { id: "dash", label: "With Dash", heading: "left", head: { x: 4, y: 6 }, by: "dash" },
+      { id: "reach", label: "With Reach", heading: "left", head: { x: 4, y: 6 }, by: "reach" },
     ],
   },
 ];
@@ -88,6 +126,7 @@ function mirrorBoard(board, columns) {
       ...(item.body && { body: item.body.map(mirrorCellCB) }),
       ...(item.target && { target: mirrorCellCB(item.target) }),
       ...(item.apple && { apple: mirrorCellCB(item.apple), to: mirrorCellCB(item.to) }),
+      ...(item.labels && { labels: item.labels.map(function labelCB(label) { return label.replace("A", "B"); }) }),
       ...(item.label && { label: item.label.replace("A", "B") }),
     };
   }

@@ -1,9 +1,9 @@
 // View helper: shows on the board that a team scored (#669). Claiming a checkpoint flips it up like a coin,
-// and the ring of a grabbed hot apple burns for a moment.
+// the ring of a grabbed hot apple burns for a moment, and the fifth pickup counts all five.
 // The model's event comes at the start of the tick, but the head needs a moment to get to the tile. So every effect waits
 // for the touch, and until then the pickup stays where it was. Only the drawing waits: the rules have already counted it.
 
-import { DESIGN_MS, DIRECTIONS, clamp, easeOut, inLocalSpace, lerp, outline, paintPickupArt } from "./boardShapes.js";
+import { DESIGN_MS, DIRECTIONS, clamp, easeOut, inLocalSpace, lerp, outline, paintPickupArt, popIn } from "./boardShapes.js";
 import { APPLE_ART } from "./pickupArt.js";
 
 // How far into the tick the pickup is touched: by the head on the next tile, by the head on a Dash's second tile,
@@ -18,7 +18,15 @@ const HOP_MS = 150;                  // the hot apple jumps from the floor to it
 const FIRE_MS = 540;                 // the flames are gone this long after the touch
 // The five flames round the ring: how far to the side and up each one goes, and where in its flicker it starts.
 const FLAMES = [[-0.62, -0.55, 0.1], [-0.34, -0.95, 1.7], [0, -1.25, 3.1], [0.34, -0.95, 4.4], [0.62, -0.55, 5.9]];
-const SCORE_KINDS = ["checkpoint", "grab"];
+const SCORE_KINDS = ["checkpoint", "grab", "five"];
+const FIVE = [0, 1, 2, 3, 4];
+const ARC = 2.15;                    // how far from the head the five pickups land, in cells
+const LOW_ROWS = 4;                  // in this many rows from the top the arc hangs below the head
+const POP_START_MS = 40;             // the first pickup pops out here, the next ones 115 ms apart...
+const POP_GAP_MS = 115;
+const POP_MS = 170;
+const JUMP_START_MS = 640;           // ...and then all five jump once
+const JUMP_MS = 220;
 
 // Reduced motion turns the token to 0, but its still picture shows for as long as the effect.
 function effectMs(frame) {
@@ -67,10 +75,12 @@ function nextSize(claims, team) {
 // The checkpoints to draw. A claimed one stays on its tile as the team's next one until it is touched.
 export function shownCheckpoints(frame, board, scores) {
   const claims = scores.filter(isClaimCB);
-  const waiting = claims.filter(function isWaitingCB(claim) { return claim.sinceTouch < 0; });
+  // The fifth checkpoint gets no coin, but it waits on its tile like the others.
+  const taken = scores.filter(function isMarkerCB(effect) { return isClaimCB(effect) || effect.labels; });
+  const waiting = taken.filter(function isWaitingCB(claim) { return claim.sinceTouch < 0; });
   function firstWaiting(team) { return waiting.find(function sameTeamCB(claim) { return claim.team === team; }); }
   const claimed = waiting.map(function markerCB(claim) {
-    return { x: claim.x, y: claim.y, team: claim.team, label: claim.label, active: claim === firstWaiting(claim.team), inGlove: isInGlove(frame, claim) };
+    return { x: claim.x, y: claim.y, team: claim.team, label: claim.label ?? claim.labels.at(-1), active: claim === firstWaiting(claim.team), inGlove: isInGlove(frame, claim) };
   });
   const later = board.checkpoints.map(function laterCB(marker) {
     return firstWaiting(marker.team) ? { ...marker, active: false } : marker;
@@ -211,4 +221,61 @@ export function paintOnFire(frame, grab, head, ring) {
   if (!grab || grab.sinceTouch < 0) return;
   paintFlames(frame, grab, head, ring);
   if (!isAppleInRing(grab)) paintAppleHop(frame, grab, head, ring);
+}
+
+// --- 3. The fifth pickup: Count to five ---
+
+// Where the five pickups land round a head, in cells from the board's top left corner. Near a side wall the arc moves
+// inwards and a little away from the head, and near the top it hangs below, so it is always whole on the screen.
+export function fiveSpots(head, columns) {
+  const slide = Math.min(Math.max(head.x, ARC + 0.75), columns - ARC - 0.75) - head.x;
+  const lift = Math.min(0.5, Math.abs(slide) * 0.5);
+  const way = head.y < LOW_ROWS ? 1 : -1;
+  return FIVE.map(function spotCB(index) {
+    const angle = (162 - index * 36) * Math.PI / 180;
+    return { x: head.x + slide + Math.cos(angle) * ARC, y: head.y + way * (lift + Math.sin(angle) * ARC) };
+  });
+}
+
+// A checkpoint is a coin in the team's colour with its label, and an apple sits on a soft disc.
+function paintCounted(frame, team, point, size, label) {
+  const { cell, palette } = frame;
+  inLocalSpace(frame, point, DIRECTIONS.right, function drawCB(context) {
+    context.scale(size, size);
+    context.beginPath();
+    context.arc(0, 0, 0.46, 0, Math.PI * 2);
+    outline(context, label ? palette.team[team] : palette.teamSoft[team], palette.ink, 0.05);
+    if (!label) return;
+    context.beginPath();
+    context.arc(0, 0, 0.35, 0, Math.PI * 2);
+    context.strokeStyle = palette.teamSoft[team];
+    context.lineWidth = 0.04;
+    context.stroke();
+    paintLabel(context, palette, label, 0.44, palette.teamInk[team]);
+  });
+  if (!label) paintPickupArt(frame, point, cell * size * 0.03, APPLE_ART);
+}
+
+// One pickup pops out of the head after another, and then all five jump once. The count always starts at the first
+// touch, also after an ability, because the winner screen opens at the same time every round.
+function paintCount(frame, board, five, headPoint) {
+  const { cell } = frame;
+  const head = { x: headPoint.x / cell, y: headPoint.y / cell };
+  const time = five.age - board.tickMs * TOUCH;
+  const jump = five.still ? 0 : 0.3 * Math.sin(clamp((time - JUMP_START_MS) / JUMP_MS) * Math.PI);
+  fiveSpots(head, board.columns).forEach(function countCB(spot, index) {
+    const out = five.still ? 1 : clamp((time - POP_START_MS - index * POP_GAP_MS) / POP_MS);
+    if (!out) return;
+    const way = easeOut(out);
+    const point = { x: lerp(head.x, spot.x, way) * cell, y: lerp(head.y, spot.y, way) * cell };
+    paintCounted(frame, five.team, point, (five.still ? 1 : popIn(out)) * (1 + jump), five.labels?.[index]);
+  });
+}
+
+// On top of everything, for as long as the board stays up after the round.
+export function paintCountToFive(frame, board, scores, snakes) {
+  scores.filter(function isFiveCB(effect) { return effect.kind === "five"; }).forEach(function paintCB(five) {
+    const snake = snakes.find(function sameTeamCB({ team }) { return team === five.team; });
+    if (snake) paintCount(frame, board, five, snake.points[0]);
+  });
 }
