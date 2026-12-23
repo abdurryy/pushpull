@@ -753,6 +753,11 @@ test("a double rematch request opens one fresh three-mode vote in the same room 
   assert.equal(model.voteDisplay.choices.length, 3);
   assert.equal(model.voteDisplay.waiting.length, 4);
 
+  // The TV draws each voter's own snake, and gets null for a player who joined without one.
+  assert.equal(model.voteDisplay.waiting[0].snake, null);
+  model.room.players[model.voteDisplay.waiting[0].id].snake = "propeller.red.stripes,normal.ink,tongue.red";
+  assert.equal(model.voteDisplay.waiting[0].snake.hat.id, "propeller");
+
   // Nothing is picked while nobody votes.
   assert.equal(await model.advanceRoundVote(), false);
   assert.equal(model.liveMatch.phase, "voting");

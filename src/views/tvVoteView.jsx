@@ -1,5 +1,5 @@
 // View: shows the open mode ballot, the voters and the count on the TV.
-import { VoteAvatar } from "./accountAvatar.jsx";
+import { PlayerAvatar } from "./accountAvatar.jsx";
 import { previews } from "./homeScenes.js";
 import { ModePreviewBoard } from "./modePreviewBoard.jsx";
 import { Stays } from "./screenChange.jsx";
@@ -13,7 +13,7 @@ function Voters({ players }) {
   return (
     <ul className="tv-vote-voters">
       {players.map(function playerCB(player) {
-        return <li key={player.id}><VoteAvatar name={player.name} team={player.team} /><span>{player.name}</span></li>;
+        return <li key={player.id}><PlayerAvatar name={player.name} team={player.team} snake={player.snake} /><span>{player.name}</span></li>;
       })}
     </ul>
   );
