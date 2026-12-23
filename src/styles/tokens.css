@@ -24,6 +24,11 @@
   --color-warning: #8F5400;
   --color-error: #C62828;
 
+  /* Only for a player's own snake: its hat, eyes, mouth, skin and extra (#679) */
+  --color-pink: #F48FB1;
+  --color-yellow: #F5B800;
+  --color-purple: #7A3FB0;
+
   /* Fonts */
   --font-display: "Unbounded", "Arial Black", system-ui, sans-serif;
   --font-text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;

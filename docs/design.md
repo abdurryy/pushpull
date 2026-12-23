@@ -85,6 +85,7 @@ Load the fonts and icons once, in `index.html`:
 | `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Open seats: the empty half of a lobby team snake (`TeamSnake`) |
 | `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
 | `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
+| `--color-pink` / `--color-yellow` / `--color-purple` | `#F48FB1` / `#F5B800` / `#7A3FB0` | A player's own snake only: hat, eyes, mouth, skin and extra (#679) |
 
 **Contrast** (WCAG AA: 4.5:1 for text, 3:1 for large text and UI parts), checked for every pair we use:
 
@@ -103,6 +104,7 @@ Load the fonts and icons once, in `index.html`:
 
 Rules:
 - **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
+- **A player's own snake** can be red (`--color-error`), pink, yellow, green (`--color-success`), purple, brown (`--color-warning`), ink or white. Orange and blue mean teams only, so they are never a choice. These colours are never text and never a status. Almost every part has an ink outline, so it shows on any body.
 - **Never use team colour alone.** A team is always named too ("Team A", a letter or the player names), so colour-blind players can follow. Orange and blue is the safest pair for the common types of colour blindness.
 
 ## Spacing, shape and depth
