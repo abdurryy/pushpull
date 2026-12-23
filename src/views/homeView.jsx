@@ -233,9 +233,9 @@ export function HomeView(props) {
           <h1 id="home-title" translate="no">PUSH/PULL</h1>
           <p className="home-hook">Grab three friends and pair up.<br />Two phones steer each snake.</p>
           <nav className="home-choices" aria-label="Choose this device’s role">
-            {/* The button grows into the lobby's card. */}
+            {/* Each button grows into the card on its next screen. */}
             <Stays name="main"><Link className="button" to="/tv">Host on TV <span aria-hidden="true">→</span></Link></Stays>
-            <Link className="button button-secondary" to="/play/join">Join on phone <span aria-hidden="true">→</span></Link>
+            <Stays name="join"><Link className="button button-secondary" to="/play/join">Join on phone <span aria-hidden="true">→</span></Link></Stays>
           </nav>
         </section>
 

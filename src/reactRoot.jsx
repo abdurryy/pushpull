@@ -16,9 +16,11 @@ import { ProfilePresenter } from "./presenters/profilePresenter.jsx";
 import { SnakeMakerPresenter } from "./presenters/snakeMakerPresenter.jsx";
 import { NotificationPresenter } from "./presenters/notificationPresenter.jsx";
 import { NotFoundView } from "./views/notFoundView.jsx";
+import { ScreenChange } from "./views/screenChange.jsx";
 import { TestSuitePresenter } from "./presenters/testSuitePresenter.jsx";
 import { DOUBLE_SNAKE, getRoundMode } from "./model/roundModes.js";
 import { demoModel } from "./model/DemoModel.js";
+import { promiseStatus } from "./model/resolvePromise.js";
 
 // "#/play/join?code=K7M4" becomes "https://pushpull.live/play/join?code=K7M4". An old invite carried its room
 // code inside the fragment, so the query comes along to the new address.
@@ -59,11 +61,24 @@ function AppLayout({ model }) {
 
 // Signing in happens on the join address: when Firebase reports the user, the join form takes over (#638).
 const JoinRoute = observer(function JoinRoute({ app, room }) {
-  if (room.joined) return <Navigate to="/play/room-controller" replace />;
-  if (app.authChecked && !app.user) return <LoginPresenter model={app} roomCode={room.codeInput} />;
+  // Right after signing in, the sign-in screen stays until the profile is here, so it changes straight to the next one.
+  const profileComing = app.profileLoadStatus === "loading" && app.profileRetry === 0
+    && promiseStatus(app.authPromiseState) !== "idle";
+
+  let screen = { name: "code", content: <JoinPresenter app={app} room={room} /> };
   // The code from an invite link stays in the room model while the player makes a snake (#679).
-  if (app.needsSnake) return <SnakeMakerPresenter model={app} />;
-  return <JoinPresenter app={app} room={room} />;
+  if (app.needsSnake) screen = { name: "snake", content: <SnakeMakerPresenter model={app} /> };
+  if (app.authChecked && (!app.user || profileComing)) {
+    screen = { name: "sign-in", content: <LoginPresenter model={app} roomCode={room.codeInput} /> };
+  }
+
+  // The form stays up while the address changes, so it can turn into the two teams.
+  return (
+    <>
+      {room.joined && <Navigate to="/play/room-controller" replace />}
+      <ScreenChange name={screen.name}>{screen.content}</ScreenChange>
+    </>
+  );
 });
 
 // The snake maker opens on top of the profile, and a player without a snake makes one first (#679). Someone who
@@ -102,7 +117,8 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   function loadJoinCodeACB({ request }) {
     const code = new URL(request.url).searchParams.get("code");
     roomModel.openJoinForm(code);
-    return null;
+    // Someone who is already in the room goes straight to the controller.
+    return roomModel.joined ? replace("/play/room-controller") : null;
   }
 
   function loadControllerACB() {

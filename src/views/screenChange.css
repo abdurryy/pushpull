@@ -41,6 +41,10 @@
 ::view-transition-old(.screen-part) { animation-name: screen-part-out; }
 ::view-transition-new(.screen-part) { animation-name: screen-part-in; }
 
+/* When the same part is hidden on one of the two screens, it fades with the rest. */
+::view-transition-old(.screen-part):only-child { animation-name: screen-rest-out; }
+::view-transition-new(.screen-part):only-child { animation-name: screen-rest-in; }
+
 /* picture: a board or a card. It fills its box, and the box cuts off the rest. */
 ::view-transition-group(.screen-picture),
 ::view-transition-group(.screen-box) {
@@ -50,6 +54,16 @@
 
 ::view-transition-old(.screen-picture),
 ::view-transition-new(.screen-picture) { object-fit: cover; }
+
+/* picture-swap: two cards that become one button. The cards keep their size and leave first, so their words don't grow. */
+::view-transition-old(.screen-picture-swap) {
+  object-fit: none;
+  animation-name: screen-rest-out;
+}
+
+/* same: a bar that looks the same on both screens, so it needs no rule. The team tag in it goes on top. */
+::view-transition-group(team),
+::view-transition-group(team-words) { z-index: 1; }
 
 /* fit: a part with its own shape, such as a snake or a chip. All of it shows, over the pictures. */
 ::view-transition-group(.screen-fit),
@@ -82,6 +96,19 @@
   mix-blend-mode: normal;
   animation-name: screen-box-in;
 }
+
+/* words: the words on a box that changes shape. They keep their size: the old ones leave before the new ones come. */
+::view-transition-old(.screen-words),
+::view-transition-new(.screen-words) {
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(.screen-words) { animation-name: screen-rest-out; }
+::view-transition-new(.screen-words) { animation-name: screen-box-in; }
+
+::view-transition-old(.screen-words-center),
+::view-transition-new(.screen-words-center) { object-position: center; }
 
 /* clock: the countdown number shows from the first moment, and nothing covers it. */
 ::view-transition-group(.screen-clock) { z-index: 2; }

@@ -1,4 +1,5 @@
 // View component: Google sign-in and its feedback, shared by the account entry points.
+import { Stays } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 
 const ERROR_MESSAGES = {
@@ -18,7 +19,8 @@ function errorMessage(error) {
   return ERROR_MESSAGES[error?.code] || "Signing in didn't work. Try again.";
 }
 
-export function AccountSignIn({ status, error, onSignIn, secondary = false, label = "Continue with Google" }) {
+// stayName: the button moves to the part with this name on the next screen (screenChange.jsx).
+export function AccountSignIn({ status, error, onSignIn, secondary = false, label = "Continue with Google", stayName }) {
   const pending = status === "loading";
   const buttonClass = secondary ? "button button-secondary" : "button";
 
@@ -28,10 +30,12 @@ export function AccountSignIn({ status, error, onSignIn, secondary = false, labe
 
   return (
     <>
-      <button className={buttonClass} type="button" onClick={signInClickACB} disabled={pending} aria-busy={pending}>
-        {!pending && <span className="icon" translate="no" aria-hidden="true">login</span>}
-        {pending ? "Signing in…" : label}
-      </button>
+      <Stays name={stayName}>
+        <button className={buttonClass} type="button" onClick={signInClickACB} disabled={pending} aria-busy={pending}>
+          {!pending && <span className="icon" translate="no" aria-hidden="true">login</span>}
+          {pending ? "Signing in…" : label}
+        </button>
+      </Stays>
       {status === "error" && (
         <StatusMessage kind="error">{errorMessage(error)}</StatusMessage>
       )}
