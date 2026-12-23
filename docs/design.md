@@ -91,6 +91,7 @@ Load the fonts and icons once, in `index.html`:
 | `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Open seats: the empty half of a lobby team snake (`TeamSnake`) |
 | `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
 | `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
+| `--color-lucky` / `--color-refill` | `#F5C258` / `#93CDA9` | Pickups only: the Lucky Box and Hot Apple's flame / the action crate. Always with an ink outline and a symbol, never as text |
 | `--color-pink` / `--color-yellow` / `--color-purple` | `#F48FB1` / `#F5B800` / `#7A3FB0` | A player's own snake only: hat, eyes, mouth, skin and extra (#679) |
 
 **Contrast** (WCAG AA: 4.5:1 for text, 3:1 for large text and UI parts), checked for every pair we use:
@@ -107,6 +108,7 @@ Load the fonts and icons once, in `index.html`:
 | Success / warning / error on bg | 5.7 / 5.7 / 5.3 |
 | White on error (the last 10 seconds on the TV scoreboard) | 5.6 |
 | White on success (ready seats on the TV scoreboard) | 6.1 |
+| Ink on lucky / refill (the symbols on the crates) | 9.3 / 8.5 |
 
 Rules:
 - **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
@@ -151,7 +153,7 @@ Every game event answers on three channels at once: something moves on the TV, t
 | Event | On the TV | TV sound | Phone |
 |---|---|---|---|
 | Apple eaten | The apple bursts into six dots in the team colour, a ring grows from its cell, and a bulge travels down the snake's body | `eat`: two quick rising wooden notes, a little higher for Team B | Short buzz for both teammates |
-| Lucky Box opened | A short team-coloured ring marks the crate cell. A distinct icon, team name and written outcome appear below the scores, including with reduced motion. | Growth spurt springs up, Shrink zips down, Length heist rattles and flicks, Tail snip scrapes and snaps, Length swap crosses two pitches, Triple bite crunches three times, Freeze rings like ice, and Apple delivery whooshes and lands. A muted pop marks no change. | Short buzz for both teammates when played in a phone-controlled room |
+| Lucky Box or action crate opened | The crate opens, a badge with the result pops up beside it and a small tag shows the change where it happens (see [Crate results](#crate-results)). The event pill (on `/demo`, the notice under the scores) names the team and the outcome with the same badge, including with reduced motion. | Growth spurt springs up, Shrink zips down, Length heist rattles and flicks, Tail snip scrapes and snaps, Length swap crosses two pitches, Triple bite crunches three times, Freeze rings like ice, and Apple delivery whooshes and lands. A muted pop marks no change. | Short buzz for both teammates when played in a phone-controlled room |
 | Snake crashes | Each kind of crash has its own effect (#664). **The wall:** the wall shows for a moment, cracks where the head hit and drops a few chips into the board. When a closing wall catches the body, the crack goes where the wall crosses it. **The other snake:** a comic book star in the crashed team's colour, with the word BONK beside it. After a head-on crash the star is dark and sits between the two heads. **Yourself:** a speech bubble with "?!" beside the head, on the other side near an edge. The board shakes once and the crashed snake's eyes turn to "x". The crack and the star lie under apples, checkpoints and snakes. BONK and the bubble are on top. When the round goes on, the snake is drawn where it crashed, shrinks away and pops up at its start. When a crash ends the round, the board stays still for 1.2 seconds with the last picture before the winner screen or trivia, and the scoreboard keeps clear of the crash. With reduced motion each crash shows its still picture for one tick | `crash`: a low thud that slides down | Long buzz for the team that crashed |
 | Teammates start pulling apart (tug) | Three short ink strain lines fan out on each side of the head, across the pull, shiver once and fade. They sit where the input chevrons never are. The snake's eyes already look across while it is stuck | `tug`: two low plucks a semitone apart, like a rope creaking | None: the players are already holding the sticks that caused it |
 | Teammates push the same way for four ticks (in sync) | Two team-coloured chevrons, one per teammate, slide together into one bigger chevron beyond the input chevrons, ahead of the head | `sync`: two notes in unison, then the fifth above, a fourth higher for Team B | None |
@@ -169,12 +171,12 @@ A short buzz is `--press-vibration-ms`. A long buzz is three times that.
 
 Rules:
 
-1. **The board stays readable.** Effects never cover a snake head or the apple for longer than one tick. At most eight particles per effect, small, gone within `--duration-effect`.
-2. **Short.** Event effects last `--duration-effect` or less, shorter than two ticks, so they never queue up. Only round-level moments (the countdown, the winner banner) take longer.
+1. **The board stays readable.** Effects never cover a snake head or the apple for longer than one tick. At most eight particles per effect, small, gone within `--duration-effect`. Crate results lie under the snakes, so they never cover a head.
+2. **Short.** Event effects last `--duration-effect` or less, shorter than two ticks, so they never queue up. Only round-level moments (the countdown, the winner banner) take longer. A crate's result is the one exception on the board: it moves for about 0.6 seconds and then stands still until `--result-hold` (1.4 seconds) is over, because players have to read it.
 3. **Team colour for team events, ink for the rest.** An orange burst means Team A did it. As everywhere, the team name or letter is never far away.
 4. **Bigger event, bigger effect.** Eating is small, a crash is medium, winning a round is the biggest. If everything is loud, nothing is.
 5. **Safe flashing.** No full-screen flashes, and nothing flashes more than three times a second (WCAG 2.3.1).
-6. **Reduced motion.** The effect tokens become 0: no particles, no shake, no pops. The board change and the sound still tell what happened.
+6. **Reduced motion.** The effect tokens become 0: no particles, no shake, no pops. The board change and the sound still tell what happened. `--result-hold` keeps its length, because a crate's result is then one still picture.
 7. **Shared steering moments** (#149) fire once each: a tug when a team's sticks start to cancel, and in sync on the fourth tick of a shared push. A crashed or frozen snake has neither, so they never sit on top of a crash.
 8. **The model says what happened, the View shows it.** The model keeps a short list of recent events (`{ id, kind, team, x, y }`) and the View animates each new `id` once. A View never works out events by comparing the old and new board.
 
@@ -204,9 +206,9 @@ Every mode has two abilities (#656): **Dash** first, then **Hook** in the apple 
 |---|---|---|
 | Dash | `rocket_launch` | Rocket tail: a rocket clips onto the tail, fires once and leaves white puffs where the snake took off |
 | Hook | `phishing` | Fishing line: a hook on a wavy line flies out, catches the apple two to five tiles ahead and reels it to the tile in front of the head |
-| Reach | `front_hand` | Glove: an arm with a white cartoon glove pops out sideways, grabs the next flag beside the head and pulls it in, with the flag's label (A2) in the glove |
+| Reach | `front_hand` | Glove: an arm with a white cartoon glove pops out sideways, grabs the next flag beside the head and pulls it in, with the checkpoint's coin (A2) in the glove |
 | Both teams hook one apple | `phishing` | Clash: both hooks fly out, tug the apple sideways and let go. The apple stays and neither team loses its charge |
-| Action crate (Orchard Sprint) | — | The crate cell's ring and the Lucky Box notice with the ability's name (Lucky Box opened above) |
+| Action crate (Orchard Sprint) | The returned ability's icon | The crate opens, its badge shows the icon with "+1", and the same icon pops once in the scoreboard (see [Crate results](#crate-results)) |
 
 Both teams can act on the same tick: each effect sits at its own team's snake.
 
@@ -223,6 +225,29 @@ A valid attempt that uses its full confirmation window keeps its charge and rest
 | Reach | The glove shoots out and makes a fist round nothing |
 
 **Cooldown: Back badge.** While a missed ability rests, a white badge with its icon and a filling ring rides on the snake's back. Two resting abilities show two badges, the first one nearer the tail. When the ability is ready again the badge pops once and is gone. With reduced motion the ring fills once per tick and nothing pops.
+
+### Crate results
+
+What comes out of a Lucky Box or an action crate shows on the board itself (#692), so nobody has to look away to know what happened. Every result is told in the same three beats, drawn by `src/views/boxResults.js`:
+
+1. **The crate opens** (0 to 240 ms). It gives a little, its lid hops off and both fade.
+2. **A badge pops up beside it** (from 80 ms). It is the same white badge as the cooldown and the carried apple: ink edge, ring in the colour of the team that opened the crate, one picture inside. It takes the first free spot next to the crate and stays inside the board. The players' faces and arrows move out of its way, and out of the numbers' way.
+3. **A small tag shows the change where it happens** (from 260 ms), such as "+3" at the growing tail, in the colour of the team it happened to. Then everything stands still and leaves together.
+
+| Result | Picture in the badge | What shows on the board |
+|---|---|---|
+| Growth spurt | Arrow up | "+3" at the team's tail |
+| Shrink | Arrow down | "−2" (the real loss) at the team's tail |
+| Length heist | Mask | One dot per stolen tile goes from tail to tail. "−2" at the rival's tail, then "+2" at the team's |
+| Tail snip | Scissors | The scissors go to the rival's tail and shut, with "−2" |
+| Length swap | One arrow per team | The arrows make a half turn. Each tail shows its own change |
+| Triple bite | Apple with a crown | "+3" sits on the apple until the team eats it, then at the team's tail |
+| Freeze | Snowflake | It lands on the rival's back and stays there. Its ring empties as the time runs out |
+| Apple delivery | Apple with a wing | The apple slides to its new cell. A dashed ring marks the old one |
+| Dash or Hook back | The ability's own icon | "+1" under the badge, and the icon pops once in the scoreboard |
+| Nothing changed | The result's picture | A white "No change" tag and no numbers: minimum length, equal lengths, a waiting rival or an apple that is already close |
+
+The numbers come from the model's event (`amount`), never from comparing two boards. With reduced motion the badge stands by the crate and the tags stand at the tails from the start, as one still picture. See every result for both teams under **Crate results** on `/components`. [Both teams on the TV](visual-direction/images/crate-results.png) · [with reduced motion](visual-direction/images/crate-results-reduced-motion.png)
 
 ### Ability sounds
 
@@ -296,7 +321,8 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 - **Snakes** have continuous, rounded bodies in their team colours, 84% of a cell thick (`--tile-inset` on each side). Short, staggered rows of scales use each team's ink colour, dark on Team A and white on Team B, like the team chips. This light and dark difference tells the two snakes apart without colour, even after they cross (#444, #583). The bodies carry no letters. The scoreboard names the teams. The rows follow a rounded curve through turns and narrow at tight bends to keep the marks spaced apart. The smooth snout continues from the neck at the same width. Pupils look where the team steers, even before the body turns. When teammates pull apart the snake goes cross-eyed. A crashed snake has ink crosses on white eyes, and its crash effect never covers either head (#664).
 - **Movement:** snakes glide from cell to cell over one tick. The gallery's wrapping snakes cross the rim smoothly and stay connected on both sides.
 - **Apples** have a red, two-lobed body, dark outline, green leaf and a white shine. They pop in when they appear and bob gently.
-- **Lucky Boxes** have a cream top, dark wood side and a question mark on the front. A box appears on a free square, including under its own pool of light at night. The event pill (on `/demo`, the notice under the scores) says which team opened it and what changed.
+- **Pickups** (`src/views/pickupArt.js`) are one family: a flat token colour, an ink outline and at most one white shine, like the apple. The canvas, the notices, the menu pictures and the exported stills all draw the same shapes.
+- **Lucky Boxes** are `--color-lucky` tubs with a lid and a question mark on the front. A box appears on a free square, including under its own pool of light at night. What came out shows on the board (see [Crate results](#crate-results)).
 - **Both teammates' sticks** show beside the head on the TV, in every mode. Each active stick has a badge and one outward chevron. The badge is the player's own snake face (#678): a team-coloured circle 0.58 of a cell wide, which is the snake's head, with their eyes and mouth inside and their hat up to 0.34 of a cell above it. The skin and anything worn around the neck are left out, as they are too small to read. The face always stands upright; only the chevron turns. A player without a saved snake gets their initials in the circle instead. The badge centre sits 0.57 of a cell from the chevron (0.8 when the chevron is above it, to clear the tallest hat), and matching sticks stay side by side in seat order, ±0.57 of a cell apart, so a lower hat never covers the face above it. Every badge reserves room for a hat, and marks move aside to keep apples, checkpoints, Lucky Boxes, heads and edges clear. Boards without player names use plain chevrons. [1080p example](visual-direction/images/steering-faces-1920.png) · [720p example](visual-direction/images/steering-faces-1280.png)
 - **Weather from Open-Meteo** is painted behind the snakes, pickups and gameplay markers. Rain and wind move across the floor. At night the floor dims and stays lighter around the heads and the crate. Keep targets and playable boundaries above this layer.
 - **Reduced motion:** snakes jump cell to cell. Rain uses still strokes, wind uses still arrows, and night keeps the dim floor. The canvas label lists the active weather in both settings. On the TV the painted weather is the only visible sign of it.
@@ -306,13 +332,13 @@ All roles have at least `--hit-min` height (48px), a keyboard focus ring and imm
 
 | Mode | Objective | On the board |
 |---|---|---|
-| Checkpoint Chase | Next checkpoint | Team-coloured filled ring with its label (`A2`) inside four ink corner brackets |
-| Checkpoint Chase | Later checkpoints | Smaller dashed ring in the team colour, quieter label, no brackets |
+| Checkpoint Chase | Next checkpoint | A solid coin: ink edge, a ring in the team colour and its label (`A2`) on white. Reach's glove pulls in the same coin |
+| Checkpoint Chase | Later checkpoints | Smaller dashed ring in the team colour, quieter label, no ink edge |
 | Closing Walls | Closed cells | Dimmed floor with dense ink hatching, inside a solid ink wall line |
 | Closing Walls | Cells closing next | Sparse ink hatching leaning the other way, inside the dashed `--color-warning` line |
-| Hot Apple | Loose apple | The apple with a wavy ink heat line on each side |
+| Hot Apple | Loose apple | The apple in front of a `--color-lucky` flame. It keeps the flame on Hook's line and in the carrier's badge |
 | Hot Apple | Carried apple | White badge with the apple by the carrier's head. A team-coloured ring is full while the carrier moves and empties while it stands still. Empty means the apple drops |
-| Orchard Sprint (crates) | Action crate | The crate with a return arrow on its front instead of the Lucky Box question mark |
+| Orchard Sprint (crates) | Action crate | The same tub in `--color-refill` with a return arrow on its front instead of the Lucky Box question mark |
 
 **Score bar (`/demo`).** A full-width bar on top, in `--font-display` 800 for scores and `--font-numbers` for the timer.
 
@@ -351,7 +377,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `JoinQrCode` | `code`. Draws the join link in the rounded style, in `--color-ink` on `--color-surface`. Its width follows the parent | TV lobby (#632) |
 | `RoomCodeInput` | `value`, `onCodeChange(code)`, `disabled`, `invalid`, `label`. Put it inside a `<form>` so Enter submits | Join (#25) |
 | `ScoreBar` | `scoreA`, `scoreB`, `teamAName`, `teamBName`, `title`, `secondsLeft` | The keyboard board on `/demo` (#28) |
-| `TvScoreboard` | `score` (`{ a, b }`), `slots` (`{ a, b }`, each a list of `{ id, label, icon, charges, state }`), `status` (one line per team or nothing), `title`, `seconds`, `warning` | The room game on the TV (#616) |
+| `TvScoreboard` | `score` (`{ a, b }`), `slots` (`{ a, b }`, each a list of `{ id, label, icon, charges, state }`), `status` (one line per team or nothing), `refill` (the latest action crate event, whose icon pops once), `title`, `seconds`, `warning` | The room game on the TV (#616) |
 | `EventPill` | `events`: the same event list as `GameBoard`, `actions`: the mode's actions, for their names and icons | The room game on the TV (#616) |
 | `Countdown` | `value` (`"3"`, `"2"`, `"1"`, `"Go!"` or nothing) and optional `introKey` for a fresh round. The parent needs `position: relative` | Game board (#28) |
 | `CountdownRing` | `seconds` (the number in the middle) and `share` (how much of the ring is left, 1 to 0). Put the words, such as "Next round in", beside it, and give the pair `role="timer"` and a label | TV screens that move on by themselves (#635, #640). See **Round winner** and **Match end** on `/components` |
@@ -359,7 +385,7 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `TriviaLane` | `answer` (`null` while the question loads, which shows a pale arrow), `direction`, `wrong`, and `snakes`: `{ a, b }`, each `null` or `{ head, tail, state, ticks }`. `state` is `"joined"` (both teammates hold it, with `3 - ticks` apples left), `"alone"` (the tail is a dashed box asking for the teammate) or `"wrong"` (the team waits here after a wrong answer). Put it in an `<ol>` that gives it its height. It only draws | The trivia tie-break (#634). See **TriviaLane** and **Trivia tie-break** on `/components` |
 | `ModeTransition` | `modeId`, and the round ID as its React `key` so it plays once per round. Pass it to `ModeIntro` as children, which places it between the rules and the actions | Only `/components` (**Reveal next mode**). In a room the Next mode screen shows the mode instead, and the countdown always has a number in this place. It has no sound |
 | `GameBoard` | `columns`, `rows`, `snakes` (`[{ team, heading, body, crashed, looking, torn }]`, where `looking` is the direction the team steers and `torn` means teammates pull apart), `apples`, `box` (`{ x, y }` or `null`), `effects` (`[{ id, kind, team, x, y, outcome? }]`; the board draws apple, crash and Lucky Box effects. A crash also has `cause` (`wall`, `self`, `rival` or `headOn`), `heading`, the `body` before the crash and `endsRound`), `inputs` (`{ a: [dir, dir], b: [dir, dir] }`), `weather` (`{ wet, wind, night }`), `tickMs`, `label`. Drawn on a canvas, see Game board above | Game board (#28) |
-| `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable), `box` (the visible crate), `playing` | Double Snake score area and shared board preview |
+| `LuckyBoxNotice` | `event` (the latest box outcome, with `id`, `outcome`, `team` and `amount` where applicable, and `icon` for an action crate), `box` (the visible crate), `playing`. `LuckyBoxIcon` (`outcome` or `icon`, `team`) is only the badge | Double Snake score area and shared board preview |
 | `SoundCues` | `cues`: the same event list as `GameBoard`. Plays each new `id` once. Lucky Box cues use `outcome` and `amount`. Other cues use `kind` as the sound name. | Every TV screen with events |
 | `NextModeSound` (in `soundCues.jsx`) | `ballot`: the model's `voteDisplay`. Plays `nextMode` once per `roundId` when it has a `winnerMode`. Render it outside the part of the View that switches screens, or it stays quiet | The TV lobby and the room board |
 | `MusicTrack` | `name` (`lobby`, `round`, `trivia`, `results` or nothing), `intensity` (1 in the last 10 seconds), `muted`. One per screen | Every TV screen |
