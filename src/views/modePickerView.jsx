@@ -1,10 +1,12 @@
 // View (TV): Browse modes (#136, #620). Laid out like the home page's mode guide: every mode with its picture in a
 // list on the left, and the picked mode's count, name, rule and live board on the right, with Previous and Next.
+// Beside the board, a playlist shows the mode's usual preview and then how to use each of its two abilities (#657).
 // Players still vote on each round's mode, so picking here only shows how a mode works.
 import { Link } from "react-router-dom";
 import { previews } from "./homeScenes.js";
 import { HomeModeArt } from "./homeModeArt.jsx";
 import { ImageSkeleton } from "./imageSkeleton.jsx";
+import { ModeAbilityPlaylist } from "./modeAbilityPlaylist.jsx";
 import { modeArt } from "./modeArt.js";
 import { ModePreviewBoard } from "./modePreviewBoard.jsx";
 import { PushMark } from "./pushMark.jsx";
@@ -30,6 +32,7 @@ export function ModePickerView(props) {
   // The model always has a picked mode. If its id is unknown, show the first mode rather than an empty page.
   const pickedIndex = Math.max(0, modes.findIndex(function isPickedCB(mode) { return mode.id === props.pickedId; }));
   const picked = modes[pickedIndex];
+  const hasExamples = Boolean(picked?.playable && picked.abilities?.length);
 
   function previousACB() {
     props.onPickMode(modes[pickedIndex === 0 ? modes.length - 1 : pickedIndex - 1].id);
@@ -68,10 +71,15 @@ export function ModePickerView(props) {
 
   // A mode with a scripted scene plays it on the live board, which glides as smoothly as the home page (#614).
   // The rule is already written above the board, so the board is described with the mode's alt text (#617).
-  // A mode without a scene loops its recorded clip, or its still under reduced motion or when the clip fails.
+  // A playable mode with abilities gets the playlist of examples (#657). Its key starts it afresh for every mode,
+  // so no clip, pause or timer carries over. A mode without a scene loops its recorded clip, or its still under
+  // reduced motion or when the clip fails.
   function renderBoard() {
     const art = modeArt[picked.id];
     const preview = previews.find(function isSceneCB(scene) { return scene.id === picked.id; });
+    if (preview && hasExamples) {
+      return <ModeAbilityPlaylist key={picked.id} mode={picked} scene={preview} label={art?.alt} />;
+    }
     if (preview) {
       return (
         <div className="mode-picker-board">
@@ -102,7 +110,8 @@ export function ModePickerView(props) {
           <h1 className="mode-picker-title" id="mode-picker-title">Game modes</h1>
           <ul>{modes.map(renderModeCB)}</ul>
         </nav>
-        <section className="mode-picker-detail" aria-labelledby="mode-picker-name">
+        <section className={"mode-picker-detail" + (hasExamples ? " mode-picker-detail-examples" : "")}
+          aria-labelledby="mode-picker-name">
           <p className="mode-picker-count numbers">Mode {pickedIndex + 1} of {modes.length}</p>
           {/* aria-live reads the new name and rule when the host picks another mode. */}
           <div className="mode-picker-caption" aria-live="polite" aria-atomic="true">

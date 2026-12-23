@@ -347,9 +347,10 @@ export function clipResult(modeId, abilityId) {
   return clipResults[modeId]?.[abilityId] ?? "";
 }
 
-// The small picture on each ability's button: the ability's own moment, held still. Every apple mode shares one.
+// The small picture on each ability's button: the ability's own moment, held still, in a strip six columns wide
+// and the board's full height. Every apple mode shares one.
 const THUMB_COLUMNS = 6;
-const THUMB_ROWS = 5;
+const THUMB_ROWS = 8;
 
 function shiftCell(cell, left, top) {
   return cell && { ...cell, x: cell.x - left, y: cell.y - top };
@@ -361,7 +362,7 @@ export function abilityThumbnail(abilityId) {
   const snake = board.snakes[0];
   const tail = snake.body[snake.body.length - 1];
   const left = { dash: tail.x - 2, hook: effect.x - 1, reach: effect.x - 3 }[abilityId];
-  const top = abilityId === "reach" ? 0 : 1;
+  const top = 0;
   function moveCB(cell) { return shiftCell(cell, left, top); }
   // A hooked apple stays in the hook in the still picture, as on the TV with reduced motion.
   const apples = abilityId === "hook" ? [effect.apple] : board.apples;
