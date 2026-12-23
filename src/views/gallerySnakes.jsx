@@ -1,5 +1,6 @@
 // View (dev page, /components): every part of a player's own snake, in every colour and pattern (#679).
 import { useState } from "react";
+import { FaceButton } from "./faceButton.jsx";
 import { SnakePortrait } from "./snakePortrait.jsx";
 
 const PLAIN_FACE = { eyes: { id: "normal", color: "ink" }, mouth: { id: "smile", color: "ink" } };
@@ -69,6 +70,11 @@ export function GallerySnakes({ parts, colors, patterns, samples }) {
       <h3 id="gallery-snakes">SnakePortrait</h3>
       <p className="gallery-note">A player's own snake. The round picture shows the head, and <code>body</code> gives it a team colour. Pick a colour and a pattern to see them on every part that can have them.</p>
       <ul className="gallery-snake-parts">{samples.map(renderSampleCB)}</ul>
+      <p className="gallery-note">FaceButton opens the player's profile, and the snake maker from there. A long name is cut short.</p>
+      <div className="gallery-row">
+        <FaceButton name={samples[0].name} snake={samples[0].snake} to="/profile" label={samples[0].name + ", your profile"} />
+        <FaceButton name="Maximiliana Oxenstierna af Södermöre och Wasa" snake={samples[3].snake} icon="edit" label="Maximiliana, change your name and snake" />
+      </div>
       <div className="gallery-row" role="group" aria-label="Snake colour">{choiceButtons(colors, color, colorClickACB)}</div>
       <div className="gallery-row" role="group" aria-label="Snake pattern">{choiceButtons(patterns, pattern, patternClickACB)}</div>
       {Object.entries(parts).map(renderSlotCB)}

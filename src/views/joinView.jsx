@@ -1,10 +1,16 @@
 // View: room code entry for a signed-in player.
 import { Link } from "react-router-dom";
+import { FaceButton } from "./faceButton.jsx";
 import { PushMark } from "./pushMark.jsx";
+import { rankDetail, rankTitle } from "./rankCopy.js";
 import { RoomCodeInput } from "./roomCodeInput.jsx";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { SnakePortrait } from "./snakePortrait.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./joinView.css";
+
+// Tells the profile where the player came from, so its way back leads here.
+const FROM_JOIN = { from: "join" };
 
 export function JoinView(props) {
   function joinACB(event) {
@@ -64,11 +70,27 @@ export function JoinView(props) {
     return renderCode();
   }
 
+  // The player's snake looks over the edge of the card. Without a place to show, the card is only the way in.
+  function renderProfileCard() {
+    const rank = props.ownRank;
+    return (
+      <Link className="join-card" to="/profile" state={FROM_JOIN}>
+        <span className="join-card-snake"><SnakePortrait snake={props.snake} viewBox="-10 -10 120 117" /></span>
+        <span className="join-card-text">
+          {rank && <span className="join-card-title">{rankTitle(rank)}</span>}
+          {rank?.rival && <span>{rankDetail(rank)}</span>}
+          <span className="join-card-link">See the leaderboard and your rounds</span>
+        </span>
+      </Link>
+    );
+  }
+
+  const name = props.displayName || props.user?.name;
   return (
     <main className="join">
       <header className="join-header">
         <Link className="button button-text" to="/" aria-label="Push/Pull home"><PushMark /> <span translate="no">PUSH/PULL</span></Link>
-        {props.user && <span className="join-name">{props.user.name}</span>}
+        {props.user && <FaceButton name={name} snake={props.snake} to="/profile" state={FROM_JOIN} label={name + ", your profile"} />}
       </header>
       <div className="join-content">{renderContent()}</div>
       {props.profileStatus === "loaded" && props.saveStatus === "error" && (
@@ -76,6 +98,7 @@ export function JoinView(props) {
           Couldn't save your changes. Check your connection.
         </StatusMessage>
       )}
+      {props.profileStatus === "loaded" && renderProfileCard()}
     </main>
   );
 }
