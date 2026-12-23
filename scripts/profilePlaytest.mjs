@@ -82,7 +82,7 @@ async function checkRoomController(browser, phone, url) {
   await phone.goto(new URL(invite, url).href);
   await phone.getByRole("button", { name: "Join room" }).tap();
   await phone.getByRole("button", { name: "Team A", exact: true }).tap();
-  await phone.getByText("You're on Team A.", { exact: true }).waitFor();
+  await phone.getByRole("button", { name: "Team A", exact: true, pressed: true }).waitFor();
   const partner = await openPhone(browser);
   await partner.goto(url + "play/join");
   await signIn(partner, "partner-" + playerEmail, "Partner");
@@ -90,7 +90,7 @@ async function checkRoomController(browser, phone, url) {
   await partner.goto(new URL(invite, url).href);
   await partner.getByRole("button", { name: "Join room" }).tap();
   await partner.getByRole("button", { name: "Team A", exact: true }).tap();
-  await partner.getByText("You're on Team A.", { exact: true }).waitFor();
+  await partner.getByRole("button", { name: "Team A", exact: true, pressed: true }).waitFor();
 
   await host.goto(url + "tv");
   const team = host.getByRole("region", { name: "Team A" });
