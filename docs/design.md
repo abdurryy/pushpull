@@ -104,7 +104,7 @@ Load the fonts and icons once, in `index.html`:
 
 Rules:
 - **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
-- **A player's own snake** can be red (`--color-error`), pink, yellow, green (`--color-success`), purple, brown (`--color-warning`), ink or white. Orange and blue mean teams only, so they are never a choice. These colours are never text and never a status. Almost every part has an ink outline, so it shows on any body.
+- **A player's own snake** can be red (`--color-error`), pink, yellow, green (`--color-success`), purple, brown (`--color-warning`), ink or white. Orange and blue mean teams only, so they are never a choice. On a snake they never mean a status, and pink, yellow and purple are never text. Almost every part has an ink outline, so it shows on any body.
 - **Never use team colour alone.** A team is always named too ("Team A", a letter or the player names), so colour-blind players can follow. Orange and blue is the safest pair for the common types of colour blindness.
 
 ## Spacing, shape and depth
@@ -114,6 +114,7 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
+- **Lines:** `--hairline` (1px) for a grid, `--border` (2px) for the edge of a control and `--border-strong` (3px) for the option that is chosen.
 - **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635, `.trivia-title`, #634, and `.summary-title`, #640). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
