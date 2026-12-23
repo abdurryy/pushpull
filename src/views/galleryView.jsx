@@ -42,16 +42,34 @@ const SAMPLE_SNAKES = [
 ];
 const SAMPLE_APPLES = [{ x: 10, y: 5 }, { x: 11, y: 8 }];
 const SAMPLE_BOX = { x: 9, y: 7 };
-const LUCKY_SAMPLES = {
-  growth: { amount: 3 },
-  shrink: { amount: 2, kind: "luckyLoss" },
-  steal: { amount: 2 },
-  snip: { amount: 2 },
-  swap: { amount: -2, kind: "luckyTrade" },
-  bonusApple: {},
-  freeze: {},
-  appleDelivery: { amount: 1 },
+// The board a tick after each team drove onto the sample crate, so the preview starts like a real pickup.
+const OPENING_SNAKES = {
+  a: [
+    { team: "a", heading: "right", body: [{ x: 9, y: 7 }, { x: 8, y: 7 }, { x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }] },
+    { team: "b", heading: "left", body: [{ x: 11, y: 3 }, { x: 12, y: 3 }, { x: 13, y: 3 }, { x: 13, y: 4 }] },
+  ],
+  b: [
+    { team: "a", heading: "right", body: [{ x: 6, y: 3 }, { x: 5, y: 3 }, { x: 4, y: 3 }, { x: 3, y: 3 }, { x: 3, y: 4 }] },
+    { team: "b", heading: "left", body: [{ x: 9, y: 7 }, { x: 10, y: 7 }, { x: 11, y: 7 }, { x: 12, y: 7 }] },
+  ],
 };
+const DELIVERED_APPLES = [{ x: 7, y: 5 }];
+const ACTION_CRATE = { outcome: "refill", kind: "orchard-crate-refill" };
+// Every result a crate can give, and two where nothing changes.
+const CRATE_SAMPLES = [
+  { outcome: "growth", amount: 3 },
+  { outcome: "shrink", amount: 2, kind: "luckyLoss" },
+  { outcome: "steal", amount: 2 },
+  { outcome: "snip", amount: 2 },
+  { outcome: "swap", amount: -1, kind: "luckyTrade" },
+  { outcome: "bonusApple" },
+  { outcome: "freeze" },
+  { outcome: "appleDelivery", amount: 1 },
+  { ...ACTION_CRATE, actionId: "dash", label: "Dash", icon: "rocket_launch" },
+  { ...ACTION_CRATE, actionId: "hook", label: "Hook", icon: "phishing" },
+  { outcome: "snip", amount: 0, kind: "luckyTrade", name: "Nothing to snip" },
+  { outcome: "steal", amount: 0, kind: "luckyTrade", targetWaiting: true, name: "Rival is waiting" },
+];
 // Team A's teammates push the same way (a double chevron), Team B's push apart (they cancel out).
 const SAMPLE_INPUTS = { a: ["down", "down"], b: ["up", "down"] };
 const SAMPLE_WEATHER = {
@@ -92,8 +110,8 @@ const MODE_ACTIONS = [
   { mode: "Checkpoint Chase", actions: [{ id: "reach", label: "Reach" }] },
   { mode: "Orchard Sprint crates", actions: [{ id: "orchard-crate-refill", label: "Crate refill" }] },
 ];
-// The abilities the board draws, each as a hit and as a miss. The crate refill shows the Lucky Box ring and notice,
-// so it only has a sound button.
+// The abilities the board draws, each as a hit and as a miss. The crate refill is with the other crate results,
+// so here it only has a sound button.
 const BOARD_ACTIONS = MODE_ACTIONS.filter(group => group.actions[0].id !== "orchard-crate-refill");
 // Both snakes in one row with the apple between them, for two teams hooking the same apple.
 const CLASH_SNAKES = [
@@ -147,7 +165,7 @@ const OBJECTIVE_STILLS = [
   {
     id: "checkpoints",
     name: "Checkpoint Chase",
-    symbol: "Next checkpoint: filled ring in aim brackets. Later ones: small dashed rings.",
+    symbol: "Next checkpoint: a solid coin with its label. Later ones: small dashed rings.",
     board: {
       snakes: [
         { team: "a", heading: "up", body: [{ x: 5, y: 4 }, { x: 5, y: 5 }, { x: 4, y: 5 }, { x: 3, y: 5 }] },
@@ -179,7 +197,7 @@ const OBJECTIVE_STILLS = [
   {
     id: "hot-loose",
     name: "Hot Apple, loose",
-    symbol: "The apple to grab has a wavy heat line on each side.",
+    symbol: "The apple to grab stands in a flame.",
     board: { snakes: START_SNAKES, apples: [{ x: 7, y: 4, kind: "hot" }] },
   },
   {
@@ -567,16 +585,26 @@ export function GalleryView(props) {
     setLuckyPreview(null);
   }
 
-  function previewLuckyACB(event) {
-    const outcome = event.currentTarget.dataset.outcome;
-    const preview = addEvent({ ...SAMPLE_BOX, team: soundTeam, outcome, kind: "luckyGain", ...LUCKY_SAMPLES[outcome] });
-    setLuckyPreview(preview);
+  // The model marks a frozen snake and a Triple bite on the snakes themselves, so the preview does too.
+  function openCrateACB(event) {
+    const sample = CRATE_SAMPLES[event.currentTarget.dataset.sample];
+    const team = boardTeam === "b" ? "b" : "a";
+    setSnakes(OPENING_SNAKES[team].map(function markSnakeCB(snake) {
+      const isOpener = snake.team === team;
+      return {
+        ...snake,
+        frozenTicks: sample.outcome === "freeze" && !isOpener ? 5 : 0,
+        bonusApples: sample.outcome === "bonusApple" && isOpener ? 1 : 0,
+      };
+    }));
+    setLuckyPreview(addEvent({ kind: "luckyGain", ...sample, ...SAMPLE_BOX, team }));
   }
 
-  function renderLuckyButtonCB([outcome, result]) {
+  function renderCrateButtonCB(sample, index) {
     return (
-      <button className="button button-secondary" key={outcome} type="button" data-outcome={outcome} onClick={previewLuckyACB}>
-        <LuckyBoxIcon outcome={outcome} /> {result.label}
+      <button className="button button-secondary" key={index} type="button" data-sample={index} onClick={openCrateACB}>
+        <LuckyBoxIcon outcome={sample.outcome} icon={sample.icon} team={boardTeam === "b" ? "b" : "a"} />
+        {sample.name ?? (sample.label ? sample.label + " refill" : luckyResults[sample.outcome].label)}
       </button>
     );
   }
@@ -1049,9 +1077,10 @@ export function GalleryView(props) {
           secondsLeft={secondsLeft}
         />
         <div className="gallery-pickup-preview">
-          <LuckyBoxNotice event={luckyPreview} box={!luckyPreview && SAMPLE_BOX} />
+          <LuckyBoxNotice event={luckyPreview} box={!luckyPreview && SAMPLE_BOX} refill={luckyPreview?.outcome === "refill"} />
           <div className="gallery-board">
-            <GameBoard columns={props.columns} rows={props.rows} snakes={snakes} apples={SAMPLE_APPLES}
+            <GameBoard columns={props.columns} rows={props.rows} snakes={snakes}
+              apples={luckyPreview?.outcome === "appleDelivery" ? DELIVERED_APPLES : SAMPLE_APPLES}
               box={luckyPreview ? null : SAMPLE_BOX}
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
@@ -1066,9 +1095,8 @@ export function GalleryView(props) {
             <Countdown value={COUNTDOWN_STEPS[countdownStep]} introKey={introRun || null} />
           </div>
         </div>
-        <div className="gallery-row" role="group" aria-label="Preview Lucky Box outcomes">
-          {Object.entries(luckyResults).map(renderLuckyButtonCB)}
-        </div>
+        <p className="gallery-note">What comes out of a crate: the eight Lucky Box results, the action crate's two refills and two results that change nothing. The acting team below opens it. Each result pops up once beside the crate, shows the change where it happens and stands still for about a second.</p>
+        <div className="gallery-row" role="group" aria-label="Crate results">{CRATE_SAMPLES.map(renderCrateButtonCB)}</div>
         <div className="gallery-row">
           <button className="button button-secondary" type="button" onClick={teamAEatsACB}>Team A eats</button>
           <button className="button button-secondary" type="button" onClick={teamBEatsACB}>Team B eats</button>
