@@ -19,6 +19,7 @@ import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { GalleryController } from "./galleryController.jsx";
 import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
+import { GalleryScoreSamples } from "./galleryScoreSamples.jsx";
 import { GalleryPoints } from "./galleryPoints.jsx";
 import { GallerySnakes } from "./gallerySnakes.jsx";
 import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx";
@@ -1136,6 +1137,8 @@ export function GalleryView(props) {
       </section>
 
       <GalleryCrashSamples columns={props.columns} rows={props.rows} tickMs={props.tickMs} />
+
+      <GalleryScoreSamples columns={props.columns} rows={props.rows} tickMs={props.tickMs} actionEvent={props.actionEvent} />
 
       <section className="gallery-section" aria-labelledby="gallery-objectives">
         <h3 id="gallery-objectives">Mode objectives on the board</h3>
