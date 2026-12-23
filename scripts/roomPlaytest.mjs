@@ -1351,6 +1351,14 @@ async function playRoom(browser, baseUrl, options) {
     await waitForWallRespawn(host, "a");
     await finishLengthRound(host, "b");
     await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
+    // The winner screen comes first (#639): why Team B won and the rounds won, without a clock.
+    await host.getByText("Rounds won", { exact: true }).waitFor();
+    await host.getByText("Longest snake when time ran out.", { exact: true }).waitFor();
+    assert.equal(await host.getByRole("timer").count(), 0);
+    await expectScore(host, 0, 1);
+    // Five seconds later the race to the trophy takes over, with the same score.
+    await host.getByText("One more win takes the match.", { exact: true }).waitFor({ timeout: 10_000 });
+    assert.equal(await host.getByText("Rounds won", { exact: true }).count(), 0);
     await expectScore(host, 0, 1);
     await phones[1].mouse.up();
   });

@@ -38,6 +38,8 @@ const directionsByKey = ["up", "left", "down", "right"];
 const KEPT_EVENTS = 8;
 const LUCKY_NOTICE_TICKS = 18;
 const RESULT_SECONDS = 10;
+// In a phone match the winner screen shows this long after a round, then the race to the trophy (#639).
+const ROUND_WINNER_SECONDS = 5;
 const TRIVIA_COOLDOWN_MS = 5000;
 // After a crash ends the round the board stays still this long (three ticks), so everybody sees the crash (#664).
 export const CRASH_PAUSE_MS = 1200;
@@ -173,6 +175,13 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
 
     get roundResult() {
       return this.testId || this.crashPaused ? null : summarizeRound(this.round, this.appleCounts, this.teamwork);
+    },
+
+    // True while the TV shows who won the round and why. Keyboard play keeps it for all ten seconds. A phone match
+    // switches to the race after five seconds, but only the room's Ready rule opens the vote (#646, #639).
+    get showsRoundWinner() {
+      if (!this.remoteRoom) return true;
+      return this.resultSeconds > RESULT_SECONDS - ROUND_WINNER_SECONDS;
     },
 
     // Both snakes' lengths for the round winner picture (#635). endCause only has them when length decided the round.
@@ -764,7 +773,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.remoteRoom?.publishRoundResult?.(this.roundActions.id, result);
       this.remoteRoom?.finishVotedRound?.(this.roundActions.id, Boolean(this.matchSeries?.winner), true);
       if (this.matchSeries?.winner) return;
-      this.resultSeconds = this.remoteRoom?.openRoundVote ? 0 : RESULT_SECONDS;
+      this.resultSeconds = RESULT_SECONDS;
       this.resultsUntil = now + RESULT_SECONDS * 1000;
     },
 
@@ -862,6 +871,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       } else if (this.pendingTie) {
         this.tickTrivia(now);
       } else if (this.resultsUntil) {
+        // Counts down in both cases. In a phone match it only switches the winner screen to the race.
+        this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
         if (this.remoteRoom?.openRoundVote) {
           if (!this.remoteRoom.canOpenVote || this.autoVoteRequested || this.remoteRoom.error) return;
           this.autoVoteRequested = true;
@@ -869,10 +880,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
             this.autoVoteRequested = false;
           }.bind(this)));
           return;
-        } else {
-          this.resultSeconds = Math.max(0, Math.ceil((this.resultsUntil - now) / 1000));
-          if (this.resultSeconds) return;
         }
+        if (this.resultSeconds) return;
         this.playNextRound();
       }
     },

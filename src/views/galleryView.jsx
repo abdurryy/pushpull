@@ -460,12 +460,12 @@ const WINNER_SAMPLES = {
   "Draw, same length": { modeId: "double-snake", winner: null, endCause: { kind: "timeout", lengths: { a: 7, b: 7 } } },
   "Draw, both crashed": { modeId: "double-snake", winner: null, endCause: { kind: "headOn" }, snakeLengths: { a: 6, b: 5 } },
   "One second left": { modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } }, seconds: 1 },
-  // Only a room saved before best-of matches can show these two. It links back to the lobby.
-  "Waiting for a player": {
+  // These two only happen in a phone match, so they always show it.
+  "Phone match, player left": {
     modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
     room: { waitingForPlayers: "Waiting for 1 more player on Team B." },
   },
-  "Vote error": {
+  "Phone match, room error": {
     modeId: "double-snake", winner: "a", endCause: { kind: "timeout", lengths: { a: 9, b: 5 } },
     room: { roomError: "Couldn't open the vote. Check your internet." },
   },
@@ -481,6 +481,7 @@ export function GalleryView(props) {
   const [scorecardName, setScorecardName] = useState("One win away");
   const [matchName, setMatchName] = useState("Voting");
   const [winnerName, setWinnerName] = useState("Longest snake");
+  const [winnerPhoneMatch, setWinnerPhoneMatch] = useState(false);
   const [triviaName, setTriviaName] = useState("Locking in");
   const [buttonPending, setButtonPending] = useState(false);
   const [introModeId, setIntroModeId] = useState("orchard-sprint");
@@ -676,8 +677,11 @@ export function GalleryView(props) {
   function renderWinnerButtonCB(name) {
     return <button className="button button-secondary" key={name} type="button" data-winner={name} aria-pressed={winnerName === name} onClick={winnerClickACB}>{name}</button>;
   }
+  function winnerPhoneMatchACB() { setWinnerPhoneMatch(!winnerPhoneMatch); }
   function renderWinnerSample() {
-    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7, room } = WINNER_SAMPLES[winnerName];
+    const sample = WINNER_SAMPLES[winnerName];
+    const { winner, endCause, snakeLengths, modeId, correctAnswer, seconds = 7 } = sample;
+    const room = sample.room ?? (winnerPhoneMatch ? {} : null);
     // The winner has one round more, as after two rounds that went one each.
     const score = { a: winner === "a" ? 2 : 1, b: winner === "b" ? 2 : 1 };
     return (
@@ -843,9 +847,12 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-winner">
         <h3 id="gallery-winner">Round winner</h3>
-        <p className="gallery-note">After a round in keyboard play, for each way a round can end. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
+        <p className="gallery-note">After a round, for each way a round can end. Keyboard play counts down to the next round. A phone match has no clock, links back to the lobby and shows the race (Between rounds, above) after five seconds. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
         <div className="gallery-row" role="group" aria-label="Round winner state">
           {Object.keys(WINNER_SAMPLES).map(renderWinnerButtonCB)}
+        </div>
+        <div className="gallery-row">
+          <button className="button button-secondary" type="button" aria-pressed={winnerPhoneMatch} onClick={winnerPhoneMatchACB}>Phone match</button>
         </div>
         <div className="gallery-full-screen">{renderWinnerSample()}</div>
       </section>
