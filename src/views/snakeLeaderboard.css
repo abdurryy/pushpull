@@ -5,6 +5,7 @@
   --row-gap: calc(var(--space-1) * 1.5);
   --bend: calc(var(--turn) / 2);
   --head-inset: var(--space-4);
+  --head-width: calc(var(--space-8) * 2.3);
 }
 
 .snake-board-pale { --snake: var(--color-sunken); }
@@ -60,20 +61,21 @@
 /* The first row is the neck: taller, and with the head standing on its right end. */
 .snake-row:first-child {
   --bend: var(--turn);
+  --head-room: calc(var(--head-width) * 68 / 120 + var(--space-3));
   margin-inline-end: var(--head-inset);
 }
 
 .snake-row:first-child .snake-row-content {
   gap: var(--space-4);
   min-height: calc(var(--turn) * 2);
-  padding: var(--space-3) calc(var(--space-8) * 1.5) var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--head-room) var(--space-3) var(--space-5);
 }
 
 /* When you are number one the pill stops before the head, so the neck still runs into the row. */
 .snake-row:first-child[data-own="true"] .snake-row-content {
   --bend: var(--space-6);
   min-height: calc(var(--turn) * 2 - var(--space-4));
-  margin-inline-end: calc(var(--space-8) * 1.5);
+  margin-inline-end: var(--head-room);
   padding: var(--space-2) var(--space-5) var(--space-2) var(--space-4);
 }
 
@@ -88,7 +90,6 @@
 
 /* 120 drawing units wide, of which the body is 68. The body's right edge is the row's right edge. */
 .snake-row-head {
-  --head-width: calc(var(--space-8) * 2.3);
   position: absolute;
   z-index: 2;
   inset-block-end: calc(100% - var(--head-width) * 0.17);
@@ -163,3 +164,13 @@
 }
 
 .snake-follower > :last-child { flex: none; }
+
+/* A laptop has room for a bigger head. */
+@media (min-width: 64rem) {
+  .snake-board {
+    --head-inset: var(--space-6);
+    --head-width: calc(var(--space-8) * 3);
+  }
+
+  .snake-row-first .snake-row-name { font-size: var(--text-title); }
+}

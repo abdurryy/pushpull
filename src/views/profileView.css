@@ -56,8 +56,11 @@
 
 .profile-header .button-text {
   flex: none;
+  margin-inline-end: auto;
   font-weight: var(--weight-regular);
 }
+
+.profile-header .push-mark { display: none; }
 
 .profile-save-error {
   position: sticky;
@@ -240,6 +243,42 @@
   block-size: var(--space-5);
   margin: 0;
   accent-color: var(--color-ink);
+}
+
+/* On a laptop the snake is on the left, and everything about you is on the right. */
+@media (min-width: 64rem) {
+  .profile {
+    --side: var(--space-8);
+    --page: calc(var(--space-8) * 18);
+    grid-template-columns: minmax(0, 1fr) calc(var(--space-8) * 6.25);
+    padding-block-start: var(--space-5);
+    padding-inline: max(var(--side), (100% - var(--page)) / 2);
+  }
+
+  .profile-header,
+  .profile-save-error,
+  .profile h1 {
+    grid-column: 1 / -1;
+  }
+
+  .profile-header { gap: var(--space-5); }
+
+  .profile-header .push-mark {
+    display: block;
+    flex: none;
+    width: calc(var(--space-6) + var(--space-2));
+  }
+
+  .profile h1 { font-size: calc(var(--text-title) * 2); }
+
+  .profile-intro {
+    min-height: calc(var(--space-8) * 2.3);
+    font-size: var(--text-large);
+  }
+
+  .profile-side { margin-block-start: 0; }
+  .profile-card { padding: var(--space-5); }
+  .profile-sign-out { justify-self: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -141,6 +141,11 @@
 
 .snake-maker-tiles::-webkit-scrollbar { display: none; }
 
+/* A mouse can't swipe, so it gets a scrollbar to pull. */
+@media (hover: hover) and (pointer: fine) {
+  .snake-maker-tiles { scrollbar-width: thin; }
+}
+
 .snake-maker-form .snake-maker-tile {
   display: grid;
   grid-template-rows: auto auto;

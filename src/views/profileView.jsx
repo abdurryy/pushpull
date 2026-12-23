@@ -2,6 +2,7 @@
 import { Link } from "react-router-dom";
 import { FaceButton } from "./faceButton.jsx";
 import { LoginView } from "./loginView.jsx";
+import { PushMark } from "./pushMark.jsx";
 import { rankDetail, rankTitle } from "./rankCopy.js";
 import { SlowSaveStatus } from "./slowSaveStatus.jsx";
 import { PaleSnake, SnakeFollower, SnakeLeaderboard } from "./snakeLeaderboard.jsx";
@@ -180,6 +181,7 @@ export function ProfileView(props) {
   return (
     <main className="profile board-backdrop">
       <header className="profile-header">
+        <PushMark />
         <Link className="button button-text" to={props.fromJoin ? "/play/join" : "/"}>
           {props.fromJoin ? "Back to join" : "Back to home"}
         </Link>

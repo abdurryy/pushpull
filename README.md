@@ -29,7 +29,7 @@ The first game mode is **Double Snake**: eat apples to grow and make the other t
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
 - **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain is shown on the board, and night darkens the board.
-- **Saved per user:** display name, avatar, steering style, handedness, vibration settings and match history in Firebase after sign-in.
+- **Saved per user:** display name, own snake, steering style, handedness, vibration settings and match history in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
 ## Team
@@ -51,7 +51,7 @@ For the issue, branch and pull request workflow, see [CONTRIBUTING.md](CONTRIBUT
 
 Copy `.env.example` to `.env.local` and fill in the Firebase web config (Firebase console > Project settings > Your apps, or ask the team). `.env.local` is git-ignored; never commit the real values.
 
-Without Firebase config, the home screen and the TV weather search still work and sign-in shows a setup message. Rooms also need `VITE_FIREBASE_DATABASE_URL`. Sign in from the home page and choose **View profile** to see your account at `/profile`.
+Without Firebase config, the home screen and the TV weather search still work and sign-in shows a setup message. Rooms also need `VITE_FIREBASE_DATABASE_URL`. Sign in from the home page and choose your name to see your account at `/profile`. The first time you make your own snake.
 
 ```sh
 npm ci
@@ -67,7 +67,7 @@ Building a screen? Open http://localhost:8080/components first: it shows every s
 
 ### Room playtest
 
-Open [the TV lobby](https://pushpull.live/tv), sign in with Google and create a room. Join on four phones with separate Google accounts, using the QR code or the room code. Put two players on each team. Select **Start match** on the TV and have everyone vote for a mode. Hold opposite directions on one team to stop its snake. When the round ends, open **View profile** to check the player's history.
+Open [the TV lobby](https://pushpull.live/tv), sign in with Google and create a room. Join on four phones with separate Google accounts, using the QR code or the room code. Put two players on each team. Select **Start match** on the TV and have everyone vote for a mode. Hold opposite directions on one team to stop its snake. When the round ends, choose your name on the home page to check your history.
 
 For a local run, start the Firebase Auth and Realtime Database emulators with `npx firebase-tools emulators:start --project demo-pushpull --only auth,database`. Set `VITE_USE_FIREBASE_EMULATORS=true` in your shell before starting Vite. Open the app in separate browser profiles or contexts and use the emulator's mock Google accounts. The emulator flag applies only to the dev server and uses the local demo project.
 
@@ -110,6 +110,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── DemoModel.js          # a Double Snake round: board, timer and score, for the keyboard demo and room games
 │   │   ├── PracticeModel.js      # the host's short steering lessons with the live phone sticks
 │   │   ├── TestSuiteModel.js     # reserves a room test run and follows its progress
+│   │   ├── snakeParts.js         # the parts a player's snake is made of, and the short text it is saved as
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
 │   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Shed and Hold up
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
@@ -125,6 +126,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── homePresenter.jsx     # start screen
 │   │   ├── loginPresenter.jsx    # phone login; only talks to the auth service
 │   │   ├── profilePresenter.jsx  # account profile, through the shared login presenter
+│   │   ├── snakeMakerPresenter.jsx  # making or changing your own snake
 │   │   ├── lobbyPresenter.jsx    # TV lobby: room, teams, weather, match settings and Start match
 │   │   ├── roomPresenter.jsx     # host room screens: room code, rosters, game board or practice
 │   │   ├── joinPresenter.jsx     # phone join: room code and team choice
@@ -138,7 +140,14 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── homeView.jsx/.css     # pick this device's role
 │   │   ├── loginView.jsx/.css    # sign-in screen for joining a room and the profile: ready, signing in and error
 │   │   ├── signInBoard.jsx       # the two snakes circling the sign-in screen's board
-│   │   ├── profileView.jsx       # profile editor, controller preferences and account actions
+│   │   ├── profileView.jsx/.css  # profile: the leaderboard snake, your place, games, controller settings, sign out
+│   │   ├── snakeLeaderboard.jsx/.css  # the ten best players as one long snake
+│   │   ├── snakeMakerView.jsx/.css  # make your own snake: name, parts, colours and patterns
+│   │   ├── welcomeBackView.jsx/.css  # asks a returning player to make a snake
+│   │   ├── snakePortrait.jsx/.css  # draws a player's snake from its parts
+│   │   ├── snakeArt.jsx          # the drawn hats, eyes, mouths, skins and extras
+│   │   ├── faceButton.jsx/.css   # a player's face and name as the way into the profile
+│   │   ├── rankCopy.js           # words about the player's place on the leaderboard
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
 │   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
 │   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
@@ -249,13 +258,14 @@ _Required in the mid-project review._
 - React and Vite frontend with MobX state, browser routes and a working Open-Meteo integration
 - First API data on screen: the TV shows the live weather for a city, with loading, empty and error states
 - Homepage: choose **Host on TV** or **Join on phone**, sign in, or open **How to play**. The seven mode previews use the game board to illustrate each rule with a short animation or a still when reduced motion is on.
-- Account profile (`/profile`): edit the display name, choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
+- Own snake: every player picks a hat, eyes, a mouth, a skin and an extra, with colours and patterns, the first time they sign in. **Change your snake** on the profile changes it and the display name later.
+- Account profile (`/profile`): choose drag or four direction buttons, set handedness and vibration, and sign out. Preferences apply in the preview and in rooms.
 - Local Double Snake demo: shared keyboard, two teams, apples, eight Lucky Box outcomes, crashes, timer and replay. Open it directly at `/demo`.
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in: one screen with one button for signed-out players, on `/play/join` and `/profile`. Signing in opens the join form (with the scanned room code filled in) or the profile on the same address, and signed-in players skip the screen.
-- Global leaderboard on the profile: the ten highest win totals, with the signed-in player marked when ranked.
-- Per-account profile persistence for display name, Google avatar, steering style, handedness and vibration in Firebase
+- Global leaderboard on the profile: the ten highest win totals as one long snake with everyone's own face, and your place with the distance to the player above. The join screen shows your place too.
+- Per-account profile persistence for display name, own snake, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.
 - Room-code playtest with four signed-in phone controllers and the shared Double Snake board
