@@ -1,5 +1,5 @@
 // View: shows the TV result, or the trivia tie-break while a tied round waits for an answer.
-import { useDeferredValue, useLayoutEffect, useRef } from "react";
+import { memo, useDeferredValue, useLayoutEffect, useRef } from "react";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -86,15 +86,16 @@ function endCauseText(endCause, winner) {
   return reason + ".";
 }
 
-// Which screen the result needs. None for a moment when the next vote has cleared the result, and then the old one stays.
-function resultScreen({ pendingTie, summary, result, series, showsRoundWinner }) {
+function resultScreen({ pendingTie, summary, series, showsRoundWinner }) {
   if (pendingTie) return "trivia";
   if (summary) return "end";
-  if (!result) return "none";
   return !series || showsRoundWinner ? "winner" : "race";
 }
 
-export function ResultsView(props) {
+// While the vote or the lobby takes over, the results keep their last look, so they don't show an emptied room.
+function keepsLastLookCB(previous, next) { return next.leaving; }
+
+export const ResultsView = memo(function ResultsView(props) {
   const heading = useRef(null);
   const keyboardTrivia = !props.roomCode && props.pendingTie;
   const questionReady = props.triviaStatus === "done";
@@ -169,5 +170,5 @@ export function ResultsView(props) {
   }
 
   const screens = { trivia: renderTrivia, end: renderMatchEnd, winner: renderRoundWinner, race: renderRace };
-  return <ScreenChange name={screenName}>{screens[screenName]?.()}</ScreenChange>;
-}
+  return <ScreenChange name={screenName}>{screens[screenName]()}</ScreenChange>;
+}, keepsLastLookCB);

@@ -7,6 +7,9 @@ import { ResultsView } from "../views/resultsView.jsx";
 export const ResultsPresenter = observer(function ResultsPresenter({ game, room, keyGroups }) {
   const trivia = game.triviaPromiseState;
   const summary = game.finishedMatchFor(room);
+  // The next vote has opened, or the match has ended and the lobby is next.
+  const phase = room?.liveMatch?.phase ?? "lobby";
+  const roomMovedOn = room && !room.reconnectingHost && (room.voteDisplay || phase === "lobby");
 
   function retryACB() { game.retryTieBreak(); }
   function acceptTieACB() { game.acceptTie(); }
@@ -15,6 +18,7 @@ export const ResultsPresenter = observer(function ResultsPresenter({ game, room,
 
   return (
     <ResultsView
+      leaving={Boolean(roomMovedOn || (!game.roundResult && !summary))}
       result={game.roundResult}
       pendingTie={game.pendingTie}
       snakeLengths={game.snakeLengths}
