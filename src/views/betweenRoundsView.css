@@ -1,126 +1,113 @@
-/* TV View styles: the between-rounds scorecard, read from the sofa. Tokens only. */
+/* TV View styles: the snake race between two rounds, read from the sofa (#633). Tokens and shares of them only. */
+
+/* One screen, four rows: the tools, the heading, the race board and the score. Nothing scrolls. */
 .between {
   display: grid;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   gap: var(--space-5);
-  padding: var(--space-7);
-  background: var(--color-surface);
-  border-radius: var(--radius);
+  box-sizing: border-box;
+  height: 100svh;
+  padding: min(var(--tv-safe), 5svh) var(--tv-safe);
+  background: var(--color-bg);
+  font-size: var(--tv-text);
 }
 
-/* Two classes, so the title looks the same as an h1 on the results screen and as an h3 in the gallery.
-   The values are the ones .results h1 gave it on the results screen, so the TV looks as before. */
+.between :is(p, ul) { margin: 0; }
+
+.between-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.between-tools a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-min);
+  color: var(--color-ink);
+}
+
+/* The heading on the left, what the TV is waiting for on the right. */
+.between-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.between-heading {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Two classes, so the title looks the same as an h1 on the TV and as an h4 in the gallery. */
 .between .between-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--tv-title);
+  font-size: var(--tv-score);
   font-weight: var(--weight-display);
-  line-height: 1.15;
+  line-height: 1.1;
   text-wrap: balance;
 }
 
-.between-played { color: var(--color-muted); }
+/* The heading only gets focus so a screen reader starts here. Nobody can Tab to it, so a ring would mislead. */
+.between-title:focus { outline: none; }
 
-/* The gallery has no .results around the scorecard, so the scorecard resets its own margins. */
-.between :is(p, ul) { margin: 0; }
+.between-sentence {
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
+  line-height: 1.15;
+}
 
-/* The race: Team A's card, the goal, Team B's card. The cards share the width equally. */
-.between-race {
+.between-next {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.between .button { font-size: inherit; }
+
+/* The score row: Team A's end, the goal, Team B's end. */
+.between-bottom {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-5);
-  width: 100%;
 }
 
-.between-team {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border-radius: var(--radius);
-}
-
-.between-team-a { background: var(--color-team-a-soft); }
-.between-team-b { background: var(--color-team-b-soft); }
-
-.between-team-top,
-.between-team-race {
+.between-side {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-4);
+  min-width: 0;
 }
 
-.between-circles {
-  display: flex;
-  gap: var(--space-3);
-}
+.between-side-b { justify-content: flex-end; }
 
-/* A round still to win is a dashed ring, a round won is filled with the team colour and an ink ring,
-   so the two read apart without colour (and orange keeps 3:1 against its soft card). */
-.between-circle {
-  box-sizing: border-box;
-  inline-size: calc(2 * var(--tv-text));
-  block-size: calc(2 * var(--tv-text));
-  border: var(--space-1) dashed var(--color-muted);
-  border-radius: var(--radius-round);
-}
-
-.between-circle-won { border-style: solid; border-color: var(--color-ink); }
-.between-circles-a .between-circle-won { background: var(--color-team-a); }
-.between-circles-b .between-circle-won { background: var(--color-team-b); }
-
-.between-race-text {
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-/* One more win takes the match, so that team's words get the ink fill: the loudest words on the card. */
-.between-race-text-point {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-small);
-  background: var(--color-ink);
-  color: var(--color-surface);
+/* The wins are the loudest number on the screen. */
+.between-wins .score-cell-number {
+  font-size: calc(var(--tv-score) * 1.5);
+  line-height: 1;
 }
 
 .between-goal {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  max-width: 8ch;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display);
-  line-height: 1.2;
+  font-size: var(--tv-title);
+  font-weight: var(--weight-bold);
   text-align: center;
-  text-wrap: balance;
+  white-space: nowrap;
 }
 
-.between-goal .icon { font-size: var(--tv-title); }
-
-/* What comes next on the left, who is ready on the right. */
-.between-bottom {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: var(--space-5);
-  width: 100%;
-}
-
-.between-ready {
-  display: grid;
-  gap: var(--space-3);
-}
-
-/* One seat per player, in seat order. Ready seats are the phone's ready green, the rest stay beige. */
 .between-seats {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: flex;
   gap: var(--space-3);
+  min-width: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Ready seats are the phone's ready green, the rest stay beige. */
 .between-seat {
   display: flex;
   align-items: center;
@@ -138,28 +125,16 @@
   color: var(--color-surface);
 }
 
-/* A long name ends in "…" so four seats always fit on one row. */
+/* A long name ends in "…", so four chips always fit on one row. */
 .between-seat-name {
+  max-width: 9ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.between-next {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-
-.between .button { font-size: inherit; }
-
-@media (min-width: 48rem) and (max-height: 48rem) {
-  .results:has(.between) {
-    gap: var(--space-3);
-    padding-block: var(--space-4);
-  }
-  .between {
-    gap: var(--space-4);
-    padding: var(--space-5);
-  }
+/* A short window, such as a 1280×720 laptop, gets tighter gaps so the board keeps its height. */
+@media (max-height: 48rem) {
+  .between { gap: var(--space-4); }
+  .between-heading { gap: var(--space-2); }
 }

@@ -244,19 +244,6 @@ body:has(.gallery-full-screen) { overflow-x: clip; }
   .gallery-tv .score-bar-team-b {
     grid-area: team-b;
   }
-
-  /* The scorecard is a TV screen too: on a phone its columns stack so nothing runs off the side. */
-  .gallery-tv .between {
-    padding: var(--space-4);
-  }
-
-  .gallery-tv :is(.between-race, .between-bottom) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .gallery-tv .between-seats {
-    grid-auto-flow: row;
-  }
 }
 
 @media (min-width: 60rem) {

@@ -670,8 +670,8 @@ export function GalleryView(props) {
     const sample = SCORECARD_SAMPLES[scorecardName];
     return (
       <BetweenRoundsView key={scorecardName} result={{ winner: sample.winner }} series={sample.series} roundNumber={sample.roundNumber}
-        teams={SCORECARD_TEAMS} readyPlayerIds={sample.readyPlayerIds} seconds={8} headingLevel={4}
-        onReplay={function noReplayACB() {}} />
+        teams={SCORECARD_TEAMS} readyPlayerIds={sample.readyPlayerIds} hosted inRoom headingLevel={4}
+        soundOn={!soundOff} onToggleSound={toggleSoundACB} onReplay={function noReplayACB() {}} />
     );
   }
 
@@ -828,11 +828,11 @@ export function GalleryView(props) {
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-scorecard">
         <h3 id="gallery-scorecard">Between rounds</h3>
-        <p className="gallery-note">The same score cells as the score bar, with the race to the match win as circles, and who is ready.</p>
+        <p className="gallery-note">The match as a snake race to the trophy, with who is ready for the vote. The sample is as big as the window, as on the TV: scroll until it fills the screen.</p>
         <div className="gallery-row" role="group" aria-label="Result state">
           {Object.keys(SCORECARD_SAMPLES).map(renderScorecardButtonCB)}
         </div>
-        {renderResultSample()}
+        <div className="gallery-full-screen">{renderResultSample()}</div>
       </section>
 
       <section className="gallery-section gallery-tv" aria-labelledby="gallery-match">
