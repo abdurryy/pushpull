@@ -7,7 +7,7 @@ import { EventPill } from "./eventPill.jsx";
 import { ModeIntro } from "./modeIntro.jsx";
 import { ModeTransition } from "./modeTransition.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
-import { SoundCues } from "./soundCues.jsx";
+import { NextModeSound, SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TvBallotView } from "./tvBallotView.jsx";
@@ -15,7 +15,7 @@ import { TvScoreboard } from "./tvScoreboard.jsx";
 import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
-import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -48,11 +48,7 @@ function boardFlipCues(cue, players) {
 // Switcheroo: whose steering is reversed, or who is next. The warning comes first, because it is what to prepare for.
 function flipText(props, team) {
   const { activeSeat, warningSeat, warningSeconds } = props.switcherooCue[team];
-  const [passed] = teamActionStates(props.round, props.switcherooCue, team);
-  if (warningSeat !== null) {
-    const name = nameForSeat(props.teams, team, warningSeat);
-    return (passed ? passed.text + " · " + name + " in " : name + " flips in ") + warningSeconds + "s";
-  }
+  if (warningSeat !== null) return nameForSeat(props.teams, team, warningSeat) + " flips in " + warningSeconds + "s";
   return activeSeat === null ? "Normal steering" : nameForSeat(props.teams, team, activeSeat) + " · reversed";
 }
 
@@ -105,9 +101,13 @@ export function TvGameView(props) {
   const seconds = props.interrupted ? null : props.seconds;
   const warning = seconds !== null && seconds <= WARNING_SECONDS && playing && !props.matchPaused;
 
-  if (props.ballot && !props.reconnecting) {
+  // One sound button for the board and the vote.
+  const soundToggle = <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />;
+
+  // The shared vote and the winning mode take the board's place on the whole TV.
+  function renderBallot() {
     return (
-      <TvBallotView ballot={props.ballot} error={props.roomError}>
+      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle}>
         <MusicTrack name={musicFor(playing, round)} muted={!props.soundOn} />
       </TvBallotView>
     );
@@ -157,6 +157,7 @@ export function TvGameView(props) {
           flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
           inputs={playing ? props.inputs : {}}
           inputPlayers={props.teams}
+          abilities={playing ? props.actionSlots : null}
           weather={playing ? props.weather : null}
           weatherCues={playing ? props.weatherCues : null}
           safeArea={round?.safeArea}
@@ -211,15 +212,16 @@ export function TvGameView(props) {
               {props.matchPaused ? "Resume" : "Pause"}
             </button>
           )}
-          {showSound && <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />}
+          {showSound && soundToggle}
         </div>
       </header>
     </main>
   );
   return (
     <>
+      <NextModeSound ballot={props.ballot} />
       <SoundCues cues={props.events} />
-      {props.results || board}
+      {props.ballot && !props.reconnecting ? renderBallot() : props.results || board}
     </>
   );
 }

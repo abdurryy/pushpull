@@ -44,3 +44,10 @@ export function SoundCues(props) {
 
   return null;
 }
+
+// Plays nextMode once per round, when the TV shows which mode won the vote (design.md, Between modes).
+// Render it outside the part of a TV view that switches screens. If it were made again together with the Next mode
+// screen, SoundCues would find the cue already there and stay quiet.
+export function NextModeSound({ ballot }) {
+  return <SoundCues cues={ballot?.winnerMode ? [{ id: ballot.roundId, kind: "nextMode" }] : []} />;
+}

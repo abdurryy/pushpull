@@ -262,7 +262,7 @@ test("the keyboard starts an explicitly selected mode and sends both teammates' 
   assert.deepEqual(model.weather, { city: "Stockholm", wet: true, wind: "left", night: true });
   assert.notEqual(model.actionSnapshot.id, firstRound);
   assert.equal(model.mode.id, DOUBLE_SNAKE);
-  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "shed", "hold"]);
+  assert.deepEqual(model.actionSnapshot.a.map(function idCB(slot) { return slot.id; }), ["dash", "hook"]);
   assert.deepEqual(model.actionSnapshot.events, {});
   model.leaveDemo();
 });
@@ -468,6 +468,60 @@ test("hosted results wait past their former deadline until the room can open a v
   assert.equal(votes, 1, "The fourth Ready starts one vote even when the game clock ticks twice");
 });
 
+// A best-of-3 phone match after round 1, where the vote opens only when room.canOpenVote is true.
+function hostedRoundOver(canOpenVote) {
+  const room = makeAutoObservable({
+    code: "W1NR",
+    canStart: true,
+    canOpenVote,
+    votes: 0,
+    steering: [null, null, null, null],
+    openRoundVote() { this.votes += 1; return true; },
+  });
+  const game = makeDemoModel();
+  game.setMatchLength(3);
+  game.startRound(DOUBLE_SNAKE, null, room);
+  finishWithTeamBLead(game);
+  return { game, room, shownAt: game.resultsUntil - 10_000 };
+}
+
+test("a phone match shows the round winner for five seconds, then the race, and waits for every Ready", function () {
+  const { game, room, shownAt } = hostedRoundOver(false);
+  assert.equal(game.showsRoundWinner, true);
+  game.tick(shownAt + 4_900);
+  assert.equal(game.showsRoundWinner, true, "The winner and the reason stay up for five seconds");
+  assert.ok(game.roundResult.endCause, "The reason for the win is still there to show");
+  game.tick(shownAt + 5_000);
+  assert.equal(game.showsRoundWinner, false, "Then the race to the trophy");
+  game.tick(shownAt + 30_000);
+  assert.equal(game.showsRoundWinner, false);
+  assert.equal(room.votes, 0, "Three of four ready still wait after 30 seconds");
+  assert.equal(game.roundResult.winner, "b");
+});
+
+test("in a phone match the last Ready opens the vote at once, even on the winner screen", function () {
+  const { game, room, shownAt } = hostedRoundOver(false);
+  game.tick(shownAt + 1_000);
+  runInAction(function fourthReadyACB() { room.canOpenVote = true; });
+  game.tick(shownAt + 2_000);
+  assert.equal(room.votes, 1);
+  assert.equal(game.showsRoundWinner, true, "No clock holds the vote back for the race");
+});
+
+test("keyboard play keeps the winner screen for all ten seconds, then starts the next round", function () {
+  const game = makeDemoModel();
+  game.startRound(DOUBLE_SNAKE, null);
+  finishWithTeamBLead(game);
+  const shownAt = game.resultsUntil - 10_000;
+  game.tick(shownAt + 9_000);
+  assert.equal(game.showsRoundWinner, true);
+  assert.equal(game.resultSeconds, 1);
+  assert.equal(game.playing, false);
+  game.tick(shownAt + 10_000);
+  assert.equal(game.playing, true);
+  assert.equal(game.roundNumber, 2);
+});
+
 test("the hosted rematch keeps the result visible until a fresh round resets the score and actions", function () {
   const game = makeDemoModel();
   const finishes = [];
@@ -648,5 +702,5 @@ test("a call that eats an apple on the same tick is the newest event, so the TV 
   runInAction(function placeAppleACB() { game.round = { ...game.round, apple: { x: x + 2, y } }; });
   for (const key of ["KeyD", "KeyH", "Digit1"]) game.changeKey(key, true);
   game.tick();
-  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "orchard-sprint"]);
+  assert.deepEqual(game.events.slice(-2).map(function kindCB(event) { return event.kind; }), ["eat", "dash"]);
 });

@@ -1,14 +1,10 @@
 // View: shows the TV result, or the trivia tie-break while a tied round waits for an answer.
 import { useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
 import { BetweenRoundsView } from "./betweenRoundsView.jsx";
 import { MatchSummaryView } from "./matchSummaryView.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
 import { RoundWinnerView } from "./roundWinnerView.jsx";
-import { SoundToggle } from "./soundToggle.jsx";
-import { TeamChip } from "./teamChip.jsx";
 import { TriviaView } from "./triviaView.jsx";
-import "./resultsView.css";
 
 const teams = ["a", "b"];
 
@@ -89,22 +85,13 @@ function endCauseText(endCause, winner) {
   return reason + ".";
 }
 
-function ScoreStrip({ score, roundNumber }) {
-  return (
-    <div className="results-score">
-      <TeamChip team="a">Team A <span className="results-score-number numbers">{score.a}</span></TeamChip>
-      <span>Round <strong className="numbers">{roundNumber}</strong></span>
-      <TeamChip team="b">Team B <span className="results-score-number numbers">{score.b}</span></TeamChip>
-    </div>
-  );
-}
-
 export function ResultsView(props) {
   const heading = useRef(null);
   const keyboardTrivia = !props.roomCode && props.pendingTie;
   // Retry disappears as soon as the request starts. Restore focus for shared keyboard input.
   const questionReady = props.triviaStatus === "done";
-  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady]);
+  // In a phone match the race replaces the winner screen, so focus moves to its heading and a screen reader reads it next.
+  useEffect(function focusResultsACB() { heading.current?.focus(); }, [props.pendingTie, questionReady, props.showsRoundWinner]);
 
   function steerACB(event, down) {
     const gameKey = props.keyGroups.some(function matchesCB(group) { return group.codes.includes(event.code); });
@@ -127,20 +114,6 @@ export function ResultsView(props) {
     );
   }
 
-  // A round outside a best-of match, as in keyboard play, has its own full screen (#635).
-  if (!props.summary && !props.series) {
-    return (
-      <main aria-labelledby="winner-title">
-        <MusicTrack name="results" muted={!props.soundOn} />
-        <RoundWinnerView result={props.result} snakeLengths={props.snakeLengths} modeId={props.modeId} roundNumber={props.roundNumber}
-          correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
-          seconds={props.seconds} waitingForPlayers={props.waitingForPlayers} roomError={props.roomError}
-          replayDisabled={props.replayDisabled} onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
-          soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
-      </main>
-    );
-  }
-
   if (props.summary) {
     return (
       <main aria-labelledby="results-title">
@@ -153,23 +126,31 @@ export function ResultsView(props) {
     );
   }
 
+  // Who won the round and why (#635). Keyboard play shows it until the next round. A phone match shows it
+  // for five seconds before the race, unless every phone pressed Ready first and the vote already opened (#639).
+  if (!props.series || props.showsRoundWinner) {
+    return (
+      <main aria-labelledby="winner-title">
+        <MusicTrack name="results" muted={!props.soundOn} />
+        <RoundWinnerView result={props.result} snakeLengths={props.snakeLengths} modeId={props.modeId} roundNumber={props.roundNumber}
+          correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
+          seconds={props.seconds} waitingForPlayers={props.waitingForPlayers} readyWait={props.readyWait} roomError={props.roomError}
+          replayDisabled={props.replayDisabled} onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
+          soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
+      </main>
+    );
+  }
+
+  // Then the snake race to the trophy (#633) until every phone is ready, with the trivia answer after a tie-break.
   return (
-    <main className="results" aria-labelledby="results-title">
+    <main aria-labelledby="results-title">
       <MusicTrack name="results" muted={!props.soundOn} />
-      <div className="results-tools">
-        <Link to={props.roomCode ? "/tv" : "/"}>{props.roomCode ? "Back to lobby" : "Back to home"}</Link>
-        <SoundToggle muted={!props.soundOn} onToggle={props.onToggleSound} />
-      </div>
-      <ScoreStrip score={props.result.score} roundNumber={props.roundNumber} />
-      {props.result.winner && questionReady && (
-        <p className="results-cause" role="status">
-          {teamName(props.result.winner)} answered correctly. The answer was {props.triviaQuestion.correctAnswer}.
-        </p>
-      )}
-      <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber} seconds={props.seconds}
-        teams={props.teams} readyPlayerIds={props.readyPlayerIds} hosted={props.hosted}
+      <BetweenRoundsView result={props.result} series={props.series} roundNumber={props.roundNumber}
+        teams={props.teams} readyPlayerIds={props.readyPlayerIds} readyWait={props.readyWait}
         waitingForPlayers={props.waitingForPlayers} roomError={props.roomError} replayDisabled={props.replayDisabled}
-        onReplay={props.onReplay} headingRef={heading} />
+        onReplay={props.onReplay} inRoom={Boolean(props.roomCode)}
+        correctAnswer={props.result.winner && questionReady ? props.triviaQuestion.correctAnswer : null}
+        soundOn={props.soundOn} onToggleSound={props.onToggleSound} headingRef={heading} />
     </main>
   );
 }

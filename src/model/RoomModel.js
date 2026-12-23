@@ -13,7 +13,7 @@ import {
 
 const SIDES = ["a", "b", "center"];
 const STICKS = ["idle", "up", "down", "left", "right"];
-const BUTTONS = ["dash", "shed", "hold"];
+const BUTTONS = ["dash", "hook", "reach"];
 // A phone confirms a held direction every second. After three silent seconds the TV lets go of it.
 const HOLD_SIGNAL_MS = 1000;
 const HOLD_TIMEOUT_MS = 3000;
@@ -257,7 +257,10 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       const waiting = [...this.teams.a, ...this.teams.b]
         .filter(player => !ready.includes(player.id))
         .map(player => player.name);
-      return waiting.length ? { names: new Intl.ListFormat("en").format(waiting) } : null;
+      if (!waiting.length) return null;
+      // The names as a list, and the sentence the TV shows under the ready count (#633).
+      const names = new Intl.ListFormat("en").format(waiting);
+      return { names, text: "Waiting for " + names + " to press Ready." };
     },
 
     get phoneBetweenRounds() {
@@ -340,6 +343,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
         mode: round.choices[this.currentBallots[uid]?.choice],
       }));
       return {
+        roundId: this.liveMatch.activeRoundId,
         choices: BALLOT_SLOTS.filter(slot => round.choices[slot]).map(function modeOptionCB(slot) {
           const id = round.choices[slot];
           const mode = findMode(id);
@@ -839,7 +843,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
       if (this.practiceActive || this.practicePending) return "End steering practice to start a match.";
       // The roster on screen still shows the guest being removed, so a round must wait for the removal.
       if (this.removingUid) return "Removing " + (this.room.players?.[this.removingUid]?.name || "a player") + "…";
-      return this.teamStartBlockedReason ?? (this.readyWait ? "Waiting for " + this.readyWait.names + " to press Ready." : null);
+      return this.teamStartBlockedReason ?? this.readyWait?.text ?? null;
     },
 
     get teamStartBlockedReason() {
