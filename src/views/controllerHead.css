@@ -118,3 +118,78 @@
 @media (prefers-reduced-motion: reduce) {
   .controller-head-pupil { transition: none; }
 }
+
+.controller-head[data-buttons="true"] {
+  --eye-width: min(20cqi, var(--controller-button));
+  --eyes-edge: 8cqi;
+}
+
+.controller-directions {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: max(var(--space-3), var(--controller-safe-left));
+  translate: 0 -50%;
+  display: grid;
+  --direction-size: clamp(var(--controller-button), 18cqi, calc(var(--controller-button) + var(--space-3)));
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-auto-rows: var(--direction-size);
+  grid-template-columns: repeat(3, var(--direction-size));
+  gap: var(--space-1);
+}
+
+.controller-inputs[data-left-handed="true"] .controller-directions {
+  inset-inline: auto max(var(--space-3), var(--controller-safe-right));
+}
+
+.controller-direction[value="up"] { grid-area: up; }
+.controller-direction[value="left"] { grid-area: left; }
+.controller-direction[value="right"] { grid-area: right; }
+.controller-direction[value="down"] { grid-area: down; }
+
+.controller-direction {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-hero);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.controller-direction:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.controller-direction:disabled {
+  background: var(--color-sunken);
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.controller-direction[data-held="true"]:enabled {
+  background: var(--color-ink);
+  color: var(--color-surface);
+  transition: none;
+}
+
+@media (max-height: 22rem) {
+  .controller-head[data-buttons="true"] {
+    inset-block: max(var(--space-1), var(--controller-safe-top)) max(var(--space-1), var(--controller-safe-bottom));
+  }
+}
+
+@media (width < 640px) {
+  .controller-head[data-buttons="true"] .controller-head-eyes { display: none; }
+
+  .controller-inputs .controller-head .controller-directions {
+    inset-inline: 50% auto;
+    translate: -50% -50%;
+  }
+}

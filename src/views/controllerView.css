@@ -279,13 +279,13 @@
 }
 .controller-setup p { max-inline-size: var(--phone-max-width); }
 
-/* Drag steering has room for the eyes while action zones stay separate. */
+/* Leave room for the eyes while keeping the ability zones separate. */
 @media (orientation: landscape) {
-  .controller-inputs[data-steering="drag"] {
+  .controller-inputs {
     grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
   }
 
-  .controller-inputs[data-steering="drag"][data-left-handed="true"] {
+  .controller-inputs[data-left-handed="true"] {
     grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
   }
 }
@@ -295,76 +295,11 @@
   padding-inline: max(var(--space-1), var(--controller-safe-left)) 0;
 }
 
-.controller-directions {
-  display: grid;
-  grid-template-areas:
-    "status status status"
-    ". up ."
-    "left . right"
-    ". down .";
-  grid-template-columns: repeat(3, minmax(var(--controller-button), 1fr));
-  align-content: center;
-  gap: var(--space-2);
-  padding-block: max(var(--space-2), var(--controller-safe-top)) max(var(--space-2), var(--controller-safe-bottom));
-  padding-inline: max(var(--space-3), var(--controller-safe-left)) var(--space-2);
+.controller-room-steering-status {
+  overflow-wrap: anywhere;
 }
 
-.controller-inputs[data-left-handed="true"] .controller-directions {
-  padding-inline: var(--space-2) max(var(--space-3), var(--controller-safe-right));
-}
-
-.controller-directions .controller-room-status {
-  position: static;
-  grid-area: status;
-}
-
-.controller-direction[value="up"] { grid-area: up; }
-.controller-direction[value="left"] { grid-area: left; }
-.controller-direction[value="right"] { grid-area: right; }
-.controller-direction[value="down"] { grid-area: down; }
-
-.controller-direction {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  min-block-size: var(--controller-button);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: var(--weight-bold);
-  cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease-out);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.controller-direction .icon { font-size: var(--text-hero); }
-
-.controller-direction:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
-.controller-direction:disabled {
-  background: var(--color-sunken);
-  color: var(--color-muted);
-  cursor: default;
-}
-
-.controller-direction[data-held="true"]:enabled {
-  background: var(--color-ink);
-  color: var(--color-surface);
-  transform: scale(var(--press-scale));
-  transition: none;
-}
-
-@media (max-height: 22rem) {
-  .controller-directions {
-    row-gap: var(--space-1);
-    padding-block: max(var(--space-1), var(--controller-safe-top)) max(var(--space-1), var(--controller-safe-bottom));
-  }
-}
+.controller-room-steering-status[role="alert"] { color: var(--color-error); }
 
 .controller-actions {
   display: grid;
@@ -516,7 +451,6 @@
   .controller-action-feedback[data-feedback] { animation: none; }
 
   .controller .button:active:not(:disabled),
-  .controller-direction[data-held="true"]:enabled,
   .controller-action[data-held="true"]:enabled .controller-action-face { transform: none; }
 }
 
