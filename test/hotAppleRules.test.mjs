@@ -143,7 +143,7 @@ test("a carrier crash drops the apple, keeps both totals and lets the other team
   assert.equal(dropped.carrier, null);
   assert.deepEqual(dropped.holds, { a: 15, b: 3 });
   assert.deepEqual(dropped.apple, { x: COLUMNS - 1, y: 0 });
-  assert.deepEqual(dropped.stepEvents, [{ kind: "crash", team: "a", x: 0, y: 5 }]);
+  assert.deepEqual(dropped.stepEvents, [{ kind: "crash", team: "a", x: 0, y: 5, cause: "wall", heading: "left", body: round.a.body }]);
   assert.deepEqual(dropped.score, round.score);
   const receiver = { ...dropped, b: snake(dropped.apple.x - 1, dropped.apple.y) };
   const recovered = stepHotAppleRound(receiver, [null, null, "right", "right"], () => 0);

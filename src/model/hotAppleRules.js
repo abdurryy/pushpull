@@ -7,6 +7,7 @@ import { driftApple } from "./demoWeather.js";
 import { pickCell, sameCell, thaw } from "./luckyBoxRules.js";
 import { safeSpawn } from "./orchardSprintRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
+import { crashEvent } from "./crashEvents.js";
 
 export const HOT_APPLE_SECONDS = 90;
 // A carrier that stands still this many ticks in a row (2.4 seconds) drops the apple.
@@ -46,7 +47,9 @@ export function hotAppleMovement(round, inputs) {
   const a = moveSnake(round.a, combineSticks(inputs[0], inputs[1], round.a.heading), null);
   const b = moveSnake(round.b, combineSticks(inputs[2], inputs[3], round.b.heading), null);
   const headOn = headsCollide(round, a, b);
-  return { a, b, crashed: { a: headOn || Boolean(crashCause(a, b)), b: headOn || Boolean(crashCause(b, a)) } };
+  // What each snake hit: "wall", "self", "rival", "headOn", or null when its move is safe.
+  const causes = { a: headOn ? "headOn" : crashCause(a, b), b: headOn ? "headOn" : crashCause(b, a) };
+  return { a, b, causes, crashed: { a: Boolean(causes.a), b: Boolean(causes.b) } };
 }
 
 function placeDroppedApple(round, origin, random) {
@@ -62,13 +65,12 @@ function applyMovement(round, movement, dropOrigin, walls) {
     a: crashed.a ? round.a : movement.a.snake,
     b: crashed.b ? round.b : movement.b.snake,
     stepEvents: [],
-  }, round, walls);
+  }, round, walls, movement);
   for (const team of TEAMS) {
     if (!crashed[team] || walls.includes(team)) continue;
-    const head = round[team].body[0];
     const blocked = [...next[otherTeam(team)].body, round.apple, dropOrigin].filter(Boolean);
     next[team] = { heading: team === "a" ? "right" : "left", body: safeSpawn(team, blocked) };
-    next.stepEvents.push({ kind: "crash", team, ...head });
+    next.stepEvents.push(crashEvent(team, round[team], movement.causes[team], movement[team].snake.heading));
   }
   return next;
 }
@@ -98,8 +100,7 @@ export function stepHotAppleRound(round, inputs, random = Math.random, actions =
   else if (carrier && round.target && !target) dropReason = round.target.reached ? "exit" : "miss";
   // On a crash use the last valid head. On an exit use the cell it actually reached.
   const dropOrigin = dropReason ? (crashed ? round[carrier] : movement[carrier].snake).body[0] : null;
-  const walls = wallRespawn ? TEAMS.filter(team =>
-    movement.crashed[team] && crashCause(movement[team], movement[otherTeam(team)]) === "wall") : [];
+  const walls = wallRespawn ? TEAMS.filter(team => movement.causes[team] === "wall") : [];
   const next = applyMovement(round, movement, dropOrigin, walls);
   if (walls.length) {
     next.holds = { ...round.holds };

@@ -4,6 +4,7 @@ import {
 } from "./doubleSnakeRules.js";
 import { sameCell, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
+import { crashEvent } from "./crashEvents.js";
 
 const TEAMS = ["a", "b"];
 export const CHECKPOINT_COUNT = 5;
@@ -71,18 +72,19 @@ function moveBoth(round, headings, wallRespawn) {
   const b = moveSnake(round.b, headings.b, null);
   const headOn = headsCollide(round, a, b);
   const causes = { a: crashCause(a, b), b: crashCause(b, a) };
+  const moves = { a, b };
   const crashed = TEAMS.filter(function crashedCB(team) { return headOn || causes[team]; });
   if (crashed.length && (!wallRespawn || headOn || crashed.some(team => causes[team] !== "wall"))) {
     const outcome = crashed.length === 2 ? "tie" : crashed[0] === "a" ? "b" : "a";
     const endCause = headOn ? { kind: "headOn" } : { kind: "crash", teams: causes };
     const stepEvents = crashed.map(function crashEventCB(team) {
-      return { kind: "crash", team, ...round[team].body[0] };
+      return crashEvent(team, round[team], headOn ? "headOn" : causes[team], moves[team].snake.heading);
     });
     return finishCheckpointRound({ ...round, stepEvents }, outcome, endCause);
   }
 
   const next = queueWallRespawns(
-    { ...round, a: a.snake, b: b.snake, progress: { ...round.progress }, stepEvents: [] }, round, crashed,
+    { ...round, a: a.snake, b: b.snake, progress: { ...round.progress }, stepEvents: [] }, round, crashed, moves,
   );
   for (const team of crashed) next.progress[team] = 0;
   if (a.moved && !causes.a) collectCheckpoint(next, "a", a.snake.body[0]);
