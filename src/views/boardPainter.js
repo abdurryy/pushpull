@@ -3,11 +3,15 @@
 // Colours and timings are read from the design tokens, so the canvas follows design.md just like the CSS does.
 
 import {
-  DIRECTIONS, acrossSeam, bodyPoint, circle, clamp, easeInOut, easeOut, lerp, paintBadge, paintIcon, paintPickupArt,
-  paintWasHere, pointAlong, popIn, tailOf, toPixels, wrap,
+  DESIGN_MS, DIRECTIONS, acrossSeam, bodyPoint, circle, clamp, easeInOut, easeOut, inLocalSpace, lerp, outline, paintBadge,
+  paintIcon, paintPickupArt, paintWasHere, pointAlong, popIn, tailOf, toPixels, wrap,
 } from "./boardShapes.js";
 import { boxResults, deliveredApple, paintBonusTags, paintBoxResults, paintFrozen, resultAreas } from "./boxResults.js";
 import { APPLE_ART, CRATE_ART, FLAME_ART, REFILL_CRATE_ART, pickupColors } from "./pickupArt.js";
+import {
+  GLOVE_GRABS_MS, currentGrab, isAppleInRing, isAppleWaiting, paintCoinFlips, paintCountToFive, paintOnFire, scoringEffects,
+  shownCheckpoints,
+} from "./scoringEffects.js";
 import { faceArt, placeSteeringMarks, steeringFootprints, steeringMark } from "./steeringMarks.js";
 
 const ANGLES = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -259,7 +263,6 @@ function paintAction(frame, effect, snakes) {
 // timeline the designs were drawn for, so the drawings keep their timing when --duration-effect changes.
 // With reduced motion each effect is one still picture ("still"), held for one tick.
 
-const DESIGN_MS = 420;        // the effect length the designs were timed for (--duration-effect)
 const MISS_STILL = 0.42;      // the moment of a miss the reduced-motion picture shows
 const READY_POP_MS = 240;     // the "ready again" pop after a cooldown, on the designs' timeline
 const ABILITY_KINDS = ["dash", "hook", "reach", "action-miss", "action-clash"];
@@ -274,19 +277,6 @@ function offsetPoint(frame, point, step, forward, across = 0) {
     x: point.x + frame.cell * (step.x * forward - step.y * across),
     y: point.y + frame.cell * (step.y * forward + step.x * across),
   };
-}
-
-// Draws with the canvas turned to face "step" and scaled to cells, so the shapes keep the designs' numbers.
-function inLocalSpace(frame, point, step, paintCB) {
-  const { context, cell } = frame;
-  context.save();
-  context.translate(point.x, point.y);
-  context.rotate(Math.atan2(step.y, step.x));
-  context.scale(cell, cell);
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  paintCB(context);
-  context.restore();
 }
 
 function outlined(context, fill, ink, width) {
@@ -635,7 +625,7 @@ function paintGlove(mark) {
   const { t, still, frame } = mark;
   const reach = still ? 1 : t < 265 ? easeOut((t - 10) / 250) : t < 305 ? 1 : 1 - easeInOut((t - 305) / 112);
   if (reach <= 0.03) return;
-  const taken = still || t >= 285;
+  const taken = still || t >= GLOVE_GRABS_MS;
   paintArm(mark, reach, 0.62, function drawHandCB(hand, angle) {
     if (taken) {
       paintCoin(frame, { x: hand.x + Math.cos(angle) * frame.cell * 0.06, y: hand.y + Math.sin(angle) * frame.cell * 0.06 }, mark.effect.team, mark.effect.label, 0.85);
@@ -977,7 +967,7 @@ function paintUpcomingCheckpoint(frame, marker, centre) {
 function paintCheckpoint(frame, marker) {
   const centre = toPixels(frame, marker);
   frame.context.save();
-  if (marker.active) paintCoin(frame, centre, marker.team, marker.label);
+  if (marker.active) paintCoin(frame, centre, marker.team, marker.label, marker.size);
   else paintUpcomingCheckpoint(frame, marker, centre);
   frame.context.restore();
 }
@@ -1018,7 +1008,7 @@ function appleHoldCentre(frame, head) {
   };
 }
 
-function paintAppleHold(frame, hold, snakes) {
+function paintAppleHold(frame, hold, snakes, grab) {
   if (!hold?.team) return;
   const snake = snakes.find(function carrierCB(candidate) { return candidate.team === hold.team; });
   if (!snake) return;
@@ -1026,6 +1016,8 @@ function paintAppleHold(frame, hold, snakes) {
   const { context, cell, palette } = frame;
   const radius = cell * 0.34;
   const centre = appleHoldCentre(frame, snake.points[0]);
+  paintOnFire(frame, grab, snake.points[0], centre);
+  if (!isAppleInRing(grab)) return;
   context.save();
   circle(context, centre.x, centre.y, radius, palette.surface);
   context.lineWidth = cell * 0.09;
@@ -1553,15 +1545,6 @@ function wallPoint(frame, cell, step) {
   return { x: centre.x + step.x * frame.cell / 2, y: centre.y + step.y * frame.cell / 2, angle: Math.atan2(step.y, step.x) };
 }
 
-// Ink outline first and the fill on top, so the outline shows only outside the shape.
-function outline(context, fill, ink, width) {
-  context.strokeStyle = ink;
-  context.lineWidth = width * 2;
-  context.stroke();
-  context.fillStyle = fill;
-  context.fill();
-}
-
 // 1. The wall: the wall shows for a moment, cracks where the head hit and drops a few chips into the board.
 function paintWallCrack(frame, board, crash) {
   const { context, cell, palette } = frame;
@@ -1827,6 +1810,8 @@ export function paintBoard(context, memory, palette, now, calm) {
   const effects = runningEffects(memory, now, palette, calm);
   const crashes = crashEffects(frame, memory, board);
   const results = boxResults(frame, memory, board);
+  const scores = scoringEffects(frame, memory, board);
+  const grab = currentGrab(scores, board.appleHold);
   const snakes = board.snakes.map(function prepareCB(snake) {
     return prepareSnake(frame, memory, snake, progress, effects);
   });
@@ -1853,7 +1838,8 @@ export function paintBoard(context, memory, palette, now, calm) {
   effects.forEach(function paintActionCB(effect) { paintAction(frame, effect, snakes); });
   paintAbilities(frame, memory, "floor", effects, snakes, board);
   paintCrashFloor(frame, board, crashes);
-  paintCheckpoints(frame, board.checkpoints);
+  paintCoinFlips(frame, scores);
+  paintCheckpoints(frame, shownCheckpoints(frame, board, scores));
   // A hooked apple is drawn on its way in, so no board apple shows at either end of the lane until it lands.
   paintAbilities(frame, memory, "apple", effects, snakes, board);
   board.apples.forEach(function paintAppleCB(apple) {
@@ -1867,6 +1853,7 @@ export function paintBoard(context, memory, palette, now, calm) {
     const bornAt = memory.appleBirths.get(apple.x + ":" + apple.y) ?? now;
     paintApple(frame, apple, apple.kind === "hot", bornAt, bob);
   });
+  if (isAppleWaiting(grab)) paintApple(frame, grab, true);
   if (board.box) paintPickup(frame, board.box, memory.boxBornAt, board.box.kind === "refill" ? REFILL_CRATE_ART : CRATE_ART);
   // Under the snakes, so a result never hides a head.
   paintBonusTags(frame, shown, board.apples);
@@ -1876,12 +1863,13 @@ export function paintBoard(context, memory, palette, now, calm) {
     const respawn = crashes.find(crash => crash.team === snake.team && !crash.endsRound);
     paintRespawnedSnake(frame, snake, respawn);
   });
-  paintAppleHold(frame, board.appleHold, shown);
+  paintAppleHold(frame, board.appleHold, shown, grab);
   paintSteering(frame, board, shown, effects, results);
   paintCooldowns(frame, memory, board, shown);
   paintFrozen(frame, memory, board, shown);
   paintAbilities(frame, memory, "top", effects, shown, board);
   effects.forEach(function paintEffectCB(effect) { paintBurst(frame, effect); });
   paintCrashTop(frame, board, crashes);
+  paintCountToFive(frame, board, scores, shown);
   context.restore();
 }

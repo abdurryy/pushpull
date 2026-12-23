@@ -142,7 +142,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── hotAppleTargets.js    # game rules: picks where a Hot Apple has to be carried
 │   │   ├── boardGrid.js          # board size, directions and the two mirrored starting snakes
 │   │   ├── safeSpawn.js, wallRespawn.js  # game rules: put a crashed snake back on a free part of the board
-│   │   ├── crashEvents.js, teamworkEvents.js  # events the board draws and the TV plays: crashes and teamwork
+│   │   ├── crashEvents.js, scoreEvents.js, teamworkEvents.js  # events the board draws and the TV plays: crashes, scoring and teamwork
 │   │   ├── actionEvents.js       # sample ability events for the component preview
 │   │   ├── missedAction.js       # describes an ability that missed, for the board and the phone
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
@@ -242,7 +242,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── galleryView.jsx/.css  # /components: every shared component in every state
 │   │   ├── gallerySnakes.jsx, galleryPoints.jsx  # /components: every snake part, and sample points
 │   │   ├── galleryController.jsx  # /components: the phone controller's head, cards, message and vote
-│   │   ├── galleryCrashSamples.jsx  # /components: one small board for each kind of crash
+│   │   ├── galleryCrashSamples.jsx, galleryScoreSamples.jsx  # /components: small boards for each kind of crash and scoring effect
 │   │   ├── accountSignIn.jsx     # shared Google sign-in button and its feedback
 │   │   ├── accountAvatar.jsx     # a player's initials on their team colour, for the votes
 │   │   ├── closeRoomButton.jsx/.css  # host-only Close room with a confirmation dialog
@@ -252,7 +252,8 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
 │   │   ├── boxResults.js         # draws what came out of a crate, who it touched and what changed
-│   │   ├── boardShapes.js        # small shapes and curves shared by the two files above
+│   │   ├── scoringEffects.js     # draws the coin, the burning ring and the count to five when a team scores
+│   │   ├── boardShapes.js        # small shapes and curves shared by the three files above
 │   │   ├── pickupArt.js          # drawn shapes for pickups and results, shared by the canvas, notices, menus and stills
 │   │   ├── steeringMarks.js, playerInitials.js  # each player's initials and steering arrow beside the snake
 │   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
@@ -296,7 +297,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   ├── teamAbilities, abilityModes, checkpointAbilities, doubleSnakeActions.test.mjs  # Dash, Hook and Reach in the modes
 │   ├── hotAppleTargets.test.mjs  # where a Hot Apple has to be carried
 │   ├── roundActions.test.mjs    # charges, cooldowns and teammates confirming an ability together
-│   ├── actionEvents, crashEvents, teamworkEvents.test.mjs  # the events the board draws and the TV plays
+│   ├── actionEvents, crashEvents, scoreEvents, teamworkEvents.test.mjs  # the events the board draws and the TV plays
 │   ├── safeSpawn, wallRespawn.test.mjs  # a crashed snake comes back on a free part of the board
 │   ├── luckyBox.test.mjs         # Lucky Box rolls on normal and wet ticks
 │   ├── ballot, roomVoting, playlist, modeCatalogue.test.mjs  # mode choices, votes and the list of modes

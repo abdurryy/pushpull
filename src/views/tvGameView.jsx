@@ -1,5 +1,5 @@
 // View: the room game on the TV. The board fills the screen, and the scoreboard, the event pill and Pause float on it (#616).
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { GameBoard } from "./gameBoard.jsx";
 import { Countdown } from "./countdown.jsx";
@@ -19,6 +19,8 @@ import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outco
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
+// The longest coin or flames, after an ability (400 ms) and with a little room, are over by now.
+const SCORE_EFFECT_MS = 1000;
 // The columns and row each floating control covers, with room for its widest text.
 const SCOREBOARD_AREA = { left: 2, right: 13, row: 0 };
 const CONTROLS_AREA = { left: 14, right: 15, row: 0 };
@@ -86,8 +88,24 @@ function scoreboardSlots(props) {
   return { a: ready, b: ready };
 }
 
+// The events without the coins and flames that have finished, so the scoreboard can go back to its place.
+// Which ones are over is UI-only state, like in EventPill. The fifth pickup stays, because the round ends with it.
+function useCurrentEvents(events) {
+  function isShortCB({ kind }) { return kind === "checkpoint" || kind === "grab"; }
+  const newestId = events.findLast(isShortCB)?.id ?? 0;
+  const [clearedId, setClearedId] = useState(newestId);
+
+  useEffect(function clearLaterACB() {
+    const timer = setTimeout(function clearACB() { setClearedId(newestId); }, SCORE_EFFECT_MS);
+    return function stopACB() { clearTimeout(timer); };
+  }, [newestId]);
+
+  return events.filter(function isCurrentCB(event) { return !isShortCB(event) || event.id > clearedId; });
+}
+
 export function TvGameView(props) {
   const { onExit, playing, round } = props;
+  const currentEvents = useCurrentEvents(props.events);
 
   // Leaving the board ends the room round on this screen, like the keyboard board does.
   useEffect(function leaveOnUnmountACB() {
@@ -128,8 +146,8 @@ export function TvGameView(props) {
   }
 
   const message = renderMessage();
-  // During the crash pause the board is still up, so the scoreboard keeps clear of the crash.
-  const cells = playing || props.crashPaused ? visibleCells(props) : [];
+  // During the end pause the board is still up, so the scoreboard keeps clear of what ended the round.
+  const cells = playing || props.endPaused ? visibleCells({ ...props, events: currentEvents }) : [];
   function placeOf(area) { return " tv-game-at-" + overlayPlace(cells, area, props.rows); }
 
   function renderNews() {
@@ -178,8 +196,8 @@ export function TvGameView(props) {
             </StatusMessage>
           </div>
         )}
-        {/* The words wait for the crash pause, so they never hide the crash (#664). */}
-        {round?.outcome && !props.crashPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+        {/* The words wait for the pause, so they never hide the crash (#664) or the fifth pickup (#669). */}
+        {round?.outcome && !props.endPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
         {props.matchPaused && !props.reconnecting ? (
           <div className="tv-game-overlay tv-game-pause">
             <StatusMessage kind="waiting">
