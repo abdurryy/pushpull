@@ -171,10 +171,11 @@ function ControllerRematch({ rematch, team, voterId, hostStatus, reconnecting, p
       <h1 id="controller-rematch-title">Play again?</h1>
       <StatusMessage kind="waiting">{status}</StatusMessage>
       {rematch.error && <StatusMessage kind="error">{rematch.error}</StatusMessage>}
+      {/* Above the choices, or the points for the last round would be off the screen. */}
+      {pointsCard}
       <VoteOptions choices={rematch.options} waiting={rematch.waiting} waitingTitle="Still deciding"
         savedMode={rematch.savedChoice} canVote={rematch.canChoose && !reconnecting} onVote={onChoose}
         voterId={voterId} team={team} />
-      {pointsCard}
     </section>
   );
 }

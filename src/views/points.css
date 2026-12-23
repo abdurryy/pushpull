@@ -169,6 +169,64 @@
   background: var(--color-ink);
 }
 
+.score-help-link {
+  margin-block-start: var(--space-4);
+  font-weight: var(--weight-regular);
+}
+
+.score-dialog .score-help-title { padding-inline-end: calc(var(--hit-min) + var(--space-3)); }
+
+/* Without a score the text comes right after the title, and has to start below the cross. */
+.score-help-title[data-alone="true"] {
+  min-height: calc(var(--hit-min) + var(--space-2));
+  align-content: center;
+}
+
+.score-help-total {
+  font-size: calc(var(--text-hero) * 3);
+  line-height: 1.1;
+}
+
+.score-dialog .score-help-heading {
+  margin: var(--space-6) 0 var(--space-3);
+  font: var(--weight-display) var(--text-large) / 1.35 var(--font-display);
+}
+
+/* The dark row reaches a little outside the text, so its words stay in line with the others. */
+.title-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) calc(-1 * var(--space-2)) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.title-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius);
+}
+
+.title-list li[data-own="true"] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.title-list p { display: grid; }
+
+.title-face {
+  --snake-disc: var(--color-sunken);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--hit-min);
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+}
+
+.title-face[data-empty="true"] { border: 2px dashed var(--color-board-dot); }
+
 /* On the phone after a round: the chart, the points and the way into the modal on one line. */
 .points-card {
   --chart-track: var(--color-sunken);

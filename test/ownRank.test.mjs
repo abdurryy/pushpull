@@ -65,3 +65,27 @@ test("without an answer from Firebase there is no rank", function () {
   model.setLeaderboard("error");
   assert.equal(model.ownRank, null);
 });
+
+// Everyone is equal except in the one number where this player stands out.
+const SAME = { fixed: 0, landed: 0, crashes: 0, scored: 0, followed: 0, late: 0, teammates: 1 };
+
+function titleModel(rows, roundCount, round) {
+  const model = rankedModel([], roundCount, round);
+  model.setLeaderboard("loaded", rows.map(function rowCB([id, numbers], index) {
+    return { id, displayName: id, score: 700 - index, titleNumbers: { ...SAME, ...numbers } };
+  }));
+  return model;
+}
+
+test("a player in the top three sees their own title", function () {
+  const model = titleModel([["noor", { fixed: 1 }], ["ada", { late: 2 }]], 10);
+  assert.deepEqual(model.ownTitle, { id: "late", held: true });
+});
+
+test("everyone else with a score sees the title they are closest to", function () {
+  const captain = { ...ROUND, counts: { ...COUNTS, turns: 4, followed: 4 } };
+  const rows = [["noor", { fixed: 1 }], ["max", { landed: 2 }], ["bo", { followed: 0.2 }], ["kim", { scored: 3 }]];
+  assert.deepEqual(titleModel(rows, 10, captain).ownTitle, { id: "followed", held: false });
+  assert.equal(titleModel(rows, 9, captain).ownTitle, null, "not before they have a score");
+  assert.equal(titleModel([], 10, captain).ownTitle, null, "not with nobody to compare with");
+});

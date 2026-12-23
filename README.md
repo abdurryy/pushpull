@@ -114,6 +114,9 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── doubleSnakeRules.js   # game rules: each tick returns a new board from both teams' inputs
 │   │   ├── doubleSnakeActions.js # conditions and charges for Dash, Shed and Hold up
 │   │   ├── roundActions.js       # validates team requests and tracks charges and cooldowns
+│   │   ├── teammateStats.js      # counts what each player does in a round: pulls, fixes, scores and more
+│   │   ├── playerScore.js        # points for a round and the average that is your score
+│   │   ├── playerTitles.js       # who in the top three gets which title
 │   │   ├── roundModes.js         # registers Double Snake through the shared mode interface
 │   │   ├── luckyBoxRules.js      # game rules: places Lucky Boxes and applies their outcomes
 │   │   ├── demoWeather.js        # game rules: filters round weather and drifts apples
@@ -135,6 +138,7 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
 │   │   ├── testSuitePresenter.jsx  # /test-suite: start and follow a four-player room test
 │   │   ├── notificationPresenter.jsx  # the notification pill on top of every screen except a round
+│   │   ├── scoreProps.js         # what the profile and the phone after a round pass on about the score
 │   │   └── galleryPresenter.jsx  # dev page with every shared component
 │   ├── views/                    # UI only: render props, fire onXxx events, all JSX and CSS
 │   │   ├── homeView.jsx/.css     # pick this device's role
@@ -148,6 +152,12 @@ Run `node --test test/doubleSnakeRules.test.mjs` from the project root. The test
 │   │   ├── snakeArt.jsx          # the drawn hats, eyes, mouths, skins and extras
 │   │   ├── faceButton.jsx/.css   # a player's face and name as the way into the profile
 │   │   ├── rankCopy.js           # words about the player's place on the leaderboard
+│   │   ├── pointsCopy.js, titleCopy.js  # words about points, and the seven titles
+│   │   ├── pointsList.jsx, points.css   # the four parts of the points as bars, and as a small chart
+│   │   ├── roundPoints.jsx       # modal: the points for a round and why
+│   │   ├── roundPointsCard.jsx   # the points on the phone right after a round
+│   │   ├── scoreHelp.jsx         # modal: how the score and the titles work
+│   │   ├── scoreDialog.jsx       # the modal that both use
 │   │   ├── lobbyView.jsx/.css    # TV lobby: room code, QR code, teams, weather search
 │   │   ├── matchSettingsView.jsx/.css  # TV lobby: Best of 1, 3, 5 or 7 and the wins it takes
 │   │   ├── roomView.jsx/.css     # host room: shares the room code and shows the live team rosters
@@ -264,7 +274,8 @@ _Required in the mid-project review._
 - Shared Double Snake team actions in the keyboard demo and hosted game: Dash, Shed and Hold up
 - Wraparound on the keyboard and hosted boards: cross all four edges, with Edge hook and Slipstream in the game rules. [Mode guide](docs/round-modes.md#wraparound)
 - Firebase project and Google sign-in: one screen with one button for signed-out players, on `/play/join` and `/profile`. Signing in opens the join form (with the scanned room code filled in) or the profile on the same address, and signed-in players skip the screen.
-- Global leaderboard on the profile: the ten highest win totals as one long snake with everyone's own face, and your place with the distance to the player above. The join screen shows your place too.
+- Global leaderboard on the profile: the ten highest scores as one long snake with everyone's own face, titles for the top three, and your place with the distance to the player above. The score is the average points per round over the last 50 rounds, from 10 rounds on, so playing more doesn't raise it. The join screen shows your place too.
+- Points for every round: 0 to 1000 for reading your teammate, winning, scoring and abilities. The phone shows them right after the round, the profile keeps them, and both open a modal with the reasons. **How the score works** has your own average for each part.
 - Per-account profile persistence for display name, own snake, steering style, handedness and vibration in Firebase
 - Match history on the profile: every finished room round is saved to each player's account, with wins, apples and cancels counted from it, the latest result first on the page and the four games before it listed
 - Phone room join by typing or pasting a code or opening an invite link, with live team selection and open seats. The room uses the profile display name saved when the player joins.

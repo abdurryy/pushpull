@@ -8,6 +8,7 @@ import { PointsChart } from "./pointsList.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { rankDetail, rankTitle } from "./rankCopy.js";
 import { RoundPoints } from "./roundPoints.jsx";
+import { ScoreHelp } from "./scoreHelp.jsx";
 import { SlowSaveStatus } from "./slowSaveStatus.jsx";
 import { PaleSnake, SnakeFollower, SnakeLeaderboard } from "./snakeLeaderboard.jsx";
 import { SnakePortrait } from "./snakePortrait.jsx";
@@ -19,6 +20,7 @@ const DIZZY_SNAKE = { eyes: { id: "dizzy", color: "ink" }, mouth: { id: "grumpy"
 
 export function ProfileView(props) {
   const { players } = props.score;
+  const [helpOpen, setHelpOpen] = useState(false);
   // The round whose points are open in the modal.
   const [openRoundId, setOpenRoundId] = useState(null);
   const openGame = props.games.recent.find(function isOpenCB({ id }) { return id === openRoundId; });
@@ -70,6 +72,7 @@ export function ProfileView(props) {
       <>
         <div className="profile-intro">
           <p>Average points per round, out&nbsp;of&nbsp;1000.</p>
+          <button className="button button-text" type="button" onClick={openHelpACB}>How the score works</button>
         </div>
         <SnakeLeaderboard rows={players} ownId={props.user.uid} />
         {ownRank && !ownRank.place && (
@@ -109,6 +112,8 @@ export function ProfileView(props) {
     );
   }
 
+  function openHelpACB() { setHelpOpen(true); }
+  function closeHelpACB() { setHelpOpen(false); }
   function closeRoundACB() { setOpenRoundId(null); }
 
   // A round from before the points existed has no button.
@@ -233,6 +238,7 @@ export function ProfileView(props) {
         {props.status === "error" && <StatusMessage kind="error">Signing out didn't work. Try again.</StatusMessage>}
       </div>
       {openGame && <RoundPoints game={openGame} score={props.score} onClose={closeRoundACB} />}
+      {helpOpen && <ScoreHelp score={props.score} onClose={closeHelpACB} />}
     </main>
   );
 }

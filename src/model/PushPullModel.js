@@ -2,7 +2,7 @@
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
 import { ROUNDS_FOR_SCORE, averagePoints, roundPoints, scoreRounds } from "./playerScore.js";
-import { pickTitles } from "./playerTitles.js";
+import { bestTitle, pickTitles, titleNumbers } from "./playerTitles.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode, roundModeLabel } from "./roundModes.js";
 import { makeSnakePart, randomSnake, snakeFromText, snakeToText } from "./snakeParts.js";
@@ -114,6 +114,15 @@ export const model = {
   // The titles of the top three as { playerId: titleId }.
   get titles() {
     return pickTitles(this.leaderboard);
+  },
+
+  // The player's own title as { id, held }. Without one it's the title they are closest to, and null before they
+  // have a score to compare with.
+  get ownTitle() {
+    const held = this.titles[this.user?.uid];
+    if (held) return { id: held, held: true };
+    if (!this.ownPoints || !this.leaderboard.length) return null;
+    return { id: bestTitle(titleNumbers(this.matchHistory), this.leaderboard), held: false };
   },
 
   // Where the player stands: { place, score, rival, roundsPlayed, roundsNeeded }. The place is null outside the top

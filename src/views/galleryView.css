@@ -77,6 +77,16 @@
   gap: var(--space-2);
 }
 
+/* The phone's own background, so the white cards show. */
+.gallery-points-cards {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--phone-max-width);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
 .gallery-image-sample {
   width: calc(var(--space-8) * 2);
   aspect-ratio: 1;

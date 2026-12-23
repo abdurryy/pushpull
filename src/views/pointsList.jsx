@@ -16,7 +16,7 @@ function PointsBar({ share }) {
   );
 }
 
-// points: { reading, winning, scoring, abilities }.
+// points: { reading, winning, scoring, abilities }, or null to only say how the parts work.
 // parts: [{ id, most }], in the order they are shown.
 export function PointsList({ points, parts, reasons }) {
   function renderPartCB({ id, most }) {
@@ -24,9 +24,9 @@ export function PointsList({ points, parts, reasons }) {
       <li key={id}>
         <p className="points-line">
           <strong>{PART_NAMES[id]}</strong>
-          <span className="points-amount"><strong>{points[id]}</strong> of {most}</span>
+          <span className="points-amount">{points ? <><strong>{points[id]}</strong> of {most}</> : "Up to " + most}</span>
         </p>
-        <PointsBar share={points[id] / most} />
+        {points && <PointsBar share={points[id] / most} />}
         <p className="points-reason">{reasons[id]}</p>
       </li>
     );

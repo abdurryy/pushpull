@@ -7,10 +7,10 @@ const WINNING = { most: 250, tie: 125 };
 const SCORING = { most: 250, teamNeverScored: 125 };
 const ABILITIES = { most: 200, landed: 60, wasted: -20 };
 
-// The four parts, in the order they are always shown.
+// The four parts, in the order they are always shown. Winning also has the points for a tie.
 export const SCORE_PARTS = [
   { id: "reading", most: READING.most },
-  { id: "winning", most: WINNING.most },
+  { id: "winning", ...WINNING },
   { id: "scoring", most: SCORING.most },
   { id: "abilities", most: ABILITIES.most },
 ];

@@ -77,6 +77,13 @@
   padding-inline-end: calc(var(--space-8) * 2.2);
 }
 
+.profile .profile-intro .button {
+  margin-inline: 0;
+  padding-inline: 0;
+  background: var(--color-board);
+  font-weight: var(--weight-regular);
+}
+
 .profile-leaderboard-error {
   display: flex;
   align-items: center;

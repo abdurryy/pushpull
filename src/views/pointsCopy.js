@@ -41,6 +41,17 @@ export function roundReasons({ result, counts }) {
   };
 }
 
+// How each part works, for "How the score works".
+export function partExplanations(parts) {
+  const winning = parts.find(function isWinningCB({ id }) { return id === "winning"; });
+  return {
+    reading: "You lose points when you start pulling apart, and win them back when you're the one who fixes it.",
+    winning: winning.most + " for a win and " + winning.tie + " for a tie.",
+    scoring: "How often you were steering the right way when your team scored.",
+    abilities: "Points for every ability you tap that lands. A wasted tap costs a little.",
+  };
+}
+
 // Both are points from the model with a total. average is null until the player has a score.
 export function averageText(points, average) {
   if (!average) return null;
