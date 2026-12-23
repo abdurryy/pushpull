@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { finishLengthRound, releaseSnake, stopSnakeAt, waitForWallRespawn } from "./wallRespawnChecks.mjs";
 import { START_ROW } from "../../src/model/boardGrid.js";
-import { pressReady } from "./actionChecks.mjs";
+import { pressReady, waitForDenial } from "./actionChecks.mjs";
 import { WARNING_TICKS } from "../../src/model/closingWallsRules.js";
 
 const neutral = [null, null, null, null];
@@ -44,7 +44,7 @@ export async function playClosingWalls({ host, phones, step, holdStick, waitForR
     await closeWallsIn(WALLS_WAIT);
     // Dash needs both teammates to steer the same way, so a press with idle sticks misses and keeps its charge.
     await blueDash.press("Enter");
-    await blueDash.locator('[data-feedback="denied"]').waitFor();
+    await waitForDenial(third, "Dash");
     assert.equal(await host.evaluate(() => window.roomModel.liveRoundActions.b[0].charges), 1);
 
     try {

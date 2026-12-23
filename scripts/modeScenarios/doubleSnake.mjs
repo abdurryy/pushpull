@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { ROWS, startingSnakes } from "../../src/model/boardGrid.js";
 import { finishLengthRound, waitForWallRespawn } from "./wallRespawnChecks.mjs";
-import { callAction, waitForActionState } from "./actionChecks.mjs";
+import { callAction, modeBallot, waitForActionState, waitForDenial } from "./actionChecks.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
 export async function playDoubleSnake({ host, phones, step, holdStick, waitForRoomSticks, expectScore, startRound, voteForMode, capture }) {
@@ -82,7 +82,7 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     }
     await waitForRoomSticks(host, [null, null, null, null]);
     await dash.press("Enter");
-    await dash.locator('[data-feedback="denied"]').waitFor();
+    await waitForDenial(first, "Dash");
     assert.equal(await eventCount(), 2);
   });
 
@@ -110,7 +110,6 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
     const portrait = phones[2];
     const portraitStick = portrait.getByRole("group", { name: "Joystick: idle" });
     const neutral = [null, null, null, null];
-    const waiting = "Waiting for the next round";
     await waitForRoomSticks(host, neutral);
     const firstId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     const start = startingSnakes().a;
@@ -150,13 +149,13 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await expectScore(host, 0, 0);
       await finishLengthRound(host, "b");
       await host.getByRole("heading", { name: "Team B wins round 1", exact: true }).waitFor();
-      await first.getByRole("heading", { name: waiting }).waitFor();
+      await first.getByRole("heading", { name: "Round 1 is over" }).waitFor();
       await second.mouse.up();
       await expectScore(host, 0, 1);
       await waitForRoomSticks(host, neutral);
 
-      await second.getByRole("button", { name: "Ready", exact: true }).click();
-      await second.getByRole("heading", { name: "Ready", exact: true }).waitFor();
+      await second.getByRole("button", { name: "I'm ready", exact: true }).click();
+      await second.getByRole("button", { name: "You're ready", exact: true }).waitFor();
       const secondUid = await second.evaluate(() => window.roomModel.user.uid);
       await host.waitForFunction(uid => window.roomModel.readyPlayerIds.includes(uid), secondUid);
       assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
@@ -174,10 +173,16 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await second.waitForFunction(() => window.roomModel.inputReady);
 
       assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
-      assert.equal(await portrait.getByRole("button", { name: "Ready", exact: true }).count(), 0);
+      // "I'm ready" works upright, and turning the phone afterwards doesn't undo it.
+      await portrait.getByRole("button", { name: "I'm ready", exact: true }).click();
+      await portrait.getByRole("button", { name: "You're ready", exact: true }).waitFor();
       await portrait.setViewportSize({ width: 844, height: 390 });
-      await Promise.all(phones.map(phone => phone.getByRole("button", { name: "Ready", exact: true }).press("Enter")));
-      await first.getByRole("region", { name: "Vote for a game mode" }).waitFor();
+      const portraitUid = await portrait.evaluate(() => window.roomModel.user.uid);
+      await delay(700);
+      assert.deepEqual(await host.evaluate(() => [...window.roomModel.readyPlayerIds]), [portraitUid]);
+      await Promise.all([first, second, phones[3]].map(phone =>
+        phone.getByRole("button", { name: "I'm ready", exact: true }).press("Enter")));
+      await modeBallot(first).waitFor();
       await portrait.setViewportSize({ width: 390, height: 844 });
       // Keep the first phone's old pointer down while the other three send their votes.
       await voteForMode(phones.slice(1), "Double Snake");
@@ -197,44 +202,39 @@ export async function playDoubleSnake({ host, phones, step, holdStick, waitForRo
       await capture(host, "last-voter-reduced-motion");
       await host.emulateMedia({ reducedMotion: "no-preference" });
 
-      const playerCard = second.getByRole("region", { name: "Double Snake votes" });
-      await playerCard.getByText("You", { exact: true }).waitFor();
-      assert.equal(await playerCard.getAttribute("data-picked-team"), "a");
-      const lastVoter = second.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true });
-      assert.equal(await lastVoter.evaluate(name => name.getBoundingClientRect().bottom <= window.innerHeight), true);
+      const votedCard = phone => phone.getByRole("button", { name: "Double Snake", exact: true, pressed: true });
+      await votedCard(second).getByText("You", { exact: true }).waitFor();
+      assert.equal(await votedCard(second).getAttribute("data-team"), "a");
+      const lastVoter = second.getByText("Waiting for Ada…", { exact: true });
+      assert.equal(await lastVoter.evaluate(line => line.getBoundingClientRect().bottom <= window.innerHeight), true);
       await capture(second, "team-a-vote");
-      const blueCard = phones[2].getByRole("region", { name: "Double Snake votes" });
-      await blueCard.getByText("You", { exact: true }).waitFor();
-      assert.equal(await blueCard.getAttribute("data-picked-team"), "b");
+      await votedCard(portrait).getByText("You", { exact: true }).waitFor();
+      assert.equal(await votedCard(portrait).getAttribute("data-team"), "b");
       await capture(phones[2], "team-b-vote-portrait");
 
       await delay(8_200);
-      for (const screen of [host, ...phones]) {
-        await screen.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true }).waitFor();
-        await screen.getByRole("region", { name: "Double Snake votes" }).getByText("Kim", { exact: true }).waitFor();
+      await host.getByRole("region", { name: "Still voting" }).getByText("Ada", { exact: true }).waitFor();
+      await host.getByRole("region", { name: "Double Snake votes" }).getByText("Kim", { exact: true }).waitFor();
+      for (const phone of phones.slice(0, 3)) {
+        await phone.getByRole("button", { name: "Double Snake", exact: true }).getByText("Kim", { exact: true }).waitFor();
       }
       await capture(host, "tv-three-votes");
       await first.getByRole("button", { name: "Double Snake", exact: true }).press("Enter");
-      for (const screen of [host, ...phones]) {
-        await screen.getByText(/^Double Snake won the vote/).waitFor();
-      }
-      for (const phone of phones) {
-        await phone.getByRole("region", { name: "Double Snake votes" }).getByText("Ada", { exact: true }).waitFor();
-      }
+      await host.getByText(/^Double Snake won the vote/).waitFor();
+      for (const phone of phones) await phone.getByRole("heading", { name: "Double Snake", exact: true }).waitFor();
       // The TV drops the voters and shows only the chosen mode with its actions.
       await host.getByText("4 of 4 votes", { exact: true }).waitFor();
       assert.equal(await host.locator(".vote-option, .vote-waiting").count(), 0);
       const names = await host.locator(".tv-result-actions strong").allTextContents();
       assert.deepEqual(names, labels);
       await capture(host, "tv-vote-reveal");
-      await portrait.getByText("Turn your phone sideways", { exact: true }).waitFor();
-      await portrait.getByText("Double Snake", { exact: true }).waitFor();
-      await portrait.getByRole("heading", { name: waiting }).waitFor();
-      await second.getByRole("heading", { name: "Ready", exact: true }).waitFor();
-      await second.getByText("Double Snake", { exact: true }).waitFor();
+      await portrait.getByText("Turn your phone sideways.", { exact: true }).waitFor();
+      await second.getByText("You're set.", { exact: true }).waitFor();
+      await capture(portrait, "next-mode-portrait");
+      await capture(second, "next-mode-sideways");
       await Promise.all([
-        host.locator(".countdown").getByText("1", { exact: true }).waitFor(),
-        second.getByText("Starts in 1", { exact: true }).waitFor(),
+        ...[host, second].map(screen => screen.locator(".countdown").getByText("1", { exact: true }).waitFor()),
+        portrait.getByText("Starts in 1", { exact: true }).waitFor(),
       ]);
 
       await host.getByText(/^Round 2( of \d+)?$/).waitFor();

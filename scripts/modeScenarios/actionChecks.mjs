@@ -10,7 +10,16 @@ export function waitForActionState(phone, label, state) {
 }
 
 export function waitForDenial(phone, label) {
-  return action(phone, label).locator('[data-feedback="denied"]').waitFor();
+  return action(phone, label).and(phone.locator('[data-refused="true"]')).waitFor();
+}
+
+export function waitForCounted(phone, label) {
+  return action(phone, label).and(phone.locator('[data-look="counted"]')).waitFor();
+}
+
+// The vote on a phone. A playlist with one mode has its own heading.
+export function modeBallot(phone) {
+  return phone.getByRole("region", { name: /^(Pick a mode|Next up)$/ });
 }
 
 export async function callAction({ host, phones, holdStick, waitForRoomSticks }, {
@@ -34,8 +43,8 @@ export async function callAction({ host, phones, holdStick, waitForRoomSticks },
 
 export async function pressReady(phones) {
   await Promise.all(phones.map(async function readyPhoneCB(phone) {
-    const ready = phone.getByRole("button", { name: "Ready", exact: true });
-    const ballot = phone.getByRole("region", { name: "Vote for a game mode" });
+    const ready = phone.getByRole("button", { name: "I'm ready", exact: true });
+    const ballot = modeBallot(phone);
     await ready.or(ballot).first().waitFor();
     if (await ready.isVisible()) await ready.click();
   }));

@@ -42,7 +42,7 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
   const [ada, max, bo, kim] = phones;
   const teamA = host.getByRole("group", { name: "Team A Switcheroo" });
   const teamB = host.getByRole("group", { name: "Team B Switcheroo" });
-  const phoneStatus = phone => phone.locator(".controller-room-status");
+  const phoneStatus = phone => phone.locator(".controller-head-message");
   const neutral = [null, null, null, null];
   const waitForBoardCue = text => host.waitForFunction(label => window.drawnFlipCues.has(label), text);
 
@@ -55,8 +55,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await waitForDenial(ada, "Dash");
     await waitForActionState(ada, "Dash", "ready");
     await Promise.all([teamA, teamB].map(team => team.getByText("Normal steering", { exact: true }).waitFor()));
-    const next = [ada, bo].map(phone => phoneStatus(phone).filter({ hasText: "Your directions reverse next." }));
-    const partnerNext = [max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate’s directions reverse next." }));
+    const next = [ada, bo].map(phone => phoneStatus(phone).filter({ hasText: "You're next." }));
+    const partnerNext = [max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate is next." }));
     await Promise.all([
       teamA.getByText(/Ada flips in 2s/).waitFor(),
       teamB.getByText(/Bo flips in 2s/).waitFor(),
@@ -70,9 +70,9 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await Promise.all([
       teamA.getByText("Ada · reversed", { exact: true }).waitFor(),
       teamB.getByText("Bo · reversed", { exact: true }).waitFor(),
-      phoneStatus(ada).filter({ hasText: "All your directions are reversed." }).waitFor(),
-      phoneStatus(bo).filter({ hasText: "All your directions are reversed." }).waitFor(),
-      ...[max, kim].map(phone => phoneStatus(phone).filter({ hasText: "All your teammate’s directions are reversed." }).waitFor()),
+      phoneStatus(ada).filter({ hasText: "Your steering is reversed." }).waitFor(),
+      phoneStatus(bo).filter({ hasText: "Your steering is reversed." }).waitFor(),
+      ...[max, kim].map(phone => phoneStatus(phone).filter({ hasText: "Your teammate's steering is reversed." }).waitFor()),
       waitForBoardCue("↔↕ Ada reversed"),
       waitForBoardCue("↔↕ Bo reversed"),
     ]);
@@ -145,8 +145,8 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await Promise.all([
       teamA.getByText(/Max flips in [12]s/).waitFor(),
       teamB.getByText(/Kim flips in [12]s/).waitFor(),
-      phoneStatus(max).filter({ hasText: "Your directions reverse next." }).waitFor(),
-      phoneStatus(kim).filter({ hasText: "Your directions reverse next." }).waitFor(),
+      phoneStatus(max).filter({ hasText: "You're next." }).waitFor(),
+      phoneStatus(kim).filter({ hasText: "You're next." }).waitFor(),
       host.waitForFunction(() => [...window.drawnFlipCues].some(text => /^↔↕ Max in [12]s$/.test(text))),
     ]);
     assert.ok(await checkLayout(host), "Both cues and the whole board fit at 1366×635");
@@ -154,15 +154,15 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await Promise.all([
       teamA.getByText("Max · reversed", { exact: true }).waitFor(),
       teamB.getByText("Kim · reversed", { exact: true }).waitFor(),
-      phoneStatus(max).filter({ hasText: "All your directions are reversed." }).waitFor(),
-      phoneStatus(kim).filter({ hasText: "All your directions are reversed." }).waitFor(),
+      phoneStatus(max).filter({ hasText: "Your steering is reversed." }).waitFor(),
+      phoneStatus(kim).filter({ hasText: "Your steering is reversed." }).waitFor(),
     ]);
     assert.equal(await host.getByText(/flips in/).count(), 0);
   });
   await step("Reconnect the reversed phone and keep its flip and its Dash", async function reconnectACB() {
     await kim.reload();
     await kim.waitForFunction(() => window.roomModel.inputReady);
-    await phoneStatus(kim).filter({ hasText: "All your directions are reversed." }).waitFor();
+    await phoneStatus(kim).filter({ hasText: "Your steering is reversed." }).waitFor();
     await waitForActionState(kim, "Dash", "ready");
     await waitForRoomSticks(host, neutral);
     await Promise.all([
