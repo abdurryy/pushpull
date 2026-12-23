@@ -1753,6 +1753,7 @@ async function signInPhones(browser, baseUrl, hosted, startedAt, ask) {
         await phone.goto(new URL("/play/join", baseUrl).href);
         await phone.bringToFront();
         await ask(`In the browser, sign in with the designated ${player.name} test account using Continue with Google, then press Enter. `);
+        await makeSnakeIfAsked(phone);
         await expectRoomResult(phone, phone.getByRole("heading", { name: "Join a room" }));
       } else {
         await signInEmulator(phone, baseUrl, "/play/join", player.name);

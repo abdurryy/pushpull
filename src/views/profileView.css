@@ -17,10 +17,14 @@
   margin: 0;
 }
 
+.profile .snake-follower { margin-block-start: var(--space-4); }
+
 /* Text straight on the board covers the grid behind it, so the lines never run through the letters. */
 .profile h1,
 .profile-header .button-text,
 .profile-intro p,
+.profile > .status-message,
+.profile-side > .status-message,
 .profile-leaderboard-error .status-message {
   width: fit-content;
   background: var(--color-board);

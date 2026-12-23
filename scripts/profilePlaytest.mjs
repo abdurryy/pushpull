@@ -150,6 +150,11 @@ async function checkProfileRecovery(phone) {
   await saveName(phone, "Stale edit");
   await phone.getByRole("alert").getByText("Couldn't load your profile.").waitFor();
   assert.equal(await phone.getByRole("button", { name: "Sign out" }).isEnabled(), true);
+  // The join screen can't know if the player has a snake, so it offers the same retry instead of the code form.
+  await phone.getByRole("link", { name: "Back to home" }).tap();
+  await phone.getByRole("link", { name: "Join on phone" }).tap();
+  await phone.getByRole("alert").getByText("Couldn't load your profile.").waitFor();
+  assert.equal(await phone.getByRole("button", { name: "Join room" }).count(), 0);
   await phone.getByRole("button", { name: "Try again" }).tap();
   // Nothing is left of the old profile, so the account starts over with its Google name.
   await phone.getByRole("heading", { name: "Make your snake" }).waitFor();
