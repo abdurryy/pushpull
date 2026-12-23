@@ -297,7 +297,9 @@ export function abilityBoard(modeId, abilityId, step) {
   const before = setup.start + ACTION_STEP - 1;   // the head's place on the press
   const headIndex = setup.start + step + (abilityId === "dash" && acted ? 1 : 0);
   const ate = acted && setup.apple !== null;
-  const a = trailPose("a", setup.path, headIndex, setup.length + (ate ? 1 : 0));
+  // A Hot Apple pickup makes the team the carrier without growing (hotAppleRules.js). Every other apple grows it.
+  const grows = ate && modeId !== "hot-apple";
+  const a = trailPose("a", setup.path, headIndex, setup.length + (grows ? 1 : 0));
   const b = trailPose("b", setup.other, 3 + step, 4);
   const apples = ate || setup.apple === null ? [...setup.spare] : [at(setup.path, before + setup.apple), ...setup.spare];
   const board = { columns: 16, rows: 8, apples, snakes: [a, b], effects: [] };
@@ -305,10 +307,12 @@ export function abilityBoard(modeId, abilityId, step) {
   // The effect stays for the press and the tick after it, so it can play to the end.
   if (step === ACTION_STEP || step === ACTION_STEP + 1) {
     board.effects.push(abilityEffect(abilityId, setup.path, before));
-    if (ate) board.effects.push({ id: 2, kind: "eat", team: "a", ...a.body[0] });
+    if (grows) board.effects.push({ id: 2, kind: "eat", team: "a", ...a.body[0] });
   }
   addModeExtras(board, modeId, abilityId, step, a.body[0]);
-  return { ...board, inputs: { a: ["right", "right"], b: [b.heading, b.heading] } };
+  // In Switcheroo, P1's controls are flipped and the abilities read the flipped steering, so P1 pushes left to go right.
+  const sticks = modeId === "switcheroo" ? ["left", "right"] : ["right", "right"];
+  return { ...board, inputs: { a: sticks, b: [b.heading, b.heading] } };
 }
 
 // What the clip shows, for a screen reader: the board's description while it plays.
@@ -318,7 +322,7 @@ const clipResults = {
     hook: "Team A hooks the apple four tiles ahead, pulls it in and eats it.",
   },
   "orchard-sprint": {
-    dash: "Team A dashes and takes the apple one tick before Team B gets there.",
+    dash: "Team A dashes and takes the apple just before Team B can reach it.",
     hook: "Team A hooks an apple four tiles away and collects it.",
   },
   wraparound: {
@@ -334,8 +338,8 @@ const clipResults = {
     hook: "Team A hooks an apple inside the safe area and eats it.",
   },
   switcheroo: {
-    dash: "One player's controls are flipped, but both still steer right, so Team A dashes one extra tile.",
-    hook: "During the flip both still aim right at the apple, so Team A hooks it in.",
+    dash: "P1's controls are flipped, so P1 pushes left and P2 right. Both steer right, and Team A dashes one extra tile.",
+    hook: "During the flip P1 pushes left to aim right with P2, and Team A hooks the apple in.",
   },
   "checkpoint-chase": {
     dash: "Team A dashes across flag A1 on the first step and finishes the second step.",
