@@ -249,6 +249,65 @@ async function checkPracticeModePicker(page, baseUrl) {
   await waitForNextRound(page);
 }
 
+// Browse modes (#657): each mode plays its usual preview, then shows how to use its two abilities. Picking a clip
+// replays it, Pause stops it, and a new mode always starts again on Overview.
+async function checkBrowseModes(page, baseUrl) {
+  console.log("Checking the ability examples on /tv/modes");
+  await page.setViewportSize({ width: 1366, height: 635 });
+  await page.goto(new URL("/tv/modes", baseUrl).href);
+  const menu = page.getByRole("navigation", { name: "Game modes" });
+  const count = await menu.getByRole("button").count();
+  for (let index = 0; index < count; index++) {
+    const name = await page.locator("#mode-picker-name").innerText();
+    const clips = page.getByRole("list", { name: "How to play " + name }).getByRole("button");
+    assert.equal(await clips.count(), 3, name + " shows Overview and two abilities");
+    await clips.first().and(page.locator("[aria-pressed=true]")).waitFor();
+    assert.match(await clips.nth(1).innerText(), /Dash/);
+    assert.match(await clips.nth(2).innerText(), name === "Checkpoint Chase" ? /Reach/ : /Hook/);
+    await page.getByRole("button", { name: /Next/ }).click();
+  }
+
+  await menu.getByRole("button", { name: "Orchard Sprint" }).click();
+  await page.getByText("A normal round. Dash is next.").waitFor();
+  const hook = page.getByRole("button", { name: /^Hook/ });
+  await hook.click();
+  await page.getByRole("button", { name: /^Hook/, pressed: true }).waitFor();
+  await page.getByText("Tap Hook to pull it in.", { exact: false }).waitFor();
+  await page.getByRole("img", { name: /hooks an apple/ }).waitFor();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Play" }).press("Enter");
+  await page.getByRole("button", { name: "Pause" }).waitFor();
+  // Keyboard: the Dash clip replays from its setup.
+  await page.getByRole("button", { name: /^Dash/ }).press("Enter");
+  await page.getByRole("button", { name: /^Dash/, pressed: true }).waitFor();
+
+  // Switching modes quickly leaves nothing behind from the last one.
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.getByRole("heading", { name: "Checkpoint Chase" }).waitFor();
+  await page.getByRole("button", { name: /^Overview/, pressed: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Hook/ }).count(), 0);
+  await page.getByRole("button", { name: /^Reach/ }).click();
+  await page.getByRole("img", { name: /Reach collects it/ }).waitFor();
+
+  // Leaving and coming back starts on Overview again.
+  await page.getByRole("link", { name: "Back to lobby" }).click();
+  await page.waitForURL(new URL("/tv", baseUrl).href);
+  await page.goto(new URL("/tv/modes", baseUrl).href);
+  await page.getByRole("button", { name: /^Overview/, pressed: true }).waitFor();
+
+  // Reduced motion: one still picture, no Pause, and nothing moves on by itself.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await menu.getByRole("button", { name: "Orchard Sprint" }).click();
+  await page.getByText("A normal round. Pick Dash to see how it works.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Pause" }).count(), 0);
+  await page.getByRole("button", { name: /^Hook/ }).click();
+  await page.waitForTimeout(3000);
+  await page.getByRole("button", { name: /^Hook/, pressed: true }).waitFor();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 // An old link to a mode that no longer exists opens keyboard practice with Double Snake.
 async function checkRemovedPracticeMode(page, baseUrl) {
   await page.goto(new URL("/demo?mode=removed", baseUrl).href);
@@ -279,6 +338,7 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     await checkRoutes(page, baseUrl);
+    await checkBrowseModes(page, baseUrl);
     await checkPracticeModePicker(page, baseUrl);
     await checkRemovedPracticeMode(page, baseUrl);
   } finally {
