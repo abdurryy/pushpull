@@ -23,6 +23,12 @@
   --stick-base: min(2.5 * var(--controller-button), 45cqi);
 }
 
+/* What is on the head. It fades by itself while the head grows out of the team tag. */
+.controller-head-face {
+  position: absolute;
+  inset: 0;
+}
+
 .controller-head p { margin: 0; }
 
 .controller-eyes {

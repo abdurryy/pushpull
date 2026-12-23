@@ -6,7 +6,7 @@ import { ControllerHead } from "./controllerHead.jsx";
 import { ControllerMessage } from "./controllerMessage.jsx";
 import { CountdownRing } from "./countdownRing.jsx";
 import { RoundPointsCard } from "./roundPointsCard.jsx";
-import { ScreenChange } from "./screenChange.jsx";
+import { ScreenChange, Stays, StaysFace } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import { TeamChip } from "./teamChip.jsx";
 import { ControllerChoice } from "./controllerChoice.jsx";
@@ -126,6 +126,18 @@ function MissingSeat({ authChecked, seatRestore, roomCode, removedRoomCode, clos
   return <ControllerMessage {...message} button={<Link className="button" to="/play/join">{action}</Link>} />;
 }
 
+// The player's team in the room bar. The tag grows into the snake's head, and back after the round. The bar is hidden
+// while playing, and then the head has the names, because only one part can have each.
+function RoomTeam({ team, playing }) {
+  return (
+    <Stays name={playing ? undefined : "team"}>
+      <TeamChip team={team}>
+        <Stays name={playing ? undefined : "team-words"} kind="fit"><span>Team {team.toUpperCase()}</span></Stays>
+      </TeamChip>
+    </Stays>
+  );
+}
+
 // The vote for a mode. A playlist has only one, and then a tap says that you're in.
 function ControllerBallot({ ballot, voterId, team, leaving, disabled, error, onVote }) {
   const single = ballot.choices.length === 1;
@@ -241,8 +253,10 @@ function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onRe
     <ControllerChoice heading={"Round " + round.number + " is over"} line="The score is on the TV." aside={pointsCard}
       status={status} error={error}>
       <button className="controller-ready" type="button" data-ready={round.ready} disabled={disabled || round.ready} onClick={readyACB}>
-        <span className="icon" translate="no" aria-hidden="true">{round.ready ? "check" : "thumb_up"}</span>
-        {round.ready ? "You're ready" : "I'm ready"}
+        <StaysFace name="cards" kind="picture-swap" className="controller-ready-face" wordsKind="words-center">
+          <span className="icon" translate="no" aria-hidden="true">{round.ready ? "check" : "thumb_up"}</span>
+          {round.ready ? "You're ready" : "I'm ready"}
+        </StaysFace>
       </button>
     </ControllerChoice>
   );
@@ -251,27 +265,16 @@ function ControllerRoundOver({ round, leaving, disabled, error, pointsCard, onRe
 // The mode that won the vote. Upright the phone asks to be turned, and sideways it's set for the round.
 function ControllerNextMode({ mode, error }) {
   const { seconds, share } = mode.timeLeft;
-  const start = (
-    <>
+
+  return (
+    <ControllerMessage icon="screen_rotation" heading={mode.label} text={mode.detail} note="Turn your phone sideways."
+      sideways={{ icon: "check", note: "You're set." }}>
       <div className="controller-next-start">
         <span aria-hidden="true"><CountdownRing seconds={seconds} share={share} /></span>
         <strong className="numbers">Starts in {seconds} {seconds === 1 ? "second" : "seconds"}</strong>
       </div>
       {error && <StatusMessage kind="error">{error}</StatusMessage>}
-    </>
-  );
-
-  return (
-    <>
-      <div className="controller-portrait">
-        <ControllerMessage icon="screen_rotation" heading={mode.label} text={mode.detail} note="Turn your phone sideways.">
-          {start}
-        </ControllerMessage>
-      </div>
-      <div className="controller-landscape controller-next-sideways">
-        <ControllerMessage icon="check" heading={mode.label} text={mode.detail} note="You're set.">{start}</ControllerMessage>
-      </div>
-    </>
+    </ControllerMessage>
   );
 }
 
@@ -593,14 +596,16 @@ export function ControllerView({
   function roomScreen(content, playing) {
     return (
       <div className="controller-live" data-team={team} data-playing={playing}>
-        <header className="controller-room-bar">
-          <div className="controller-room-identity">
-            {team && <TeamChip team={team} />}
-            <span className="numbers">Room {roomCode}</span>
-          </div>
-          {fullscreenButton}
-          {leaveButton}
-        </header>
+        <Stays name="room-bar" kind="same">
+          <header className="controller-room-bar">
+            <div className="controller-room-identity">
+              {team && <RoomTeam team={team} playing={playing} />}
+              <span className="numbers">Room {roomCode}</span>
+            </div>
+            {fullscreenButton}
+            {leaveButton}
+          </header>
+        </Stays>
         <div className="controller-room-body">{content}</div>
       </div>
     );
