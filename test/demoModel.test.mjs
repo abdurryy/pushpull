@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { makeAutoObservable, runInAction } from "mobx";
 import { CRASH_PAUSE_MS, connectMatchPause, demoModel, makeDemoModel } from "../src/model/DemoModel.js";
-import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, getRoundMode } from "../src/model/roundModes.js";
+import { DOUBLE_SNAKE, HOT_APPLE, ORCHARD_SPRINT, SWITCHEROO, getRoundMode } from "../src/model/roundModes.js";
 import { fixture } from "./fixtures/roundMode.js";
 
 function finishWithTeamBLead(game) {
@@ -514,6 +514,31 @@ test("a rematch ignores a score recovered from legacy room progress", function (
   assert.equal(game.matchSeries.bestOf, 5);
   assert.deepEqual(game.matchSeries.results, []);
   assert.equal(game.matchSeries.playlist, undefined);
+});
+
+test("a round counts what each player does, with Switcheroo's reversed stick turned the right way", function () {
+  const game = makeDemoModel();
+  const room = makeAutoObservable({ code: "CNTS", canStart: true, steering: ["up", "up", null, null] });
+  game.startRound(DOUBLE_SNAKE, null, room);
+  function tick(...sticks) {
+    runInAction(function steerACB() { if (sticks.length) room.steering = [...sticks, null, null]; });
+    game.tick(game.deadline - 50000);
+  }
+  tick();
+  tick("up", "left");
+  tick("up", "up");
+  assert.deepEqual([game.playerStats.a1.pulls, game.playerStats.a2.pulls, game.playerStats.a2.fixes], [0, 1, 1]);
+  game.leaveDemo();
+
+  // The first seat's stick is reversed from tick 24, so holding still starts the pulling for that player.
+  game.startRound(SWITCHEROO, null, room);
+  assert.deepEqual(game.playerStats, {});
+  runInAction(function reversedNextACB() { game.ticks = 22; });
+  tick();
+  assert.equal(game.playerStats.a1.pulls, 0);
+  tick();
+  assert.equal(game.teamInputs.a[0], "down");
+  assert.deepEqual([game.playerStats.a1.pulls, game.playerStats.a2.pulls], [1, 0]);
 });
 
 test("a finished room round shares its outcome, apples and cancels with the phones once", function () {

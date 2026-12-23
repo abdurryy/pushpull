@@ -16,6 +16,7 @@ import {
   advanceRoundActions, clearPendingRoundActions, grantRoundActions, keyboardTeamSeats, roundActionSnapshot, startRoundActions,
 } from "./roundActions.js";
 import { checkTestRound, testSticks } from "./roomTestScenario.js";
+import { startTeammateStats, teammateStats } from "./teammateStats.js";
 import { startTeamwork, teamworkEvents } from "./teamworkEvents.js";
 
 export const keyGroups = [
@@ -111,6 +112,8 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
     events: [],
     // What each team's two players did last tick, for the tug and in-sync moments (#149).
     teamwork: startTeamwork(),
+    // What each player has done this round, for their own points (#680).
+    playerStats: startTeammateStats(),
     eventCount: 0,
     luckyResult: null,
     crashed: [],
@@ -490,6 +493,7 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       this.roundNumber = !test && this.matchSeries ? this.matchSeries.nextRoundIndex : previousIndex + 1;
       this.crashed = [];
       this.teamwork = startTeamwork();
+      this.playerStats = startTeammateStats();
       this.luckyResult = null;
       this.appleCounts = { a: 0, b: 0 };
       this.addEvents([{ kind: "go" }]);
@@ -672,12 +676,14 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         this.round = this.mode.timeout(this.round);
       } else {
         const inputs = this.inputs;
+        const seats = this.remoteRoom?.roundActionSeats ?? keyboardTeamSeats();
+        const before = this.round;
         this.ticks += 1;
         if (this.luckyResult?.until <= this.ticks) this.luckyResult = null;
-        const { state, accepted: actions, missed: attempts } = advanceRoundActions(this.roundActions, {
+        const { state, accepted: actions, missed: attempts, taps } = advanceRoundActions(this.roundActions, {
           inputs, round: this.round, tick: this.ticks, tickMs: this.mode.tickMs,
           livePresses: Boolean(this.remoteRoom?.roundActionPresses), connectedSeats: this.remoteRoom?.roundActionConnectedSeats,
-          seats: this.remoteRoom?.roundActionSeats ?? keyboardTeamSeats(),
+          seats,
           presses: this.remoteRoom?.roundActionPresses ?? this.keyboardPresses,
         });
         this.keyboardPresses = [];
@@ -691,6 +697,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         const respawning = round.stepEvents.filter(event => event.kind === "crash" && event.cause === "wall");
         this.roundActions = grantRoundActions(clearPendingRoundActions(state, respawning.map(event => event.team)), actionGrants);
         const teamwork = teamworkEvents(this.teamwork, this.teamInputs, round, this.mode.combineSticks, this.seconds);
+        this.playerStats = teammateStats(this.playerStats, {
+          seats, taps, before, round, inputs: this.teamInputs, seconds: this.seconds,
+          teamwork: this.teamwork, nextTeamwork: teamwork.state,
+        });
         this.teamwork = teamwork.state;
         moments = teamwork.events;
       }
