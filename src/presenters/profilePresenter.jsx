@@ -4,12 +4,12 @@ import { snakeFromText } from "../model/snakeParts.js";
 import { ProfileView } from "../views/profileView.jsx";
 import { LoginPresenter } from "./loginPresenter.jsx";
 
-// A saved snake is a short text, and the views draw it from its parts.
-function withSnakeCB(player) {
-  return { ...player, snake: snakeFromText(player.snake) };
-}
-
 export const ProfilePresenter = observer(function ProfilePresenter({ model, fromJoin }) {
+  // A saved snake is a short text, and the views draw it from its parts.
+  function toRowCB(player) {
+    return { ...player, snake: snakeFromText(player.snake), title: model.titles[player.id] };
+  }
+
   const viewProps = {
     fromJoin,
     profile: {
@@ -24,7 +24,7 @@ export const ProfilePresenter = observer(function ProfilePresenter({ model, from
       steeringStyle: model.profile?.steeringStyle,
     },
     games: { status: model.matchHistoryStatus, stats: model.matchStats, recent: model.recentMatches },
-    leaderboard: { status: model.leaderboardStatus, rows: model.leaderboard.map(withSnakeCB), ownRank: model.ownRank },
+    leaderboard: { status: model.leaderboardStatus, rows: model.leaderboard.map(toRowCB), ownRank: model.ownRank },
     onRetryLeaderboard: model.retryLeaderboard,
     onChangeSnake: model.openSnakeMaker,
     onChangeHandedness: model.setLeftHanded,

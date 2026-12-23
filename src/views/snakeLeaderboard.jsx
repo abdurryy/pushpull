@@ -1,6 +1,7 @@
 // View component: the top ten as one long snake. Number one's own face is the head, and the tail comes after the last row (#679).
 import { SnakePortrait } from "./snakePortrait.jsx";
 import { pointsText } from "./rankCopy.js";
+import { titleName } from "./titleCopy.js";
 import "./snakeLeaderboard.css";
 
 const PLAIN_FACE = { eyes: { id: "normal", color: "ink" }, mouth: { id: "smile", color: "ink" } };
@@ -39,18 +40,19 @@ export function PaleSnake() {
   );
 }
 
-// rows: [{ id, displayName, snake, score }], the best first.
+// rows: [{ id, displayName, snake, score, title }], the best first. Only the top three have a title.
 export function SnakeLeaderboard({ rows, ownId }) {
   function renderRowCB(row, index) {
     const own = row.id === ownId;
     const name = <span className="snake-row-name">{row.displayName}{own && " (you)"}</span>;
+    const title = row.title && <span className="snake-row-title">{titleName(row.title)}</span>;
     if (index === 0) {
       return (
         <li className="snake-row" key={row.id} data-own={own}>
           <Head snake={row.snake} />
           <div className="snake-row-content">
             <span className="icon" translate="no" aria-hidden="true">trophy</span>
-            <span className="snake-row-first">{name}<strong>{pointsText(row.score)}</strong></span>
+            <span className="snake-row-first">{name}{title}<strong>{pointsText(row.score)}</strong></span>
           </div>
         </li>
       );
@@ -60,7 +62,7 @@ export function SnakeLeaderboard({ rows, ownId }) {
         <div className="snake-row-content">
           <span className="snake-row-number">{index + 1}</span>
           <span className="snake-row-face"><SnakePortrait snake={row.snake} shape="face" /></span>
-          {name}
+          <span className="snake-row-player">{name}{title}</span>
           <span className="snake-row-score">{row.score}<span className="visually-hidden"> points</span></span>
         </div>
       </li>

@@ -42,6 +42,10 @@ export function WelcomeBackView(props) {
       <div className="welcome-text">
         <h1>Welcome back, {props.displayName}. Your snake needs a face.</h1>
         <p>Every player now has their own snake. Make yours to keep playing.</p>
+        <p>
+          The leaderboard starts over with a fairer score.
+          {props.wins > 0 && " Your " + props.wins + (props.wins === 1 ? " win stays" : " wins stay") + " on your profile."}
+        </p>
         <button className="button" type="button" onClick={props.onStart}>Make my snake</button>
         <button className="button button-text" type="button" onClick={props.onSignOut} disabled={pending} aria-busy={pending}>
           {pending ? "Signing out…" : "Not " + props.displayName + "? Sign out"}

@@ -89,7 +89,8 @@ export function SnakeMakerView(props) {
   }
   if (!props.changing && props.returning && !greeted) {
     return (
-      <WelcomeBackView displayName={props.displayName} status={props.status} onStart={startACB} onSignOut={props.onSignOut} />
+      <WelcomeBackView displayName={props.displayName} wins={props.wins} status={props.status}
+        onStart={startACB} onSignOut={props.onSignOut} />
     );
   }
 

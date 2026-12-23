@@ -14,6 +14,7 @@ export const SnakeMakerPresenter = observer(function SnakeMakerPresenter({ model
     displayName: model.profile?.displayName,
     changing: model.snakeMakerOpen,
     returning: model.isReturningPlayer,
+    wins: model.matchStats.wins,
     onPickPart: model.pickSnakePart,
     onPickColor: model.pickSnakeColor,
     onPickPattern: model.pickSnakePattern,

@@ -51,6 +51,18 @@
   padding: 0 var(--space-4) 0 var(--space-3);
 }
 
+/* The second and third row have a title under the name, so they are taller. */
+.snake-row:nth-child(2) .snake-row-content,
+.snake-row:nth-child(3) .snake-row-content {
+  gap: var(--space-3);
+  min-height: calc(var(--turn) * 1.5);
+}
+
+.snake-row:nth-child(2) .snake-row-face,
+.snake-row:nth-child(3) .snake-row-face {
+  width: var(--hit-min);
+}
+
 /* Your own row is a dark pill on top of the snake. */
 .snake-row[data-own="true"] .snake-row-content {
   border-radius: var(--bend);
@@ -125,8 +137,13 @@
   aspect-ratio: 1;
 }
 
-.snake-row-name {
+.snake-row-player {
+  display: grid;
   flex: 1;
+  min-width: 0;
+}
+
+.snake-row-name {
   overflow: hidden;
   min-width: 0;
   font-weight: var(--weight-bold);

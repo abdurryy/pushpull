@@ -77,6 +77,8 @@
   padding-inline-end: calc(var(--space-8) * 2.2);
 }
 
+.profile-intro p { text-wrap: balance; }
+
 .profile-leaderboard-error {
   display: flex;
   align-items: center;

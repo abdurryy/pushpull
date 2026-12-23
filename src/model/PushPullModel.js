@@ -2,6 +2,7 @@
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
 import { ROUNDS_FOR_SCORE, averagePoints, scoreRounds } from "./playerScore.js";
+import { pickTitles } from "./playerTitles.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode, roundModeLabel } from "./roundModes.js";
 import { makeSnakePart, randomSnake, snakeFromText, snakeToText } from "./snakeParts.js";
@@ -108,6 +109,11 @@ export const model = {
   // The player's own score and the points in each part of it, or null before they have played enough rounds (#680).
   get ownPoints() {
     return averagePoints(this.matchHistory);
+  },
+
+  // The titles of the top three as { playerId: titleId }.
+  get titles() {
+    return pickTitles(this.leaderboard);
   },
 
   // Where the player stands: { place, score, rival, roundsPlayed, roundsNeeded }. The place is null outside the top
