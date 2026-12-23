@@ -1,7 +1,7 @@
 // Presenter for the component gallery (/components). The view shows sample props; the model supplies the
-// board size, the game speed, where a team action happens, and each mode's rules card,
+// board size, the game speed, where a team ability hits or misses, and each mode's rules card,
 // so the view never works out game positions or copies rules text itself.
-import { actionEvent } from "../model/actionEvents.js";
+import { actionEvent, missEvent } from "../model/actionEvents.js";
 import { COLUMNS, ROWS, TICK_MS } from "../model/doubleSnakeRules.js";
 import { roundPoints, SCORE_PARTS, SCORE_ROUNDS } from "../model/playerScore.js";
 import { listRoundModes } from "../model/roundModes.js";
@@ -55,7 +55,7 @@ const SAMPLE_POINTS = {
 
 export function GalleryPresenter({ model }) {
   return (
-    <GalleryView groups={GALLERY_GROUPS} columns={COLUMNS} rows={ROWS} tickMs={TICK_MS} actionEvent={actionEvent}
+    <GalleryView groups={GALLERY_GROUPS} columns={COLUMNS} rows={ROWS} tickMs={TICK_MS} actionEvent={actionEvent} missEvent={missEvent}
       modes={listRoundModes()} ownSnakes={OWN_SNAKES} points={SAMPLE_POINTS} onShowNotification={model.showNotification} />
   );
 }

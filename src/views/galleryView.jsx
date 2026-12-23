@@ -84,26 +84,26 @@ function crashTeamBCB(snake) {
 function describeSnakeCB(snake) {
   return "Team " + snake.team.toUpperCase() + "'s snake is " + snake.body.length + " long" + (snake.crashed ? " and crashed" : "");
 }
-// Every mode action in the release roster (#27, #83 to #89). The id is the kind of the event the model sends
-// when an action goes through, and also the sound's name, so each button plays the cue a round will play.
+// Every team ability (#656), by where it is used. The id is the kind of the event the model sends when an ability
+// goes through, and also the sound's name, so each button plays the cue a round will play.
 const MODE_ACTIONS = [
-  { mode: "Double Snake", actions: [{ id: "dash", label: "Dash" }, { id: "shed", label: "Shed" }, { id: "hold", label: "Hold up" }] },
-  { mode: "Orchard Sprint", actions: [{ id: "orchard-sprint", label: "Sprint" }, { id: "orchard-reel", label: "Reel apple" }, { id: "orchard-quick-turn", label: "Quick turn" }, { id: "orchard-crate-refill", label: "Crate refill" }, { id: "orchard-crate-replace", label: "Crate replacement" }] },
-  { mode: "Wraparound", actions: [{ id: "wrap-edge-hook", label: "Edge hook" }, { id: "wrap-slipstream", label: "Slipstream" }] },
-  { mode: "Checkpoint Chase", actions: [{ id: "checkpoint-tag", label: "Tag from here" }, { id: "checkpoint-corner-cut", label: "Corner cut" }] },
-  { mode: "Hot Apple", actions: [{ id: "hot-apple-steady-grip", label: "Steady grip" }, { id: "hot-apple-rattle", label: "Rattle" }] },
-  { mode: "Closing Walls", actions: [{ id: "walls-tuck-tail", label: "Tuck tail" }, { id: "walls-hold-wall", label: "Hold wall" }] },
-  { mode: "Switcheroo", actions: [{ id: "switch-steady-stick", label: "Steady stick" }, { id: "switch-pass-flip", label: "Pass the flip" }] },
+  { mode: "Every mode", actions: [{ id: "dash", label: "Dash" }] },
+  { mode: "Apple modes", actions: [{ id: "hook", label: "Hook" }] },
+  { mode: "Checkpoint Chase", actions: [{ id: "reach", label: "Reach" }] },
+  { mode: "Orchard Sprint crates", actions: [{ id: "orchard-crate-refill", label: "Crate refill" }] },
 ];
-// The actions the board draws (#272). Quick turn hasn't shipped, and the action crate shows the Lucky Box ring and
-// notice, so those three only have sound buttons.
-const SOUND_ONLY_ACTIONS = ["orchard-quick-turn", "orchard-crate-refill", "orchard-crate-replace"];
-const BOARD_ACTIONS = MODE_ACTIONS.map(function boardActionsCB(group) {
-  return {
-    mode: group.mode,
-    actions: group.actions.filter(function isDrawnCB(action) { return !SOUND_ONLY_ACTIONS.includes(action.id); }),
-  };
-});
+// The abilities the board draws, each as a hit and as a miss. The crate refill shows the Lucky Box ring and notice,
+// so it only has a sound button.
+const BOARD_ACTIONS = MODE_ACTIONS.filter(group => group.actions[0].id !== "orchard-crate-refill");
+// Both snakes in one row with the apple between them, for two teams hooking the same apple.
+const CLASH_SNAKES = [
+  { team: "a", heading: "right", body: [{ x: 7, y: 5 }, { x: 6, y: 5 }, { x: 5, y: 5 }, { x: 4, y: 5 }] },
+  { team: "b", heading: "left", body: [{ x: 13, y: 5 }, { x: 14, y: 5 }, { x: 15, y: 5 }, { x: 15, y: 4 }] },
+];
+const CLASH_APPLE = { x: 10, y: 5 };
+// A missed ability rests for three ticks (1.2 seconds) before it is ready again.
+const COOLDOWN_TICKS = 3;
+const SAMPLE_ICONS = { dash: "rocket_launch", hook: "phishing", reach: "front_hand" };
 // Who acts when a board action button is pressed. "Both teams" shows two effects on one tick, as in a busy round.
 const BOARD_TEAMS = { a: "Team A", b: "Team B", both: "Both teams" };
 
@@ -205,7 +205,8 @@ const OBJECTIVE_STILLS = [
 const COUNTDOWN_STEPS = ["3", "2", "1", "Go!", null];
 // One sample action, so the reveal preview sits between the rules and the actions as it does on the TV board.
 const SAMPLE_INTRO_ACTIONS = [
-  { id: "sprint", icon: "sprint", label: "Sprint", call: "Both aim down the same lane", when: "when the way to the apple is clear." },
+  { id: "dash", icon: "rocket_launch", label: "Dash", call: "Move one extra tile", when: "when you both steer the same way." },
+  { id: "hook", icon: "phishing", label: "Hook", call: "Pull an apple toward you", when: "when it is two to five cells ahead." },
 ];
 const COUNTDOWN_SECOND_MS = 1000;
 const TRACKS = ["lobby", "round", "trivia", "results"];
@@ -241,14 +242,12 @@ function renderRaceCB(sample) {
 // The room game's floating scoreboard (#616): each action state, a mode's line per team, and the red last seconds.
 const TV_SLOTS = {
   a: [
-    { id: "dash", label: "Dash", icon: "bolt", charges: 0, state: "spent" },
-    { id: "shed", label: "Shed", icon: "content_cut", charges: 1, state: "cooldown" },
-    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+    { id: "dash", label: "Dash", icon: "rocket_launch", charges: 0, state: "spent" },
+    { id: "hook", label: "Hook", icon: "phishing", charges: 1, state: "cooldown", cooldownProgress: 0.33 },
   ],
   b: [
-    { id: "dash", label: "Dash", icon: "bolt", charges: 1, state: "ready" },
-    { id: "shed", label: "Shed", icon: "content_cut", charges: 0, state: "spent" },
-    { id: "hold", label: "Hold up", icon: "front_hand", charges: 1, state: "ready" },
+    { id: "dash", label: "Dash", icon: "rocket_launch", charges: 1, state: "ready" },
+    { id: "hook", label: "Hook", icon: "phishing", charges: 0, state: "spent" },
   ],
 };
 const TV_SCOREBOARDS = [
@@ -502,6 +501,8 @@ export function GalleryView(props) {
   const [snakes, setSnakes] = useState(SAMPLE_SNAKES);
   const [weatherName, setWeatherName] = useState("clear");
   const [imagePreviewPending, setImagePreviewPending] = useState(false);
+  // The cooldown sample: which team's abilities are resting and how many ticks have passed.
+  const [cooldown, setCooldown] = useState(null);
 
   const addEvent = useCallback(function addEventACB(event) {
     lastEventId.current += 1;
@@ -738,11 +739,45 @@ export function GalleryView(props) {
     setLastSound(kind + " · Team " + soundTeam.toUpperCase());
   }
 
-  // The model works out where the action happens (the head, the released tail cell, a checkpoint...), and the board
-  // draws it (#272). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
-  function playAction(action, team) {
+  // The model works out where the ability happens (the head, the apple, the flag beside the head...), and the board
+  // draws it (#272, #656). The sound test buttons use the chosen team voice, the board buttons the chosen acting team.
+  function playAction(action, team, missed = false) {
     const body = snakes.find(function isActingTeamCB(snake) { return snake.team === team; }).body;
-    addEvent({ ...props.actionEvent(action, team, body), actionId: action });
+    if (missed) addEvent(props.missEvent(action, team, body));
+    else addEvent({ ...props.actionEvent(action, team, body), actionId: action });
+  }
+
+  // The cooldown ring fills one tick at a time, like the snapshot the TV gets from the model, then the badge pops.
+  useEffect(function stepCooldownACB() {
+    if (!cooldown) return undefined;
+    const timer = setTimeout(function nextTickACB() {
+      setCooldown(cooldown.ticks < COOLDOWN_TICKS ? { ...cooldown, ticks: cooldown.ticks + 1 } : null);
+    }, props.tickMs);
+    return function stopCooldownACB() { clearTimeout(timer); };
+  }, [cooldown, props.tickMs]);
+
+  function cooldownSlots(team) {
+    const ids = ["dash", "hook"];
+    return ids.map(function slotCB(id) {
+      const resting = cooldown?.team === team && cooldown.ids.includes(id);
+      const ready = !resting || cooldown.ticks >= COOLDOWN_TICKS;
+      return { id, icon: SAMPLE_ICONS[id], state: ready ? "ready" : "cooldown", cooldownProgress: resting ? cooldown.ticks / COOLDOWN_TICKS : 0 };
+    });
+  }
+  function cooldownClickACB(event) {
+    const ids = event.currentTarget.dataset.ids.split(",");
+    const team = boardTeam === "b" ? "b" : "a";
+    ids.forEach(function missCB(id) { playAction(id, team, true); });
+    setCooldown({ team, ids, ticks: 0 });
+  }
+  function clashClickACB() {
+    setSnakes(CLASH_SNAKES);
+    CLASH_SNAKES.forEach(function clashCB(snake) {
+      const hook = props.actionEvent("hook", snake.team, snake.body);
+      addEvent({ ...hook, kind: "action-clash", actionId: "hook", reason: "clash", apple: CLASH_APPLE });
+    });
+    const text = "Both teams hooked the same apple.";
+    setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
   }
   function actionClickACB(event) {
     const { action, label } = event.currentTarget.dataset;
@@ -750,13 +785,13 @@ export function GalleryView(props) {
     setLastSound("Team " + soundTeam.toUpperCase() + " used " + label);
   }
   function boardActionClickACB(event) {
-    const { action, label } = event.currentTarget.dataset;
+    const { action, label, missed } = event.currentTarget.dataset;
     const teams = boardTeam === "both" ? ["a", "b"] : [boardTeam];
-    teams.forEach(function playForTeamCB(team) { playAction(action, team); });
-    setLastSound(BOARD_TEAMS[boardTeam] + " used " + label);
+    teams.forEach(function playForTeamCB(team) { playAction(action, team, Boolean(missed)); });
+    setLastSound(BOARD_TEAMS[boardTeam] + (missed ? " missed " : " used ") + label);
     // Written out too, so the preview says what happened with sound off and reduced motion.
     // The count changes on every press, so a screen reader announces a repeated action too.
-    const text = BOARD_TEAMS[boardTeam] + " used " + label + ".";
+    const text = BOARD_TEAMS[boardTeam] + (missed ? " missed " : " used ") + label + ".";
     setLastBoardAction(function nextActionCB(previous) { return { text, count: previous.count + 1 }; });
   }
   function boardTeamClickACB(event) { setBoardTeam(event.currentTarget.dataset.team); }
@@ -769,10 +804,16 @@ export function GalleryView(props) {
   }
   function renderBoardActionButtonCB(action) {
     return (
-      <button className="button button-secondary" key={action.id} type="button" data-action={action.id}
-        data-label={action.label} onClick={boardActionClickACB}>
-        {"Show " + action.label}
-      </button>
+      <span className="gallery-row" key={action.id}>
+        <button className="button button-secondary" type="button" data-action={action.id}
+          data-label={action.label} onClick={boardActionClickACB}>
+          {"Show " + action.label}
+        </button>
+        <button className="button button-secondary" type="button" data-action={action.id}
+          data-label={action.label} data-missed="true" onClick={boardActionClickACB}>
+          {action.label + " misses"}
+        </button>
+      </span>
     );
   }
   function renderBoardActionsCB(group, index) {
@@ -1014,6 +1055,7 @@ export function GalleryView(props) {
               box={luckyPreview ? null : SAMPLE_BOX}
               effects={events.filter(function hasPositionCB(event) { return event.x !== undefined; })}
               inputs={SAMPLE_INPUTS} weather={SAMPLE_WEATHER[weatherName]} tickMs={props.tickMs}
+              abilities={{ a: cooldownSlots("a"), b: cooldownSlots("b") }}
               label={snakes.map(describeSnakeCB).join(", ")} />
             {revealRun > 0 && (
               <ModeIntro goal="Reach five apples first, or lead when time runs out." rule="Race for the apples."
@@ -1046,12 +1088,17 @@ export function GalleryView(props) {
         <div className="gallery-row" role="group" aria-label="Weather">
           {Object.keys(SAMPLE_WEATHER).map(renderWeatherButtonCB)}
         </div>
-        <h4>Mode actions on the board</h4>
-        <p className="gallery-note">Each action's mark, as the TV draws it when the action goes through. Pick both teams to see two marks on one tick. With reduced motion the marks are skipped and the event pill below the buttons still names the action, as on the TV.</p>
+        <h4>Abilities on the board</h4>
+        <p className="gallery-note">Each ability's hit and miss, as the TV draws them. Pick both teams to see two at once. A miss then rests for 1.2 seconds with a badge on the snake's back. With reduced motion each effect is one still picture, held for a tick.</p>
         <div className="gallery-row" role="group" aria-label="Acting team">
           {Object.entries(BOARD_TEAMS).map(renderBoardTeamButtonCB)}
         </div>
         <div className="gallery-columns">{BOARD_ACTIONS.map(renderBoardActionsCB)}</div>
+        <div className="gallery-row" role="group" aria-label="Hook clash and cooldown">
+          <button className="button button-secondary" type="button" onClick={clashClickACB}>Both teams hook the same apple</button>
+          <button className="button button-secondary" type="button" data-ids="dash" onClick={cooldownClickACB}>Dash cooldown</button>
+          <button className="button button-secondary" type="button" data-ids="dash,hook" onClick={cooldownClickACB}>Both cooling down</button>
+        </div>
         <EventPill events={events} actions={props.modes.flatMap(function actionsCB(mode) { return mode.actions; })} />
         <p className="gallery-note" role="status">
           {lastBoardAction.count > 0 && lastBoardAction.text + " Preview " + lastBoardAction.count + "."}
