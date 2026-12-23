@@ -71,7 +71,7 @@
 .tv-vote-voters li > span:last-child { overflow-wrap: anywhere; }
 .tv-vote-waiting .tv-vote-voters li { gap: var(--space-3); }
 
-.tv-vote .tv-vote-voters .vote-avatar {
+.tv-vote .tv-vote-voters .player-avatar {
   box-sizing: border-box;
   min-inline-size: 0;
   min-block-size: 0;
@@ -83,7 +83,7 @@
 }
 
 /* The last player still voting wiggles once. */
-.tv-vote-waiting[data-last-voter="true"] .vote-avatar {
+.tv-vote-waiting[data-last-voter="true"] .player-avatar {
   animation: last-voter-wiggle var(--duration-effect) var(--ease-out);
 }
 
@@ -94,7 +94,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tv-vote-waiting[data-last-voter="true"] .vote-avatar { animation: none; }
+  .tv-vote-waiting[data-last-voter="true"] .player-avatar { animation: none; }
 }
 
 .tv-vote-cards {
