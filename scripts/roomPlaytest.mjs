@@ -14,6 +14,7 @@ import { createServer } from "vite";
 import { normalizeRoomCode, validRoomCode } from "../src/persistence/roomSync.js";
 import { CHECKPOINT_CHASE, DOUBLE_SNAKE, HOT_APPLE, listRoundModes, ORCHARD_SPRINT, ORCHARD_SPRINT_CRATES, SWITCHEROO, WRAPAROUND } from "../src/model/roundModes.js";
 import { pressReady } from "./modeScenarios/actionChecks.mjs";
+import { checkControllerHead, expectPupils } from "./modeScenarios/controllerHead.mjs";
 import { playWraparound } from "./modeScenarios/wraparound.mjs";
 import { playHotApple } from "./modeScenarios/hotApple.mjs";
 import { playInSync } from "./modeScenarios/inSync.mjs";
@@ -252,15 +253,29 @@ async function checkDoubleSnakeFeedback(host, phones) {
   }
 
   await dash.and(caller.locator('[data-action-state="ready"]')).waitFor();
-  await Promise.all([holdStick(caller, "right"), holdStick(partner, "right")]);
+  await checkControllerHead(host, caller, { holdStick, waitForRoomSticks, capture: captureJoinScreen });
+  const session = await caller.context().newCDPSession(caller);
+  const center = await touchCenter(caller.getByRole("group", { name: "Joystick: idle" }), 1);
+  const right = { ...center, x: center.x + STICK_OFFSETS.right[0] };
   try {
+    await holdStick(partner, "right");
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [center] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [right] });
     await waitForRoomSticks(host, ["right", "right", null, null]);
-    await dash.press("Enter");
+    await expectPupils(caller, "right");
+    const action = await touchCenter(dash, 2);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [right, action] });
     await dash.and(caller.locator('[data-action-state="spent"]')).waitFor();
     await dash.locator('[data-feedback="confirmed"]').waitFor();
     await partner.getByRole("button", { name: "Dash", exact: true }).locator('[data-feedback="confirmed"]').waitFor();
+    await waitForRoomSticks(host, ["right", "right", null, null]);
+    await expectPupils(caller, "right");
+    await captureJoinScreen(caller, "controller-head-dash-two-touches");
+    console.log("The TV received all four directions. Dash counted while the stick was still held.");
   } finally {
-    await Promise.all([caller.mouse.up(), partner.mouse.up()]);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await session.detach();
+    await partner.mouse.up();
   }
   await waitForRoomSticks(host, [null, null, null, null]);
 }
