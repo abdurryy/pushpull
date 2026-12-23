@@ -580,7 +580,7 @@ export function ControllerView({
     setMode("active");
   }
 
-  const fullscreenButton = team && mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
+  const fullscreenButton = mode !== "fullscreen" && mode !== "fallback" && document.fullscreenEnabled && (
     <button className="button button-text controller-fullscreen" type="button" onClick={enterACB}>Fullscreen</button>
   );
   const leaveButton = (

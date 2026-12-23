@@ -90,7 +90,11 @@
 
 .controller-chevron { font-size: var(--text-title); }
 
-.controller-stick-base .controller-chevron { --chevron-out: calc(0.37 * var(--stick-base)); }
+.controller-stick-base .controller-chevron {
+  --chevron-out: calc(0.37 * var(--stick-base));
+  font-size: var(--text-hero);
+}
+
 .controller-stick-base .controller-chevron-up { translate: 0 calc(-1 * var(--chevron-out)); }
 .controller-stick-base .controller-chevron-down { translate: 0 var(--chevron-out); }
 .controller-stick-base .controller-chevron-left { translate: calc(-1 * var(--chevron-out)) 0; }
