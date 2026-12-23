@@ -137,7 +137,8 @@ export function TvGameView(props) {
   }
 
   const message = renderMessage();
-  const cells = playing ? visibleCells(props) : [];
+  // During the crash pause the board is still up, so the scoreboard keeps clear of the crash.
+  const cells = playing || props.crashPaused ? visibleCells(props) : [];
   function placeOf(area) { return " tv-game-at-" + overlayPlace(cells, area, props.rows); }
 
   function renderNews() {

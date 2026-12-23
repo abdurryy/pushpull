@@ -2,12 +2,21 @@
 
 // Everything on the board that must stay visible. A head also needs the cell around it, so a control
 // has moved away before the snake gets there.
-export function visibleCells({ snakes, apples, checkpoints, box }) {
+export function visibleCells({ snakes, apples, checkpoints, box, events = [] }) {
   const bodies = snakes.flatMap(function bodyCB(snake) {
     return snake.body.map(function cellCB({ x, y }, index) { return { x, y, reach: index === 0 ? 1 : 0 }; });
   });
   const pickups = [...apples, ...checkpoints, box].filter(Boolean);
-  return [...bodies, ...pickups.map(function pickupCB({ x, y }) { return { x, y, reach: 0 }; })];
+  return [...bodies, ...pickups.map(function pickupCB({ x, y }) { return { x, y, reach: 0 }; }), ...crashCells(snakes, events)];
+}
+
+// A crash keeps its place while its snake shows as crashed, even when the snake is already back at its start (#664).
+// The crack, the star and BONK reach about two cells from where the head crashed.
+function crashCells(snakes, events) {
+  const crashedTeams = snakes.filter(function crashedCB(snake) { return snake.crashed; }).map(function teamCB(snake) { return snake.team; });
+  return events
+    .filter(function playingCB(event) { return event.kind === "crash" && crashedTeams.includes(event.team); })
+    .map(function crashCellCB({ x, y }) { return { x, y, reach: 2 }; });
 }
 
 // left and right are the columns the control covers. row counts from the top edge, and from the bottom edge
