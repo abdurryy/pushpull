@@ -40,7 +40,7 @@ There are seven game modes. In a room the phones vote on one before each round. 
 The [mode guide](docs/round-modes.md) has the full rules and each mode's team actions.
 
 - **Who it's for:** friends and students who meet at home with one TV or laptop and no spare game controllers. Everyone already has a phone, so a game starts in about a minute.
-- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). Wind drifts apples, rain is shown on the board, and night darkens the board.
+- **APIs:** [Open-Meteo](https://open-meteo.com/) provides weather for the selected city. The TV lobby can look up the host's approximate city with [GeoJS](https://www.geojs.io/). [Open Trivia DB](https://opentdb.com/) provides the tie-break questions. The weather changes something small in each mode: wind moves the apples in Double Snake and Hot Apple, rain decides where the apples appear in Orchard Sprint, and at night the next checkpoint lights up in Checkpoint Chase. See [weather in each mode](docs/round-modes.md#weather-compatibility).
 - **Saved per user:** display name, avatar, steering style, handedness, vibration settings and match history in Firebase after sign-in.
 - **Built with:** React + Vite, MobX, Firebase Authentication and Realtime Database.
 
