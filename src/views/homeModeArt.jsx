@@ -1,12 +1,16 @@
 // View artwork: close-ups of each mode's rule for the Home guide, drawn at menu size.
-import { APPLE_ART, pickupColors } from "./pickupArt.js";
+import { APPLE_ART, FLAME_ART, pickupColor } from "./pickupArt.js";
+
+// Draws one of the board's shapes (pickupArt.js) as SVG paths. "team" decides the "own" and "rival" colours.
+export function PickupArt({ art, team }) {
+  return art.map(function drawShapeCB({ d, fill, stroke, width }) {
+    return <path key={d + fill + stroke} d={d} fill={fill ? "var(" + pickupColor(fill, team) + ")" : "none"}
+      stroke={stroke && "var(" + pickupColor(stroke, team) + ")"} strokeWidth={width} />;
+  });
+}
 
 export function AppleArt() {
-  function drawShapeCB({ d, fill, stroke, width }) {
-    return <path key={d} d={d} fill={fill ? "var(" + pickupColors[fill] + ")" : "none"}
-      stroke={stroke && "var(" + pickupColors[stroke] + ")"} strokeWidth={width} />;
-  }
-  return APPLE_ART.map(drawShapeCB);
+  return <PickupArt art={APPLE_ART} />;
 }
 
 const orange = "var(--color-team-a)";
@@ -80,9 +84,7 @@ const pictures = {
   ),
   "hot-apple": (
     <>
-      <path d="M32 54C12 54 4 38 14 18q0 9 6 10C17 17 34 14 30 1q14 6 13 22l8-8q-2 7 3 16c3 13-7 23-22 23Z" fill={orange} />
-      <path d="M32 52q-19-2-12-19l5 4q-1-8 9-16l5 12 6-6q7 22-13 25Z" fill="var(--color-team-a-soft)" />
-      <g transform="translate(15 20) scale(1.06)"><AppleArt /></g>
+      <g transform="translate(7.5 9.5) scale(1.53)"><PickupArt art={FLAME_ART} /><AppleArt /></g>
     </>
   ),
   "closing-walls": (

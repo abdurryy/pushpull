@@ -194,6 +194,7 @@ export function TvGameView(props) {
           <TvScoreboard
             score={score}
             slots={scoreboardSlots(props)}
+            refill={props.events.findLast(event => event.outcome === "refill")}
             status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
             title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
             weather={playing ? weatherParts(props.weather).map(part => part.text).join(" · ") : null}

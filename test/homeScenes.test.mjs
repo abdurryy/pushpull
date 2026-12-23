@@ -1,7 +1,7 @@
 // View regression: the two snakes on Home must reach each apple without jumping.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { titleBoard } from "../src/views/homeScenes.js";
+import { previewBoard, previews, titleBoard } from "../src/views/homeScenes.js";
 import { snakeWindow } from "../src/views/homeBoard.js";
 
 for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [2559, 1197]]) {
@@ -40,6 +40,19 @@ for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [2559, 1197]
     assert.ok(bites > 1);
   });
 }
+
+test("Double Snake's preview opens its Lucky Box on contact, and Team B grows three tiles from it (#692)", function () {
+  const mode = previews.find(candidate => candidate.id === "double-snake");
+  const boards = Array.from({ length: 13 }, (_, step) => previewBoard(mode, step));
+  const opened = boards.findIndex(board => !board.box);
+  const [event] = boards[opened].effects.filter(effect => effect.outcome);
+  assert.deepEqual({ x: event.x, y: event.y }, boards[opened - 1].box);
+  assert.deepEqual(boards[opened].snakes[1].body[0], boards[opened - 1].box);
+  assert.equal(event.team, "b");
+  // Like the real rules: one tile longer on each move after the box.
+  assert.deepEqual(boards.slice(opened, opened + 4).map(board => board.snakes[1].body.length), [4, 5, 6, 7]);
+  assert.ok(boards.slice(0, opened).every(board => !board.effects?.some(effect => effect.outcome)));
+});
 
 // Browse modes (#657): every playable mode shows both of its real abilities, and each clip sets up a press the
 // game's own rules accept (teamAbilities.js), then shows the result.

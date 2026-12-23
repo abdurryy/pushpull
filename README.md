@@ -248,7 +248,9 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── pushMark.jsx/.css     # Push/Pull brand mark and round-start animation
 │   │   ├── imageSkeleton.jsx/.css  # keeps space for an image while it loads, with a fallback
 │   │   ├── boardPainter.js       # draws the board on a canvas, one frame at a time (used by gameBoard)
-│   │   ├── pickupArt.js          # drawn shapes for pickups, shared by the canvas and the notices
+│   │   ├── boxResults.js         # draws what came out of a crate, who it touched and what changed
+│   │   ├── boardShapes.js        # small shapes and curves shared by the two files above
+│   │   ├── pickupArt.js          # drawn shapes for pickups and results, shared by the canvas, notices, menus and stills
 │   │   ├── steeringMarks.js, playerInitials.js  # each player's initials and steering arrow beside the snake
 │   │   ├── statusMessage.jsx/.css  # live status text with an optional retry
 │   │   ├── notificationView.jsx/.css  # pill that confirms a one-off action, such as a saved profile
@@ -392,6 +394,7 @@ _What works in the released app._
 - Closing Walls rules and direct keyboard/room boards: a shrinking safe area, a warning timer, Dash and Hook. [Mode guide](docs/round-modes.md#closing-walls)
 - The TV lobby can use weather near the host. A manual search in the lobby's weather panel or the keyboard demo lets players choose between cities with the same name by region or country.
 - Player initials show whose stick is aiming where on the TV board
+- What comes out of a Lucky Box or an action crate shows on the board: the crate opens, a badge with the result pops up and a small number shows the change at the snake it happened to. Pickups, the Hot Apple flame and the checkpoint coins share one set of drawings with the menus, previews and stills
 - In keyboard play, a screen after each round shows who won and why with both snakes side by side, and a ring counts down to the next round, which starts by itself. A level round goes to an Open Trivia DB tie-break played with both teammates' sticks
 - The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.

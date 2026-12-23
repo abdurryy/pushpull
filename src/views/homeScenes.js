@@ -122,6 +122,19 @@ function checkpoints(team, trail, step) {
   return markers;
 }
 
+// Double Snake: Team B's head reaches the Lucky Box on this step and gets Growth spurt, with the same event as a
+// real round (luckyBoxRules.js).
+const BOX_STEP = 9;
+const BOX_CELL = { x: 5, y: 6 };
+
+function openBox(board, step) {
+  if (step < BOX_STEP) {
+    board.box = BOX_CELL;
+    return;
+  }
+  board.effects.push({ kind: "luckyGain", outcome: "growth", amount: 3, team: "b", id: 2, ...BOX_CELL });
+}
+
 export function previewBoard(mode, step) {
   const other = race.map(oppositeCB);
   let a = pose("a", race, step);
@@ -137,7 +150,9 @@ export function previewBoard(mode, step) {
         board.effects = [{ kind: "eat", team: "a", id: 1, x: 7, y: 3 }];
       }
       if (mode.id === "double-snake") {
-        board.box = { x: 3, y: 5 };
+        openBox(board, step);
+        // Growth keeps the tail in place, so the snake gets one tile longer on each move after the box.
+        if (step > BOX_STEP) b = pose("b", other, step, Math.min(4 + step - BOX_STEP, 7));
       } else if (step < 5) {
         b = pose("b", wall, Math.min(step, 3));
         b.crashed = step === 4;

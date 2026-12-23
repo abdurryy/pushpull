@@ -1,6 +1,7 @@
 // View component: the TV's event pill. It shows the newest team event for a few seconds, one at a time (#616).
 // Which event has been on screen long enough is UI-only state, so it stays in this View.
 import { useEffect, useState } from "react";
+import { LuckyBoxIcon } from "./luckyBoxNotice.jsx";
 import { eventMessage } from "./roundEventCopy.js";
 import "./eventPill.css";
 
@@ -28,7 +29,9 @@ export function EventPill({ events, actions }) {
     <div role="status" aria-live="off" aria-label="Latest event">
       {message && (
         <p key={newestId} className="event-pill">
-          <span className={"icon event-pill-icon event-pill-icon-" + newest.team} translate="no" aria-hidden="true">{message.icon}</span>
+          {message.icon
+            ? <span className={"icon event-pill-icon event-pill-icon-" + newest.team} translate="no" aria-hidden="true">{message.icon}</span>
+            : <LuckyBoxIcon outcome={newest.outcome} icon={newest.icon} team={newest.team} />}
           <span>{message.text}</span>
         </p>
       )}

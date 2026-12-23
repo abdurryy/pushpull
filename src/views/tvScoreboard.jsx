@@ -4,14 +4,17 @@ import { ScoreCell } from "./scoreCell.jsx";
 import "./tvScoreboard.css";
 
 // A spent action is crossed out. One that is only cooling down has a faded icon and keeps its charge.
-function renderSlotCB(slot) {
+// refill is the crate event that gave this team an action back: that action's icon pops once per event (#692).
+function renderSlot(slot, refill) {
+  const isBack = refill?.actionId === slot.id;
   const spent = slot.state === "spent";
   const cooling = slot.state === "cooldown";
   const status = spent ? "used" : slot.charges + " left" + (cooling ? ", cooling down" : "");
   return (
     <li key={slot.id} aria-label={slot.label + ", " + status}
       className={"tv-scoreboard-slot" + (spent ? " tv-scoreboard-spent" : "") + (cooling ? " tv-scoreboard-cooling" : "")}>
-      <span className="icon tv-scoreboard-icon" translate="no" aria-hidden="true">{slot.icon}</span>
+      <span key={isBack ? refill.id : "still"} className={"icon tv-scoreboard-icon" + (isBack ? " tv-scoreboard-back" : "")}
+        translate="no" aria-hidden="true">{slot.icon}</span>
       <span className="tv-scoreboard-label" aria-hidden="true">
         {slot.label}{slot.charges > 1 && <span className="numbers"> ×{slot.charges}</span>}
       </span>
@@ -19,13 +22,14 @@ function renderSlotCB(slot) {
   );
 }
 
-function TeamSide({ team, score, slots, status }) {
+function TeamSide({ team, score, slots, status, refill }) {
   const name = "Team " + team.toUpperCase();
+  const ownRefill = refill?.team === team ? refill : null;
   return (
     <div className={"tv-scoreboard-side tv-scoreboard-" + team}>
       {slots.length > 0 && (
         <>
-          <ul className="tv-scoreboard-slots" aria-label={name + " actions"}>{slots.map(renderSlotCB)}</ul>
+          <ul className="tv-scoreboard-slots" aria-label={name + " actions"}>{slots.map(slot => renderSlot(slot, ownRefill))}</ul>
           <span className="tv-scoreboard-divider" />
         </>
       )}
@@ -37,10 +41,10 @@ function TeamSide({ team, score, slots, status }) {
 }
 
 // status holds one line per team for what a mode counts or changes. It hangs under the bar, so the bar never resizes.
-export function TvScoreboard({ score, slots, status, title, weather, seconds, warning }) {
+export function TvScoreboard({ score, slots, status, refill, title, weather, seconds, warning }) {
   return (
     <div className="tv-scoreboard">
-      <TeamSide team="a" score={score.a} slots={slots.a} status={status.a} />
+      <TeamSide team="a" score={score.a} slots={slots.a} status={status.a} refill={refill} />
       <div className={"tv-scoreboard-clock" + (warning ? " tv-scoreboard-warning" : "")}>
         <div className="tv-scoreboard-caption">
           <span className="tv-scoreboard-round">{title}</span>
@@ -50,7 +54,7 @@ export function TvScoreboard({ score, slots, status, title, weather, seconds, wa
           <span key={warning ? seconds : "calm"} className="tv-scoreboard-timer numbers" role="timer">{formatTime(seconds)}</span>
         )}
       </div>
-      <TeamSide team="b" score={score.b} slots={slots.b} status={status.b} />
+      <TeamSide team="b" score={score.b} slots={slots.b} status={status.b} refill={refill} />
     </div>
   );
 }

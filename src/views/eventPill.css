@@ -27,6 +27,13 @@
   border-radius: var(--radius-round);
 }
 
+/* A crate's result: the board's own badge, a little bigger than a plain icon because it holds a picture. */
+.event-pill .lucky-box-icon {
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+}
+
 .event-pill-icon-a {
   background: var(--color-team-a);
   color: var(--color-team-a-ink);
