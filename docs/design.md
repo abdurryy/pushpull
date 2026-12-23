@@ -128,11 +128,28 @@ Rules:
 
 ## Motion
 
-**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators, the game board (see Game board below), the two snakes on the sign-in screen (still in their first pose with reduced motion) and the picked mode's gameplay clip and ability examples on the TV mode picker (`/tv/modes`, see [Ability effects](#ability-effects)). With reduced motion, the picker shows the mode's still picture instead of the clip, with alt text that describes the still. Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
+**Snappy:** short and quick. `--duration-fast` (120ms) for presses and toggles, `--duration` (180ms) for panels and score changes, easing `--ease-out`. Loading indicators use `--duration-loading` (900ms). Nothing loops except loading indicators, the game board (see Game board below), the two snakes on the sign-in screen (still in their first pose with reduced motion) and the picked mode's gameplay clip and ability examples on the TV mode picker (`/tv/modes`, see [Ability effects](#ability-effects)). The Next mode screen plays its three clips once and fades in each ability clip on the board. With reduced motion, the picker shows one still per clip and the Next mode screen advances between stills on the room clock, without a fade or press cue. Game events (eating, crashing, scoring) use the effect tokens in [Game feel](#game-feel). When the device asks for reduced motion, every duration becomes 0 (including `--duration-loading`), and the tokens file already handles this.
 
 The image skeleton uses `--color-sunken` for the warm fill and `--color-bg` for the cream highlight. The highlight sweeps at `--duration-loading` while the image loads. Once the image is decoded, the sweep pauses and the placeholder fades over the image using `--duration-fast` (120ms) and `--ease-out`. Reduced motion reveals the image immediately.
 
 On the TV vote screen, the last avatar in Still voting wiggles once. With reduced motion, the name and avatar stay visible and still. On the phone the card you picked takes your team's colour, and your chip says "You".
+
+### Between screens
+
+What you just looked at becomes part of the next screen, so nobody on the sofa loses track of what happened (#667). The big thing on the old screen grows, shrinks or slides into its place on the new one, and the rest fades. The TV and the phones change together, because both follow the same room.
+
+| Size | Time | What moves | Examples |
+|---|---|---|---|
+| Big | `--duration-screen` (500ms), `--ease-screen` | One or a few things go to their new place. The rest of the old screen fades out, then the rest of the new one fades in | The winning card's small board grows until it fills the TV. On the phone, the team tag grows into the snake's head |
+| Small | `--duration` (180ms), `--ease-out` | Only the part that changed. The page stays still | A vote, a filled seat, **I'm ready** |
+| Outside the match | `--duration` (180ms), `--ease-out` | The whole page fades | Home or the lobby, to and from Browse modes, Profile and keyboard practice |
+| None | At once | Nothing | Pause, reconnecting, lost the TV, room closed, errors, turning the phone and the browser's back button |
+
+- **The game never waits.** The room changes first and the picture follows. Timers, votes, Ready and steering keep their own time, and a tap works at once on the new screen.
+- **The countdown number is never covered.** It is on top from the first moment.
+- **Changes never queue.** If the next one comes early, the first one jumps to its end.
+- **A crash comes first.** Its effect plays to the end before the board leaves.
+- **Reduced motion** shows the new screen at once.
 
 ### Animated push mark
 
@@ -191,7 +208,7 @@ The handoff from one mode to the next is four beats (#124). Each beat is driven 
 | 2. Score update, in a match | `results`, `voting`, `resolving`, after the winner screen | The snake race to the trophy (`betweenRoundsView.jsx`, #633): who won the round, one sentence on how close the match is, each team's snake one step closer per win, the wins and who has pressed Ready. The vote opens once all four phones are ready, so there is no timer and no button except **Try again** after an error. A missing player or a lost connection replaces the ready count | The round winner's snake slides one step forward and its score pops, once. A draw moves nothing. With reduced motion both are in place at once |
 | 2. Match end | `results`, when the round has `matchComplete` | Both team snakes, the winner bigger and with a trophy, and a card with "Team A wins!", the score and the phones' vote on Rematch or New teams (`matchSummaryView.jsx`, #640). The first vote starts a 15 second ring. The winning choice starts by itself | The winner's snake, each new name and each new check pop once. Nothing pops with reduced motion |
 | 2. Round winner, in keyboard play | No room phase: `/demo` has a result | "Team A wins round 3" with the reason under it, both snakes side by side at the lengths they were compared by, the rounds won, and a ring with the seconds to the next round (`roundWinnerView.jsx`, #635) | Only the winner's number pops once, and the ring empties. With reduced motion the number doesn't pop |
-| 3. Vote result | `modeIntro`, also in a rematch | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the home page's live preview, one card per action and the sound button at the end of the top row (`tvBallotView.jsx`, #622). `nextMode` plays as it shows (#676) | The preview plays and the ring round the seconds empties. With reduced motion the preview is still and the ring moves once a second |
+| 3. Vote result | `modeIntro`, also in a rematch | Only the chosen mode: how the vote went, the mode's name, goal and rule, the seconds until the game starts, the live round preview followed by a clip for each ability, one card per action and the sound button at the end of the top row (`tvBallotView.jsx`, #622). `nextMode` plays as it shows (#676) | The round preview plays, then Dash, then Hook or Reach. Each ability lights its own card, and the ring keeps emptying on the same schedule. With reduced motion each clip is still and the ring moves once a second |
 | 4. Countdown | `countdown`, then `playing` | "3", "2", "1", "Go!" in the middle of the next mode's empty board and rules card | Each number enters once (Round starts above) |
 
 On the round winner screen, length means the number that decided the round: tiles, apples, checkpoints or seconds held. After a crash the words say who hit what, and the crashed snake's eyes are crossed out. In keyboard play nobody has to press anything: the next round starts by itself after ten seconds. In a match the winner screen gives way to the race after five seconds, and only the last **Ready** opens the vote, on either screen. When the race appears, focus moves to its heading, so a screen reader hears the winner and the reason first, then the race. A button shows only when something went wrong (**Try again**). The round that wins the match goes straight to the match summary.
@@ -211,6 +228,8 @@ Every mode has two abilities (#656): **Dash** first, then **Hook** in the apple 
 | Action crate (Orchard Sprint) | The returned ability's icon | The crate opens, its badge shows the icon with "+1", and the same icon pops once in the scoreboard (see [Crate results](#crate-results)) |
 
 Both teams can act on the same tick: each effect sits at its own team's snake.
+
+**Ability examples on Next mode** (#698). After the vote, the live board shows the round for 5.6 seconds, Dash for 2.8 seconds and Hook or Reach for 2.8 seconds, then holds the last frame until the countdown. The card for the playing ability turns dark, and its icon turns team orange on the step before the hit. The board uses the room's own players in seat order. Reduced motion keeps the same sequence of three stills, with no press cue or fade.
 
 **Ability examples on Browse modes** (`/tv/modes`, #657, design D "Playlist"). Beside the board, a playlist of three clips: **Overview** (the mode's usual preview), **Dash**, then the mode's second ability. They play in turn and start again on Overview. Each ability clip is eight ticks at the preview's 350 ms: three to set up with both teammates steering right, the hit on tick 3 with the same effect the game draws, and four to show the result. On the tick before the hit the clip's icon turns team orange, the moment to press. Every playable mode has its own Dash clip and second clip (14 in all, `abilityBoard` in `homeScenes.js`), and the tests check each press against the game's own rules. One instruction under the board says what to do, with Pause beside it, never on the board. Picking a clip replays it from its setup, and changing mode starts again on Overview. Only hits are shown: misses and cooldowns belong to the game. With reduced motion the page opens on Overview, shows one still picture per clip (the effect held with `hold: true`), and has no bar, no Pause and no automatic next clip. Below 56rem wide, or below 37.5rem high, the clips go under the board as rows, or side by side when a phone is held sideways.
 

@@ -46,6 +46,22 @@
   gap: var(--space-6);
 }
 
+.tv-result-board {
+  border-radius: var(--radius);
+  background: var(--color-board);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-result-board[data-ability] > .game-board {
+    animation: tv-result-clip-in var(--duration) var(--ease-out) both;
+  }
+}
+
+@keyframes tv-result-clip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .tv-result-text {
   display: grid;
   justify-items: start;
@@ -146,6 +162,11 @@
   background: var(--color-surface);
 }
 
+.tv-result-actions li[data-playing="true"] {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
 .tv-result-actions li > div {
   display: grid;
   gap: var(--space-1);
@@ -159,7 +180,13 @@
   block-size: var(--tv-score);
   border-radius: var(--radius-small);
   background: var(--color-sunken);
+  color: var(--color-ink);
   font-size: var(--tv-title);
+}
+
+.tv-result-actions li[data-press="true"] .icon {
+  background: var(--color-team-a);
+  transform: scale(var(--press-scale));
 }
 
 /* Laptops: tighter spaces, so the longest modes still fit without scrolling. */

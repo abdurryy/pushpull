@@ -107,7 +107,7 @@ export function TvGameView(props) {
   // The shared vote and the winning mode take the board's place on the whole TV.
   function renderBallot() {
     return (
-      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle}>
+      <TvBallotView ballot={props.ballot} error={props.roomError} soundToggle={soundToggle} teams={props.teams}>
         <MusicTrack name={musicFor(playing, round)} muted={!props.soundOn} />
       </TvBallotView>
     );

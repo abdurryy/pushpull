@@ -86,6 +86,10 @@
   --duration-loading: 900ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+  /* From one screen to the next (docs/design.md, "Between screens") */
+  --duration-screen: 500ms;
+  --ease-screen: cubic-bezier(0.4, 0, 0.1, 1);
+
   /* Effects for game events (docs/design.md, "Game feel") */
   --duration-effect: 420ms;     /* bursts, pops and shakes: shorter than two ticks */
   --pop-scale: 1.25;            /* a number that just changed grows to this, then settles */
@@ -111,6 +115,7 @@
     --duration-fast: 0ms;
     --duration: 0ms;
     --duration-loading: 0ms;
+    --duration-screen: 0ms;
     --duration-effect: 0ms;
     --pop-scale: 1;
     --shake-distance: 0px;

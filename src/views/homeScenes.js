@@ -206,8 +206,19 @@ export function previewBoard(mode, step) {
 // --- Ability clips (#657): how to use Dash, Hook and Reach in each mode, for Browse modes ---
 // Each clip is eight ticks of team A on row 3, steering right with both sticks. On tick 3 the ability lands, with
 // the same effect the game draws (#656). The ticks before it set the scene, the ones after show the result.
+// The round plays for twelve moves and then holds before the first ability.
+export const OVERVIEW_STEPS = 16;
 export const CLIP_STEPS = 8;
 export const ACTION_STEP = 3;
+
+// The vote reveal plays each clip once, then holds the last frame for the countdown.
+export function revealClip(step, abilityCount) {
+  if (step < OVERVIEW_STEPS || abilityCount === 0) {
+    return { ability: -1, step: Math.min(step, OVERVIEW_STEPS - 1) };
+  }
+  const abilityStep = Math.min(step - OVERVIEW_STEPS, abilityCount * CLIP_STEPS - 1);
+  return { ability: Math.floor(abilityStep / CLIP_STEPS), step: abilityStep % CLIP_STEPS };
+}
 
 // The cells of a row from one column to another, one column at a time.
 function rowCells(y, columns) {

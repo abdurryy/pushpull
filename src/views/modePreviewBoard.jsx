@@ -2,7 +2,7 @@
 // mode picker both show it, so the snakes glide at the screen's frame rate instead of stepping like a GIF (#614).
 import { useEffect, useState } from "react";
 import { GameBoard } from "./gameBoard.jsx";
-import { previewBoard } from "./homeScenes.js";
+import { OVERVIEW_STEPS, previewBoard } from "./homeScenes.js";
 
 export const PREVIEW_TICK_MS = 350;
 
@@ -39,6 +39,6 @@ export function useSceneStep(still = 0, paused = false) {
 // the rule, but a screen that already shows the rule as text passes a description of the scene instead (#617).
 export function ModePreviewBoard({ mode, label }) {
   const step = useSceneStep(mode.still);
-  const board = previewBoard(mode, Math.min(step % 16, 12));
+  const board = previewBoard(mode, Math.min(step % OVERVIEW_STEPS, 12));
   return <GameBoard {...board} tickMs={PREVIEW_TICK_MS} label={label || mode.rule} />;
 }
