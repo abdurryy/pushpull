@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { AccountSignIn } from "./accountSignIn.jsx";
 import { FaceButton } from "./faceButton.jsx";
 import { AppleArt, HomeModeArt } from "./homeModeArt.jsx";
+import { ModeAbilityPlaylist } from "./modeAbilityPlaylist.jsx";
 import { ModePreviewBoard, PREVIEW_TICK_MS, useSceneStep } from "./modePreviewBoard.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -106,9 +107,11 @@ function CloseGuide() {
   );
 }
 
-function ModePreview() {
+// modes is the mode catalogue, which knows each mode's two abilities. The scene and rule come from homeScenes.js.
+function ModePreview({ modes }) {
   const [index, setIndex] = useState(0);
   const mode = previews[index];
+  const details = modes.find(function isChosenCB(item) { return item.id === mode.id; });
 
   function chooseACB(event) {
     setIndex(event.target.selectedIndex);
@@ -166,7 +169,9 @@ function ModePreview() {
         <h2 id="home-guide-title">{modeName(mode.id)}</h2>
         <p>{mode.rule}</p>
       </div>
-      <ModePreviewBoard key={mode.id} mode={mode} />
+      {details?.abilities?.length
+        ? <ModeAbilityPlaylist mode={details} scene={mode} label={mode.rule} />
+        : <ModePreviewBoard key={mode.id} mode={mode} />}
       <div className="home-controls">
         <button className="button button-secondary" type="button" onClick={previousACB}>← Previous</button>
         <span className="home-progress" aria-hidden="true">
@@ -253,7 +258,7 @@ export function HomeView(props) {
             <button type="button" className="button" onClick={exploreACB}>Explore the modes →</button>
           </section>
         )}
-        {guide === "modes" && <ModePreview />}
+        {guide === "modes" && <ModePreview modes={props.modes} />}
       </dialog>
     </main>
   );

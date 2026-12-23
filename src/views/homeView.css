@@ -27,7 +27,8 @@
     cursor: var(--home-push), pointer;
   }
 
-  .home .button-secondary:not(:disabled) {
+  .home .button-secondary:not(:disabled),
+  .home .mode-picker-clip {
     cursor: var(--home-pull), pointer;
   }
 }
@@ -198,9 +199,10 @@
   align-self: end;
 }
 
+/* Wide enough for the mode list, the board and the clips. The svh cap keeps the dialog shorter than the window. */
 .home-guide {
   box-sizing: border-box;
-  width: min(94vw, 146svh, var(--tv-text) * 67);
+  width: min(100vw - 2 * var(--tv-safe), 182svh);
   max-width: 96vw;
   max-height: 94svh;
   padding: 0;
@@ -274,11 +276,12 @@
   grid-template-areas:
     "list picker close"
     "list caption caption"
-    "list board board"
+    "list board clips"
+    "list howto clips"
     "list controls controls";
-  grid-template-columns: 18.5em minmax(0, 1fr) auto;
+  grid-template-columns: 18.5em minmax(0, 1fr) 16em;
   align-items: center;
-  gap: var(--space-4) 0;
+  gap: var(--space-4) var(--space-5);
   padding: var(--gutter) var(--gutter) var(--gutter) 0;
 }
 
@@ -288,7 +291,7 @@
   display: grid;
   grid-template-rows: auto repeat(7, 1fr);
   row-gap: var(--space-1);
-  margin: calc(-1 * var(--gutter)) var(--gutter) calc(-1 * var(--gutter)) 0;
+  margin: calc(-1 * var(--gutter)) calc(var(--gutter) - var(--space-5)) calc(-1 * var(--gutter)) 0;
   padding: var(--gutter) var(--space-3);
   background: var(--color-bg);
 }
@@ -362,8 +365,23 @@
   font-size: max(var(--text-body), 1.125em);
 }
 
-.home-modes .game-board {
+/* The board of a mode without clips, which also fills their column. */
+.home-modes > .game-board {
   grid-area: board;
+  grid-column-end: -1;
+}
+
+/* The dialog is as tall as its content, so the board is sized by its width, not by the height that is left. */
+.home-modes .mode-picker-stage {
+  container-type: inline-size;
+}
+
+.home-modes .mode-picker-stage .game-board {
+  width: 100%;
+}
+
+.home-modes .mode-picker-clips {
+  align-self: stretch;
 }
 
 .home-controls {
