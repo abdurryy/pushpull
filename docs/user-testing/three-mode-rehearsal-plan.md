@@ -70,7 +70,7 @@ Four classmates who had never played Push/Pull tested it on [pushpull.live](http
 
 | What happened | Severity | Follow-up |
 |---|---|---|
-| A tied vote froze the match and the round never started. | 3 | [#531](https://github.com/abdurryy/pushpull/issues/531), fixed in [PR #574](https://github.com/abdurryy/pushpull/pull/574) |
+| A tied vote froze the match and the round never started. | 3 | [#531](https://github.com/abdurryy/pushpull/issues/531), changed in [PR #574](https://github.com/abdurryy/pushpull/pull/574). A tied vote then worked with simulated phones. We have no notes from a retest on the live site. |
 | The match moved on before everyone had pressed Ready. | 2 | [#536](https://github.com/abdurryy/pushpull/issues/536), and since [PR #665](https://github.com/abdurryy/pushpull/pull/665) the next vote waits for all four |
 | A rematch seemed to start in the middle of a game. | 2 | [#535](https://github.com/abdurryy/pushpull/issues/535), fixed in [PR #576](https://github.com/abdurryy/pushpull/pull/576). Since [PR #658](https://github.com/abdurryy/pushpull/pull/658) a rematch starts with a new vote. |
 
@@ -78,6 +78,7 @@ Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. The tied vote wa
 
 ### What we still do not know
 
+- If the four classmates usually play party games with friends, which is the group we made the game for.
 - If first-time players can explain how many rounds they need to win, and what happens between rounds. Our notes do not have answers to the questions above.
 - If players can follow the change to a new mode with sound off and reduced motion.
 - How a real phone handles a reload between rounds. We only have notes from simulated phones.
