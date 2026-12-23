@@ -83,7 +83,7 @@ export function SnakeFollower({ name, snake, score }) {
     <p className="snake-follower">
       <span className="snake-row-face"><SnakePortrait snake={snake} shape="face" /></span>
       <span className="snake-row-name">{name} (you)</span>
-      <span>{score}</span>
+      <span>{score ?? "No score yet"}{score !== null && <span className="visually-hidden"> points</span>}</span>
     </p>
   );
 }

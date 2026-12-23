@@ -39,8 +39,10 @@ test("number one sees how far behind number two is", function () {
 });
 
 test("outside the top ten the rival is the last player on the snake", function () {
-  assert.deepEqual(placed(rankedModel([["noor", 712], ["max", 598]], 10)),
-    { place: null, score: 525, rival: { displayName: "MAX", place: 2, gap: 73 } });
+  const topTen = ["noor", "max", "bo", "sam", "elias", "tove", "kim", "lova", "jonas", "maja"];
+  const rows = topTen.map(function rowCB(id, index) { return [id, 700 - index * 10]; });
+  assert.deepEqual(placed(rankedModel(rows, 10)),
+    { place: null, score: 525, rival: { displayName: "MAJA", place: 10, gap: 85 } });
 });
 
 test("without enough rounds there is no score, only how many are played", function () {

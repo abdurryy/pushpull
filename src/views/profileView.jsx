@@ -76,7 +76,7 @@ export function ProfileView(props) {
         </div>
         <SnakeLeaderboard rows={players} ownId={props.user.uid} />
         {ownRank && !ownRank.place && (
-          <SnakeFollower name={displayName} snake={props.profile.snake} score={ownRank.score ?? "No score yet"} />
+          <SnakeFollower name={displayName} snake={props.profile.snake} score={ownRank.score} />
         )}
       </>
     );
