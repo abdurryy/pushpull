@@ -136,6 +136,12 @@ export async function playSwitcheroo({ host, phones, step, holdStick, waitForRoo
     await host.emulateMedia({ reducedMotion: "reduce" });
     const pass = "Pass the flip";
     await waitForActionState(bo, pass, "ready");
+    // The painter skips a flip cue when a crate sits where it would go, so take the seeded crate off the board.
+    await host.evaluate(async function clearCrateACB() {
+      const { demoModel } = await import("/src/model/DemoModel.js");
+      const { runInAction } = await import("/node_modules/.vite/deps/mobx.js");
+      runInAction(() => { demoModel.round = { ...demoModel.round, box: null, boxCooldown: Infinity }; });
+    });
     // Start the phone calls as soon as the warning opens, so layout checks cannot use up the tapping window.
     await host.waitForFunction(function startOfWarningACB({ interval, warning }) {
       const { tick } = window.readSwitcherooBoard();
