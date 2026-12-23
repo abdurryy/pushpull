@@ -1,24 +1,16 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
+import { playerName } from "./playerName.js";
+import { ROUNDS_FOR_SCORE, averagePoints, roundPoints, scoreRounds } from "./playerScore.js";
+import { bestTitle, pickTitles, titleNumbers } from "./playerTitles.js";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode, roundModeLabel } from "./roundModes.js";
+import { makeSnakePart, randomSnake, snakeFromText, snakeToText } from "./snakeParts.js";
 import { getLocalWeather, getWeatherForPlace, searchPlaces } from "../api/weatherSource.js";
 
 // How many of the latest games the profile lists.
 const RECENT_MATCHES = 5;
-
-function profileName(value) {
-  if (typeof value !== "string") return "";
-  const name = value.trim().replace(/[\r\n\u2028\u2029]+/g, " ");
-  let shortened = "";
-  // Iterate whole code points while retaining Firebase's existing string length limit.
-  for (const character of name) {
-    if (shortened.length + character.length > 80) break;
-    shortened += character;
-  }
-  return shortened.trimEnd();
-}
 
 function profileAvatar(value) {
   const httpsUrl = /^https:\/\/[^/\s?#]+\S*$/i;
@@ -37,14 +29,21 @@ export const model = {
   profileLoadStatus: "idle",
   profileSaveStatus: "idle",
   profileRetry: 0,
+  // True when the account had a saved profile at sign-in, so we know the player has been here before.
+  hadSavedProfile: false,
+  // The snake the player is making right now: { hat, eyes, mouth, skin, extra } as in snakeParts.js, or null.
+  snakeDraft: null,
+  // True while a player who already has a snake is changing it.
+  snakeMakerOpen: false,
   // The latest one-off message, shown as a pill on top of the screen: { text, leaving }, or null.
   notification: null,
+  // The ten best players, one row each: { id, displayName, snake, score, titleNumbers }.
   leaderboard: [],
   leaderboardStatus: "idle",
   leaderboardRetry: 0,
 
   // The player's finished room rounds, one row per round: { id, modeId, team, outcome, finishedAt, teamApples,
-  // teamCancellations }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
+  // teamCancellations }, and since #680 also { counts, teammate }. The status is "idle", "loading", "loaded", "error" (couldn't load) or "unsaved".
   matchHistory: [],
   matchHistoryStatus: "idle",
   matchHistoryRetry: 0,
@@ -64,6 +63,9 @@ export const model = {
       this.profile = null;
       this.profileLoadStatus = user ? "loading" : "idle";
       this.profileSaveStatus = "idle";
+      this.hadSavedProfile = false;
+      this.snakeDraft = null;
+      this.snakeMakerOpen = false;
       this.matchHistory = [];
       this.matchHistoryStatus = user ? "loading" : "idle";
       this.clearNotification();
@@ -91,25 +93,136 @@ export const model = {
 
   setLeaderboard(status, rows = []) {
     this.leaderboardStatus = status;
-    this.leaderboard = rows;
+    this.leaderboard = rows.map(function shortNameCB(row) { return { ...row, displayName: playerName(row.displayName) }; });
+  },
+
+  // The player's own score and the points in each part of it, or null before they have played enough rounds (#680).
+  get ownPoints() {
+    return averagePoints(this.matchHistory);
+  },
+
+  // The titles of the top three as { playerId: titleId }.
+  get titles() {
+    return pickTitles(this.leaderboard);
+  },
+
+  // The player's own title as { id, held }. Without one it's the title they are closest to, and null before they
+  // have a score to compare with.
+  get ownTitle() {
+    const held = this.titles[this.user?.uid];
+    if (held) return { id: held, held: true };
+    if (!this.ownPoints || !this.leaderboard.length) return null;
+    return { id: bestTitle(titleNumbers(this.matchHistory), this.leaderboard), held: false };
+  },
+
+  // A saved snake is a short text. The views draw it from its parts.
+  get ownSnake() {
+    return snakeFromText(this.profile?.snake);
+  },
+
+  // The top ten as the views show them: with the parts of each snake, and a title for the top three.
+  get leaderboardPlayers() {
+    const { titles } = this;
+    return this.leaderboard.map(function describeCB(player) {
+      return { ...player, snake: snakeFromText(player.snake), title: titles[player.id] };
+    });
+  },
+
+  // Where the player stands: { place, score, rival, roundsPlayed, roundsNeeded }. The place is null outside the top
+  // ten, and the score is null before enough rounds. The rival is the player right above, or right below for number
+  // one, with the gap in points. The whole answer is null while the leaderboard or the player's own games aren't
+  // there to answer from.
+  get ownRank() {
+    const uid = this.user?.uid;
+    const index = this.leaderboard.findIndex(function isOwnRowCB(row) { return row.id === uid; });
+    const onBoard = index !== -1;
+    const gamesKnown = this.matchHistoryStatus === "loaded" || this.matchHistoryStatus === "unsaved";
+    if (this.leaderboardStatus !== "loaded" || (!onBoard && !gamesKnown)) return null;
+    const rounds = { roundsPlayed: scoreRounds(this.matchHistory).length, roundsNeeded: ROUNDS_FOR_SCORE };
+    if (!onBoard && !this.ownPoints) return { place: null, score: null, rival: null, ...rounds };
+
+    const place = onBoard ? index + 1 : null;
+    const score = onBoard ? this.leaderboard[index].score : this.ownPoints.total;
+    const above = onBoard ? index - 1 : this.leaderboard.length - 1;
+    const rivalIndex = place === 1 ? 1 : above;
+    const rival = this.leaderboard[rivalIndex];
+    return {
+      place,
+      score,
+      rival: rival ? { displayName: rival.displayName, place: rivalIndex + 1, gap: Math.abs(rival.score - score) } : null,
+      ...rounds,
+    };
   },
 
   receiveProfile(savedProfile) {
     if (!this.user) return;
+    this.hadSavedProfile = Boolean(savedProfile);
     const profile = savedProfile ?? { displayName: this.user.name, avatar: this.user.photoUrl };
     this.profile = {
-      displayName: profileName(profile.displayName) || profileName(this.user.name) || "Player",
+      displayName: playerName(profile.displayName) || playerName(this.user.name) || "Player",
       avatar: profileAvatar(profile.avatar),
       leftHanded: profile.leftHanded === true,
       vibration: profile.vibration !== false,
       steeringStyle: profile.steeringStyle === "buttons" ? "buttons" : "drag",
+      // The player's own snake as text (snakeParts.js), or null until they have made one.
+      snake: typeof profile.snake === "string" ? profile.snake : null,
     };
     this.profileLoadStatus = "loaded";
+    // A player without a snake starts with a finished one, so one tap is enough.
+    if (!this.profile.snake) this.snakeDraft = randomSnake();
+  },
+
+  // A player makes a snake before they use the profile or join a room. Without a loaded profile we don't
+  // know if they have one, so then we don't ask.
+  get needsSnake() {
+    return this.profileLoadStatus === "loaded" && !this.profile.snake;
+  },
+
+  // Many players have saved games but never saved a profile. null means that their games are still loading.
+  get isReturningPlayer() {
+    if (this.hadSavedProfile || this.matchHistory.length > 0) return true;
+    return this.matchHistoryStatus === "loading" ? null : false;
   },
 
   setDisplayName(value) {
-    const name = profileName(value);
+    const name = playerName(value);
     if (this.profile && name) this.profile.displayName = name;
+  },
+
+  openSnakeMaker() {
+    if (!this.profile) return;
+    this.snakeDraft = snakeFromText(this.profile.snake);
+    this.snakeMakerOpen = true;
+  },
+
+  closeSnakeMaker() {
+    this.snakeMakerOpen = false;
+  },
+
+  // A new part comes in its own colour and pattern, just like the picture the player tapped.
+  pickSnakePart(slot, id) {
+    this.snakeDraft[slot] = makeSnakePart(slot, id);
+  },
+
+  pickSnakeColor(slot, color) {
+    const { id, pattern } = this.snakeDraft[slot];
+    this.snakeDraft[slot] = makeSnakePart(slot, id, color, pattern);
+  },
+
+  pickSnakePattern(slot, pattern) {
+    const { id, color } = this.snakeDraft[slot];
+    this.snakeDraft[slot] = makeSnakePart(slot, id, color, pattern);
+  },
+
+  shuffleSnake() {
+    this.snakeDraft = randomSnake();
+  },
+
+  // The name and the snake change together, so they reach Firebase in one save.
+  saveSnake(name) {
+    this.setDisplayName(name);
+    this.profile.snake = snakeToText(this.snakeDraft);
+    this.snakeMakerOpen = false;
   },
 
   // Every edit so far has reached Firebase.
@@ -161,7 +274,7 @@ export const model = {
     return stats;
   },
 
-  // The latest games first, with the mode's name and the result from this player's side.
+  // The latest games first, with the mode's name, the result from this player's side and their points (#680).
   get recentMatches() {
     function newestFirstCB(first, second) { return second.finishedAt - first.finishedAt; }
     function describeCB(match) {
@@ -170,6 +283,7 @@ export const model = {
         ...match,
         modeLabel: roundModeLabel(getRoundMode(match.modeId)),
         result: match.outcome === "tie" ? "tie" : lostOrWon,
+        points: roundPoints(match),
       };
     }
     return this.matchHistory.slice().sort(newestFirstCB).slice(0, RECENT_MATCHES).map(describeCB);

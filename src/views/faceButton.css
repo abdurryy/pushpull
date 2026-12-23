@@ -1,0 +1,26 @@
+/* View styles: a white button with a round face, a name that may be cut short, and room for a hat above the face. */
+.button.face-button {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-1) var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.face-button-picture {
+  flex: none;
+  width: calc(var(--space-6) + var(--border));
+  aspect-ratio: 1;
+}
+
+.face-button-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.face-button .icon {
+  flex: none;
+  font-size: var(--text-large);
+}

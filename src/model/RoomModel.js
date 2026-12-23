@@ -6,6 +6,7 @@ import { BALLOT_SLOTS, shuffleBallot } from "./ballot.js";
 import { DOUBLE_SNAKE, getRoundMode, roundModeLabel, roundVoteChoices } from "./roundModes.js";
 import { tallyBallot } from "./ballot.js";
 import { MATCH_LENGTHS } from "./matchRules.js";
+import { playerName } from "./playerName.js";
 import {
   acceptVote, activeVote, cancelVote, COUNTDOWN_MS, currentMatch, freezeVote, introTimeLeft, MODE_INTRO_MS, openVote, startVotedCountdown, startVotedPlay, updateVote,
   voteOutcome,
@@ -1391,7 +1392,7 @@ export function makeRoomModel(sync, appModel, modeIds = roundVoteChoices, findMo
     try {
       const selected = role === "host"
         ? await sync.createRoom(user.uid)
-        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || user.name });
+        : await sync.joinRoom(code, { ...user, name: appModel.profile?.displayName || playerName(user.name) });
       if (model.requestId === request && model.user?.uid === user.uid) model.openRoom(selected, role);
     } catch (error) {
       if (model.requestId === request) model.setError(error);

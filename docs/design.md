@@ -42,10 +42,16 @@ Push/Pull is a party game for four friends with one TV and their own phones. It 
 - **Laptop hosts:** many hosts open the TV screens in a laptop browser window (about 1366×635 to 1440×767 of page) and sit 50 cm away. Every TV screen must fit there too, with nothing scrolling, overlapping or cut off. The `--tv-*` sizes shrink with the window's height for this (see Type scale), and a screen that is still too tall tightens its spacing in a `max-height: 48rem` rule, never on a 1080p TV. The lobby uses `max-height: 60rem`, because its spaces and buttons don't shrink and a 1536×864 window overlapped at full spacing.
 
 **Phone (`/play`)**:
-- Log in, Join a room and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred.
+- Log in, Join a room, Welcome back, the snake maker and Profile are **portrait**, one column, at most `--phone-max-width` wide and centred. Profile is the one that also has a laptop layout, see below.
 - The Controller is **landscape and full-screen**. In portrait it shows only "Turn your phone sideways".
-- Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the home page.
+- Flow: Join a room → Controller. A signed-out player gets the sign-in screen (`loginView.jsx`, #638) first, on the same address, and lands in the join form right after. A signed-in player never sees it. The profile (`/profile`) works the same way, and opens from the player's face on the home page and the join screen.
 - **Sign-in screen:** two snakes circle a live board that fills the page, with one `--color-ink` panel at the bottom holding the heading, one hint and one button. The focus ring is `--color-surface` on the panel, because ink would not show. The snakes stop with crossed eyes when sign-in fails. A phone held sideways shows only the logo, the grid and the panel.
+- **Snake maker** (`snakeMakerView.jsx`, #679): every player makes a snake before the profile or the join form opens for the first time, and can change it from the profile. A player who is already in a room isn't asked. The snake stands on a piece of board at the top, with **Shuffle** beside it, then the name, five tabs (Hat, Eyes, Mouth, Skin, Extra) and the choices, colours and patterns of the open tab. It opens with a finished random snake, so one tap is enough. The choices are two rows that swipe sideways, or one row on a phone under 46rem high, and there the button always stays on screen. Colours or patterns that change nothing are disabled. A tab where no part can have a pattern has bigger pictures instead of that row, so nothing moves between tabs. A player with a saved profile or game sees **Welcome back** (`welcomeBackView.jsx`) first.
+- **Profile** (`profileView.jsx`, #679): the page is `--color-board` with the grid, and text straight on it covers the lines behind it. The ten players with the highest average points per round (#680) are the rows of one long snake in `--color-board-dot`, joined at alternating ends. Number one has the head, your own row is ink, and outside the top ten your row follows after the tail. The top three also show their title, and rows two and three are taller for it. An ink panel then says your place and how far it is to the next player, or how many of the 10 rounds for a score you have played, before your games, the controller settings and Sign out. While it loads, or with nobody on it, the snake is `--color-sunken`.
+- **Points for a round** (#680): under Your games, each round has a small chart with four bars and the points. The whole row is the button for the modal with the reasons. Rounds from before the points have neither. Right after a round, the phone shows the same chart in a white card with "You got 778 points" and **See why**, above **Ready**, or above the choices when the match is over. The modal belongs to that card, so it closes by itself when the next vote or round starts.
+- **How the score works** (`scoreHelp.jsx`, #680): opens from the text under the heading on the profile, and from the modal for a round. It has your average, what each part gives, and the seven titles with the face of the player who has each one. The ink row is your own title, or the one you are closest to.
+- **Profile on a laptop** (from 64rem wide): two columns, at most 1152px together. The snake is on the left, and the panel, games, settings and Sign out are on the right in a 400px column. The top row and the heading go across both.
+- **Join a room** ends with one ink card at the bottom of the screen that leads to the profile. The player's snake looks over its edge. It never waits for the leaderboard: until your place is known, it only shows the snake and the link.
 
 Breakpoints: phone below 600px wide, TV at 1280px wide and above in landscape. The TV views don't need a phone layout, and the controller doesn't need a desktop layout.
 
@@ -85,6 +91,7 @@ Load the fonts and icons once, in `index.html`:
 | `--color-team-a-soft` / `-b-soft` | `#FFE3D6` / `#DFE6FF` | Open seats: the empty half of a lobby team snake (`TeamSnake`) |
 | `--color-board` / `--color-board-dot` | `#FFFCF6` / `#E3CFB3` | Game board and its dots |
 | `--color-success` / `--color-warning` / `--color-error` | `#17703D` / `#8F5400` / `#C62828` | Status messages |
+| `--color-pink` / `--color-yellow` / `--color-purple` | `#F48FB1` / `#F5B800` / `#7A3FB0` | A player's own snake only: hat, eyes, mouth, skin and extra (#679) |
 
 **Contrast** (WCAG AA: 4.5:1 for text, 3:1 for large text and UI parts), checked for every pair we use:
 
@@ -103,6 +110,7 @@ Load the fonts and icons once, in `index.html`:
 
 Rules:
 - **Orange is never a text colour.** It is too light (2.9:1 on the background). Put ink text on orange, and white text on blue.
+- **A player's own snake** can be red (`--color-error`), pink, yellow, green (`--color-success`), purple, brown (`--color-warning`), ink or white. Orange and blue mean teams only, so they are never a choice. On a snake they never mean a status, and pink, yellow and purple are never text. Almost every part has an ink outline, so it shows on any body.
 - **Never use team colour alone.** A team is always named too ("Team A", a letter or the player names), so colour-blind players can follow. Orange and blue is the safest pair for the common types of colour blindness.
 
 ## Spacing, shape and depth
@@ -112,6 +120,7 @@ Rules:
 - **Landing page fit:** Keep the demo and gallery links with the device choices so the board cannot push them below the first screen. Check short windows at both phone and desktop widths. Reduce preview size and spacing first. Allow the page to scroll if enlarged text or an unusually short viewport needs more space.
 - **Corners:** `--radius` = 10px for cards, buttons, inputs and chips. `--radius-small` = 6px inside small parts like the room code boxes. `--radius-round` only for circular things (controller buttons, avatars).
 - **Depth: flat.** No shadows and no borders around cards. A card is `--color-surface` on `--color-bg`. Inside a card, use `--color-sunken`.
+- **Lines:** `--hairline` (1px) for a grid, `--border` (2px) for the edge of a control and `--border-strong` (3px) for the option that is chosen.
 - **Focus:** every focusable element shows `--focus-ring` (3px ink outline, 2px offset). Never remove it from anything you can press or type in. The one exception is a TV heading that gets focus from code when its screen opens, so a screen reader starts there (`.winner-title`, #635, `.trivia-title`, #634, `.summary-title`, #640, and `.between-title`, #633). Nobody can tab to it or press it, and the ring looks like a box around the words, so that heading hides it.
 - **One cue per state.** Underlines mean a text link, a text button or a selected toggle, and they stay when the control has focus. Hover adds an underline for mouse users, but not while the focus ring shows, so a focused control never gets a ring and an extra underline. A card with two lines underlines only its name on hover.
 
@@ -328,6 +337,12 @@ Ready-made View components in `src/views/`. **Use them before writing your own**
 | `StatusMessage` | `kind` (`loading`, `waiting`, `searching`, `empty`, `success`, `error`), the sentence as children, `onRetry`, `retryLabel` | Every loading, empty and error state |
 | `NotificationView` | None to pass: it is mounted once, in `reactRoot.jsx`. Call `model.showNotification(text)` | Confirming a one-off action, see Notifications above. Try **Show notification** on `/components` |
 | `ImageSkeleton` | `src`, `alt`, `width` and `height` (or dimensions from `className`), optional `fallback`, `referrerPolicy`, `pending` and `stillSrc` (a still shown instead of `src` with reduced motion, such as a mode's SVG instead of its GIF) | Reserves an image's space and shows a warm shimmer until the image is ready to paint. The placeholder then fades away. Try **Replay image loading** on `/components`. Reduced motion uses a static placeholder and immediate reveal. |
+| `SnakePortrait` | `snake` (from `snakeFromText`, which gives the plain one for a player without a snake), `shape` (`"full"`, `"head"`, or `"face"` for a round picture), `body` (a colour, default `--color-board-dot`), `viewBox`, `label`. Only `"full"` shows what sits around the neck. Its width follows the parent | A player's own snake (#679). See every part on `/components` |
+| `FaceButton` | `name`, `snake`, `label` (the full name and what it does), and `to` with optional `state` for a link or `onClick` for a button, `icon`, `disabled`. A long name ends with "…" | The way into the profile and the snake maker (#679) |
+| `SnakeLeaderboard` | `rows` (`[{ id, displayName, snake, score, title }]`), `ownId`. `PaleSnake` shows the empty one and `SnakeFollower` your row after the tail | Profile (#679, #680) |
+| `ScoreDialog` | `titleId` (the id of its heading), `onClose`, the content as children. It is open while it is rendered: from the bottom on a phone, in the middle on a laptop and a phone held sideways. The cross, Escape and a tap outside close it, and focus goes back to where it was | The modals about points (#680) |
+| `PointsList` | `points` (`{ reading, winning, scoring, abilities }`, or nothing to only say how it works), `parts` (`[{ id, most }]`), `reasons` (one sentence per part). `PointsChart` shows the same points as four small bars | The round modal, How the score works and Your games (#680) |
+| `RoundPointsCard` | `game` (a round with `points` and `counts`), `score` (from `scoreProps.js`) | The phone after a round (#680) |
 | `TeamChip` | `team` (`"a"` or `"b"`), a name as children (default "Team A") | Anywhere a team is shown |
 | `TeamRoster` | `team`, `players` (`[{ id, name }]`), `seats` (default 2), `youId`, `name` | Join (#25), the keyboard demo. The TV lobby uses `TeamSnake` since #632 |
 | `RoomCode` | `code` (empty shows four dots). Its size follows the parent's font size | Lobby (#24) |

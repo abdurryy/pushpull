@@ -18,6 +18,8 @@ import { SeriesRace } from "./seriesRace.jsx";
 import { Countdown } from "./countdown.jsx";
 import { GameBoard } from "./gameBoard.jsx";
 import { GalleryCrashSamples } from "./galleryCrashSamples.jsx";
+import { GalleryPoints } from "./galleryPoints.jsx";
+import { GallerySnakes } from "./gallerySnakes.jsx";
 import { LuckyBoxIcon, LuckyBoxNotice, luckyResults } from "./luckyBoxNotice.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { MusicTrack } from "./musicTrack.jsx";
@@ -211,9 +213,9 @@ const TRACKS = ["lobby", "round", "trivia", "results"];
 
 const AYA = { id: "u1", name: "Aya" };
 const BO = { id: "u2", name: "Bo" };
-const LONG_NAME = { id: "u3", name: "Maximiliana Oxenstierna" };
-// An 80-character name: it wraps to two lines on its half of the TV lobby snake and ends in "…".
-const NAME_80 = { id: "u4", name: "Maximiliana Oxenstierna af Södermanland och Wisborg, grevinna på Rosersberg gård" };
+const LONG_NAME = { id: "u3", name: "Christabella" };
+// The widest letters in 12 characters, the limit (playerName.js). In the tightest spots it ends in "…".
+const WIDE_NAME = { id: "u4", name: "Mohammad Wim" };
 const IMAGE_PREVIEW_DELAY_MS = 350;
 
 // The between-rounds snake race (#633) in the states of the approved pictures. Ada and Sam have pressed Ready.
@@ -278,10 +280,10 @@ const SCORECARD_SAMPLES = {
   // A drawn round gives no win, so both snakes stay where they were.
   Draw: { roundNumber: 2, winner: null, series: raceSeries(3, 1, 0) },
   "Next win decides": { roundNumber: 4, winner: "b", series: raceSeries(5, 2, 2) },
-  // The 80-character name ends in "…" on its chip.
+  // A wide name on its chip.
   "First to 4, long name": {
     roundNumber: 3, winner: "b", series: raceSeries(7, 1, 2),
-    teams: { a: [NAME_80, RACE_TEAMS.a[1]], b: RACE_TEAMS.b }, readyPlayerIds: [NAME_80.id, "sam"],
+    teams: { a: [WIDE_NAME, RACE_TEAMS.a[1]], b: RACE_TEAMS.b }, readyPlayerIds: [WIDE_NAME.id, "sam"],
   },
   "After trivia": { roundNumber: 2, winner: "b", series: raceSeries(3, 1, 1), correctAnswer: "Mercury" },
   // Sam left the room, so the vote waits for a fourth player instead of counting who is ready.
@@ -353,7 +355,7 @@ const LANE_SAMPLES = [
   { label: "Wrong", answer: "Venus", direction: "down", wrong: true, snakes: { b: { head: "Aryan", tail: "Faraz", state: "wrong" } } },
   {
     label: "Long names", answer: "The Mother Superior of Calumet City", direction: "left",
-    snakes: { a: { head: LONG_NAME.name, tail: "Casper", state: "joined", ticks: 1 }, b: { head: "Aryan", tail: NAME_80.name, state: "alone" } },
+    snakes: { a: { head: LONG_NAME.name, tail: "Casper", state: "joined", ticks: 1 }, b: { head: "Aryan", tail: WIDE_NAME.name, state: "alone" } },
   },
   { label: "Loading", answer: null, direction: "right", snakes: {} },
 ];
@@ -414,12 +416,12 @@ const TRIVIA_SAMPLES = {
   "Long question": {
     triviaQuestion: BLUES_BROTHERS,
     cursors: { a: triviaCursor(0, 1), b: triviaCursor() }, triviaInputs: { a: ["up", "up"], b: ["right", "down"] },
-    teams: { ...TRIVIA_TEAMS, a: [{ id: "p5", name: "Maximiliana Oxenstierna" }, TRIVIA_TEAMS.a[1]] },
+    teams: { ...TRIVIA_TEAMS, a: [{ id: "p5", name: "Christabella" }, TRIVIA_TEAMS.a[1]] },
   },
   "Longest texts": {
     triviaQuestion: LONGEST,
     cursors: { a: triviaCursor(1, 2), b: triviaCursor() }, triviaInputs: { a: ["left", "left"], b: ["left", null] },
-    teams: { a: [NAME_80, TRIVIA_TEAMS.a[1]], b: [TRIVIA_TEAMS.b[0], NAME_80] },
+    teams: { a: [WIDE_NAME, TRIVIA_TEAMS.a[1]], b: [TRIVIA_TEAMS.b[0], WIDE_NAME] },
   },
   "Loading": { triviaStatus: "loading" },
   "Next question": { triviaStatus: "idle", retryIn: 3, triviaRematch: true },
@@ -932,7 +934,7 @@ export function GalleryView(props) {
           <TeamSnake team="a" players={[]} />
           <TeamSnake team="b" players={[AYA]} onRemove={function noRemoveACB() {}} />
           <TeamSnake team="a" players={[BO, LONG_NAME]} removingId={BO.id} removeDisabled onRemove={function noRemoveACB() {}} />
-          <TeamSnake team="b" players={[NAME_80, AYA]} onRemove={function noRemoveACB() {}} />
+          <TeamSnake team="b" players={[WIDE_NAME, AYA]} onRemove={function noRemoveACB() {}} />
           <TeamSnake team="a" players={[AYA, BO]} votedIds={[AYA.id]} outcome="won" />
           <TeamSnake team="b" players={[LONG_NAME, BO]} votedIds={[LONG_NAME.id]} outcome="lost" />
         </div>
@@ -942,6 +944,9 @@ export function GalleryView(props) {
 
   const phoneSamples = (
     <>
+      <GallerySnakes {...props.ownSnakes} />
+      <GalleryPoints {...props.points} />
+
       <section className="gallery-section" aria-labelledby="gallery-buttons">
         <h3 id="gallery-buttons">Buttons</h3>
         <p className="gallery-note">One primary button per screen. A disabled button has its reason next to it, and a waiting button says what it is doing.</p>

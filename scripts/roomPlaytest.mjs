@@ -89,6 +89,20 @@ async function signInEmulator(page, baseUrl, route, name, existing = false) {
     await popup.getByRole("button", { name: "Sign in with Google" }).click();
   }
   await page.waitForFunction(function signedInACB(player) { return window.myModel.user?.name === player; }, name);
+  if (route !== "/tv") await makeSnakeIfAsked(page);
+}
+
+// A player without a snake makes one before the join form opens (#679). The TV never asks.
+async function makeSnakeIfAsked(page) {
+  await page.waitForFunction(function profileLoadedACB() { return window.myModel.profileLoadStatus === "loaded"; });
+  if (!await page.evaluate(function needsSnakeACB() { return window.myModel.needsSnake; })) return;
+  // An account with saved games is greeted first.
+  await page.waitForFunction(function gamesCheckedACB() { return window.myModel.isReturningPlayer !== null; });
+  if (await page.evaluate(function returningACB() { return window.myModel.isReturningPlayer; })) {
+    await page.getByRole("button", { name: "Make my snake" }).click();
+  }
+  await page.getByRole("button", { name: "Use this snake" }).click();
+  await page.waitForFunction(function snakeSavedACB() { return window.myModel.profileSaveStatus === "saved"; });
 }
 
 async function openPhone(browser) {
@@ -152,6 +166,17 @@ async function captureJoinScreen(phone, name) {
   await phone.screenshot({ path: join(joinCaptures, name + ".png") });
 }
 
+
+// #680: right after a round the phone shows its points, and "See why" adds up to the same number. Leaves the modal open.
+async function openRoundPoints(phone, result) {
+  const card = await phone.getByText(/^You got \d+ points?$/).innerText();
+  await phone.getByRole("button", { name: "See why", exact: true }).tap();
+  const modal = phone.getByRole("dialog");
+  await modal.getByText(result, { exact: true }).waitFor();
+  const parts = (await modal.locator(".points-amount strong").allInnerTexts()).map(Number);
+  assert.equal(parts.length, 4);
+  assert.equal(parts[0] + parts[1] + parts[2] + parts[3], Number(card.match(/\d+/)[0]));
+}
 
 async function holdStick(phone, direction) {
   const [dx, dy] = STICK_OFFSETS[direction];
@@ -559,7 +584,7 @@ async function checkDirectionProfile(phone, baseUrl, player) {
   await signInEmulator(phone, baseUrl, "/play/join", player.name, true);
   await phone.goto(profile);
   await settings.and(phone.locator(":checked")).waitFor();
-  await phone.getByRole("link", { name: "Try the controller" }).click();
+  await phone.goto(new URL("/play/controller", profile).href);
   await phone.setViewportSize({ width: 844, height: 390 });
   await phone.getByRole("button", { name: "Enter controller" }).tap();
   await phone.getByRole("button", { name: "Continue in browser" }).tap();
@@ -1361,9 +1386,15 @@ async function playRoom(browser, baseUrl, options) {
     await phones[3].waitForFunction(() => window.roomModel.inputReady && window.roomModel.phoneBetweenRounds?.phase === "results");
     assert.equal(await host.evaluate(() => window.roomModel.liveMatch.phase), "results");
     await captureJoinScreen(phones[3], "ready-phone-wait");
+    // Kim's points are still there after the reload. Ada leaves her modal open until the vote takes over.
+    await openRoundPoints(phones[3], "Your team won.");
+    await captureJoinScreen(phones[3], "round-points");
+    await phones[3].getByRole("button", { name: "Close", exact: true }).tap();
+    await openRoundPoints(phones[0], "Your team lost.");
     const latest = phones[3].getByRole("button", { name: "Ready", exact: true });
     await latest.evaluate(button => { button.click(); button.click(); });
     await Promise.all(phones.map(phone => phone.getByRole("region", { name: "Vote for a game mode" }).waitFor()));
+    assert.equal(await phones[0].getByRole("dialog").count(), 0);
     const nextId = await host.evaluate(() => window.roomModel.liveMatch.activeRoundId);
     await delay(750);
     assert.deepEqual(await host.evaluate(() => ({
@@ -1725,6 +1756,7 @@ async function signInPhones(browser, baseUrl, hosted, startedAt, ask) {
         await phone.goto(new URL("/play/join", baseUrl).href);
         await phone.bringToFront();
         await ask(`In the browser, sign in with the designated ${player.name} test account using Continue with Google, then press Enter. `);
+        await makeSnakeIfAsked(phone);
         await expectRoomResult(phone, phone.getByRole("heading", { name: "Join a room" }));
       } else {
         await signInEmulator(phone, baseUrl, "/play/join", player.name);
