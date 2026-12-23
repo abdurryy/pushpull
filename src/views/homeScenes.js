@@ -63,7 +63,7 @@ export const previews = [
   { id: "double-snake", rule: "Eat apples to grow. Outlast the other team." },
   { id: "orchard-sprint", still: 4, rule: "Race to five apples. Crash and you go back to the start." },
   { id: "wraparound", still: 5, rule: "Leave one edge and come back on the opposite side." },
-  { id: "checkpoint-chase", rule: "Race through your three checkpoints in order." },
+  { id: "checkpoint-chase", rule: "Race through your five checkpoints in order." },
   { id: "hot-apple", still: 7, rule: "Carry the apple to the marked quarter and keep moving inside it." },
   { id: "closing-walls", rule: "Get inside the dashed line before the walls close in." },
   { id: "switcheroo", rule: "One player’s controls reverse. Steer together to move." },
