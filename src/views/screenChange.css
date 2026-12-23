@@ -60,6 +60,8 @@
 
 ::view-transition-old(.screen-fit-left),
 ::view-transition-new(.screen-fit-left) { object-position: left; }
+::view-transition-old(.screen-fit-right),
+::view-transition-new(.screen-fit-right) { object-position: right; }
 
 /* text: one line of words that starts at the left and is as tall as its box. */
 ::view-transition-old(.screen-text),

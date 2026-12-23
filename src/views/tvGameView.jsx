@@ -142,85 +142,87 @@ export function TvGameView(props) {
   const showSound = !playing || props.matchPaused || !props.canPause;
 
   const board = (
-    <main className="tv-game" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
-      <MusicTrack name={musicFor(playing, round)} intensity={playing && props.seconds <= WARNING_SECONDS ? 1 : 0} muted={!props.soundOn} />
-      <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
-      {/* The board of the Next mode screen grows into this one. */}
-      <Stays name={"mode-" + props.modeId}>
-        <div className="tv-game-arena">
-          <GameBoard
-            columns={props.columns}
-            rows={props.rows}
-            snakes={props.snakes}
-            apples={props.apples}
-            appleHold={props.appleHold}
-            checkpoints={props.checkpoints}
-            box={props.box}
-            effects={props.events}
-            flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
-            inputs={playing ? props.inputs : {}}
-            inputPlayers={props.teams}
-            abilities={playing ? props.actionSlots : null}
-            weather={playing ? props.weather : null}
-            weatherCues={playing ? props.weatherCues : null}
-            safeArea={round?.safeArea}
-            nextSafeArea={round?.wallWarning?.area}
-            tickMs={props.tickMs}
-            label={[boardLabel(props.snakes, props.box), holdLabel, wallText(round, props.tickMs)].filter(Boolean).join(". ")}
-          />
-          {!playing && !round?.outcome && !props.interrupted && (
-            <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
-              {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
-              {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
-            </ModeIntro>
-          )}
-          {props.interrupted && (
-            <div className="tv-game-overlay">
-              <StatusMessage kind="waiting">
-                The TV lost its connection. The round ended without a point. Reconnecting…
-              </StatusMessage>
-            </div>
-          )}
-          {/* The words wait for the crash pause, so they never hide the crash (#664). */}
-          {round?.outcome && !props.crashPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
-          {props.matchPaused && !props.reconnecting ? (
-            <div className="tv-game-overlay tv-game-pause">
-              <StatusMessage kind="waiting">
-                {props.pauseRequest === "paused" ? "Pausing match…" :
-                  props.pauseRequest === "playing" ? "Resuming match…" : "Match paused"}
-              </StatusMessage>
-            </div>
-          ) : <Countdown value={props.countdown} />}
-        </div>
-      </Stays>
-      <header>
-        <div className={"tv-game-float tv-game-score" + placeOf(SCOREBOARD_AREA)}>
-          <TvScoreboard
-            score={score}
-            slots={scoreboardSlots(props)}
-            refill={props.events.findLast(event => event.outcome === "refill")}
-            status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
-            title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
-            weather={playing ? weatherParts(props.weather).map(part => part.text).join(" · ") : null}
-            seconds={seconds}
-            warning={warning}
-          />
-        </div>
-        <div className={"tv-game-float tv-game-news" + placeOf(NEWS_AREA)}>{renderNews()}</div>
-        <div className={"tv-game-float tv-game-controls" + placeOf(CONTROLS_AREA)}>
-          {props.canPause && (
-            <button type="button" className="button"
-              aria-label={props.matchPaused ? "Resume match" : "Pause match"}
-              disabled={Boolean(props.pauseRequest)} aria-busy={Boolean(props.pauseRequest)}
-              onClick={props.matchPaused ? props.onResume : props.onPause}>
-              <span className="icon" translate="no" aria-hidden="true">{props.matchPaused ? "play_arrow" : "pause"}</span>
-              {props.matchPaused ? "Resume" : "Pause"}
-            </button>
-          )}
-          {showSound && soundToggle}
-        </div>
-      </header>
-    </main>
+    <Stays name="main">
+      <main className="tv-game" style={{ "--board-columns": props.columns, "--board-rows": props.rows }}>
+        <MusicTrack name={musicFor(playing, round)} intensity={playing && props.seconds <= WARNING_SECONDS ? 1 : 0} muted={!props.soundOn} />
+        <h1 className="visually-hidden">{modeName(props.modeId)}</h1>
+        {/* The board of the Next mode screen grows into this one. */}
+        <Stays name={"mode-" + props.modeId}>
+          <div className="tv-game-arena">
+            <GameBoard
+              columns={props.columns}
+              rows={props.rows}
+              snakes={props.snakes}
+              apples={props.apples}
+              appleHold={props.appleHold}
+              checkpoints={props.checkpoints}
+              box={props.box}
+              effects={props.events}
+              flipCues={playing ? boardFlipCues(props.switcherooCue, props.teams) : undefined}
+              inputs={playing ? props.inputs : {}}
+              inputPlayers={props.teams}
+              abilities={playing ? props.actionSlots : null}
+              weather={playing ? props.weather : null}
+              weatherCues={playing ? props.weatherCues : null}
+              safeArea={round?.safeArea}
+              nextSafeArea={round?.wallWarning?.area}
+              tickMs={props.tickMs}
+              label={[boardLabel(props.snakes, props.box), holdLabel, wallText(round, props.tickMs)].filter(Boolean).join(". ")}
+            />
+            {!playing && !round?.outcome && !props.interrupted && (
+              <ModeIntro goal={props.goal} rule={props.rule} actions={props.modeActions}>
+                {/* The next mode's name holds the middle until a countdown number takes its place (#124). */}
+                {props.revealKey && !props.countdown && <ModeTransition key={props.revealKey} modeId={props.modeId} />}
+              </ModeIntro>
+            )}
+            {props.interrupted && (
+              <div className="tv-game-overlay">
+                <StatusMessage kind="waiting">
+                  The TV lost its connection. The round ended without a point. Reconnecting…
+                </StatusMessage>
+              </div>
+            )}
+            {/* The words wait for the crash pause, so they never hide the crash (#664). */}
+            {round?.outcome && !props.crashPaused && <p className="tv-game-overlay tv-game-outcome" role="status">{outcomeText(round.outcome)}</p>}
+            {props.matchPaused && !props.reconnecting ? (
+              <div className="tv-game-overlay tv-game-pause">
+                <StatusMessage kind="waiting">
+                  {props.pauseRequest === "paused" ? "Pausing match…" :
+                    props.pauseRequest === "playing" ? "Resuming match…" : "Match paused"}
+                </StatusMessage>
+              </div>
+            ) : <Countdown value={props.countdown} />}
+          </div>
+        </Stays>
+        <header>
+          <div className={"tv-game-float tv-game-score" + placeOf(SCOREBOARD_AREA)}>
+            <TvScoreboard
+              score={score}
+              slots={scoreboardSlots(props)}
+              refill={props.events.findLast(event => event.outcome === "refill")}
+              status={{ a: teamStatus(props, score, "a"), b: teamStatus(props, score, "b") }}
+              title={roundText(props.roundNumber, props.bestOf) ?? modeName(props.modeId)}
+              weather={playing ? weatherParts(props.weather).map(part => part.text).join(" · ") : null}
+              seconds={seconds}
+              warning={warning}
+            />
+          </div>
+          <div className={"tv-game-float tv-game-news" + placeOf(NEWS_AREA)}>{renderNews()}</div>
+          <div className={"tv-game-float tv-game-controls" + placeOf(CONTROLS_AREA)}>
+            {props.canPause && (
+              <button type="button" className="button"
+                aria-label={props.matchPaused ? "Resume match" : "Pause match"}
+                disabled={Boolean(props.pauseRequest)} aria-busy={Boolean(props.pauseRequest)}
+                onClick={props.matchPaused ? props.onResume : props.onPause}>
+                <span className="icon" translate="no" aria-hidden="true">{props.matchPaused ? "play_arrow" : "pause"}</span>
+                {props.matchPaused ? "Resume" : "Pause"}
+              </button>
+            )}
+            {showSound && soundToggle}
+          </div>
+        </header>
+      </main>
+    </Stays>
   );
   let screen = { name: "board", content: board };
   if (props.results) screen = { name: "results", content: props.results };

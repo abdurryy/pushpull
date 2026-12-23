@@ -1,5 +1,6 @@
 // View: one trivia answer as a lane, with the snake half of each player who holds it (#634). It only draws its props.
 import { AppleArt } from "./homeModeArt.jsx";
+import { Stays } from "./screenChange.jsx";
 import "./triviaLane.css";
 
 const ARROW_ICONS = { up: "arrow_upward", left: "arrow_back", right: "arrow_forward", down: "arrow_downward" };
@@ -30,19 +31,21 @@ function Apples({ ticks }) {
 // One team's snake in this lane. state is "joined" (both teammates hold it), "alone" (only the head holds it, and the
 // tail is a dashed box asking for the teammate) or "wrong" (the team just answered this, so the snake waits here).
 // The keys hold each piece in place while the snake grows, and a piece that is new slides in from the edge.
-function Snake({ team, snake }) {
+function Snake({ team, snake, movesOn }) {
   const { head, tail, state, ticks = 0 } = snake;
   return (
     <div className="trivia-side-row">
-      <div className="trivia-snake" data-state={state} data-ticks={state === "joined" ? ticks : undefined}>
-        {state === "alone"
-          ? <span key={"wait-" + tail} className="trivia-half trivia-waiting"><span className="trivia-name">{tail}?</span></span>
-          : <span key={"tail-" + tail} className="trivia-half trivia-tail"><span className="trivia-name">{tail}</span></span>}
-        <span key={"head-" + head} className="trivia-half trivia-head">
-          <span className="trivia-name">{head}</span>
-          <Eyes team={team} />
-        </span>
-      </div>
+      <Stays name={movesOn ? "team-" + team : undefined} kind="fit">
+        <div className="trivia-snake" data-state={state} data-ticks={state === "joined" ? ticks : undefined}>
+          {state === "alone"
+            ? <span key={"wait-" + tail} className="trivia-half trivia-waiting"><span className="trivia-name">{tail}?</span></span>
+            : <span key={"tail-" + tail} className="trivia-half trivia-tail"><span className="trivia-name">{tail}</span></span>}
+          <span key={"head-" + head} className="trivia-half trivia-head">
+            <span className="trivia-name">{head}</span>
+            <Eyes team={team} />
+          </span>
+        </div>
+      </Stays>
       {state === "joined" && <Apples ticks={ticks} />}
     </div>
   );
@@ -62,12 +65,13 @@ function holderNames(snakes) {
 }
 
 // answer is null while the question loads, so the lane shows only a pale arrow. snakes is { a, b }, each a Snake or null.
-export function TriviaLane({ answer, direction, wrong, snakes }) {
+// movesOn is { a, b }: true for the one snake of each team that becomes its big snake on the next screen.
+export function TriviaLane({ answer, direction, wrong, snakes, movesOn = {} }) {
   const holders = holderNames(snakes);
   return (
     <li className="trivia-lane" data-wrong={wrong || undefined} data-empty={answer === null || undefined}>
       <div className="trivia-side trivia-side-a" aria-hidden="true">
-        {snakes.a && <Snake team="a" snake={snakes.a} />}
+        {snakes.a && <Snake team="a" snake={snakes.a} movesOn={movesOn.a} />}
       </div>
       <div className="trivia-answer">
         <span className="trivia-arrow icon" translate="no" aria-hidden="true">{wrong ? "close" : ARROW_ICONS[direction]}</span>
@@ -81,7 +85,7 @@ export function TriviaLane({ answer, direction, wrong, snakes }) {
         )}
       </div>
       <div className="trivia-side trivia-side-b" aria-hidden="true">
-        {snakes.b && <Snake team="b" snake={snakes.b} />}
+        {snakes.b && <Snake team="b" snake={snakes.b} movesOn={movesOn.b} />}
       </div>
     </li>
   );
