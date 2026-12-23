@@ -3,9 +3,8 @@ import { BALLOT_SLOTS, ballotClosed, ballotResult, leadingBallotChoices, shuffle
 import { MATCH_LENGTHS } from "./matchRules.js";
 
 export const SINGLE_CHOICE_VOTE_MS = 1_500;
-// Long enough to read the longest intro (Double Snake, 67 words) aloud at about 160 words a minute (#426).
-// TV and phones both wait for the same modeIntroEndsAt, so the countdown still starts once for everyone.
-export const MODE_INTRO_MS = 25_000;
+// The TV and phones share a 12-second mode reveal followed by 3, 2, 1.
+export const MODE_INTRO_MS = 12_000;
 export const COUNTDOWN_MS = 3_000;
 export const READY_WINDOW_MS = 10_000;
 
