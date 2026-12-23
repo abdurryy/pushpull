@@ -1,6 +1,6 @@
-# Three-mode match rehearsal plan
+# Three-mode match rehearsal
 
-[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Target 22 December 2026 · Session pending
+[Issue #132](https://github.com/abdurryy/pushpull/issues/132) · Simulated phones 20 December 2026 · Players 21 December 2026 · [Result](#result)
 
 ## Goal
 
@@ -42,7 +42,7 @@ A phone reloaded after Round 1 and returned to the same room, team and seat. Clo
 
 The host chose Rematch. Switcheroo started again at 0-0 with the same room and four seats. The run produced one rematch.
 
-The group session is pending. Use the tasks below to see how first-time players interpret the transitions and whether they can move through the match without help.
+First-time players played on the live site the day after. The [result](#result) compares the two runs.
 
 ## Ask after the match
 
@@ -53,28 +53,31 @@ The group session is pending. Use the tasks below to see how first-time players 
 5. With sound and motion reduced, what told you it was time to steer?
 6. What did you expect to happen when you chose to play again?
 
-## Record the result
+## Result
 
-- Date and actual duration:
-- Hosted URL and commit:
-- Host route, phone routes and device/browser details:
-- Facilitator, note-taker and number of participants:
+Four classmates who had never played Push/Pull tested it on [pushpull.live](https://pushpull.live) on 21 December for 50 minutes. They used one laptop as the shared screen and four phones. We ran it as our [formative evaluation](2026-12-21-formative-evaluation.md) and let the players explore freely, so they did not follow the tasks above step by step.
 
-| Round | Mode that won the vote | Mode that started | Score after the round | What we observed |
-|---|---|---|---|---|
-| | | | | |
+| What we wanted to check | Simulated phones, 20 December | First-time players, 21 December |
+|---|---|---|
+| Start a match without help | Not part of this run | Yes. All four worked out how to set up a lobby, share the code and play together. |
+| Explain Best of 5 and the phases of a match | Players needed | Not written down |
+| Play three different modes in one match | Yes. Double Snake, Closing Walls and Switcheroo, and the score carried over. | They gave feedback on several modes. We did not write down the match length, the order or the scores. |
+| Reload a phone and get the same seat back | Yes | Not written down |
+| Follow a handoff with sound off and reduced motion | The match moved on as it should. A simulated phone cannot tell us if it was easy to follow. | Not written down |
+| Finish a match and start a rematch | Yes. Same room and seats, score 0-0. | They reached the final results and started a rematch, but it seemed to begin in the middle of a game. |
 
-| Time and task | What players did or said | Players affected | Severity | Follow-up issue |
-|---|---|---|---|---|
-| | | | | |
+### Problems that stopped or confused the match
 
-Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. Record any help we gave. Link each release blocker to its issue.
+| What happened | Severity | Follow-up |
+|---|---|---|
+| A tied vote froze the match and the round never started. | 3 | [#531](https://github.com/abdurryy/pushpull/issues/531), fixed in [PR #574](https://github.com/abdurryy/pushpull/pull/574) |
+| The match moved on before everyone had pressed Ready. | 2 | [#536](https://github.com/abdurryy/pushpull/issues/536), and since [PR #665](https://github.com/abdurryy/pushpull/pull/665) the next vote waits for all four |
+| A rematch seemed to start in the middle of a game. | 2 | [#535](https://github.com/abdurryy/pushpull/issues/535), fixed in [PR #576](https://github.com/abdurryy/pushpull/pull/576). Since [PR #658](https://github.com/abdurryy/pushpull/pull/658) a rematch starts with a new vote. |
 
-## Completion checklist
+Severity 1 is cosmetic, 2 slows progress, and 3 stops the task. The tied vote was the only problem we rated 3. The formative evaluation lists everything else the players said.
 
-- [ ] The host and players explained Best of 5 and identified voting, the mode reveal, live play and results.
-- [ ] Three distinct modes started and finished in a hosted match. Scores carried over between rounds.
-- [ ] The returning phone recovered its team and seat. The match advanced once.
-- [ ] One handoff was readable with game sound off and reduced motion enabled.
-- [ ] The same room and teams started a rematch at 0-0.
-- [ ] The write-up records the tested build, routes, actual outcomes and links to any blockers. The PR links to that write-up.
+### What we still do not know
+
+- If first-time players can explain how many rounds they need to win, and what happens between rounds. Our notes do not have answers to the questions above.
+- If players can follow the change to a new mode with sound off and reduced motion.
+- How a real phone handles a reload between rounds. We only have notes from simulated phones.
