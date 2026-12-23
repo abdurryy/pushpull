@@ -10,6 +10,10 @@
   padding-block: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-5), env(safe-area-inset-bottom));
 }
 
+.snake-maker-loading {
+  padding-inline: var(--side);
+}
+
 .snake-maker-header {
   padding: 0 var(--side) var(--space-3);
 }

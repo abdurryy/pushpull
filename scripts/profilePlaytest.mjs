@@ -30,6 +30,42 @@ async function signIn(page, email, name) {
   }
 }
 
+// A new player makes a snake first (#679). One tap is enough.
+async function useFirstSnake(phone) {
+  await phone.getByRole("heading", { name: "Make your snake" }).waitFor();
+  await phone.getByRole("button", { name: "Use this snake" }).click();
+  await profileSaved(phone);
+}
+
+async function profileSaved(phone) {
+  await phone.waitForFunction(function savedACB() { return window.myModel.profileSaveStatus === "saved"; });
+}
+
+function openSnakeMaker(phone) {
+  return phone.getByRole("button", { name: "Change your snake" }).click();
+}
+
+async function saveName(phone, name) {
+  await openSnakeMaker(phone);
+  await phone.getByRole("textbox", { name: "Your name" }).fill(name);
+  await phone.getByRole("button", { name: "Save snake" }).tap();
+}
+
+// The name in the snake maker is the saved one.
+async function checkName(phone, expected) {
+  await openSnakeMaker(phone);
+  assert.equal(await phone.getByRole("textbox", { name: "Your name" }).inputValue(), expected);
+  await phone.getByRole("button", { name: "Back to profile" }).tap();
+}
+
+function setDatabase(path, value) {
+  return fetch(databaseEmulator + path + ".json?ns=demo-pushpull-default-rtdb", {
+    method: value === null ? "DELETE" : "PUT",
+    headers: { Authorization: "Bearer owner" },
+    body: value === null ? undefined : JSON.stringify(value),
+  });
+}
+
 async function openPhone(browser) {
   const phone = await browser.newPage({ viewport: portrait, hasTouch: true });
   await phone.addInitScript(function instrumentControllerACB() {
@@ -41,9 +77,7 @@ async function openPhone(browser) {
 }
 
 async function checkProfile(phone) {
-  const name = phone.getByRole("textbox", { name: "Display name" });
-  await name.waitFor();
-  assert.equal(await name.inputValue(), savedName);
+  await checkName(phone, savedName);
   assert.equal(await phone.getByRole("checkbox", { name: "Left-handed layout" }).isChecked(), true);
   assert.equal(await phone.getByRole("checkbox", { name: "Controller vibration" }).isChecked(), false);
 }
@@ -86,6 +120,7 @@ async function checkRoomController(browser, phone, url) {
   const partner = await openPhone(browser);
   await partner.goto(url + "play/join");
   await signIn(partner, "partner-" + playerEmail, "Partner");
+  await useFirstSnake(partner);
   await partner.getByText("Partner", { exact: true }).waitFor();
   await partner.goto(new URL(invite, url).href);
   await partner.getByRole("button", { name: "Join room" }).tap();
@@ -108,33 +143,27 @@ async function checkRoomController(browser, phone, url) {
 
 async function checkProfileRecovery(phone) {
   const uid = await phone.evaluate(function signedInUidACB() { return window.myModel.user.uid; });
-  const path = "/users/" + encodeURIComponent(uid) + "/profile.json?ns=demo-pushpull-default-rtdb";
-  // Simulate the account's profile being deleted while the editor is still open.
-  const deleted = await fetch(databaseEmulator + path, {
-    method: "DELETE",
-    headers: { Authorization: "Bearer owner" },
-  });
+  // Simulate the account's profile being deleted while the profile is still open.
+  const deleted = await setDatabase("/users/" + encodeURIComponent(uid) + "/profile", null);
   assert.equal(deleted.ok, true, "The emulator did not delete the test profile");
-  const name = phone.getByRole("textbox", { name: "Display name" });
-  await name.fill("Stale edit");
-  await phone.getByRole("button", { name: "Save name" }).tap();
+  await saveName(phone, "Stale edit");
   await phone.getByRole("alert").getByText("Couldn't load your profile.").waitFor();
   assert.equal(await phone.getByRole("button", { name: "Sign out" }).isEnabled(), true);
   await phone.getByRole("button", { name: "Try again" }).tap();
-  await name.waitFor();
-  assert.equal(await name.inputValue(), "Ada");
+  // Nothing is left of the old profile, so the account starts over with its Google name.
+  await phone.getByRole("heading", { name: "Make your snake" }).waitFor();
+  assert.equal(await phone.getByRole("textbox", { name: "Your name" }).inputValue(), "Ada");
 }
 
 async function checkProfiles(browser, url, captures) {
   const first = await openPhone(browser);
   await first.goto(url + "profile");
   await signIn(first, playerEmail, "Ada");
-  const name = first.getByRole("textbox", { name: "Display name" });
-  await name.fill(savedName);
-  await first.getByRole("button", { name: "Save name" }).tap();
+  await useFirstSnake(first);
+  await saveName(first, savedName);
   await first.getByRole("checkbox", { name: "Left-handed layout" }).check();
   await first.getByRole("checkbox", { name: "Controller vibration" }).uncheck();
-  await first.waitForFunction(() => window.myModel.profileSaveStatus === "saved");
+  await profileSaved(first);
   await first.reload();
   await checkProfile(first);
   await first.screenshot({ path: join(captures, "profile-portrait.png") });
@@ -169,7 +198,6 @@ async function checkAccountSwitch(browser, url) {
       setTimeout(function answerACB() { socket.send(message); }, 500);
     });
   });
-  const name = phone.getByRole("textbox", { name: "Display name" });
   const leftHanded = phone.getByRole("checkbox", { name: "Left-handed layout" });
   const signOut = phone.getByRole("button", { name: "Sign out" });
   const loading = phone.getByText("Loading your profile…", { exact: true });
@@ -178,29 +206,30 @@ async function checkAccountSwitch(browser, url) {
 
   await phone.goto(url + "profile");
   await signIn(phone, adaEmail, "Ada");
+  await useFirstSnake(phone);
   await leftHanded.check();
-  await phone.getByText("Profile saved.", { exact: true }).waitFor();
+  await profileSaved(phone);
   // Sign out while the new name is still on its way to Firebase.
-  await name.fill("Ada Last");
-  await phone.getByRole("button", { name: "Save name" }).tap();
+  await saveName(phone, "Ada Last");
   await signOut.tap();
 
   await signIn(phone, boEmail, "Bo");
   await loading.waitFor();
   assert.equal(await phone.getByText(/Ada/).count(), 0);
-  await name.waitFor();
-  assert.equal(await name.inputValue(), "Bo");
+  const firstName = phone.getByRole("textbox", { name: "Your name" });
+  await firstName.waitFor();
+  assert.equal(await firstName.inputValue(), "Bo");
+  await useFirstSnake(phone);
   assert.equal(await leftHanded.isChecked(), false);
   await phone.getByText("No games yet. Join a room to play your first one.").waitFor();
   await signOut.tap();
 
   await signIn(phone, adaEmail);
-  await name.waitFor();
+  await leftHanded.waitFor();
   await phone.reload();
   await loading.waitFor();
   assert.equal(await phone.getByText(/Bo/).count(), 0);
-  await name.waitFor();
-  assert.equal(await name.inputValue(), "Ada Last");
+  await checkName(phone, "Ada Last");
   assert.equal(await leftHanded.isChecked(), true);
 }
 
@@ -214,6 +243,8 @@ async function checkSaveNotification(browser, url, captures) {
   const vibration = phone.getByRole("checkbox", { name: "Controller vibration" });
   await phone.goto(url + "profile");
   await signIn(phone, "pill-" + randomUUID() + "@example.test", "Ada");
+  await useFirstSnake(phone);
+  await pill.waitFor({ state: "detached", timeout: 5000 });
   await leftHanded.waitFor();
   await phone.getByText("No games yet. Join a room to play your first one.").waitFor();
   assert.equal(await pill.count(), 0);
@@ -246,6 +277,63 @@ async function checkSaveNotification(browser, url, captures) {
   await phone.close();
 }
 
+// #679: players without a snake make one first. An invite keeps its code, and nothing else stops a player.
+async function checkFirstSnake(browser, url) {
+  const email = "snake-" + randomUUID() + "@example.test";
+  const invite = url + "play/join?code=K7M4";
+  const phone = await openPhone(browser);
+  const codeBoxes = phone.getByRole("textbox", { name: /^Character \d of 4$/ });
+  const welcome = phone.getByRole("heading", { name: /^Welcome back, Ada\./ });
+  async function checkInviteCode() {
+    await codeBoxes.first().waitFor();
+    assert.equal((await codeBoxes.evaluateAll(boxes => boxes.map(box => box.value))).join(""), "K7M4");
+  }
+
+  // One tap after signing in, the join form is open with the code in it.
+  await phone.goto(invite);
+  await signIn(phone, email, "Ada");
+  await useFirstSnake(phone);
+  await checkInviteCode();
+  const { uid, snake } = await phone.evaluate(() => ({ uid: window.myModel.user.uid, snake: window.myModel.profile.snake }));
+  const profilePath = "/users/" + encodeURIComponent(uid) + "/profile";
+
+  // Another phone gets the same snake and isn't asked again.
+  const second = await openPhone(browser);
+  await second.goto(invite);
+  await signIn(second, email);
+  await second.getByRole("button", { name: "Join room" }).waitFor();
+  assert.equal(await second.evaluate(() => window.myModel.profile.snake), snake);
+  await second.close();
+
+  // An account from before the snakes: Welcome back stands in front of both screens, with two ways on.
+  await setDatabase(profilePath, { displayName: "Ada", leftHanded: false, vibration: true });
+  for (const path of ["profile", "play/join?code=K7M4"]) {
+    await phone.goto(url + path);
+    await welcome.waitFor();
+    assert.deepEqual(await phone.getByRole("button").allInnerTexts(), ["Make my snake", "Not Ada? Sign out"]);
+    assert.equal(await phone.getByRole("link").count(), 0);
+  }
+  await phone.getByRole("button", { name: "Make my snake" }).tap();
+  await useFirstSnake(phone);
+  await checkInviteCode();
+
+  // Saved games without a saved profile count as having been here before.
+  await setDatabase(profilePath, null);
+  await setDatabase("/users/" + encodeURIComponent(uid) + "/matchHistory/" + randomUUID(), {
+    modeId: "double-snake", team: "a", outcome: "a", finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0,
+  });
+  await phone.reload();
+  await welcome.waitFor();
+
+  // A save that the database refuses doesn't keep the player from joining.
+  await phone.getByRole("button", { name: "Make my snake" }).tap();
+  await phone.evaluate(function breakSnakeACB() { window.myModel.snakeDraft.hat.id = "x".repeat(200); });
+  await phone.getByRole("button", { name: "Use this snake" }).tap();
+  await phone.getByRole("alert").getByText("Couldn't save your changes. Check your connection.").waitFor();
+  await checkInviteCode();
+  await phone.close();
+}
+
 async function checkLeaderboard(browser, url, captures) {
   const first = await openPhone(browser);
   const second = await openPhone(browser);
@@ -253,7 +341,7 @@ async function checkLeaderboard(browser, url, captures) {
   for (const [phone, name, wins] of players) {
     await phone.goto(url + "profile");
     await signIn(phone, randomUUID() + "@example.test", name);
-    await phone.getByRole("textbox", { name: "Display name" }).waitFor();
+    await useFirstSnake(phone);
     await phone.evaluate(function recordWinsACB(count) {
       for (let win = 0; win < count; win += 1) {
         window.myModel.addMatch({
@@ -285,8 +373,9 @@ try {
   await checkProfiles(browser, server.resolvedUrls.local[0], captures);
   await checkAccountSwitch(browser, server.resolvedUrls.local[0]);
   await checkSaveNotification(browser, server.resolvedUrls.local[0], captures);
+  await checkFirstSnake(browser, server.resolvedUrls.local[0]);
   await checkLeaderboard(browser, server.resolvedUrls.local[0], captures);
-  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry, account switch, save notification and leaderboard passed.");
+  console.log("Profile edits, reload, second sign-in, both controller routes, sign-out, retry, account switch, save notification, first snake and leaderboard passed.");
   console.log("Screenshots saved to " + captures);
 } finally {
   await browser?.close();

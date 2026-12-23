@@ -89,6 +89,15 @@ async function signInEmulator(page, baseUrl, route, name, existing = false) {
     await popup.getByRole("button", { name: "Sign in with Google" }).click();
   }
   await page.waitForFunction(function signedInACB(player) { return window.myModel.user?.name === player; }, name);
+  if (route !== "/tv") await makeSnakeIfAsked(page);
+}
+
+// A player without a snake makes one before the join form opens (#679). The TV never asks.
+async function makeSnakeIfAsked(page) {
+  await page.waitForFunction(function profileLoadedACB() { return window.myModel.profileLoadStatus === "loaded"; });
+  if (!await page.evaluate(function needsSnakeACB() { return window.myModel.needsSnake; })) return;
+  await page.getByRole("button", { name: "Use this snake" }).click();
+  await page.waitForFunction(function snakeSavedACB() { return window.myModel.profileSaveStatus === "saved"; });
 }
 
 async function openPhone(browser) {

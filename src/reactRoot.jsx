@@ -61,13 +61,16 @@ function AppLayout({ model }) {
 const JoinRoute = observer(function JoinRoute({ app, room }) {
   if (room.joined) return <Navigate to="/play/room-controller" replace />;
   if (app.authChecked && !app.user) return <LoginPresenter model={app} roomCode={room.codeInput} />;
+  // The code from an invite link stays in the room model while the player makes a snake (#679).
+  if (app.needsSnake) return <SnakeMakerPresenter model={app} />;
   return <JoinPresenter app={app} room={room} />;
 });
 
-// The snake maker opens on top of the profile (#679). Leaving the page closes it.
-const ProfileRoute = observer(function ProfileRoute({ app }) {
+// The snake maker opens on top of the profile, and a player without a snake makes one first (#679). Someone who
+// is already in a room is never stopped. Leaving the page closes the maker.
+const ProfileRoute = observer(function ProfileRoute({ app, room }) {
   useEffect(function closeOnLeaveACB() { return app.closeSnakeMaker; }, [app]);
-  if (app.snakeMakerOpen) return <SnakeMakerPresenter model={app} />;
+  if (app.snakeMakerOpen || (app.needsSnake && !room.joined)) return <SnakeMakerPresenter model={app} />;
   return <ProfilePresenter model={app} />;
 });
 
@@ -118,7 +121,7 @@ function makeRouter({ model, roomModel, roomController, practiceModel, testSuite
   const redirectScreen = <></>;
   const routes = [
     { path: "/", element: <HomePresenter model={model} /> },
-    { path: "/profile", element: <ProfileRoute app={model} /> },
+    { path: "/profile", element: <ProfileRoute app={model} room={roomModel} /> },
     { path: "/demo", element: <DemoRoute model={model} /> },
     { path: "/room", loader: () => replace("/tv"), element: redirectScreen, hydrateFallbackElement: redirectScreen },
     // The host signs in on the lobby's own card (#632), so the old host sign-in addresses open the lobby.

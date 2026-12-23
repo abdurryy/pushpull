@@ -13,6 +13,7 @@ export const SnakeMakerPresenter = observer(function SnakeMakerPresenter({ model
     snake: { ...model.snakeDraft },
     displayName: model.profile?.displayName,
     changing: model.snakeMakerOpen,
+    returning: model.isReturningPlayer,
     onPickPart: model.pickSnakePart,
     onPickColor: model.pickSnakeColor,
     onPickPattern: model.pickSnakePattern,

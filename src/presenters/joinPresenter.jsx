@@ -7,6 +7,8 @@ export const JoinPresenter = observer(function JoinPresenter({ app, room }) {
     <JoinView
       authChecked={app.authChecked}
       user={app.user}
+      profileStatus={app.profileLoadStatus}
+      saveStatus={app.profileSaveStatus}
       available={room.available}
       connected={room.connected}
       codeInput={room.codeInput}
@@ -16,6 +18,7 @@ export const JoinPresenter = observer(function JoinPresenter({ app, room }) {
       error={room.error}
       onCodeChange={room.setCodeInput}
       onJoin={room.joinRoom}
+      onRetryProfile={app.retryProfile}
     />
   );
 });

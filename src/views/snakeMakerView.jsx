@@ -1,6 +1,8 @@
 // View: the snake maker. The player's snake at the top, their name, and the parts, colours and patterns to pick from.
 import { useEffect, useRef, useState } from "react";
 import { SNAKE_COLOR_VALUES, SnakePortrait } from "./snakePortrait.jsx";
+import { StatusMessage } from "./statusMessage.jsx";
+import { WelcomeBackView } from "./welcomeBackView.jsx";
 import "./boardBackdrop.css";
 import "./snakeMakerView.css";
 
@@ -20,6 +22,7 @@ const TILE_VIEWS = {
 };
 
 export function SnakeMakerView(props) {
+  const [greeted, setGreeted] = useState(false);
   const [slot, setSlot] = useState("hat");
   const chosenTileRef = useRef(null);
   const choice = props.snake[slot];
@@ -31,6 +34,8 @@ export function SnakeMakerView(props) {
   useEffect(function showChosenTileACB() {
     chosenTileRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [slot, choice.id]);
+
+  function startACB() { setGreeted(true); }
 
   function saveACB(event) {
     event.preventDefault();
@@ -75,6 +80,16 @@ export function SnakeMakerView(props) {
         disabled={!part.pattern} onClick={patternClickACB}>
         {PATTERN_NAMES[pattern]}
       </button>
+    );
+  }
+
+  // null means that the player's games are still loading, so we don't know yet if they are returning.
+  if (!props.changing && props.returning === null) {
+    return <main className="snake-maker snake-maker-loading"><StatusMessage>Checking your account…</StatusMessage></main>;
+  }
+  if (!props.changing && props.returning && !greeted) {
+    return (
+      <WelcomeBackView displayName={props.displayName} status={props.status} onStart={startACB} onSignOut={props.onSignOut} />
     );
   }
 

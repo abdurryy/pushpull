@@ -58,6 +58,9 @@ export function JoinView(props) {
       );
     }
 
+    // Until the profile has loaded we don't know if the player has to make a snake first (#679).
+    if (props.profileStatus === "loading") return <StatusMessage>Loading your profile…</StatusMessage>;
+
     return renderCode();
   }
 
@@ -68,6 +71,11 @@ export function JoinView(props) {
         {props.user && <span className="join-name">{props.user.name}</span>}
       </header>
       <div className="join-content">{renderContent()}</div>
+      {props.saveStatus === "error" && (
+        <StatusMessage kind="error" onRetry={props.onRetryProfile}>
+          Couldn't save your changes. Check your connection.
+        </StatusMessage>
+      )}
     </main>
   );
 }

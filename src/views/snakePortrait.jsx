@@ -18,7 +18,7 @@ export const SNAKE_COLOR_VALUES = {
 const LIGHT_COLORS = ["pink", "yellow", "white"];
 
 // The body goes on far below the picture, so every crop ends in body.
-const BODY = "M16 400V74A34 34 0 0 1 84 74V400Z";
+const BODY = "M16 600V74A34 34 0 0 1 84 74V600Z";
 const FULL_VIEW = "-10 -10 120 146";
 const FACE_VIEW = "2.5 16 95 95";
 
