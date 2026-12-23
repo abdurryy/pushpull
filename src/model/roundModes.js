@@ -25,6 +25,7 @@ import { switcherooActions } from "./switcherooActions.js";
 
 import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
 import { wraparoundActions } from "./wraparoundActions.js";
+import { checkpointNight, closingRain, inSyncRain, switcherooNight, wrapRain } from "./modeWeatherCues.js";
 
 export const SWITCHEROO = "switcheroo";
 export const DOUBLE_SNAKE = "double-snake";
@@ -44,7 +45,8 @@ const closingWalls = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["wet"],
+  weatherCues: closingRain,
   combineSticks,
   setup: createClosingWallsRound,
   step(round, { inputs, tick, random, actions, wallRespawn = true }) {
@@ -85,7 +87,8 @@ const inSync = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["wet"],
+  weatherCues: inSyncRain,
   combineSticks: combineInSyncSticks,
   stopReason: inSyncStopReason,
   setup: createInSyncRound,
@@ -124,14 +127,10 @@ const orchardSprint = {
 const orchardSprintCrates = {
   ...orchardSprint,
   id: ORCHARD_SPRINT_CRATES,
-  weather: [],
-  setup(score, random) {
-    return createOrchardRound(score, random);
-  },
   crate: "refill",
   rule: "Race for the apples. One crate per round gives a used action back.",
-  step(round, { inputs, random, actions, tick, wallRespawn = true }) {
-    return stepOrchardRound(round, inputs, random, actions, { crates: true, tick, wallRespawn });
+  step(round, { inputs, random, actions, weather, tick, wallRespawn = true }) {
+    return stepOrchardRound(round, inputs, random, actions, { crates: true, weather, tick, wallRespawn });
   },
 };
 
@@ -144,7 +143,8 @@ const switcheroo = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["night"],
+  weatherCues: switcherooNight,
   combineSticks,
   setup: createSwitcherooRound,
   step(round, { wallRespawn = true, ...context }) {
@@ -166,7 +166,8 @@ const checkpointChase = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["night"],
+  weatherCues: checkpointNight,
   combineSticks,
   setup: createCheckpointRound,
   step(round, { inputs, actions, wallRespawn = true }) {
@@ -212,7 +213,8 @@ const wraparound = {
   rows: ROWS,
   seconds: ROUND_SECONDS,
   tickMs: TICK_MS,
-  weather: [],
+  weather: ["wet"],
+  weatherCues: wrapRain,
   combineSticks,
   setup: createWraparoundRound,
   step(round, { inputs, random, actions }) {

@@ -265,6 +265,17 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
       return markers && this.round?.progress ? markers(this.round) : [];
     },
 
+    get boardWeatherCues() {
+      if (!this.playing || !this.weather || !this.mode?.weatherCues) return null;
+      return this.mode.weatherCues({
+        weather: this.weather,
+        round: this.round,
+        inputs: this.teamInputs,
+        checkpoints: this.boardCheckpoints,
+        switcheroo: this.switcherooCue,
+      });
+    },
+
     // Show effective board directions while playing. Trivia still reads the physical sticks.
     get teamInputs() {
       const inputs = this.inputs;
