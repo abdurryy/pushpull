@@ -1,6 +1,6 @@
 // Game model rules: each tick returns a new board from the same pair of team inputs.
 import { COLUMNS, ROWS, directions, startingSnakes } from "./boardGrid.js";
-import { advanceLuckyBox, freeCells, hasCell, MIN_LENGTH, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
+import { advanceLuckyBox, freeCells, hasCell, openLuckyBox, pickCell, sameCell, snakeLength, thaw } from "./luckyBoxRules.js";
 import { placeWaitingSnakes, queueWallRespawns } from "./wallRespawn.js";
 import { crashEvent } from "./crashEvents.js";
 
@@ -176,20 +176,13 @@ export function pullHookedApple(round, actions = []) {
   return { ...round, apple: hook.to };
 }
 
-function shedTail(snake, action) {
-  if (action?.kind !== "shed" || snake.body.length <= MIN_LENGTH) return snake;
-  return { ...snake, body: snake.body.slice(0, -1) };
-}
-
 export function stepRound(round, inputs, random = Math.random, { actions = [], crates = true, wallRespawn = false } = {}) {
   if (round.outcome) return round;
   const aAction = actions.find(function teamACB(action) { return action.team === "a"; });
   const bAction = actions.find(function teamBCB(action) { return action.team === "b"; });
   const aMoves = movesThisTick(aAction);
   const bMoves = movesThisTick(bAction);
-  // Trim both tails before either team's movement or collisions are evaluated.
-  const pulled = pullHookedApple(round, actions);
-  let next = { ...pulled, a: shedTail(round.a, aAction), b: shedTail(round.b, bAction) };
+  let next = pullHookedApple(round, actions);
   const events = [];
   // Each substep checks both snakes together, including when a Dash overtakes a stationary rival.
   for (let step = 0; step < Math.max(1, aMoves, bMoves) && !next.outcome; step += 1) {

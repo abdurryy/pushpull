@@ -1,7 +1,6 @@
 // Model: lists the rules a round can use and adapts Double Snake to the shared interface.
 import { chooseBallotModes } from "./ballot.js";
 import { checkpointChaseActions } from "./checkpointChaseActions.js";
-import { hotAppleActions } from "./hotAppleActions.js";
 import {
   createHotAppleRound, HOT_APPLE_IDLE_TICKS, HOT_APPLE_SECONDS, stepHotAppleRound, timeOutHotAppleRound,
 } from "./hotAppleRules.js";
@@ -12,16 +11,13 @@ import {
   COLUMNS, ROWS, ROUND_SECONDS, TICK_MS, combineSticks, createRound, timeOutRound,
 } from "./doubleSnakeRules.js";
 import { CLOSING_WALLS, createClosingWallsRound, stepClosingWallsRound } from "./closingWallsRules.js";
-import { closingWallsActions } from "./closingWallsActions.js";
 import { DOUBLE_SNAKE_WEATHER, weatherStep } from "./demoWeather.js";
 import { APPLE_ABILITIES } from "./teamAbilities.js";
 import { WINNING_PICKUPS, createOrchardRound, stepOrchardRound, timeOutOrchardRound } from "./orchardSprintRules.js";
 
 import { createSwitcherooRound, stepSwitcherooRound, switcherooPhase, switcherooSteering } from "./switcherooRules.js";
-import { switcherooActions } from "./switcherooActions.js";
 
 import { createWraparoundRound, stepWraparoundRound } from "./wraparoundRules.js";
-import { wraparoundActions } from "./wraparoundActions.js";
 import { checkpointNight, closingRain, switcherooNight, wrapRain } from "./modeWeatherCues.js";
 
 export const SWITCHEROO = "switcheroo";
@@ -50,7 +46,7 @@ const closingWalls = {
     return stepClosingWallsRound(round, inputs, tick, random, actions, wallRespawn);
   },
   timeout: timeOutRound,
-  actions: closingWallsActions,
+  actions: APPLE_ABILITIES,
   crate: null,
 };
 
@@ -126,7 +122,7 @@ const switcheroo = {
     return stepSwitcherooRound(round, { ...context, wallRespawn });
   },
   timeout: timeOutRound,
-  actions: switcherooActions,
+  actions: APPLE_ABILITIES,
   switcherooPhase,
   steeringInputs: switcherooSteering,
   crate: "lucky",
@@ -172,7 +168,7 @@ const hotApple = {
     return stepHotAppleRound(round, inputs, random, actions, { wind: weather?.wind, tick, wallRespawn });
   },
   timeout: timeOutHotAppleRound,
-  actions: hotAppleActions,
+  actions: APPLE_ABILITIES,
   idleDropTicks: HOT_APPLE_IDLE_TICKS,
   // The loose apple is the one to grab and hold, so the board marks it as hot (#148).
   appleKind: "hot",
@@ -196,7 +192,7 @@ const wraparound = {
     return stepWraparoundRound(round, inputs, random, actions);
   },
   timeout: timeOutRound,
-  actions: wraparoundActions,
+  actions: APPLE_ABILITIES,
   crate: null,
 };
 
