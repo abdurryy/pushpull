@@ -171,7 +171,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── modePickerPresenter.jsx  # TV: browse the modes and pick one to see how it works
 │   │   ├── roomPresenter.jsx     # the room's game board on the TV, or a recovery screen while the room reopens
 │   │   ├── joinPresenter.jsx     # phone join: room code
-│   │   ├── controllerPresenter.jsx  # phone controller: team choice, votes, steering and actions, as a preview or in a room
+│   │   ├── controllerPresenter.jsx  # phone controller: team choice, votes, steering and abilities, as a preview or in a room
 │   │   ├── demoPresenter.jsx     # the game board for the keyboard demo and room rounds, in any mode
 │   │   ├── resultsPresenter.jsx  # results after a round or match, and the trivia tie-break
 │   │   ├── practicePresenter.jsx # steering practice board and lesson on the TV
@@ -217,7 +217,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── tvBallotView.jsx/.css # TV: the mode vote, then the winning mode and the time to the start
 │   │   ├── tvVoteView.jsx/.css   # TV: the open vote with a preview and the voters for each mode
 │   │   ├── voteProgressRing.jsx  # the progress ring for the vote and the countdown
-│   │   ├── modeIntro.jsx/.css    # TV: the mode's goal, rule and actions before a round
+│   │   ├── modeIntro.jsx/.css    # TV: the mode's goal, rule and abilities before a round
 │   │   ├── modeTransition.jsx/.css  # TV: shows the next mode when the mode changes
 │   │   ├── modePreviewBoard.jsx  # plays a short scene of a mode on the game board
 │   │   ├── modeCopy.js, modeArt.js  # each mode's name, picture and gameplay clip
@@ -258,7 +258,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   │   ├── roomCodeInput.jsx/.css  # four boxes for typing or pasting a room code
 │   │   ├── scoreBar.jsx/.css     # score bar on /demo: scores pop on change, the timer warns at 10 seconds
 │   │   ├── scoreCell.jsx/.css    # one team's score, shared by the score displays
-│   │   ├── tvScoreboard.jsx/.css # the room game's floating scoreboard: actions, scores, round and timer
+│   │   ├── tvScoreboard.jsx/.css # the room game's floating scoreboard: abilities, scores, round and timer
 │   │   ├── eventPill.jsx/.css    # the newest round event as one short sentence on the TV
 │   │   ├── roundEventCopy.js     # the event pill's icons and sentences
 │   │   ├── overlayPlace.js       # moves a floating TV control away from snakes and pickups
@@ -289,7 +289,7 @@ The browser commands need Chromium, installed once with `npx playwright install 
 │   ├── <mode>Rules.test.mjs     # every mode's rules on fixed boards
 │   ├── teamAbilities, abilityModes, checkpointAbilities, doubleSnakeActions.test.mjs  # Dash, Hook and Reach in the modes
 │   ├── hotAppleTargets.test.mjs  # where a Hot Apple has to be carried
-│   ├── roundActions.test.mjs    # charges, cooldowns and teammates confirming an action together
+│   ├── roundActions.test.mjs    # charges, cooldowns and teammates confirming an ability together
 │   ├── actionEvents, crashEvents, teamworkEvents.test.mjs  # the events the board draws and the TV plays
 │   ├── safeSpawn, wallRespawn.test.mjs  # a crashed snake comes back on a free part of the board
 │   ├── luckyBox.test.mjs         # Lucky Box rolls on normal and wet ticks
@@ -377,7 +377,7 @@ _What works in the released app._
 - Host room-closure confirmation with a clear rejoin path for connected players
 - Host disconnect recovery that clears steering and keeps the score from completed rounds
 - Game feel and sound designed in design.md: the picture, sound and phone buzz for every game event
-- TV game screen for sofa distance: during a round a 16 × 9 board fills the whole screen, with a floating scoreboard (scores, actions, round and timer), one event message at a time and Pause. They move aside when a snake or pickup needs their place
+- TV game screen for sofa distance: during a round a 16 × 9 board fills the whole screen, with a floating scoreboard (scores, abilities, round and timer), one event message at a time and Pause. They move aside when a snake or pickup needs their place
 - The TV host can pause and resume the same round. The clock stops and phones return to neutral steering.
 - Shared View components for the next screens (status lines, team seats, room code boxes, score bar, countdown, game board), shown in every state on `/components`
 - Sound effects for every game event and music for the lobby, round, trivia and results, made in code with the Web Audio API
@@ -395,7 +395,7 @@ _What works in the released app._
 - The trivia tie-break shows the four answers as lanes. Each player is half of their team's snake in the lane they hold, so everyone sees who votes for what. The snake joins when both teammates hold the same answer and eats three apples before the answer goes through. A wrong answer stays crossed out until that team picks another answer, which it can do once both teammates have let go. It works in a room and in the keyboard demo, and the lanes stay in place while a question loads or fails
 - Phones open the live controller as soon as the room confirms the join. Players choose their team there and advance from the vote to play on the same screen. Reloading that tab returns a signed-in player to their existing seat.
 - A mode vote stays open until all four seated players have chosen. The TV and phones show who voted for each mode and who is still voting. A tie uses the random choice drawn when voting opens.
-- After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's actions and a circular countdown. Play starts 15 seconds after the vote is decided
+- After the vote the TV shows only the chosen mode: the vote count or "Tie vote", how to play, a live preview, the mode's abilities and a circular countdown. Play starts 15 seconds after the vote is decided
 - The TV and phones show the same countdown. Between rounds, phones show the next mode and whether the controller is ready. Steering starts at Go and requires a fresh press. The TV first shows who won the round and why for five seconds, then the match as a snake race to the trophy. The race counts who is ready and names who still needs to press Ready. The next vote opens once all four have pressed Ready.
 - A rematch keeps the room, teams and match length, starts at 0–0 and opens a new vote between three modes, without the one just played. The TV and phones show which team is short a player if a seat opens.
 - When a match ends, the phones vote on **Rematch** or **New teams**. The TV shows the two team snakes, the score and who picked what. The first vote starts a 15 second clock, and the winning choice starts by itself: a rematch at 0–0 with a new mode vote, or the lobby where everyone picks a side again. With an open seat the TV shows the room code and the rematch starts when the seat is filled.
