@@ -192,7 +192,6 @@ export function ProfileView(props) {
           </label>
         </fieldset>
         <p className="profile-hint">These save as you change them.</p>
-        <Link className="button button-text" to="/play/controller">Try the controller</Link>
       </>
     );
   }
