@@ -2,6 +2,7 @@
 // everyone joins. The current step is bold and shows its message and its one button under it.
 import { Link } from "react-router-dom";
 import { RecoveryMessage } from "./recoveryMessage.jsx";
+import { Stays } from "./screenChange.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
 import "./lobbySetup.css";
 
@@ -89,13 +90,15 @@ export function LobbySetup(props) {
 
   const signedIn = props.authChecked && props.signedIn;
   return (
-    <section className="lobby-setup" aria-labelledby="lobby-setup-title">
-      <h1 id="lobby-setup-title" className="lobby-setup-title">Host a match on this screen</h1>
-      <ol className="lobby-setup-steps">
-        {signedIn ? renderStep(1, "Signed in", "done") : renderStep(1, "Sign in", "current", renderSignIn())}
-        {signedIn ? renderStep(2, "Create a room", "current", renderCreateRoom()) : renderStep(2, "Create a room", "coming")}
-        {renderStep(3, "Everyone joins on their phone", "coming")}
-      </ol>
-    </section>
+    <Stays name="main" kind="box-ink">
+      <section className="lobby-setup" aria-labelledby="lobby-setup-title">
+        <h1 id="lobby-setup-title" className="lobby-setup-title">Host a match on this screen</h1>
+        <ol className="lobby-setup-steps">
+          {signedIn ? renderStep(1, "Signed in", "done") : renderStep(1, "Sign in", "current", renderSignIn())}
+          {signedIn ? renderStep(2, "Create a room", "current", renderCreateRoom()) : renderStep(2, "Create a room", "coming")}
+          {renderStep(3, "Everyone joins on their phone", "coming")}
+        </ol>
+      </section>
+    </Stays>
   );
 }

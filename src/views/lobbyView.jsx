@@ -11,7 +11,7 @@ import { MusicTrack } from "./musicTrack.jsx";
 import { PushMark } from "./pushMark.jsx";
 import { RemovePlayerButton } from "./removePlayerButton.jsx";
 import { RoomCode } from "./roomCode.jsx";
-import { ScreenChange } from "./screenChange.jsx";
+import { ScreenChange, Stays } from "./screenChange.jsx";
 import { NextModeSound, SoundCues } from "./soundCues.jsx";
 import { SoundToggle } from "./soundToggle.jsx";
 import { StatusMessage } from "./statusMessage.jsx";
@@ -33,12 +33,14 @@ export function LobbyView(props) {
   // The loudest thing: the QR code, with the address and the room code for typing it in by hand.
   function renderJoinCard() {
     return (
-      <section className="lobby-card lobby-join" aria-labelledby="lobby-join-title">
-        <h1 id="lobby-join-title" className="lobby-title">Join on your phone</h1>
-        <div className="lobby-qr"><JoinQrCode code={props.code} /></div>
-        <p className="lobby-join-hint">Scan, or type the code at <strong>{window.location.host}</strong></p>
-        <div className="lobby-code"><RoomCode code={props.code} /></div>
-      </section>
+      <Stays name="main">
+        <section className="lobby-card lobby-join" aria-labelledby="lobby-join-title">
+          <h1 id="lobby-join-title" className="lobby-title">Join on your phone</h1>
+          <div className="lobby-qr"><JoinQrCode code={props.code} /></div>
+          <p className="lobby-join-hint">Scan, or type the code at <strong>{window.location.host}</strong></p>
+          <div className="lobby-code"><RoomCode code={props.code} /></div>
+        </section>
+      </Stays>
     );
   }
 
@@ -155,7 +157,9 @@ export function LobbyView(props) {
       {/* A pop when a player joins or leaves (design.md, Game feel). The snakes show the same change. */}
       <SoundCues cues={props.lobbyEvents} />
       <header className="lobby-top">
-        <Link className="lobby-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
+        <Stays name="logo" kind="fit">
+          <Link className="lobby-brand" to="/" translate="no"><PushMark /> PUSH/PULL</Link>
+        </Stays>
         <div className="lobby-top-actions">
           <LobbyWeather city={props.city} weatherSource={props.weatherSource} weatherStatus={props.weatherStatus}
             weatherResult={props.weatherResult} weatherPlaceStatus={props.weatherPlaceStatus} weatherPlaces={props.weatherPlaces}

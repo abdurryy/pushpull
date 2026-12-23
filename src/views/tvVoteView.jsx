@@ -7,6 +7,8 @@ import { StatusMessage } from "./statusMessage.jsx";
 import { VoteProgressRing } from "./voteProgressRing.jsx";
 import "./tvVoteView.css";
 
+const TEAMS = ["a", "b"];
+
 function Voters({ players }) {
   return (
     <ul className="tv-vote-voters">
@@ -66,13 +68,20 @@ export function TvVoteView({ ballot, error, soundToggle }) {
         {waiting.length > 0 && (
           <section aria-label="Still voting" className="tv-vote-waiting vote-waiting" data-last-voter={waiting.length === 1}>
             <h2>Still voting</h2>
-            <Voters players={waiting} />
+            {/* Each team's snake from the last screen becomes its names, so the names are in one part per team. */}
+            {TEAMS.map(function teamNamesCB(team) {
+              const players = waiting.filter(function inTeamCB(player) { return player.team === team; });
+              if (!players.length) return null;
+              return <Stays key={team} name={"team-" + team} kind="fit-left"><div><Voters players={players} /></div></Stays>;
+            })}
           </section>
         )}
       </div>
-      <div className="tv-vote-cards">
-        {choices.map(choice => <ModeVoteCard key={choice.id} choice={choice} />)}
-      </div>
+      <Stays name="main">
+        <div className="tv-vote-cards">
+          {choices.map(choice => <ModeVoteCard key={choice.id} choice={choice} />)}
+        </div>
+      </Stays>
     </div>
   );
 }

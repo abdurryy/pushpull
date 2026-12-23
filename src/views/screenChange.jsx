@@ -20,10 +20,15 @@ export function ScreenChange({ name, instant = false, children }) {
   );
 }
 
+// "fit-left" gives "screen-fit screen-fit-left", so the CSS can share the rules of "fit".
+function kindClasses(kind) {
+  return "screen-" + kind.split("-")[0] + " screen-" + kind;
+}
+
 // A part that stays: it moves to the part with the same name on the next screen. kind says how its content changes
 // (screenChange.css), and the new screen's kind counts.
 export function Stays({ name, kind = "picture", children }) {
   const namesOff = useContext(NoScreenNames);
   if (namesOff) return children;
-  return <ViewTransition name={name} default="none" share={"screen-part screen-" + kind}>{children}</ViewTransition>;
+  return <ViewTransition name={name} default="none" share={"screen-part " + kindClasses(kind)}>{children}</ViewTransition>;
 }

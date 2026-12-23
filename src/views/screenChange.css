@@ -42,7 +42,8 @@
 ::view-transition-new(.screen-part) { animation-name: screen-part-in; }
 
 /* picture: a board or a card. It fills its box, and the box cuts off the rest. */
-::view-transition-group(.screen-picture) {
+::view-transition-group(.screen-picture),
+::view-transition-group(.screen-box) {
   overflow: clip;
   border-radius: var(--radius);
 }
@@ -57,9 +58,28 @@
 ::view-transition-old(.screen-fit),
 ::view-transition-new(.screen-fit) { object-fit: contain; }
 
+::view-transition-old(.screen-fit-left),
+::view-transition-new(.screen-fit-left) { object-position: left; }
+
 /* text: one line of words that starts at the left and is as tall as its box. */
 ::view-transition-old(.screen-text),
 ::view-transition-new(.screen-text) { width: auto; }
+
+/* box: a button that becomes a card, or a card that becomes a button. The two have different shapes, so their words
+   would stretch. The box keeps its old colour (the word after "box") while the old words leave and the new look comes. */
+::view-transition-image-pair(.screen-box-ink) { background: var(--color-ink); }
+
+::view-transition-old(.screen-box) {
+  object-fit: none;
+  mix-blend-mode: normal;
+  animation-name: screen-rest-out;
+}
+
+::view-transition-new(.screen-box) {
+  object-fit: cover;
+  mix-blend-mode: normal;
+  animation-name: screen-box-in;
+}
 
 /* clock: the countdown number shows from the first moment, and nothing covers it. */
 ::view-transition-group(.screen-clock) { z-index: 2; }
@@ -74,3 +94,4 @@
 @keyframes screen-rest-in { 0%, 22% { opacity: 0; } 70%, 100% { opacity: 1; } }
 @keyframes screen-part-out { 0%, 22% { opacity: 1; } 52%, 100% { opacity: 0; } }
 @keyframes screen-part-in { 0%, 22% { opacity: 0; } 52%, 100% { opacity: 1; } }
+@keyframes screen-box-in { 0%, 35% { opacity: 0; } 75%, 100% { opacity: 1; } }
