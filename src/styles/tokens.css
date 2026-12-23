@@ -19,6 +19,8 @@
   --color-board: #FFFCF6;
   --color-board-dot: #E3CFB3;
   --color-apple: var(--color-error);
+  --color-lucky: #F5C258;       /* the Lucky Box, and the flame round a hot apple */
+  --color-refill: #93CDA9;      /* the action crate */
 
   --color-success: #17703D;
   --color-warning: #8F5400;
@@ -89,6 +91,8 @@
   --pop-scale: 1.25;            /* a number that just changed grows to this, then settles */
   --shake-distance: 6px;        /* how far the board moves when a snake crashes */
   --burst-distance: 90%;        /* how far apple burst dots fly, measured in cells */
+  --result-hold: 1400ms;        /* how long a crate's result stays on the board. It mostly stands still, so
+                                   reduced motion keeps it */
 
   /* Touch */
   --hit-min: 48px;
