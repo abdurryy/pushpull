@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { COLUMNS, START_ROW, TEAM_A_START_X } from "../src/model/doubleSnakeRules.js";
 import { getRoundMode, listRoundModes } from "../src/model/roundModes.js";
+import { FLIP_INTERVAL_TICKS } from "../src/model/switcherooRules.js";
 import { makeDemoModel, roundActionKeyLabels } from "../src/model/DemoModel.js";
 
 const APPLE_MODES = ["double-snake", "orchard-sprint", "orchard-sprint-crates", "closing-walls", "switcheroo", "wraparound", "hot-apple"];
@@ -145,4 +146,22 @@ test("the keyboard has two ability keys per player and the old third and fourth 
   assert.deepEqual(game.actionSnapshot.a.map(slot => slot.state), ["ready", "ready"]);
   assert.deepEqual(game.actionSnapshot.b.map(slot => slot.state), ["ready", "ready"]);
   game.leaveDemo();
+});
+
+test("switcheroo: during a flip, Dash reads the flipped steering the snake moves by", () => {
+  const mode = getRoundMode("switcheroo");
+  const game = setup(mode);
+  const flipTick = FLIP_INTERVAL_TICKS + 1;
+  // The flipped teammate pushes left, so after the flip both sticks steer right.
+  const raw = [["left", "right", null, null], ["right", "left", null, null]]
+    .find(inputs => mode.actionInputs(game.round, inputs, flipTick).slice(0, 2).every(stick => stick === "right"));
+  const steering = mode.actionInputs(game.round, raw, flipTick);
+  const { accepted } = advanceRoundActions(game.state, { round: game.round, tick: flipTick, inputs: steering, seats, presses: [tap(mode, "dash")] });
+  assert.deepEqual(accepted.map(action => action.kind), ["dash"]);
+  const round = mode.step(game.round, { inputs: raw, tick: flipTick, random, actions: accepted });
+  assert.deepEqual(round.a.body[0], { x: start.x + 2, y: start.y });
+  // Two raw sticks that agree disagree after the flip, so the Dash waits instead of spending its charge.
+  const agreedRaw = mode.actionInputs(game.round, right, flipTick);
+  const waiting = advanceRoundActions(game.state, { round: game.round, tick: flipTick, inputs: agreedRaw, seats, presses: [tap(mode, "dash")] });
+  assert.deepEqual(waiting.accepted, []);
 });

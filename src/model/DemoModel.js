@@ -680,8 +680,10 @@ export function makeDemoModel(findMode = getRoundMode, fetchQuestion = getTieBre
         const inputs = this.inputs;
         this.ticks += 1;
         if (this.luckyResult?.until <= this.ticks) this.luckyResult = null;
+        // A mode that changes steering (Switcheroo) shows the actions the sticks it moves by.
+        const actionInputs = this.mode.actionInputs?.(this.round, inputs, this.ticks) ?? inputs;
         const { state, accepted: actions, missed: attempts } = advanceRoundActions(this.roundActions, {
-          inputs, round: this.round, tick: this.ticks, tickMs: this.mode.tickMs,
+          inputs: actionInputs, round: this.round, tick: this.ticks, tickMs: this.mode.tickMs,
           livePresses: Boolean(this.remoteRoom?.roundActionPresses), connectedSeats: this.remoteRoom?.roundActionConnectedSeats,
           seats: this.remoteRoom?.roundActionSeats ?? keyboardTeamSeats(),
           presses: this.remoteRoom?.roundActionPresses ?? this.keyboardPresses,

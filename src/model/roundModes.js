@@ -116,6 +116,8 @@ const switcheroo = {
   weather: ["night"],
   weatherCues: switcherooNight,
   combineSticks,
+  // Dash and Hook read the flipped steering, the same sticks the snake moves by.
+  actionInputs: switcherooSteering,
   setup: createSwitcherooRound,
   step(round, { wallRespawn = true, ...context }) {
     return stepSwitcherooRound(round, { ...context, wallRespawn });
