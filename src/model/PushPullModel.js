@@ -1,6 +1,7 @@
 // Model (application state): all the data the app needs, and one method per user action.
 // index.jsx makes it reactive with MobX, which turns every method below into a MobX action.
 import { action } from "mobx";
+import { playerName } from "./playerName.js";
 import { ROUNDS_FOR_SCORE, averagePoints, roundPoints, scoreRounds } from "./playerScore.js";
 import { bestTitle, pickTitles, titleNumbers } from "./playerTitles.js";
 import { resolvePromise } from "./resolvePromise.js";
@@ -10,18 +11,6 @@ import { getLocalWeather, getWeatherForPlace, searchPlaces } from "../api/weathe
 
 // How many of the latest games the profile lists.
 const RECENT_MATCHES = 5;
-
-function profileName(value) {
-  if (typeof value !== "string") return "";
-  const name = value.trim().replace(/[\r\n\u2028\u2029]+/g, " ");
-  let shortened = "";
-  // Iterate whole code points while retaining Firebase's existing string length limit.
-  for (const character of name) {
-    if (shortened.length + character.length > 80) break;
-    shortened += character;
-  }
-  return shortened.trimEnd();
-}
 
 function profileAvatar(value) {
   const httpsUrl = /^https:\/\/[^/\s?#]+\S*$/i;
@@ -104,7 +93,7 @@ export const model = {
 
   setLeaderboard(status, rows = []) {
     this.leaderboardStatus = status;
-    this.leaderboard = rows;
+    this.leaderboard = rows.map(function shortNameCB(row) { return { ...row, displayName: playerName(row.displayName) }; });
   },
 
   // The player's own score and the points in each part of it, or null before they have played enough rounds (#680).
@@ -170,7 +159,7 @@ export const model = {
     this.hadSavedProfile = Boolean(savedProfile);
     const profile = savedProfile ?? { displayName: this.user.name, avatar: this.user.photoUrl };
     this.profile = {
-      displayName: profileName(profile.displayName) || profileName(this.user.name) || "Player",
+      displayName: playerName(profile.displayName) || playerName(this.user.name) || "Player",
       avatar: profileAvatar(profile.avatar),
       leftHanded: profile.leftHanded === true,
       vibration: profile.vibration !== false,
@@ -196,7 +185,7 @@ export const model = {
   },
 
   setDisplayName(value) {
-    const name = profileName(value);
+    const name = playerName(value);
     if (this.profile && name) this.profile.displayName = name;
   },
 
