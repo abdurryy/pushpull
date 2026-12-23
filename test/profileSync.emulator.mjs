@@ -81,7 +81,7 @@ async function checkProfile() {
 
   await eventually(() => first.model.profileLoadStatus === "loaded" && second.model.profileLoadStatus === "loaded");
   assert.deepEqual({ ...first.model.profile }, {
-    displayName: "Ada", avatar: user.photoUrl, leftHanded: false, vibration: true, steeringStyle: "drag",
+    displayName: "Ada", avatar: user.photoUrl, leftHanded: false, vibration: true, steeringStyle: "drag", snake: null,
   });
   assert.equal((await get(ref(first.db, profilePath))).exists(), false);
 
@@ -96,7 +96,7 @@ async function checkProfile() {
   fresh.model.setDisplayName("Discard this edit");
   await eventually(() => fresh.model.profileLoadStatus === "loaded");
   const expected = { displayName: "Ada Pilot", avatar: user.photoUrl, leftHanded: true, vibration: false };
-  assert.deepEqual({ ...fresh.model.profile }, { ...expected, steeringStyle: "drag" });
+  assert.deepEqual({ ...fresh.model.profile }, { ...expected, steeringStyle: "drag", snake: null });
   assert.deepEqual((await get(ref(first.db, userPath))).val().profile, expected);
   assert.equal(fresh.model.profileSaveStatus, "idle");
 
@@ -161,7 +161,7 @@ async function checkSteeringPreference() {
   await set(ref(first.db, path), legacy);
   first.model.setUser(user);
   await eventually(() => first.model.profileLoadStatus === "loaded");
-  assert.deepEqual({ ...first.model.profile }, { ...legacy, avatar: null, steeringStyle: "drag" });
+  assert.deepEqual({ ...first.model.profile }, { ...legacy, avatar: null, steeringStyle: "drag", snake: null });
 
   first.model.setSteeringStyle("invalid");
   assert.equal(first.model.profile.steeringStyle, "drag");
@@ -195,6 +195,66 @@ async function checkSteeringPreference() {
   reloaded.model.setSteeringStyle("drag");
   await eventually(() => reloaded.model.profileSaveStatus === "saved");
   assert.equal((await get(ref(first.db, path + "/steeringStyle"))).val(), "drag");
+}
+
+// #679: a player's own snake is saved with the profile and copied to their row on the leaderboard.
+async function checkSnake() {
+  const user = { uid: "snake-" + crypto.randomUUID(), name: "Ada" };
+  const path = "users/" + user.uid + "/profile";
+  const rowPath = "leaderboard/" + user.uid;
+  const first = client(user.uid);
+  const stopFirst = connectLeaderboardToModel(first.model, first.db);
+  let stopReloaded;
+  // An old profile without a snake still loads, and this player is returning.
+  await set(ref(first.db, path), { displayName: "Ada", leftHanded: false, vibration: true });
+
+  async function eventuallySaved(expected) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      if ((await get(ref(first.db, rowPath + "/snake"))).val() === expected) return;
+      await new Promise(function waitACB(resolve) { setTimeout(resolve, 50); });
+    }
+    throw new Error("Expected the snake " + expected + " on the leaderboard.");
+  }
+
+  try {
+    first.model.setUser(user);
+    await accountLoaded(first.model);
+    assert.equal(first.model.needsSnake, true);
+    assert.equal(first.model.isReturningPlayer, true);
+    first.model.addMatch({
+      id: crypto.randomUUID(), modeId: "double-snake", team: "a", outcome: "a",
+      finishedAt: Date.now() - 1000, teamApples: 1, teamCancellations: 0,
+    });
+
+    first.model.pickSnakePart("hat", "crown");
+    first.model.saveSnake("Ada Pilot");
+    assert.equal(first.model.needsSnake, false);
+    await eventually(() => first.model.profileSaveStatus === "saved");
+    const { snake } = first.model.profile;
+    assert.match(snake, /^crown\.yellow\.plain,/);
+    assert.deepEqual((await get(ref(first.db, path))).val(), {
+      displayName: "Ada Pilot", leftHanded: false, vibration: true, snake,
+    });
+    await eventuallySaved(snake);
+
+    // Another device gets the same snake, and doesn't ask for one.
+    const reloaded = client(user.uid);
+    stopReloaded = connectLeaderboardToModel(reloaded.model, reloaded.db);
+    reloaded.model.setUser(user);
+    await accountLoaded(reloaded.model);
+    assert.equal(reloaded.model.profile.snake, snake);
+    assert.equal(reloaded.model.needsSnake, false);
+    await eventually(() => reloaded.model.leaderboard.some(row => row.id === user.uid && row.snake === snake));
+
+    for (const place of [path, rowPath]) {
+      await assert.rejects(set(ref(first.db, place + "/snake"), "x".repeat(121)), /permission.denied/i);
+      await assert.rejects(set(ref(first.db, place + "/snake"), 7), /permission.denied/i);
+      await assert.rejects(set(ref(first.db, place + "/snake"), { hat: "crown" }), /permission.denied/i);
+    }
+  } finally {
+    stopFirst();
+    stopReloaded?.();
+  }
 }
 
 // #30: a finished round is saved once, survives a reload and stays private.
@@ -282,8 +342,8 @@ async function checkLeaderboard() {
     await eventually(() => expectedRows(second.model).some(row => row.id === firstUser.uid && row.wins === 2)
       && expectedRows(second.model).some(row => row.id === secondUser.uid && row.wins === 0));
     assert.deepEqual(expectedRows(second.model), [
-      { id: firstUser.uid, displayName: "Ada", wins: 2 },
-      { id: secondUser.uid, displayName: "Bo", wins: 0 },
+      { id: firstUser.uid, displayName: "Ada", wins: 2, snake: null },
+      { id: secondUser.uid, displayName: "Bo", wins: 0, snake: null },
     ]);
     const row = ref(second.db, "leaderboard/" + firstUser.uid);
     await assert.rejects(set(row, { displayName: "Bo", wins: 10 }), /permission.denied/i);
@@ -339,7 +399,7 @@ async function checkAccountSwitch() {
   const boUid = await signIn(shared, bo);
   await accountLoaded(model);
   assert.deepEqual(shownData(model), {
-    displayName: "Bo", avatar: null, leftHanded: false, vibration: true, steeringStyle: "drag", games: [],
+    displayName: "Bo", avatar: null, leftHanded: false, vibration: true, steeringStyle: "drag", snake: null, games: [],
   });
   assert.equal(await savedData(boUid), null);
   model.setDisplayName("Bo Racer");
@@ -410,10 +470,11 @@ async function checkAccountSwitch() {
 try {
   await checkProfile();
   await checkSteeringPreference();
+  await checkSnake();
   await checkMatchHistory();
   await checkAccountSwitch();
   await checkLeaderboard();
-  console.log("Profile loading, concurrent saves, steering preference, match history, deletion, account switches, account isolation, leaderboard and database rules passed.");
+  console.log("Profile loading, concurrent saves, steering preference, own snakes, match history, deletion, account switches, account isolation, leaderboard and database rules passed.");
 } finally {
   for (const { app, dispose } of clients) {
     dispose();

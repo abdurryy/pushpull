@@ -7,8 +7,9 @@ const SAVE_BEFORE_SIGN_OUT_MS = 3000;
 
 function watchProfile(model, profileRef, savedOnLoad, isCurrentACB) {
   const initialProfile = { ...model.profile };
-  // Only write this optional field when the player edits it, so legacy profiles and older rules still accept other edits.
+  // Only write these optional fields when the player edits them, so legacy profiles and older rules still accept other edits.
   delete initialProfile.steeringStyle;
+  delete initialProfile.snake;
   let hasSavedProfile = savedOnLoad;
   let queuedChanges = {};
   let saving = false;
@@ -159,8 +160,8 @@ export function connectLeaderboardToModel(model, database) {
       stopRanking = onValue(topPlayers, function rankedACB(snapshot) {
         const rows = [];
         snapshot.forEach(function rowCB(child) {
-          const { displayName, wins } = child.val();
-          rows.push({ id: child.key, displayName, wins });
+          const { displayName, wins, snake } = child.val();
+          rows.push({ id: child.key, displayName, wins, snake: snake ?? null });
         });
         model.setLeaderboard("loaded", rows.reverse());
       }, function loadErrorACB() { model.setLeaderboard("error"); });
@@ -173,14 +174,15 @@ export function connectLeaderboardToModel(model, database) {
       const score = savedWins.get();
       const saved = model.profileSaveStatus === "idle" || model.profileSaveStatus === "saved";
       if (!model.profile || !saved || !score || score.uid !== model.user?.uid) return null;
-      return [score.uid, model.profile.displayName, score.wins];
+      return [score.uid, model.profile.displayName, score.wins, model.profile.snake];
     },
     function publishACB(player) {
       if (!player) return;
-      const [uid, displayName, wins] = player;
+      const [uid, displayName, wins, snake] = player;
       void runTransaction(ref(database, "leaderboard/" + uid), function publishRowACB(current) {
         if (model.user?.uid !== uid || (current && current.wins > wins)) return;
-        return { displayName, wins };
+        // Without a snake here, keep one that another device has published. Firebase leaves out a null.
+        return { displayName, wins, snake: snake ?? current?.snake ?? null };
       }, { applyLocally: false }).catch(function publishErrorACB() {
         // Old production rules can reject publication until the leaderboard rules are deployed.
       });

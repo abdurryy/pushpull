@@ -3,6 +3,7 @@
 import { action } from "mobx";
 import { resolvePromise } from "./resolvePromise.js";
 import { getRoundMode, roundModeLabel } from "./roundModes.js";
+import { makeSnakePart, randomSnake, snakeFromText, snakeToText } from "./snakeParts.js";
 import { getLocalWeather, getWeatherForPlace, searchPlaces } from "../api/weatherSource.js";
 
 // How many of the latest games the profile lists.
@@ -37,6 +38,12 @@ export const model = {
   profileLoadStatus: "idle",
   profileSaveStatus: "idle",
   profileRetry: 0,
+  // True when the account had a saved profile at sign-in, so we know the player has been here before.
+  hadSavedProfile: false,
+  // The snake the player is making right now: { hat, eyes, mouth, skin, extra } as in snakeParts.js, or null.
+  snakeDraft: null,
+  // True while a player who already has a snake is changing it.
+  snakeMakerOpen: false,
   // The latest one-off message, shown as a pill on top of the screen: { text, leaving }, or null.
   notification: null,
   leaderboard: [],
@@ -64,6 +71,8 @@ export const model = {
       this.profile = null;
       this.profileLoadStatus = user ? "loading" : "idle";
       this.profileSaveStatus = "idle";
+      this.snakeDraft = null;
+      this.snakeMakerOpen = false;
       this.matchHistory = [];
       this.matchHistoryStatus = user ? "loading" : "idle";
       this.clearNotification();
@@ -96,6 +105,7 @@ export const model = {
 
   receiveProfile(savedProfile) {
     if (!this.user) return;
+    this.hadSavedProfile = Boolean(savedProfile);
     const profile = savedProfile ?? { displayName: this.user.name, avatar: this.user.photoUrl };
     this.profile = {
       displayName: profileName(profile.displayName) || profileName(this.user.name) || "Player",
@@ -103,13 +113,65 @@ export const model = {
       leftHanded: profile.leftHanded === true,
       vibration: profile.vibration !== false,
       steeringStyle: profile.steeringStyle === "buttons" ? "buttons" : "drag",
+      // The player's own snake as text (snakeParts.js), or null until they have made one.
+      snake: typeof profile.snake === "string" ? profile.snake : null,
     };
     this.profileLoadStatus = "loaded";
+    // A player without a snake starts with a finished one, so one tap is enough.
+    if (!this.profile.snake) this.snakeDraft = randomSnake();
+  },
+
+  // A player makes a snake before they use the profile or join a room. Without a loaded profile we don't
+  // know if they have one, so then we don't ask.
+  get needsSnake() {
+    return this.profileLoadStatus === "loaded" && !this.profile.snake;
+  },
+
+  // Many players have saved games but never saved a profile. null means that their games are still loading.
+  get isReturningPlayer() {
+    if (this.hadSavedProfile || this.matchHistory.length > 0) return true;
+    return this.matchHistoryStatus === "loading" ? null : false;
   },
 
   setDisplayName(value) {
     const name = profileName(value);
     if (this.profile && name) this.profile.displayName = name;
+  },
+
+  openSnakeMaker() {
+    if (!this.profile) return;
+    this.snakeDraft = snakeFromText(this.profile.snake);
+    this.snakeMakerOpen = true;
+  },
+
+  closeSnakeMaker() {
+    this.snakeMakerOpen = false;
+  },
+
+  // A new part comes in its own colour and pattern, just like the picture the player tapped.
+  pickSnakePart(slot, id) {
+    this.snakeDraft[slot] = makeSnakePart(slot, id);
+  },
+
+  pickSnakeColor(slot, color) {
+    const { id, pattern } = this.snakeDraft[slot];
+    this.snakeDraft[slot] = makeSnakePart(slot, id, color, pattern);
+  },
+
+  pickSnakePattern(slot, pattern) {
+    const { id, color } = this.snakeDraft[slot];
+    this.snakeDraft[slot] = makeSnakePart(slot, id, color, pattern);
+  },
+
+  shuffleSnake() {
+    this.snakeDraft = randomSnake();
+  },
+
+  // The name and the snake change together, so they reach Firebase in one save.
+  saveSnake(name) {
+    this.setDisplayName(name);
+    this.profile.snake = snakeToText(this.snakeDraft);
+    this.snakeMakerOpen = false;
   },
 
   // Every edit so far has reached Firebase.
