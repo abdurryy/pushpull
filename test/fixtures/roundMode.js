@@ -8,12 +8,14 @@ export const fixtureDuo = {
   confirm({ round, team, presses }) {
     return presses.length === 2 ? round[team].body[0] : null;
   },
+  miss() { return { reason: "tap-together" }; },
 };
 
 export const fixtureSolo = {
   id: "fixture-solo", label: "Solo", icon: "radar", call: "Tap when ready",
   charges: 2, cooldown: 4,
   confirm({ presses }) { return { seat: presses[0].seat }; },
+  miss() { return { reason: "check-conditions" }; },
 };
 
 export const fixture = {

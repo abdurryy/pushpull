@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { advanceRoundActions, CALL_WINDOW_TICKS, keyboardTeamSeats, roundActionSnapshot, startRoundActions } from "../src/model/roundActions.js";
 import { COLUMNS, START_ROW, TEAM_A_START_X } from "../src/model/doubleSnakeRules.js";
 import { getRoundMode, listRoundModes } from "../src/model/roundModes.js";
+import { makeDemoModel, roundActionKeyLabels } from "../src/model/DemoModel.js";
 
 const APPLE_MODES = ["double-snake", "orchard-sprint", "orchard-sprint-crates", "closing-walls", "switcheroo", "wraparound", "hot-apple"];
 const seats = keyboardTeamSeats();
@@ -120,4 +121,28 @@ test("Closing Walls: a Dash into the closing wall crashes on its extra step", ()
   const a = { heading: "right", body: [{ x: COLUMNS - 2, y: 2 }, { x: COLUMNS - 3, y: 2 }, { x: COLUMNS - 4, y: 2 }] };
   const dashed = tick(setup(mode, { a }), 1, right, [tap(mode, "dash")]);
   assert.deepEqual(dashed.round.stepEvents.filter(event => event.kind === "crash").map(event => event.team), ["a"]);
+});
+
+test("a press from the previous mode, a retired ability or the other mode's second button never fires", () => {
+  const mode = getRoundMode("checkpoint-chase");
+  const game = setup(mode);
+  const retired = ["shed", "hold", "orchard-sprint", "orchard-reel", "checkpoint-tag", "checkpoint-corner-cut", "wrap-edge-hook",
+    "wrap-slipstream", "hot-apple-steady-grip", "hot-apple-rattle", "walls-tuck-tail", "walls-hold-wall", "switch-steady-stick",
+    "switch-pass-flip", "hook"];
+  const stale = { ...tap(mode, "dash"), modeId: "orchard-sprint" };
+  const result = tick(game, 1, right, [stale, ...retired.map(id => tap(mode, id))]);
+  assert.deepEqual(result.accepted, []);
+  assert.deepEqual(result.slots.map(slot => slot.state), ["ready", "ready"]);
+  assert.equal(result.round.a.body[0].x, start.x + 1);
+});
+
+test("the keyboard has two ability keys per player and the old third and fourth keys do nothing", () => {
+  assert.deepEqual(roundActionKeyLabels, [["1", "2", "3", "4"], ["5", "6", "7", "8"]]);
+  const game = makeDemoModel();
+  game.startRound("double-snake", null);
+  for (const key of ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma"]) game.changeKey(key, true);
+  game.tick();
+  assert.deepEqual(game.actionSnapshot.a.map(slot => slot.state), ["ready", "ready"]);
+  assert.deepEqual(game.actionSnapshot.b.map(slot => slot.state), ["ready", "ready"]);
+  game.leaveDemo();
 });

@@ -10,6 +10,6 @@ export function missedAction(action, context) {
   return {
     kind: "action-miss", actionId: action.id, team,
     x: head.x, y: head.y, direction: agreedDirection(inputs) ?? snake.heading,
-    ...(action.miss ? action.miss(context) : { reason: "aim-together" }),
+    ...action.miss(context),
   };
 }

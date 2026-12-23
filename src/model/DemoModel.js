@@ -24,11 +24,8 @@ export const keyGroups = [
   { player: "B1", keys: ["I", "J", "K", "L"], codes: ["KeyI", "KeyJ", "KeyK", "KeyL"] },
   { player: "B2", keys: ["↑", "←", "↓", "→"], codes: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"] },
 ];
-// Each player has a row of four keys, one column per action slot.
-const actionKeys = [
-  ["Digit1", "Digit5", "KeyZ", "KeyB"], ["Digit2", "Digit6", "KeyX", "KeyN"],
-  ["Digit3", "Digit7", "KeyC", "KeyM"], ["Digit4", "Digit8", "KeyV", "Comma"],
-];
+// Each player has a row of two keys, one per ability: 1 to 4 for Dash, 5 to 8 for Hook or Reach.
+const actionKeys = [["Digit1", "Digit5"], ["Digit2", "Digit6"], ["Digit3", "Digit7"], ["Digit4", "Digit8"]];
 export const roundActionKeys = actionKeys.flat();
 export const roundActionKeyLabels = actionKeys[0].map(function labelsForSlotCB(_code, slot) {
   return actionKeys.map(function labelForPlayerCB(keys) { return keys[slot].replace(/^(Digit|Key)/, ""); });

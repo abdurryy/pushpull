@@ -15,7 +15,7 @@ import { TvScoreboard } from "./tvScoreboard.jsx";
 import { scoreState } from "./scoreCell.jsx";
 import { modeName } from "./modeCopy.js";
 import { overlayPlace, visibleCells } from "./overlayPlace.js";
-import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, teamActionStates, wallText, weatherParts } from "./roundCopy.js";
+import { appleHoldLabel, appleTargetLabel, boardLabel, heldText, musicFor, outcomeText, wallText, weatherParts } from "./roundCopy.js";
 import "./tvGameView.css";
 
 const WARNING_SECONDS = 10;
@@ -48,11 +48,7 @@ function boardFlipCues(cue, players) {
 // Switcheroo: whose steering is reversed, or who is next. The warning comes first, because it is what to prepare for.
 function flipText(props, team) {
   const { activeSeat, warningSeat, warningSeconds } = props.switcherooCue[team];
-  const [passed] = teamActionStates(props.round, props.switcherooCue, team);
-  if (warningSeat !== null) {
-    const name = nameForSeat(props.teams, team, warningSeat);
-    return (passed ? passed.text + " · " + name + " in " : name + " flips in ") + warningSeconds + "s";
-  }
+  if (warningSeat !== null) return nameForSeat(props.teams, team, warningSeat) + " flips in " + warningSeconds + "s";
   return activeSeat === null ? "Normal steering" : nameForSeat(props.teams, team, activeSeat) + " · reversed";
 }
 
