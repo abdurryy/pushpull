@@ -371,6 +371,13 @@ async function checkLeaderboard(browser, url, captures) {
   const leaderboard = first.getByRole("region", { name: "Leaderboard" });
   await leaderboard.screenshot({ path: join(captures, "profile-leaderboard.png") });
   await checkRoundPoints(first);
+  await checkScoreHelp(first);
+}
+
+async function sumOfParts(modal) {
+  const parts = await modal.locator(".points-amount strong").allInnerTexts();
+  assert.equal(parts.length, 4);
+  return parts.reduce(function addCB(sum, points) { return sum + Number(points); }, 0);
 }
 
 // #680: a round opens its points in a modal. The cross, Escape and a tap outside close it, and focus goes back.
@@ -385,12 +392,33 @@ async function checkRoundPoints(phone) {
   ]) {
     await phone.keyboard.press("Enter");
     await modal.getByText("Your team never scored, so you get half.").waitFor();
-    const parts = await modal.locator(".points-amount strong").allInnerTexts();
-    assert.equal(parts.reduce(function addCB(sum, points) { return sum + Number(points); }, 0), 525);
+    assert.equal(await sumOfParts(modal), 525);
     await close();
     await modal.waitFor({ state: "hidden" });
     assert.equal(await round.evaluate(button => button === document.activeElement), true);
   }
+}
+
+// "How the score works" opens from the profile and on top of a round. Its parts add up to the player's own score.
+async function checkScoreHelp(phone) {
+  const help = phone.getByRole("dialog", { name: "Your score" });
+  await phone.getByRole("button", { name: "How the score works", exact: true }).tap();
+  await help.getByText("525", { exact: true }).waitFor();
+  assert.equal(await sumOfParts(help), 525);
+  assert.equal(await help.getByText("Your title", { exact: true }).count(), 1);
+  await phone.keyboard.press("Escape");
+  await help.waitFor({ state: "hidden" });
+
+  await phone.getByRole("button", { name: "525 points in Double Snake, see why" }).first().tap();
+  const round = phone.getByRole("dialog", { name: "Double Snake" });
+  await round.getByRole("button", { name: "How the score works", exact: true }).tap();
+  await help.waitFor();
+  // Escape closes only the modal on top.
+  await phone.keyboard.press("Escape");
+  await help.waitFor({ state: "hidden" });
+  assert.equal(await round.isVisible(), true);
+  await phone.keyboard.press("Escape");
+  await round.waitFor({ state: "hidden" });
 }
 
 process.env.VITE_USE_FIREBASE_EMULATORS = "true";
